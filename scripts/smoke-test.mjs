@@ -2610,6 +2610,9 @@ try {
     const orbBefore = snapshot(orbSpot);
     G.enemies.fireOrb(orbSpot.clone().setY(orbGround0 + 3), new G.player.pos.constructor(0, -1, 0), 50, 10);
     step(30);
+    // (cratered chunks rebuild nearest you first, a few ms of real time a pass: on a slow machine with others waiting,
+    // the one under the orb may not have had its turn yet, so it gets it now)
+    { const T = G.terrain, C = 320, cx = Math.floor(orbSpot.x / C), cz = Math.floor(orbSpot.z / C), k = cx + ',' + cz; if (T.dirty.has(k)) { T.dirty.delete(k); T.build(cx, cz); } }
     out.orbCrater = deepestDrop(orbSpot, orbBefore);
     out.orbAt = { k: orbK, ground: Math.round(orbGround0), sea: G.world.seaLevel, tunnels: G.world.tunnels, city: G.world.city, cave: G.world.cave, depth: +window.WORLD_FOR_TEST.craterDepthAt(orbSpot.x, orbSpot.z).toFixed(1) };
     // A burst of 20 bullets into one spot digs a big pit, and the mesh shows it right away (not a chunk per 0.15 s).
