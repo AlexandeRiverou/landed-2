@@ -185,12 +185,12 @@ function geyserSkirt() {
 // first time, with a tip; `tellRage` enraged). Two islands appear on your line ahead, one dropping from `from` m above
 // and one rising from `from` m below, to `gap` m over and under you; they follow your line for `lock` s, then lock,
 // their centre `off` m to one side of it. Then they slam shut at your height in `close` s. Caught between them (within
-// their radius `r[k]`, k = horns lost, and `band` m of the clap height): `dmg` (×1.5 hull) and `slow` m/s. Outside but
-// within `near` m of their edge, or rolling through: a dodge (+25, he's dazed). The pieces tumble away in `gone` s.
+// their radius `r[k]`, k = horns lost, and `band` m of the clap height: the islands' thickness): `dmg` (×1.5 hull) and `slow` m/s. Outside but
+// within `near` m of their edge, or rolling through: a dodge. A flash and a clack mark the lock (+25, he's dazed). The pieces tumble away in `gone` s.
 export const BOUND = {
   lead: 150, side: 55, swap: 8, up: 10, every: 7, everyRage: 5, opener: 3, behind: 2, crouch: 0.3, air: 1.1, apex: 25, jump: 180, aside: 30,
   form: 0.5, show: 4.5, fall: 3, floor: 60,
-  tell: 1.4, firstTell: 2.0, tellRage: 1.1, lock: 0.5, from: 160, gap: 55, off: [6, 14], r: [26, 21, 16], close: 0.35, band: 14, thick: 18,
+  tell: 1.6, firstTell: 2.2, tellRage: 1.4, lock: 0.3, from: 160, gap: 55, off: [10, 16], r: [26, 21, 16], close: 0.35, band: 24, thick: 18,
   dmg: 12, slow: 10, near: 40, gone: 1.5, ringMax: 320, ring: [10, 60], ringT: 0.4, shake: 80,
   puffs: 4, puffSpeed: 72, puffDmg: 9, spread: 0.09, colors: ['#ffffff', '#7af0ff'],
 };
@@ -209,7 +209,7 @@ function clonkIsland() {
   const pos = new Float32Array(n * 3), cl = new Float32Array(n * 3);
   let o = 0;
   for (const g of parts) { pos.set(g.attributes.position.array, o * 3); cl.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
-  for (let i = 0; i < n; i++) { const y = pos[i * 3 + 1]; if (y < -0.3) { const j = Math.sin(i * 12.9898) * 0.06; pos[i * 3] *= 1 + j; pos[i * 3 + 2] *= 1 - j; pos[i * 3 + 1] += j * 0.5; } }
+  for (let i = 0; i < n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (y < -0.3) { const j = Math.sin(x * 12.9898 + y * 37.719 + z * 78.233) * 0.06; pos[i * 3] *= 1 + j; pos[i * 3 + 2] *= 1 - j; pos[i * 3 + 1] += j * 0.5; } }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cl, 3));
@@ -3164,7 +3164,7 @@ export const MOVES = {
       else if (due && dist < BOUND.ringMax && !p.landed && !p.dead) {
         m.due = false;
         m.tell = m.tell0 = !e.clonkTip ? BOUND.firstTell : e.enraged ? BOUND.tellRage : BOUND.tell;
-        if (!e.clonkTip) { e.clonkTip = true; G.ui.notify('Island Clonk! When he rears up, islands close in from above and below. Turn out from between them before they CLONK (or roll through).', 'warn', 4.5, 1); }
+        if (!e.clonkTip) { e.clonkTip = true; G.ui.notify('Island Clonk! When he rears up, islands close in from above and below. Turn out from between them, away from the waterfall, before they CLONK (or roll through).', 'warn', 4.5, 1); }
         const f = flatFwd(p, _a), k = Math.min(2, e.broken?.ramHorn || 0);
         m.slab = { x: 0, z: 0, y: p.pos.y, fx: f.x, fz: f.z, off: rand(BOUND.off[0], BOUND.off[1]) * (Math.random() < 0.5 ? -1 : 1), r: BOUND.r[k], t: -1, el: 0, gapAtLock: null, hit: false, clapped: false };
         MOVES.bound.place(en, e);
@@ -3204,7 +3204,7 @@ export const MOVES = {
         m.tell -= dt;
         S.el = m.tell0 - m.tell;
         if (S.el < BOUND.lock) MOVES.bound.place(en, e);
-        else if (S.gapAtLock == null) S.gapAtLock = MOVES.bound.gapAt(m, S);
+        else if (S.gapAtLock == null) { S.gapAtLock = MOVES.bound.gapAt(m, S); S.flash = 0.3; G.audio.tone(1900, 0.06, { type: 'square', vol: 0.05 }); G.audio.tone(700, 0.1, { type: 'triangle', vol: 0.05, delay: 0.05 }); } // locked: a flash and a clack
         if (m.grindT === undefined || G.time > m.grindT) { const k = Math.min(1, S.el / m.tell0); m.grindT = G.time + 0.25 - 0.12 * k; G.audio.tone(60 + 70 * k, 0.22, { type: 'sawtooth', vol: 0.025 + 0.03 * k, slide: 20 }); } // the grinding, rising
         if (Math.random() < dt * 10) G.fx.emit(_c.set(S.x + rand(-S.r, S.r) * 0.7, S.y + BOUND.gap * (Math.random() < 0.5 ? 1 : -1), S.z + rand(-S.r, S.r) * 0.7), 2, { colors: ['#b8b0d8', '#8a82b8'], speed: 3, life: 1.2, size: 2.2, up: -2, gravity: -30 }); // pebbles trickling off
         if (m.tell <= 0) { S.t = 0; m.clonks++; }
@@ -3229,7 +3229,7 @@ export const MOVES = {
               p.speed = Math.max(p.baseSpeed * 0.5, p.speed - BOUND.slow);
               G.fx.popText(p.pos.clone().addScaledVector(p.forward, 20).add(_a.set(0, 6, 0)), 'CLONK!');
             }
-          } else if (d < S.r + BOUND.near && dy < 60) { m.dodges++; dodgeEnd(en, e); }
+          } else if (d >= S.r && d < S.r + BOUND.near && dy < 60) { m.dodges++; dodgeEnd(en, e); }
         }
         // the waterfall between them bursts into droplets
         G.fx.emit(_c.set(S.x, S.y, S.z), 12, { colors: ['#e8fbff', '#a0d8f0'], speed: 30, life: 1, size: 2.5, up: 6, gravity: -24 });
@@ -3335,11 +3335,14 @@ export const MOVES = {
       fx.up.rotation.y = t * 0.15; fx.down.rotation.y = -t * 0.12;
       // the rune discs pulse cyan and gold, faster as the clap nears (calmer with horns off)
       const el = S.t < 0 ? S.el : m.tell0, calm = 1 - 0.3 * Math.min(2, e.broken?.ramHorn || 0), pulse = Math.abs(Math.sin((4 + 10 * Math.min(1, el / m.tell0)) * el * calm));
-      fx.runeA.opacity = 0.35 + 0.6 * pulse; fx.runeB.opacity = 0.35 + 0.6 * (1 - pulse);
+      S.flash = Math.max(0, (S.flash || 0) - dt);
+      const fl = S.flash / 0.3; // the lock's flash
+      fx.runeA.opacity = Math.min(1, 0.35 + 0.6 * pulse + fl); fx.runeB.opacity = Math.min(1, 0.35 + 0.6 * (1 - pulse) + fl);
       // the upper island's waterfall pours down through the gap onto the lower one
       fx.water.visible = !S.clapped && gap > 2;
-      fx.water.scale.set(sc * 0.12, Math.max(0.1, gap * 2), 1);
-      fx.water.rotation.y = t * 0.4;
+      fx.water.scale.set(sc * 0.12, Math.max(0.1, gap * 2), sc * 0.12);
+      fx.water.rotation.y = t * 0.15;
+      fx.foam.forEach((b, k) => { const l = (t * 0.9 + k / fx.foam.length) % 1; b.position.y = 0.5 - l; b.scale.setScalar(1 + 0.5 * l); });
       fx.waterMat.opacity = 0.5 + 0.15 * Math.sin(t * 9);
       // the clap: a shock ring spreading out, then the pieces tumbling away
       const rt = S.t - B.close, ringOn = S.clapped && rt < B.ringT;
@@ -3387,16 +3390,18 @@ export const MOVES = {
       const waterMat = new THREE.MeshBasicMaterial({ color: '#a0d8f0', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
       const water = new THREE.Group();
       for (let k = 0; k < 2; k++) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 1), waterMat); w.rotation.y = k * Math.PI / 2; water.add(w); }
+      const foamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }), foamGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.04, 10, 1, true), foam = [];
+      for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(foamGeo, foamMat); water.add(b); foam.push(b); } // foam bands sliding down the column
       group.add(water);
       const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false, blending: add });
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), ringMat);
       ring.rotation.x = Math.PI / 2;
       group.add(ring);
-      const chunkGeo = new THREE.DodecahedronGeometry(1, 0), chunks = [];
-      for (let k = 0; k < 8; k++) { const ch = new THREE.Mesh(chunkGeo, rockMat); ch.visible = false; group.add(ch); chunks.push(ch); }
+      const chunkGeo = new THREE.DodecahedronGeometry(1, 0), chunkMat = new THREE.MeshLambertMaterial({ color: '#a098c8', flatShading: true, emissive: '#1a1430' }), chunks = [];
+      for (let k = 0; k < 8; k++) { const ch = new THREE.Mesh(chunkGeo, chunkMat); ch.visible = false; group.add(ch); chunks.push(ch); }
       group.traverse((o) => { o.frustumCulled = false; });
       en.G.scene.add(group);
-      return (u.clonkFx = { group, up, down, water, waterMat, ring, ringMat, runeA, runeB, chunks });
+      return (u.clonkFx = { group, up, down, water, waterMat, foam, ring, ringMat, runeA, runeB, chunks });
     },
     hide(e) { const f = e.mesh.userData.clonkFx; if (f) f.group.visible = false; },
   },

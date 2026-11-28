@@ -475,13 +475,14 @@ doesn't by itself, but flying on from where it put you does.
   away into the void (gone in 3 s) and a new one forms under his hooves as he lands; then he turns to face you for 4.5 s:
   your clear shot at the bell. Most attacks are a volley of 4 Static Puffs (9 each) from his horn tips in turn (from his
   mouth once both are off). Every 3rd attack (2nd enraged), while he's in front of you (not mid-leap) and within 320 m, he
-  rears up with his horns flaring cyan and paws the grass for 1.4 s (2 s the first time, with a tip; 1.1 s enraged): the
+  rears up with his horns flaring cyan and paws the grass for 1.6 s (2.2 s the first time, with a tip; 1.4 s enraged): the
   Island Clonk. Two islands come in on your line ahead, an upside-down one dropping from 160 m above and one rising from
   160 m below, to 55 m over and under you, rune discs pulsing on their faces, pebbles trickling off them, the upper one's
-  waterfall pouring through the gap. They follow your line for 0.5 s, then lock with their centre 6 to 14 m to one side of
-  it, then slam shut at your height in 0.35 s (CLONK: a shock ring, dust, a camera shake within 80 m) and break into
-  tumbling pieces, gone in 1.8 s. Caught between them (within their radius and 14
-  m of the clap height): 18 hull and 10 m/s. Outside them but within 40 m of their edge, or rolling through: a dodge (+25,
+  waterfall pouring through the gap. They follow your line for 0.3 s, then lock (a rune flash and a clack) with their centre 10 to 16 m to one side
+  of it, then slam shut at your height in 0.35 s (CLONK: a shock ring, dust, a camera shake within 80 m) and break into
+  tumbling pieces, gone in 1.8 s. Caught between them (within their radius and 24
+  m of the clap height, their thickness): 18 hull and 10 m/s. Turned out of them, away from the waterfall (outside their radius but within 40 m of
+  their edge), or rolling through: a dodge (+25,
   and he's dazed). Each horn you snap off (2 hp, 4% of his hp) shrinks the islands (radius 26 m, then 21 m, then 16 m).
   His bell is the weak spot (x2.5). 95 hp.
 - Weak spots (on bosses and enemies alike) wear a faint warm halo in their own colour that breathes slowly: there when

@@ -1585,7 +1585,7 @@ try {
         for (let i = 0; i < n; i++) {
           const shots0 = new Set(G.enemies.shots), v0 = mv().volleys, tell0 = mv().tell > 0;
           travelled += p.speed / 30;
-          const at = line.clone().addScaledVector(f, travelled).add(new V(-f.z, 0, f.x).multiplyScalar(side));
+          const at = line.clone().addScaledVector(f, travelled).add(new V(-f.z, 0, f.x).multiplyScalar(typeof side === 'function' ? side() : side));
           y = Math.max(y, T.surfaceHeight(at.x + f.x * 200, at.z + f.z * 200) + 90, T.surfaceHeight(at.x, at.z) + 90);
           at.y = y;
           p.pos.copy(at); p.prevPos.copy(at); p.quat.setFromUnitVectors(new V(0, 0, -1), f); p.updateAxes();
@@ -1635,8 +1635,10 @@ try {
         Object.assign(l, { gap: Math.round(S.gapAtLock), r: S.r, edge: +(S.r - Math.abs(S.off)).toFixed(1), drawn: !!u.clonkFx?.group.visible && u.clonkFx.up.visible && u.clonkFx.down.visible });
         const h0 = m.hits, d0 = m.dodges, hull = p.health, speed0 = p.speed, score0 = G.score;
         let slowed = 0, dazed = 0;
-        // turning out: off the line by the far side of the islands' edge plus 20 m, away from their centre
-        const side = how === 'turn' ? -Math.sign(S.off) * (l.edge + 20) : 0;
+        // turning out: from 0.25 s after the lock, drifting sideways at 20 m/s away from their centre, out to their edge
+        // plus 20 m (a steady bank a player can make, not a jump)
+        const t0 = G.time + 0.2, out = -Math.sign(S.off), far = l.edge + 20;
+        const side = how === 'turn' ? () => out * Math.min(far, Math.max(0, G.time - t0) * 20) : 0;
         fly(30 * 2, {
           side, hurt: true,
           until: () => {
@@ -6060,8 +6062,8 @@ try {
     [(({ lands: l }) => l && l.hermitElsewhere === 'gooseQueen' && l.hermitHome === 'hermitKing')(report.serpent || {}), `Baron Barnacle only comes on the Sunken Reef, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
     [(({ lands: l }) => l && l.ramElsewhere === 'gooseQueen' && l.ramHome === 'cloudRam')(report.serpent || {}), `Lord Thundermutton only comes in the Sky Islands, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
     [(({ ram: s }) => s && s.parts.horns === 2 && s.parts.bell >= 1 && s.parts.roots >= 6 && s.parts.fall && s.moving.every(Boolean) && s.ahead >= 0.75 && s.behindNear === 0 && s.show >= 30 && s.faceYou >= 0.7 && s.bounds30 >= 2 && s.dropsMax >= 1 && s.dropAge <= 4 && s.raft === 1 && s.volleys.length >= 1 && s.volleys.every((n) => n === 4) && s.behindTells === 0
-      && s.hit?.tell >= 1.4 && Math.abs(s.hit.gap - 55) <= 3 && s.hit.edge >= 12 && s.hit.edge <= 20 && s.hit.drawn && s.hit.hits === 1 && s.hit.hull >= 15 && s.hit.hull <= 20 && s.hit.slowed >= 5 && s.hit.dodges === 0 && s.hit.gone && s.hit.goneIn <= 2.5
-      && s.turn?.hits === 0 && !s.turn.hull && s.turn.dodges === 1 && s.turn.dazed > 0 && s.turn.score >= 25 && s.turn.gone && s.hornHits >= 1 && s.hornHits <= 12 && s.bare?.r === 16)(report), `Lord Thundermutton: horns, a bell, roots and a waterfall, all moving; flying straight on he stays 90-260 m ahead (75%+), never right behind you, bounds island to island (2+ in 30 s, the old island gone within 4 s) and faces you once landed; 4-orb Static Puff volleys; an Island Clonk only from in front: a 1.4 s+ rear-up, islands locked 55 m over and under you with their edge 12-20 m off your line; flown into, one CLONK for 15-20 hull and some speed; turned out of, no hull and a dodge (+25, he's dazed); all gone within 2.5 s; with both horns off the islands are 32 m across (${JSON.stringify(report.ram)})`],
+      && s.hit?.tell >= 1.6 && Math.abs(s.hit.gap - 55) <= 3 && s.hit.edge >= 10 && s.hit.edge <= 16 && s.hit.drawn && s.hit.hits === 1 && s.hit.hull >= 15 && s.hit.hull <= 20 && s.hit.slowed >= 5 && s.hit.dodges === 0 && s.hit.gone && s.hit.goneIn <= 2.5
+      && s.turn?.hits === 0 && !s.turn.hull && s.turn.dodges === 1 && s.turn.dazed > 0 && s.turn.score >= 25 && s.turn.gone && s.hornHits >= 1 && s.hornHits <= 12 && s.bare?.r === 16)(report), `Lord Thundermutton: horns, a bell, roots and a waterfall, all moving; flying straight on he stays 90-260 m ahead (75%+), never right behind you, bounds island to island (2+ in 30 s, the old island gone within 4 s) and faces you once landed; 4-orb Static Puff volleys; an Island Clonk only from in front: a 1.6 s+ rear-up, islands locked 55 m over and under you with their edge 10-16 m off your line; flown into, one CLONK for 15-20 hull and some speed; turned out of (a 20 m/s sideways drift), no hull and a dodge (+25, he's dazed); all gone within 2.5 s; with both horns off the islands are 32 m across (${JSON.stringify(report.ram)})`],
     [(({ lands: l }) => l && l.spiderElsewhere === 'gooseQueen' && l.spiderHome === 'crystalSpider')(report.serpent || {}), `Queen Quartzelle only comes in the Crystal Caverns, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
     [(({ lands: l }) => l && l.turtleElsewhere === 'gooseQueen' && l.turtleHome === 'islandTurtle')(report.serpent || {}), `Grandma Atolla only comes in the Tropical Archipelago, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
     [(({ lands: l }) => l && l.dragonElsewhere === 'gooseQueen' && l.dragonHome === 'castleDragon')(report.serpent || {}), `Duchess Brûlée only comes in the castle lands, and comes first there (${JSON.stringify(report.serpent?.lands)})`],

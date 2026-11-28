@@ -3532,23 +3532,29 @@ export function makeCloudRam(hat) {
     const horn = new THREE.Group();
     horn.position.set(sx * 0.32, 0.5, -0.05);
     head.add(horn);
-    const curve = hornCurve(sx);
-    add(horn, hornGeo(curve, 0.26, true), lam('#ffffff', { vertexColors: true, emissive: '#3a2a08' }));
-    const line = new THREE.CatmullRomCurve3(curve.points.map((q, k) => q.clone().add(V(sx * 0.2 * (1 - (0.8 * k) / 12), 0.02, 0))));
-    add(horn, new THREE.TubeGeometry(line, 36, 0.035, 4, false), staticMat); // the static line
+    const curve = hornCurve(sx), mid = curve.getPointAt(0.5);
+    horn.position.add(mid); // the horn's origin (and so its hit sphere) at the middle of the coil
+    const hm = add(horn, hornGeo(curve, 0.26, true), lam('#ffffff', { vertexColors: true, emissive: '#3a2a08' }));
+    hm.position.copy(mid).negate();
+    // the static line runs along the outside of the coil (away from its centre), sitting on the horn's surface
+    const line = new THREE.CatmullRomCurve3(curve.points.map((q, k) => {
+      const t = k / 12, out = V(0, q.y - (-0.55 + 0.165 * t), q.z - 0.1 * t).normalize().multiplyScalar(0.7).add(V(sx * 0.7, 0, 0)).normalize();
+      return q.clone().addScaledVector(out, 0.26 * (1 - 0.8 * t) + 0.05);
+    }));
+    add(horn, new THREE.TubeGeometry(line, 36, 0.07, 5, false), staticMat).position.copy(mid).negate(); // the static line
     const tip = new THREE.Object3D();
-    tip.position.copy(curve.getPointAt(1));
+    tip.position.copy(curve.getPointAt(1)).sub(mid);
     horn.add(tip);
     tips.push(tip);
     breakable(g, horn, 0.8, 'ramHorn', 2);
     horns.push(horn);
   }
   // ---- the collar and his brass cowbell (the weak spot): it swings and dings ----
-  add(ram, Tor(0.55, 0.11, 6, 16), lam(T.collar), { y: 0.62, z: 1.6, rx: PI / 2 - 0.5 });
+  add(ram, Tor(0.55, 0.11, 6, 16), lam(T.collar), { y: 0.62, z: 1.6, rx: 0.5 - PI / 2 });
   const bell = new THREE.Group();
   bell.position.set(0, 0.25, 1.95);
   ram.add(bell);
-  const bellBody = add(bell, M([P(Cyl(0.18, 0.34, 0.5, 10), T.bell, { y: -0.32 }), P(Tor(0.32, 0.05, 4, 12), '#c8963a', { y: -0.56, rx: PI / 2 }), P(Cyl(0.06, 0.06, 0.14, 6), '#c8963a', { y: -0.02 })]), lam('#ffffff', { vertexColors: true, emissive: '#3a2a0a' }));
+  const bellBody = add(bell, M([P(Cyl(0.18, 0.34, 0.5, 10), T.bell, { y: 0 }), P(Tor(0.32, 0.05, 4, 12), '#c8963a', { y: -0.24, rx: PI / 2 }), P(Cyl(0.06, 0.06, 0.14, 6), '#c8963a', { y: 0.3 })]), lam('#ffffff', { vertexColors: true, emissive: '#3a2a0a' }), { y: -0.32 }); // (centred on the bell: its glow and hit sphere wrap it)
   add(bell, Sph(0.09, 6, 4), lam('#5a4020'), { y: -0.62 }); // the clapper
   weak(g, bellBody, 0.5, 2.5);
   // ---- legs (slate, black hooves), and a tail puff ----
@@ -3593,7 +3599,7 @@ export function makeCloudRam(hat) {
   const roots = [];
   for (let k = 0; k < 7; k++) {
     const rt = new THREE.Group(), a = (k / 7) * PI * 2 + 0.3, r = 1.2 + (k % 3) * 0.8;
-    rt.position.set(Math.cos(a) * r, top - 3.0 - (3 - r) * 0.8, Math.sin(a) * r);
+    rt.position.set(Math.cos(a) * r, top - 0.75 - 5.2 * (1 - r / 4) + 0.3, Math.sin(a) * r); // on the rock cone's surface, sunk a little
     raft.add(rt);
     const l = 1.6 + (k % 3) * 0.6;
     mesh(rt, [seg(V(0, 0, 0), V(0.25, -l * 0.55, 0.1), 0.12, 0.08, T.root), seg(V(0.25, -l * 0.55, 0.1), V(0.05, -l, -0.15), 0.08, 0.02, T.root)], skin);
