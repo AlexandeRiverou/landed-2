@@ -194,6 +194,7 @@ try {
     window.POWERUPS_FOR_TEST = (await import('./src/powerups.js')).POWERUPS;
     window.OBJ_FOR_TEST = await import('./src/objectives.js');
     window.BOSSES_FOR_TEST = (await import('./src/enemies.js')).BOSSES;
+    window.PACE_FOR_TEST = (await import('./src/enemies.js')).PACE;
     window.BOSS_MOVES_FOR_TEST = (await import('./src/bossmoves.js')).MOVES;
     window.MINE_FOR_TEST = (await import('./src/enemies.js')).MINE;
     window.TOAD_FEET_FOR_TEST = (await import('./src/models.js')).TOAD_FEET;
@@ -1110,15 +1111,16 @@ try {
         fly(Math.round(mv().tell0 * 15));
         l.swell = +e.mesh.userData.sac.scale.x.toFixed(2);
         if (!fly(30 * 3, () => !!mv().lash)) return l;
-        G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x)); // (a moth that latched on meanwhile would nibble the hull)
         const L = mv().lash, hits = mv().hits, hull = p.health, speed0 = p.speed;
         const side = new V().crossVectors(L.dir, new V(0, 1, 0)).normalize();
+        let nibbled = 0; // (a Clingy Moth that latched on meanwhile nibbles 2 hull/s: not the tongue's doing)
         for (let i = 0; i < 6 && mv().lash === L; i++) {
           p.pos.copy(L.from).addScaledVector(L.dir, 120).addScaledVector(side, off); p.prevPos.copy(p.pos);
+          nibbled += G.enemies.list.filter((x) => x.latched && !x.dead).length * 2 * (1 / 30) / window.PACE_FOR_TEST;
           p.invuln = 0; p.grace = 1; G.step(1 / 30); // not step(): it makes the plane invulnerable, and a tongue leaves an invulnerable plane alone
         }
         l.hit = mv().hits - hits;
-        l.hull = +(hull - p.health).toFixed(1);
+        l.hull = +Math.max(0, hull - p.health - nibbled).toFixed(1);
         l.slowed = +(speed0 - p.speed).toFixed(1);
         p.invuln = 99; p.health = p.maxHealth;
         return l;
@@ -1700,12 +1702,7 @@ try {
       const roof = (kind === 'toadBaron' || kind === 'islandTurtle' || kind === 'castleDragon' || kind === 'crystalSpider' || kind === 'boomboxMech' || kind === 'hermitKing') && { zone: G.zones.current.name, cave: G.world.cave, tunnels: G.world.tunnels, city: G.world.city, underwater: G.world.underwater };
       if (roof) Object.assign(G.world, { cave: kind === 'crystalSpider' ? 1 : 0, tunnels: 0, city: 0, underwater: false });
       if (sea || swim) seaUp();
-      else if (ground) {
-        // (and no old craters under the striders' feet: where the earlier bosses' shots dug them moves with any change
-        // to those fights, and a pit he walks over reads as feet off the ground)
-        if (strider) window.WORLD_FOR_TEST.clearCraters();
-        Object.assign(G.world, { amp: 0.15, seaLevel: -400, spikes: walks && !strider ? spikes : 0 }, strider && { terrace: 0, mesa: 0, canyon: 0 }); G.terrain.rebuildAll(); step(30);
-      }
+      else if (ground) { Object.assign(G.world, { amp: 0.15, seaLevel: -400, spikes: walks && !strider ? spikes : 0 }, strider && { terrace: 0, mesa: 0, canyon: 0 }); G.terrain.rebuildAll(); step(30); }
       const done0 = G.objectives.completed, spot0 = (kind === 'auroraRay' || kind === 'sunBeetle' || kind === 'harvestOwl' || kind === 'castleDragon' || kind === 'boomboxMech' || kind === 'hermitKing' || kind === 'cloudRam') && place();
       const list = startBoss(kind, { mod: null, duo: false });
       const e = list[0];
