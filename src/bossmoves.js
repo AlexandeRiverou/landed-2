@@ -205,6 +205,7 @@ export const BOUND = {
 // before the swing; then he drives a flaming ball (radius r[k], k = boosters lost) straight down it at `speed` m/s
 // (`speedRage` enraged). Within r + `hitPad` m of it: `dmg` (×1.5 hull) and `slow` m/s. Rolled through, or passed
 // within r + `near` m: a dodge. Shot `hp` times in flight (not on the tee): it shatters (+`bonus`, he's dazed `daze` s).
+const DRIVE_FROM = new THREE.Vector3(), DRIVE_V = new THREE.Vector3();
 export const DRIVE = {
   lead: 150, side: 55, teeSide: 14, teeUp: 5, up: 10, swap: 8, swoop: 1.2, behind: 2, burn: 1.5, floor: 60, dust: 100,
   flick: 0.35, pebbles: 5, pebblesRage: 6, pebbleSpeed: 72, pebbleDmg: 7, spread: 0.11,
@@ -3486,15 +3487,17 @@ export const MOVES = {
     tee(e, out) { const b = e.mesh.userData.teeBall; b.updateWorldMatrix(true, false); return b.getWorldPosition(out); },
     // The dotted line follows where you'll be when the ball gets there: flying on as you are, the ball (straight from the
     // tee at its speed) meets you there.
-    aim(en, e) {
-      const B = e.mv.ball, p = en.G.player, s = e.enraged ? DRIVE.speedRage : DRIVE.speed;
+    aim(en, e, P = en.G.player.pos, V = _b.copy(en.G.player.forward).multiplyScalar(en.G.player.speed), wait = Math.max(0, e.mv.tell), teeWait = wait) {
+      const B = e.mv.ball, s = e.enraged ? DRIVE.speedRage : DRIVE.speed;
       MOVES.drive.tee(e, B.from);
-      const q = _a.subVectors(p.pos, B.from), v = _b.copy(p.forward).multiplyScalar(p.speed);
+      // Where you'll be when he swings (the rest of his tell), and where his tee will be then; the ball meets you from there.
+      const v = _b.copy(V), at0 = _c.copy(P).addScaledVector(v, wait), from = DRIVE_FROM.copy(B.from).addScaledVector(e.vel, teeWait);
+      const q = _a.subVectors(at0, from);
       const A = v.lengthSq() - s * s, Bq = 2 * q.dot(v), C = q.lengthSq(), dsc = Bq * Bq - 4 * A * C;
-      let t = q.length() / (s + p.speed); // (head on)
+      let t = q.length() / (s + v.length()); // (head on)
       if (Math.abs(A) < 1e-6) { if (Bq < 0) t = -C / Bq; }
       else if (dsc >= 0) { const r = [(-Bq - Math.sqrt(dsc)) / (2 * A), (-Bq + Math.sqrt(dsc)) / (2 * A)].filter((x) => x > 0); if (r.length) t = Math.min(...r); }
-      B.at.copy(p.pos).addScaledVector(v, Math.min(t, DRIVE.life));
+      B.at.copy(at0).addScaledVector(v, Math.min(t, DRIVE.life));
     },
     // The Pebble Chip: tumbling grey pebbles with glowing cores, from his club head, at where you'll be.
     chip(en, e) {
@@ -3535,10 +3538,12 @@ export const MOVES = {
         if (m.tell > D.lock) MOVES.drive.aim(en, e);
         else {
           MOVES.drive.tee(e, B.from);
-          if (!B.locked) { B.locked = true; B.flash = 0.3; G.audio.tone(1900, 0.06, { type: 'square', vol: 0.05 }); G.audio.tone(1300, 0.08, { type: 'square', vol: 0.04, delay: 0.06 }); } // the click
+          if (!B.locked) { B.locked = true; B.flash = 0.3; B.lockP = c.p.pos.clone(); B.lockV = c.p.forward.clone().multiplyScalar(c.p.speed); B.lockT = B.el; G.audio.tone(1900, 0.06, { type: 'square', vol: 0.05 }); G.audio.tone(1300, 0.08, { type: 'square', vol: 0.04, delay: 0.06 }); } // the click
         }
         if (m.tell <= 0) {
           B.state = 'fly'; B.t = 0;
+          // The swing: from his tee now, at where you'd be flying on as you were when the line locked (turning off still works).
+          if (B.lockP) MOVES.drive.aim(en, e, B.lockP, DRIVE_V.copy(B.lockV), B.el - B.lockT, 0);
           B.pos.copy(B.from);
           B.dir.subVectors(B.at, B.from).normalize();
           m.drives++;

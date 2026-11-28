@@ -1022,7 +1022,9 @@ try {
       e.hp = e.maxHp - 3; p.grace = 1; step(2);
       r.after = u.mirages.filter((x) => x.visible).length;
       for (const h of u.parts.filter((x) => x.name === 'horn')) { let n = 0; while (!h.broken && n < 60) { G.enemies.damagePart(e, h, 1, h.obj.getWorldPosition(new V())); n++; } r.hornHits = n; }
+      const a0 = e.attacks, t0 = G.time;
       r.noHorn = volley().filter((x) => !x.fake).length;
+      if (r.noHorn !== 3) r.dbg = { attacks: e.attacks - a0, s: +(G.time - t0).toFixed(1), chase: e.chase?.state ?? !!e.chase, cd: +(e.cd || 0).toFixed(1), dist: Math.round(e.pos.distanceTo(p.pos)), dazed: +(e.dazed || 0).toFixed(1), mir: +(e.mv?.mir || 0).toFixed(1), dead: p.dead, landed: !!p.landed, alive: G.enemies.list.includes(e), shots: G.enemies.shots.filter((x) => x.src === e).length, horn: e.broken?.horn || 0, behind: e.behind };
       return r;
     };
     // Lady Hootrude: her first attacks are 5-acorn volleys; every 3rd she hovers and rears up (1 s+, 1.8 s the first
@@ -1375,6 +1377,8 @@ try {
           if (mv().ring) D.ring++;
           if (mv().due) D.due++;
           D.cd = +(e.cd || 0).toFixed(1); D.att = e.attacks; D.bosses = G.enemies.list.filter((x) => x.boss).map((x) => x.kind).join();
+          if (Math.abs(dy) >= 3) { const wet = (G.world.underwater ? -Infinity : G.world.seaLevel) - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y); D.wet = Math.max(D.wet ?? -1e9, Math.round(wet)); D.gy = Math.max(D.gy ?? -1e9, Math.round(T.surfaceHeight(e.pos.x, e.pos.z) - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y))); }
+          D.zone = G.zones.current.name; D.sea = G.world.seaLevel; D.amp = G.world.amp; D.ver = G.terrain.version; D.rebuildAt = G.terrain.rebuildAt;
           r.walked += Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
           const s = leg.rotation.x;
           r.swing = [Math.min(r.swing[0], +s.toFixed(2)), Math.max(r.swing[1], +s.toFixed(2))];
