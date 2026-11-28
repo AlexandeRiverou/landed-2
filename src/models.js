@@ -3444,3 +3444,181 @@ export function makeHermitKing(hat) {
   if (hat) partyHat(shell, 6.5);
   return g;
 }
+
+// Lord Thundermutton, the Cloud Ram (Sky Islands): a pompous storm ram whose fleece is a cloud, standing on a floating
+// island raft of his own. Gold spiral horns with a cyan static line (breakable), amber goat eyes, a brass cowbell on a
+// pink collar (the weak spot), four slate legs; under him the raft: lilac rock, a grass top with flowers, a stubby tree,
+// a little flag, roots dangling into the void and a waterfall pouring off one edge. Built as g (animateBoss's body) →
+// ride (the raft's bank, pitch and bob) → raft + ram (his own rear-up and leap). His hooves stand RAM_FEET below his
+// body's origin, on the raft's grass.
+export const RAM_FEET = 2.2;
+export function makeCloudRam(hat) {
+  const g = new THREE.Group(), ride = new THREE.Group(), raft = new THREE.Group(), ram = new THREE.Group();
+  g.add(ride);
+  ride.add(raft, ram);
+  const T = {
+    wool: '#fbf8ff', wool2: '#d8c8ff', slate: '#4a4f6a', slate2: '#363a52', nose: '#c8b8d8', hoof: '#1d1d26', gold: '#f2c23a', gold2: '#b8862a',
+    bell: '#e8b84a', collar: '#ff7a9a', rock: '#b8b0d8', rock2: '#a098c8', rock3: '#8a82b8', grass: '#a8e6b0', grass2: '#7ccf8e', root: '#8a6a5a',
+  };
+  const skin = lam('#ffffff', { vertexColors: true });
+  const mesh = (parent, parts, mat, t = {}) => add(parent, M(parts), mat, t);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const seg = (a, b, r0, r1, col, s = 6) => {
+    const v = new THREE.Vector3().subVectors(b, a), len = v.length(), geo = P(Cyl(r1, r0, len, s), col);
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize());
+    geo.applyMatrix4(new THREE.Matrix4().compose(a.clone().addScaledVector(v, 0.5), q, new THREE.Vector3(1, 1, 1)));
+    return geo;
+  };
+  // ---- the fleece: a cloud of puffs that breathe, white with lilac shade underneath ----
+  const woolW = lam(T.wool, { emissive: '#2a2438' }), woolL = lam(T.wool2, { emissive: '#1a1430' });
+  const puffs = [];
+  const PUFF = [
+    [0, 0.75, 0, 1.15], [0.75, 0.6, 0.7, 0.85], [-0.75, 0.6, 0.7, 0.85], [0.8, 0.55, -0.7, 0.85], [-0.8, 0.55, -0.7, 0.85], [0, 1.05, 1.0, 0.8], [0, 1.05, -1.0, 0.85],
+    [0, 0.6, 1.55, 0.7], [0, 0.65, -1.6, 0.75], [0.95, 0.1, 0.1, 0.7], [-0.95, 0.1, 0.1, 0.7], [0.55, 1.35, 0.25, 0.6], [-0.55, 1.35, -0.25, 0.6], [0, 0.05, 0, 0.95],
+  ];
+  PUFF.forEach(([x, y, z, r], k) => {
+    const pf = add(ram, Ico(r, 1), y < 0.3 ? woolL : woolW, { x, y, z });
+    pf.userData.ph = k * 1.37;
+    puffs.push(pf);
+  });
+  // ---- the head: slate snout, pale nose, amber goat eyes with flat pupils, a fringe of wool, flicking ears ----
+  const head = new THREE.Group();
+  head.position.set(0, 1.0, 1.95);
+  ram.add(head);
+  mesh(head, [
+    P(Sph(0.55, 10, 8), T.slate, { y: 0.05, z: 0.15, sx: 0.85, sy: 0.95, sz: 1.05 }),
+    P(Sph(0.42, 10, 8), T.slate, { y: -0.18, z: 0.62, sx: 0.8, sy: 0.75, sz: 1.0 }),
+    P(Sph(0.24, 8, 6), T.nose, { y: -0.2, z: 0.98, sx: 1.2, sy: 0.75 }),
+    P(Box(0.05, 0.12, 0.03), T.slate2, { x: 0.08, y: -0.2, z: 1.2 }), P(Box(0.05, 0.12, 0.03), T.slate2, { x: -0.08, y: -0.2, z: 1.2 }), // nostrils
+    P(Box(0.3, 0.03, 0.03), T.slate2, { y: -0.38, z: 0.95 }), // his mouth: a smug line
+  ], skin);
+  for (let k = 0; k < 6; k++) add(head, Ico(0.2 + (k % 2) * 0.05, 0), woolW, { x: -0.35 + k * 0.14, y: 0.42 + (k % 2) * 0.06, z: 0.42 - Math.abs(k - 2.5) * 0.03 }); // the fringe over his brow
+  const eyes = [];
+  for (const sx of [-1, 1]) {
+    const eye = add(head, Sph(0.15, 10, 8), basic('#ffd23a'), { x: sx * 0.3, y: 0.12, z: 0.52 });
+    add(eye, Box(0.16, 0.05, 0.04), basic('#141018'), { z: 0.13 }); // a goat's flat pupil
+    add(eye, Sph(0.16, 10, 6, ), lam(T.slate, { side: THREE.DoubleSide }), { y: 0.06, s: [1.05, 0.5, 1.05] }).rotation.x = -0.5; // a haughty eyelid
+    eyes.push(eye);
+  }
+  const ears = [];
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(sx * 0.42, 0.18, 0.05);
+    head.add(ear);
+    mesh(ear, [P(Sph(0.18, 8, 6), T.slate, { x: sx * 0.22, sx: 1.6, sy: 0.4, sz: 0.8 }), P(Sph(0.12, 8, 6), T.collar, { x: sx * 0.25, z: 0.03, sx: 1.4, sy: 0.3, sz: 0.6 })], skin);
+    ear.userData.sx = sx;
+    ears.push(ear);
+  }
+  // ---- the horns (breakable): gold spirals that curl back, down and round to the cheek, banded, with a cyan static
+  // line running along the outside and tapering to a point ----
+  const horns = [], tips = [];
+  const hornCurve = (sx) => new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, k) => {
+    const t = k / 12, a = t * 1.75 * PI, R = 0.55 * (1 - 0.45 * t);
+    return V(sx * 0.95 * t, -0.55 + R * Math.cos(a) + 0.55 * t * 0.3, -R * Math.sin(a) + 0.1 * t);
+  }));
+  const hornGeo = (curve, r, rings) => {
+    const geo = new THREE.TubeGeometry(curve, 48, r, 8, false), pos = geo.attributes.position, col = [], c0 = new THREE.Color(T.gold), c1 = new THREE.Color(T.gold2), c = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const j = Math.floor(i / 9), t = j / 48, at = curve.getPointAt(t), k = 1 - 0.8 * t;
+      pos.setXYZ(i, at.x + (pos.getX(i) - at.x) * k, at.y + (pos.getY(i) - at.y) * k, at.z + (pos.getZ(i) - at.z) * k);
+      c.copy(rings && j % 6 < 2 ? c1 : c0); col.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const staticMat = basic('#7af0ff', { transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+  for (const sx of [-1, 1]) {
+    const horn = new THREE.Group();
+    horn.position.set(sx * 0.32, 0.5, -0.05);
+    head.add(horn);
+    const curve = hornCurve(sx), mid = curve.getPointAt(0.5);
+    horn.position.add(mid); // the horn's origin (and so its hit sphere) at the middle of the coil
+    const hm = add(horn, hornGeo(curve, 0.26, true), lam('#ffffff', { vertexColors: true, emissive: '#3a2a08' }));
+    hm.position.copy(mid).negate();
+    // the static line runs along the outside of the coil (away from its centre), sitting on the horn's surface
+    const line = new THREE.CatmullRomCurve3(curve.points.map((q, k) => {
+      const t = k / 12, out = V(0, q.y - (-0.55 + 0.165 * t), q.z - 0.1 * t).normalize().multiplyScalar(0.7).add(V(sx * 0.7, 0, 0)).normalize();
+      return q.clone().addScaledVector(out, 0.26 * (1 - 0.8 * t) + 0.05);
+    }));
+    add(horn, new THREE.TubeGeometry(line, 36, 0.07, 5, false), staticMat).position.copy(mid).negate(); // the static line
+    const tip = new THREE.Object3D();
+    tip.position.copy(curve.getPointAt(1)).sub(mid);
+    horn.add(tip);
+    tips.push(tip);
+    breakable(g, horn, 0.8, 'ramHorn', 2);
+    horns.push(horn);
+  }
+  // ---- the collar and his brass cowbell (the weak spot): it swings and dings ----
+  add(ram, Tor(0.55, 0.11, 6, 16), lam(T.collar), { y: 0.62, z: 1.6, rx: 0.5 - PI / 2 });
+  const bell = new THREE.Group();
+  bell.position.set(0, 0.25, 1.95);
+  ram.add(bell);
+  const bellBody = add(bell, M([P(Cyl(0.18, 0.34, 0.5, 10), T.bell, { y: 0 }), P(Tor(0.32, 0.05, 4, 12), '#c8963a', { y: -0.24, rx: PI / 2 }), P(Cyl(0.06, 0.06, 0.14, 6), '#c8963a', { y: 0.3 })]), lam('#ffffff', { vertexColors: true, emissive: '#3a2a0a' }), { y: -0.32 }); // (centred on the bell: its glow and hit sphere wrap it)
+  add(bell, Sph(0.09, 6, 4), lam('#5a4020'), { y: -0.62 }); // the clapper
+  weak(g, bellBody, 0.5, 2.5);
+  // ---- legs (slate, black hooves), and a tail puff ----
+  const legs = [];
+  for (const [x, z] of [[0.62, 1.05], [-0.62, 1.05], [0.62, -1.05], [-0.62, -1.05]]) {
+    const leg = new THREE.Group();
+    leg.position.set(x, -0.15, z);
+    ram.add(leg);
+    mesh(leg, [P(Cyl(0.17, 0.13, 1.7, 7), T.slate, { y: -0.85 }), P(Sph(0.15, 7, 5), T.slate2, { y: -1.05 }), P(Cyl(0.16, 0.19, 0.3, 7), T.hoof, { y: -1.9 })], skin);
+    leg.userData.front = z > 0;
+    legs.push(leg);
+  }
+  const tail = add(ram, Ico(0.32, 1), woolW, { y: 0.85, z: -2.05 });
+  // ---- two or three small wool clouds orbiting him ----
+  const orbit = new THREE.Group();
+  orbit.position.y = 0.7;
+  ram.add(orbit);
+  for (let k = 0; k < 3; k++) {
+    const cl = new THREE.Group(), a = (k / 3) * PI * 2;
+    cl.position.set(Math.cos(a) * 2.9, 0.3 * Math.sin(a * 2), Math.sin(a) * 2.9);
+    orbit.add(cl);
+    for (let j = 0; j < 3; j++) add(cl, Ico(0.32 - j * 0.06, 1), woolW, { x: (j - 1) * 0.35, y: (j % 2) * 0.1 });
+  }
+  // ---- the raft: a lilac rock cone, a grass top with flowers, a stubby tree, a flag, dangling roots, a waterfall ----
+  const top = -RAM_FEET, R = [];
+  R.push(P(Cyl(4.3, 4.1, 0.55, 14), T.grass, { y: top - 0.27 }));
+  R.push(P(Cyl(4.1, 3.9, 0.3, 14), T.grass2, { y: top - 0.65 }));
+  R.push(P(Cone(4.0, 5.2, 10), T.rock, { y: top - 3.35, rx: PI }));
+  R.push(P(Cone(2.6, 3.6, 8), T.rock2, { x: 1.2, y: top - 3.4, z: -0.8, rx: PI }));
+  R.push(P(Cone(2.0, 3.0, 7), T.rock3, { x: -1.4, y: top - 3.0, z: 1.0, rx: PI }));
+  for (let k = 0; k < 9; k++) { const a = k * 0.7; R.push(P(Dod(0.55 + (k % 3) * 0.2), k % 2 ? T.rock2 : T.rock3, { x: Math.cos(a) * 3.3, y: top - 1.2 - (k % 3) * 0.6, z: Math.sin(a) * 3.3 })); } // boulders on its flanks
+  for (let k = 0; k < 14; k++) {
+    const a = k * 2.399, r = 1.4 + (k * 0.53) % 2.4, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.hypot(x, z) < 1.6) continue;
+    R.push(P(Cyl(0.03, 0.03, 0.3, 4), T.grass2, { x, y: top + 0.15, z }), P(Cone(0.14, 0.18, 5), ['#ffb0d8', '#fff09a', '#c8b0ff', '#a8f0ff'][k % 4], { x, y: top + 0.35, z, rx: PI }));
+  }
+  R.push(P(Cyl(0.18, 0.26, 1.2, 6), '#8a6a4a', { x: -2.7, y: top + 0.6, z: -1.6 }), P(Ico(0.9, 0), '#7ad89a', { x: -2.7, y: top + 1.6, z: -1.6 }), P(Ico(0.6, 0), '#a8f0b8', { x: -2.4, y: top + 2.1, z: -1.3 }));
+  R.push(P(Cyl(0.05, 0.05, 2.2, 5), '#e8e0f0', { x: 2.6, y: top + 1.1, z: -2.0 }));
+  mesh(raft, R, skin);
+  const flag = add(raft, Box(0.9, 0.5, 0.04), lam(T.collar, { side: THREE.DoubleSide }), { x: 3.05, y: top + 1.95, z: -2.0 });
+  flag.geometry.translate(0.4, 0, 0); flag.position.x = 2.65;
+  const roots = [];
+  for (let k = 0; k < 7; k++) {
+    const rt = new THREE.Group(), a = (k / 7) * PI * 2 + 0.3, r = 1.2 + (k % 3) * 0.8;
+    rt.position.set(Math.cos(a) * r, top - 0.75 - 5.2 * (1 - r / 4) + 0.3, Math.sin(a) * r); // on the rock cone's surface, sunk a little
+    raft.add(rt);
+    const l = 1.6 + (k % 3) * 0.6;
+    mesh(rt, [seg(V(0, 0, 0), V(0.25, -l * 0.55, 0.1), 0.12, 0.08, T.root), seg(V(0.25, -l * 0.55, 0.1), V(0.05, -l, -0.15), 0.08, 0.02, T.root)], skin);
+    rt.userData.ph = k * 1.9;
+    roots.push(rt);
+  }
+  // the waterfall: a strip pouring off the raft's edge, wider as it falls, with foam bands sliding down it
+  const fall = new THREE.Group();
+  fall.position.set(3.75, top - 0.35, 1.3);
+  fall.rotation.y = PI / 2 - 0.35;
+  raft.add(fall);
+  const fallGeo = new THREE.PlaneGeometry(0.75, 11, 1, 12);
+  { const p = fallGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = (5.5 - y) / 11; p.setXYZ(i, p.getX(i) * (1 + 1.6 * d), y - 5.5, 0.4 * d * d); } }
+  const fallMat = basic('#a0d8f0', { transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+  add(fall, fallGeo, fallMat);
+  add(fall, Cyl(0.5, 0.45, 0.25, 8), basic('#e8fbff', { transparent: true, opacity: 0.7, depthWrite: false }), { y: 0.05 }); // the lip where it spills over
+  const bands = [], bandMat = basic('#ffffff', { transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+  for (let k = 0; k < 4; k++) { const b = add(fall, Box(1, 0.3, 0.02), bandMat); b.userData.ph = k / 4; bands.push(b); }
+  Object.assign(g.userData, { ram: true, ride, raft, rig: ram, head, eyes, ears, horns, tips, staticMat, bell, puffs, legs, tail, orbit, roots, fall, fallMat, bands, flag, crownOn: head });
+  if (hat) partyHat(head, 1.2);
+  return g;
+}

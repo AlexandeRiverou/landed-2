@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { rand, pick } from './texts.js';
 import { waterLine } from './world.js';
-import { SERPENT_GAP, disposeTree, makeCrown, makeHarvestOak, makeGiantToadstool, TOAD_FEET, makeDragonTower, DRAGON_FEET, SPIDER_FEET, MECH_FEET, HERMIT_FEET } from './models.js';
+import { SERPENT_GAP, disposeTree, makeCrown, makeHarvestOak, makeGiantToadstool, TOAD_FEET, makeDragonTower, DRAGON_FEET, SPIDER_FEET, MECH_FEET, HERMIT_FEET, RAM_FEET } from './models.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
@@ -174,6 +174,46 @@ function geyserSkirt() {
     c.copy(c0).lerp(c1, y); col.push(c.r, c.g, c.b);
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+// Lord Thundermutton (lead; Sky Islands): he holds a slot `lead` m ahead of you, `side` m aside (the side swaps every
+// `swap` s), grazing on his own floating island. Every `every` s (`everyRage` enraged, the first `opener` s in, or as
+// soon as he's been behind you `behind` s) he crouches `crouch` s and bounds: a `air` s leap (apex `apex` m) to `jump` m
+// ahead and `aside` m to the other side, his old island tipping into the void (gone in `fall` s) and a new one forming
+// under his hooves as he lands (`form` s). Then he turns to face you for `show` s: your clear shot at his bell.
+// Island Clonk (every 3rd attack, 2nd enraged, only while he's in front of you): a `tell` s rear-up (`firstTell` the
+// first time, with a tip; `tellRage` enraged). Two islands appear on your line ahead, one dropping from `from` m above
+// and one rising from `from` m below, to `gap` m over and under you; they follow your line for `lock` s, then lock,
+// their centre `off` m to one side of it. Then they slam shut at your height in `close` s. Caught between them (within
+// their radius `r[k]`, k = horns lost, and `band` m of the clap height: the islands' thickness): `dmg` (×1.5 hull) and `slow` m/s. Outside but
+// within `near` m of their edge, or rolling through: a dodge. A flash and a clack mark the lock (+25, he's dazed). The pieces tumble away in `gone` s.
+export const BOUND = {
+  lead: 150, side: 55, swap: 8, up: 10, every: 7, everyRage: 5, opener: 3, behind: 2, crouch: 0.3, air: 1.1, apex: 25, jump: 180, aside: 30,
+  form: 0.5, show: 4.5, fall: 3, floor: 60,
+  tell: 1.6, firstTell: 2.2, tellRage: 1.4, lock: 0.3, from: 160, gap: 55, off: [10, 16], r: [26, 21, 16], close: 0.35, band: 24, thick: 18,
+  dmg: 12, slow: 10, near: 40, gone: 1.5, ringMax: 320, ring: [10, 60], ringT: 0.4, shake: 80,
+  puffs: 4, puffSpeed: 72, puffDmg: 9, spread: 0.09, colors: ['#ffffff', '#7af0ff'],
+};
+const CLONK_ROCK = ['#b8b0d8', '#a098c8', '#e8e0ff', '#ffd8f0'], RUNE_A = new THREE.Color('#7af0ff'), RUNE_B = new THREE.Color('#f2c23a'), GOLD = new THREE.Color('#3a2a08'), STATIC = new THREE.Color('#7af0ff');
+// An island for the Clonk, 1 m across and its grass face at y = 0 (scaled per slab): a grass disc with flowers and tufts,
+// a rim of rock, and a rocky cone underneath like the floating islands round it, jittered so it looks hewn.
+function clonkIsland() {
+  const parts = [], col = (geo, c) => { const n = geo.attributes.position.count, cc = new THREE.Color(c), a = []; for (let i = 0; i < n; i++) a.push(cc.r, cc.g, cc.b); geo.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); return geo; };
+  const grass = new THREE.CylinderGeometry(1, 0.98, 0.06, 18, 1).toNonIndexed(); grass.translate(0, -0.03, 0); parts.push(col(grass, '#a8e6b0'));
+  const rim = new THREE.CylinderGeometry(0.98, 0.9, 0.35, 14, 1).toNonIndexed(); rim.translate(0, -0.235, 0); parts.push(col(rim, '#b8b0d8'));
+  const cone = new THREE.ConeGeometry(0.9, 1.1, 12, 3).toNonIndexed(); cone.rotateX(Math.PI); cone.translate(0, -0.96, 0); parts.push(col(cone, '#a098c8'));
+  for (let k = 0; k < 10; k++) { const a = k * 2.399, r = 0.25 + ((k * 0.37) % 0.6), b = new THREE.ConeGeometry(0.05, 0.08, 5).toNonIndexed(); b.translate(Math.cos(a) * r, 0.04, Math.sin(a) * r); parts.push(col(b, ['#ffb0d8', '#fff09a', '#c8b0ff', '#7ccf8e'][k % 4])); }
+  for (let k = 0; k < 7; k++) { const a = k * 0.9, b = new THREE.DodecahedronGeometry(0.16 + (k % 3) * 0.05, 0).toNonIndexed(); b.translate(Math.cos(a) * 0.82, -0.45 - (k % 2) * 0.2, Math.sin(a) * 0.82); parts.push(col(b, '#8a82b8')); }
+  let n = 0;
+  for (const g of parts) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), cl = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of parts) { pos.set(g.attributes.position.array, o * 3); cl.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+  for (let i = 0; i < n; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (y < -0.3) { const j = Math.sin(x * 12.9898 + y * 37.719 + z * 78.233) * 0.06; pos[i * 3] *= 1 + j; pos[i * 3 + 2] *= 1 - j; pos[i * 3 + 1] += j * 0.5; } }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(cl, 3));
+  geo.computeVertexNormals();
   return geo;
 }
 export const WEB = {
@@ -470,6 +510,7 @@ export function endMoves(en, e) {
   if (e.mesh.userData.spider) MOVES.web.hide(e);
   if (e.mesh.userData.mech) MOVES.beat.hide(e);
   if (e.mesh.userData.hermit) MOVES.geyser.hide(e);
+  if (e.mesh.userData.ram) MOVES.bound.hide(e);
   e.mv = null;
 }
 // The boss is gone (death, relax mode): its hazards, stingers and extras go too; guards pop on their next update.
@@ -488,6 +529,8 @@ export function dropBoss(en, e) {
   if (u.dragFx) { en.G.scene.remove(u.dragFx); u.dragFx.material.dispose(); u.dragFx = null; } // and her drop line
   if (u.wallFx) { en.G.scene.remove(u.wallFx.group); u.wallFx.wall.geometry.dispose(); u.wallFx.top.geometry.dispose(); u.wallFx.wallMat.dispose(); u.wallFx.topMat.dispose(); u.wallFx = null; } // DJ Gigawatt's Bass Drop wall
   if (u.rowFx) { const f = u.rowFx; en.G.scene.remove(f.group); for (const x of f.all) { x.geometry.dispose(); x.dispose(); } for (const mt of f.mats) mt.dispose(); u.rowFx = null; } // Baron Barnacle's Geyser Row
+  if (u.clonkFx) { en.G.scene.remove(u.clonkFx.group); disposeTree(u.clonkFx.group); u.clonkFx = null; } // Lord Thundermutton's Island Clonk
+  if (u.drops) { for (const d of u.drops) en.G.scene.remove(d); u.drops = null; } // and his falling old islands (they share his raft's geometry)
   if (u.whirlFx) { en.G.scene.remove(u.whirlFx); disposeTree(u.whirlFx); u.whirlFx = null; } // Grandma Atolla's whirlpool
   if (u.tree) { en.G.scene.remove(u.tree); disposeTree(u.tree); u.tree = null; } // Lady Hootrude's oak, Count Ribbiton's toadstool, Duchess Brûlée's tower
   if (u.groundShadow) { en.G.scene.remove(u.groundShadow); disposeTree(u.groundShadow); u.groundShadow = null; } // a boss's shadow (shade)
@@ -3051,6 +3094,316 @@ export const MOVES = {
       return (u.rowFx = { group, all, mats: [coreMat, foamMat, crownMat, skirtMat, rippleMat, markMat, spotMat], core, foam, crown, skirt, ripple, mark, spot, coreMat, foamMat, crownMat, skirtMat, markMat, spotMat });
     },
     hide(e) { const f = e.mesh.userData.rowFx; if (f) f.group.visible = false; },
+  },
+
+  // Lord Thundermutton (lead, see BOUND): he trails ahead of you on his floating island, bounds island to island ahead
+  // of you, turns to face you after each landing, fires Static Puffs from his horns and, every 3rd attack, claps two
+  // islands shut around your line (the Island Clonk).
+  bound: {
+    fresh: () => ({ phase: 'trail', t: 0, clock: BOUND.opener, sideK: Math.random() < 0.5 ? 1 : -1, swapT: 0, L: BOUND.lead, S: BOUND.side, bounds: 0, clonks: 0, hits: 0, dodges: 0, volleys: 0, tell: 0, tell0: 1, slab: null, due: false, behindT: 0, form: 1, lift: 0, yawV: 0, ding: 0, rear: 0 }),
+    step(en, e, c) {
+      const m = (e.mv ||= MOVES.bound.fresh()), dt = c.dt, G = en.G, p = c.p, B = BOUND;
+      m.t += dt;
+      m.behindT = e.behind ? m.behindT + dt : 0;
+      MOVES.bound.clonk(en, e, c);
+      if (m.phase === 'trail' || m.phase === 'show') {
+        if ((m.swapT += dt) > B.swap && m.phase === 'trail') { m.swapT = 0; m.sideK *= -1; }
+        if (m.phase === 'show' && m.t > B.show) { m.phase = 'trail'; m.t = 0; }
+        if (m.tell <= 0 && !m.slab) m.clock -= dt;
+        if ((m.clock <= 0 || m.behindT > B.behind) && m.tell <= 0 && !m.slab && !e.chase && !e.fresh) { m.phase = 'crouch'; m.t = 0; G.audio.tone(160, 0.25, { type: 'sine', vol: 0.05, slide: -60 }); }
+      } else if (m.phase === 'crouch') {
+        if (m.t > B.crouch) MOVES.bound.leap(en, e);
+      } else if (m.phase === 'air') {
+        if (m.t > B.air) {
+          m.phase = 'show'; m.t = 0; m.form = 0.2; m.bounds++; m.ding = 0.6;
+          m.clock = e.enraged ? B.everyRage : B.every;
+          if (!e.boundTip) { e.boundTip = true; G.ui.notify('He bounds ahead onto a fresh island and turns to face you: aim for the glowing bell!', 'warn', 4, 1); }
+          G.audio.tone(80, 0.3, { type: 'sine', vol: 0.12, slide: -30 }); // the thud
+          G.audio.tone(1240, 0.5, { type: 'triangle', vol: 0.05, delay: 0.05 }); // and his bell
+          const u = e.mesh.userData;
+          u.raft.updateWorldMatrix(true, false);
+          G.fx.emit(u.raft.localToWorld(_c.set(0, -RAM_FEET, 0)), 18, { colors: ['#ffffff', '#e8e0ff', '#a8e6b0'], speed: 26, life: 0.8, size: 4, up: 3, ring: true });
+        }
+      }
+      m.form = Math.min(1, m.form + dt / B.form);
+      // The slot: further ahead and across mid-leap, a touch further once he's landed; higher in the arc.
+      const air = m.phase === 'air', k = air ? Math.min(1, m.t / B.air) : 0;
+      m.lead = air ? B.lead + (B.jump - B.lead) * Math.min(1, k * 1.6) : m.phase === 'show' ? B.lead + 15 : m.phase === 'crouch' ? m.L : B.lead;
+      m.L = m.lead;
+      m.side = (m.phase === 'trail' ? B.side : B.aside) * m.sideK;
+      m.gain = air ? 4.5 : 1.6;
+      m.speedK = air ? 2.2 : 1;
+      m.near = 80;
+      m.lift = (air ? B.apex * Math.sin(Math.PI * k) : 0) + Math.max(0, floorAt(G, p.pos) + B.floor - (p.pos.y + B.up));
+      return false;
+    },
+    // Take off: his island tips away into the void (a copy of it, falling), his model's island goes, and he arcs across.
+    leap(en, e) {
+      const m = e.mv, u = e.mesh.userData, G = en.G;
+      m.phase = 'air'; m.t = 0; m.sideK *= -1; m.swapT = 0;
+      u.raft.updateWorldMatrix(true, false);
+      const copy = u.raft.clone(true);
+      u.raft.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+      copy.userData = { fallV: new THREE.Vector3(rand(-3, 3), 4, rand(-3, 3)), spin: new THREE.Vector3(rand(-0.6, 0.6), rand(-0.4, 0.4), rand(-0.6, 0.6)), t: 0 };
+      G.scene.add(copy);
+      (u.drops ||= []).push(copy);
+      G.fx.emit(copy.position, 14, { colors: ['#b8b0d8', '#8a82b8', '#ffffff'], speed: 20, life: 1, size: 3.5, up: 4, gravity: -18 });
+      G.audio.tone(220, 0.5, { type: 'sawtooth', vol: 0.03, slide: -160 }); // the crack
+      G.audio.whoosh();
+    },
+    hold: (e) => e.mv?.tell > 0 || e.mv?.phase === 'air' || e.mv?.phase === 'crouch',
+    attack(en, e, n) {
+      const m = e.mv, G = en.G, p = G.player;
+      if (!m || m.tell > 0) return;
+      const from = MOVES.bound.mouth(e, new THREE.Vector3()), dist = from.distanceTo(p.pos);
+      // An Island Clonk only comes while he's in front of you (you can see him rear up): a due one waits.
+      const due = n % (e.enraged ? 2 : 3) === 0 || m.due;
+      const fx = p.forward.x, fz = p.forward.z, fl = Math.hypot(fx, fz) || 1, tx = e.pos.x - p.pos.x, tz = e.pos.z - p.pos.z;
+      const front = (fx * tx + fz * tz) / (fl * (Math.hypot(tx, tz) || 1)) > 0.3;
+      if (due && (m.phase === 'air' || m.phase === 'crouch' || !front || m.slab)) m.due = true;
+      else if (due && dist < BOUND.ringMax && !p.landed && !p.dead) {
+        m.due = false;
+        m.tell = m.tell0 = !e.clonkTip ? BOUND.firstTell : e.enraged ? BOUND.tellRage : BOUND.tell;
+        if (!e.clonkTip) { e.clonkTip = true; G.ui.notify('Island Clonk! When he rears up, islands close in from above and below. Turn out from between them, away from the waterfall, before they CLONK (or roll through).', 'warn', 4.5, 1); }
+        const f = flatFwd(p, _a), k = Math.min(2, e.broken?.ramHorn || 0);
+        m.slab = { x: 0, z: 0, y: p.pos.y, fx: f.x, fz: f.z, off: rand(BOUND.off[0], BOUND.off[1]) * (Math.random() < 0.5 ? -1 : 1), r: BOUND.r[k], t: -1, el: 0, gapAtLock: null, hit: false, clapped: false };
+        MOVES.bound.place(en, e);
+        dodgeStart(en, e);
+        G.audio.tone(330, 0.7, { type: 'sawtooth', vol: 0.04, slide: -90 }); // a long bleat
+        return;
+      }
+      const aim = _b.copy(p.pos).addScaledVector(p.forward, p.speed * (dist / BOUND.puffSpeed) * 0.6);
+      for (let j = 0; j < BOUND.puffs; j++) {
+        const d = _c.copy(aim).sub(from).normalize().add(_a.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(BOUND.spread));
+        en.fireOrb(from, d, BOUND.puffSpeed, BOUND.puffDmg, BOUND.colors[j % 2], 1.3).src = e;
+      }
+      m.volleys++;
+      m.ding = 0.5;
+      G.audio.tone(1500, 0.08, { type: 'square', vol: 0.03 }); // a static crackle
+      G.audio.tone(420, 0.15, { type: 'triangle', vol: 0.04, slide: 300, delay: 0.04 });
+    },
+    // From his horn tips in turn (his mouth once both horns are off).
+    mouth(e, out) {
+      const u = e.mesh.userData, left = u.horns.map((h, k) => h.visible && u.tips[k]).filter(Boolean);
+      if (left.length) { const at = left[(e.mv?.volleys || 0) % left.length]; at.updateWorldMatrix(true, false); return at.getWorldPosition(out); }
+      u.head.updateWorldMatrix(true, false);
+      return u.head.localToWorld(out.set(0, -0.2, 1.2));
+    },
+    // Where the islands clap: on your line, where you'll be at the clap, their centre `off` m to one side of it.
+    place(en, e) {
+      const m = e.mv, S = m.slab, p = en.G.player, f = flatFwd(p, _a), ahead = p.speed * (Math.max(0, m.tell) + BOUND.close);
+      S.fx = f.x; S.fz = f.z; S.y = p.pos.y;
+      S.x = p.pos.x + f.x * ahead - f.z * S.off; S.z = p.pos.z + f.z * ahead + f.x * S.off;
+    },
+    // The tell counts down (the islands follow your line for `lock` s, then lock); then they close, clap, spring apart
+    // and break up into tumbling pieces.
+    clonk(en, e, c) {
+      const m = e.mv, S = m.slab, G = en.G, p = c.p, dt = c.dt;
+      if (!S) return;
+      if (m.tell > 0) {
+        m.tell -= dt;
+        S.el = m.tell0 - m.tell;
+        if (S.el < BOUND.lock) MOVES.bound.place(en, e);
+        else if (S.gapAtLock == null) { S.gapAtLock = MOVES.bound.gapAt(m, S); S.flash = 0.3; G.audio.tone(1900, 0.06, { type: 'square', vol: 0.05 }); G.audio.tone(700, 0.1, { type: 'triangle', vol: 0.05, delay: 0.05 }); } // locked: a flash and a clack
+        if (m.grindT === undefined || G.time > m.grindT) { const k = Math.min(1, S.el / m.tell0); m.grindT = G.time + 0.25 - 0.12 * k; G.audio.tone(60 + 70 * k, 0.22, { type: 'sawtooth', vol: 0.025 + 0.03 * k, slide: 20 }); } // the grinding, rising
+        if (Math.random() < dt * 10) G.fx.emit(_c.set(S.x + rand(-S.r, S.r) * 0.7, S.y + BOUND.gap * (Math.random() < 0.5 ? 1 : -1), S.z + rand(-S.r, S.r) * 0.7), 2, { colors: ['#b8b0d8', '#8a82b8'], speed: 3, life: 1.2, size: 2.2, up: -2, gravity: -30 }); // pebbles trickling off
+        if (m.tell <= 0) { S.t = 0; m.clonks++; }
+        return;
+      }
+      S.t += dt;
+      if (!S.clapped && S.t >= BOUND.close) {
+        S.clapped = true;
+        G.audio.tone(55, 0.6, { type: 'square', vol: 0.12, slide: -20 }); // CLONK
+        G.audio.tone(110, 0.3, { type: 'sine', vol: 0.1, slide: -40 });
+        G.fx.emit(_c.set(S.x, S.y, S.z), 40, { colors: CLONK_ROCK, speed: 70, life: 1, size: 5, up: 0, ring: true });
+        if (Math.hypot(p.pos.x - S.x, p.pos.z - S.z) < BOUND.shake + S.r) G.shake?.(0.5, 0.35);
+        if (!p.dead && !p.landed) {
+          const d = Math.hypot(p.pos.x - S.x, p.pos.z - S.z), dy = Math.abs(p.pos.y - S.y);
+          if (d < S.r && dy < BOUND.band) {
+            S.hit = true;
+            if (p.dodging) { m.dodges++; dodgeEnd(en, e); }
+            else if (!(p.invuln > 0)) {
+              m.hits++;
+              m.dodge = null;
+              p.damage(BOUND.dmg);
+              p.speed = Math.max(p.baseSpeed * 0.5, p.speed - BOUND.slow);
+              G.fx.popText(p.pos.clone().addScaledVector(p.forward, 20).add(_a.set(0, 6, 0)), 'CLONK!');
+            }
+          } else if (d >= S.r && d < S.r + BOUND.near && dy < 60) { m.dodges++; dodgeEnd(en, e); }
+        }
+        // the waterfall between them bursts into droplets
+        G.fx.emit(_c.set(S.x, S.y, S.z), 12, { colors: ['#e8fbff', '#a0d8f0'], speed: 30, life: 1, size: 2.5, up: 6, gravity: -24 });
+      }
+      if (S.t > BOUND.close + BOUND.gone + 0.3) { m.slab = null; m.dodge = null; }
+    },
+    // The gap (m) from the clap height to each island's grass face: in from `from` m over the first `lock` s, held at
+    // `gap` m, then shut over `close` s; after the clap they spring apart.
+    gapAt(m, S) {
+      if (S.t < 0) { const k = Math.min(1, S.el / BOUND.lock); return BOUND.gap + (BOUND.from - BOUND.gap) * Math.pow(1 - k, 3); }
+      if (S.t < BOUND.close) return BOUND.gap * (1 - Math.pow(S.t / BOUND.close, 2));
+      return Math.min(10, (S.t - BOUND.close) * 40);
+    },
+    // Every frame (animate): his facing, bank and pitch, the raft's bob, fleece, horns, ears, bell, legs, the falling
+    // copies of his old islands, and the Island Clonk.
+    pose(en, e, dt) {
+      const u = e.mesh.userData, m = e.mv, G = en.G, p = G.player, t = e.t, ease = (r) => 1 - Math.exp(-dt * r), B = BOUND;
+      MOVES.bound.drops(en, e, dt);
+      if (e.dead) return MOVES.bound.hide(e);
+      const phase = m?.phase || 'trail', tell = m?.tell > 0, tk = tell ? 1 - m.tell / m.tell0 : 0;
+      // Facing: where he's going while he trails or leaps, you while he shows off, rears up or crouches.
+      const vh = Math.hypot(e.vel.x, e.vel.z), faceYou = phase === 'show' || phase === 'crouch' || tell || e.chase === 'wait';
+      const want = faceYou || vh < 3 ? Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z) : Math.atan2(e.vel.x, e.vel.z);
+      const y0 = e.yaw ?? want, dy = Math.atan2(Math.sin(want - y0), Math.cos(want - y0)), turn = THREE.MathUtils.clamp(dy, -4 * dt, 4 * dt);
+      e.yaw = y0 + turn;
+      const rate = dt > 0 ? turn / dt : 0;
+      e.mesh.rotation.order = 'YXZ';
+      const bank = THREE.MathUtils.clamp(-rate * 0.25, -0.35, 0.35), pitch = THREE.MathUtils.clamp(-Math.atan2(e.vel.y, Math.max(vh, 1)) * 0.5, -0.3, 0.3);
+      e.mesh.rotation.set(e.mesh.rotation.x + (pitch - e.mesh.rotation.x) * ease(4), e.yaw, e.mesh.rotation.z + (bank - e.mesh.rotation.z) * ease(4));
+      // The raft bobs; it's gone mid-leap and forms under his hooves as he lands.
+      u.ride.position.y = Math.sin(t * Math.PI * 1.6) * 0.375;
+      const air = phase === 'air', ak = air ? Math.min(1, m.t / B.air) : 0;
+      u.raft.visible = !air;
+      u.raft.scale.setScalar(m ? Math.max(0.2, m.form) : 1);
+      // His rear-up in the tell (nose high, then head down pawing); a crouch before a leap, tucked and stretched in it.
+      const rear = tell ? (tk < 0.45 ? -0.55 * Math.sin((tk / 0.45) * Math.PI * 0.5) : -0.55 + 0.7 * Math.min(1, (tk - 0.45) / 0.2)) : 0;
+      u.rig.rotation.x += (rear - u.rig.rotation.x) * ease(tell ? 10 : 6);
+      const crouch = phase === 'crouch' ? -0.35 : 0;
+      u.rig.position.y += (crouch + (tell && tk < 0.45 ? 0.3 : 0) - u.rig.position.y) * ease(12);
+      u.rig.position.z += ((tell && tk < 0.45 ? -0.5 : 0) - u.rig.position.z) * ease(8);
+      u.legs.forEach((l, k) => {
+        const paw = tell && tk > 0.5 && l.userData.front ? Math.sin(t * 14 + k * Math.PI) * 0.6 : 0, graze = phase === 'trail' && !tell ? Math.sin(t * 2 + k) * 0.08 : 0;
+        const want = air ? (l.userData.front ? -1.0 : 1.0) * Math.sin(Math.PI * ak) : tell && tk < 0.45 && l.userData.front ? -0.9 : paw + graze + (phase === 'crouch' ? (l.userData.front ? 0.35 : -0.35) : 0);
+        l.rotation.x += (want - l.rotation.x) * ease(12);
+      });
+      if (tell && tk > 0.5 && Math.random() < dt * 8) { u.raft.updateWorldMatrix(true, false); G.fx.emit(u.raft.localToWorld(_c.set(0, -RAM_FEET + 0.3, 2.2)), 2, { colors: ['#a8e6b0', '#d8c8a0'], speed: 8, life: 0.6, size: 2, up: 4 }); } // pawing the grass
+      // The fleece breathes (and streams back mid-leap); the tail wags; the little clouds orbit; the ears flick.
+      u.puffs.forEach((pf) => { const b = 1 + 0.04 * Math.sin(t * 2.2 + pf.userData.ph); pf.scale.set(b, b * (air ? 0.9 : 1), b * (air ? 1.25 : 1)); });
+      u.tail.rotation.y = Math.sin(t * 7) * 0.5;
+      u.tail.position.x = Math.sin(t * 7) * 0.12;
+      u.orbit.rotation.y = t * 0.6;
+      u.ears.forEach((ear, k) => { const flick = Math.max(0, Math.sin(t * 1.3 + k * 2.1)) ** 12; ear.rotation.z = ear.userData.sx * (-0.25 + 0.6 * flick); });
+      u.head.rotation.y += ((faceYou ? 0 : Math.sin(t * 0.7) * 0.25) - u.head.rotation.y) * ease(4);
+      u.head.rotation.x = phase === 'trail' && !tell ? Math.max(0, Math.sin(t * 0.9)) ** 6 * 0.5 : 0; // now and then, a nibble of grass
+      // Horns flare gold to cyan in the tell; the static line flickers, faster as the clap nears; sparks jump between tips.
+      const flare = tell ? tk : 0;
+      u.horns.forEach((h) => { const hm = h.children[0].material; hm.emissive.copy(GOLD).lerp(STATIC, flare * 0.8); });
+      u.staticMat.opacity = 0.35 + 0.55 * Math.abs(Math.sin(t * (9 + 25 * flare) + Math.sin(t * 31) * 2));
+      if (u.horns.every((h) => h.visible) && Math.random() < dt * (2 + 10 * flare)) {
+        const a = u.tips[0].getWorldPosition(_a), b = u.tips[1].getWorldPosition(_b);
+        G.fx.emit(_c.lerpVectors(a, b, Math.random()), 2, { colors: ['#ffffff', '#7af0ff'], speed: 8, life: 0.25, size: 1.6, up: 0 });
+      }
+      // His bell swings as he goes and dings on a volley or a landing.
+      if (m) m.ding = Math.max(0, m.ding - dt);
+      const dg = m?.ding || 0;
+      u.bell.rotation.x = Math.sin(t * 2.4) * 0.18 + Math.sin(t * 18) * dg * 0.9 - rate * 0.05;
+      u.bell.rotation.z = Math.sin(t * 1.9) * 0.12;
+      // The raft's roots sway, the flag flaps, the waterfall's foam bands slide down it with mist at its foot.
+      u.roots.forEach((r) => { r.rotation.x = Math.sin(t * 1.3 + r.userData.ph) * 0.18; r.rotation.z = Math.cos(t * 1.1 + r.userData.ph) * 0.18; });
+      u.flag.rotation.y = Math.sin(t * 6) * 0.35;
+      u.bands.forEach((b) => { const l = (t * 0.55 + b.userData.ph) % 1; b.position.set(0, -l * 10.5, 0.4 * l * l); b.scale.x = 0.8 + 1.6 * l; b.material.opacity = 0.55; });
+      if (u.raft.visible && Math.random() < dt * 3) { u.fall.updateWorldMatrix(true, false); G.fx.emit(u.fall.localToWorld(_c.set(0, -11, 0.4)), 2, { colors: ['#ffffff', '#e8fbff'], speed: 6, life: 1.4, size: 3, up: 2 }); }
+      MOVES.bound.slabPose(en, e, dt);
+    },
+    // The copies of his old islands tip, crack and fall into the void, gone in `fall` s.
+    drops(en, e, dt) {
+      const u = e.mesh.userData;
+      if (!u.drops?.length) return;
+      for (let i = u.drops.length - 1; i >= 0; i--) {
+        const d = u.drops[i], q = d.userData;
+        q.t += dt;
+        q.fallV.y -= 40 * dt;
+        d.position.addScaledVector(q.fallV, dt);
+        d.rotation.x += q.spin.x * dt; d.rotation.y += q.spin.y * dt; d.rotation.z += q.spin.z * dt;
+        d.scale.multiplyScalar(q.t > BOUND.fall - 0.6 ? Math.exp(-dt * 4) : 1);
+        if (q.t > BOUND.fall) { en.G.scene.remove(d); u.drops.splice(i, 1); } // (it shares its geometry and materials with his raft)
+      }
+    },
+    // The Island Clonk's two islands, rune rings, waterfall, shock ring and the pieces they break into.
+    slabPose(en, e, dt) {
+      const u = e.mesh.userData, m = e.mv, S = m?.slab, t = e.t, B = BOUND;
+      const fx = S ? MOVES.bound.slabMesh(en, e) : u.clonkFx;
+      if (!fx) return;
+      fx.group.visible = !!S;
+      if (!S) return;
+      const gap = MOVES.bound.gapAt(m, S), broke = S.t >= B.close + 0.25, sc = S.r;
+      const shake = S.t < 0 ? 1.2 * Math.min(1, S.el / m.tell0) ** 2 : 0, jx = Math.sin(t * 47) * shake, jz = Math.cos(t * 53) * shake;
+      fx.group.position.set(S.x, S.y, S.z);
+      fx.group.rotation.y = Math.atan2(S.fx, S.fz);
+      fx.up.visible = fx.down.visible = !broke;
+      fx.up.position.set(jx, gap, jz); fx.up.scale.set(sc, B.thick, sc);
+      fx.down.position.set(-jx, -gap, -jz); fx.down.scale.set(sc, B.thick, sc);
+      fx.up.rotation.y = t * 0.15; fx.down.rotation.y = -t * 0.12;
+      // the rune discs pulse cyan and gold, faster as the clap nears (calmer with horns off)
+      const el = S.t < 0 ? S.el : m.tell0, calm = 1 - 0.3 * Math.min(2, e.broken?.ramHorn || 0), pulse = Math.abs(Math.sin((4 + 10 * Math.min(1, el / m.tell0)) * el * calm));
+      S.flash = Math.max(0, (S.flash || 0) - dt);
+      const fl = S.flash / 0.3; // the lock's flash
+      fx.runeA.opacity = Math.min(1, 0.35 + 0.6 * pulse + fl); fx.runeB.opacity = Math.min(1, 0.35 + 0.6 * (1 - pulse) + fl);
+      // the upper island's waterfall pours down through the gap onto the lower one
+      fx.water.visible = !S.clapped && gap > 2;
+      fx.water.scale.set(sc * 0.12, Math.max(0.1, gap * 2), sc * 0.12);
+      fx.water.rotation.y = t * 0.15;
+      fx.foam.forEach((b, k) => { const l = (t * 0.9 + k / fx.foam.length) % 1; b.position.y = 0.5 - l; b.scale.setScalar(1 + 0.5 * l); });
+      fx.waterMat.opacity = 0.5 + 0.15 * Math.sin(t * 9);
+      // the clap: a shock ring spreading out, then the pieces tumbling away
+      const rt = S.t - B.close, ringOn = S.clapped && rt < B.ringT;
+      fx.ring.visible = ringOn;
+      if (ringOn) { const r = B.ring[0] + (B.ring[1] - B.ring[0]) * (rt / B.ringT); fx.ring.scale.set(r, r, r * 0.6); fx.ringMat.opacity = 0.8 * (1 - rt / B.ringT); }
+      if (broke && !S.chunks) {
+        S.chunks = fx.chunks.map((ch, k) => {
+          const a = (k / fx.chunks.length) * Math.PI * 2 + rand(-0.3, 0.3), upper = k % 2 === 0;
+          return { a, v: new THREE.Vector3(Math.cos(a) * rand(12, 24), upper ? rand(6, 14) : rand(-12, -4), Math.sin(a) * rand(12, 24)), p: new THREE.Vector3(Math.cos(a) * sc * 0.4, upper ? 6 : -6, Math.sin(a) * sc * 0.4), w: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)), s: sc * rand(0.28, 0.4) };
+        });
+      }
+      fx.chunks.forEach((ch, k) => {
+        const q = S.chunks?.[k];
+        ch.visible = !!q;
+        if (!q) return;
+        q.v.y -= 45 * dt;
+        q.p.addScaledVector(q.v, dt);
+        ch.position.copy(q.p);
+        ch.rotation.x += q.w.x * dt; ch.rotation.y += q.w.y * dt; ch.rotation.z += q.w.z * dt;
+        ch.scale.setScalar(q.s * Math.max(0.05, 1 - Math.max(0, rt - 0.25) / B.gone));
+        if (Math.random() < dt * 4) { ch.updateWorldMatrix(true, false); en.G.fx.emit(ch.getWorldPosition(_c), 1, { colors: ['#e8e0ff', '#b8b0d8'], speed: 2, life: 0.8, size: 3, up: 2 }); }
+      });
+    },
+    slabMesh(en, e) {
+      const u = e.mesh.userData;
+      if (u.clonkFx) return u.clonkFx;
+      const group = new THREE.Group(), add = THREE.AdditiveBlending;
+      const rockMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: '#1a1430' });
+      const island = clonkIsland();
+      const runeA = new THREE.MeshBasicMaterial({ color: RUNE_A, transparent: true, opacity: 0.7, depthWrite: false, blending: add, side: THREE.DoubleSide });
+      const runeB = new THREE.MeshBasicMaterial({ color: RUNE_B, transparent: true, opacity: 0.7, depthWrite: false, blending: add, side: THREE.DoubleSide });
+      const runeGeo = new THREE.RingGeometry(0.03, 0.08, 16), dotGeo = new THREE.CircleGeometry(0.035, 12);
+      const slab = (flip) => {
+        const s = new THREE.Group(), body = new THREE.Mesh(island, rockMat);
+        s.add(body);
+        if (flip) body.rotation.x = Math.PI;
+        for (let k = 0; k < 8; k++) { // a ring of rune discs on its grass face
+          const a = (k / 8) * Math.PI * 2, mat = k % 2 ? runeB : runeA;
+          for (const geo of [runeGeo, dotGeo]) { const r = new THREE.Mesh(geo, mat); r.position.set(Math.cos(a) * 0.62, flip ? -0.012 : 0.012, Math.sin(a) * 0.62); r.rotation.x = -Math.PI / 2; s.add(r); }
+        }
+        group.add(s);
+        return s;
+      };
+      const up = slab(true), down = slab(false);
+      const waterMat = new THREE.MeshBasicMaterial({ color: '#a0d8f0', transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+      const water = new THREE.Group();
+      for (let k = 0; k < 2; k++) { const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 1), waterMat); w.rotation.y = k * Math.PI / 2; water.add(w); }
+      const foamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }), foamGeo = new THREE.CylinderGeometry(0.75, 0.75, 0.04, 10, 1, true), foam = [];
+      for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(foamGeo, foamMat); water.add(b); foam.push(b); } // foam bands sliding down the column
+      group.add(water);
+      const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false, blending: add });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 40), ringMat);
+      ring.rotation.x = Math.PI / 2;
+      group.add(ring);
+      const chunkGeo = new THREE.DodecahedronGeometry(1, 0), chunkMat = new THREE.MeshLambertMaterial({ color: '#a098c8', flatShading: true, emissive: '#1a1430' }), chunks = [];
+      for (let k = 0; k < 8; k++) { const ch = new THREE.Mesh(chunkGeo, chunkMat); ch.visible = false; group.add(ch); chunks.push(ch); }
+      group.traverse((o) => { o.frustumCulled = false; });
+      en.G.scene.add(group);
+      return (u.clonkFx = { group, up, down, water, waterMat, foam, ring, ringMat, runeA, runeB, chunks });
+    },
+    hide(e) { const f = e.mesh.userData.clonkFx; if (f) f.group.visible = false; },
   },
 
   // Admiral Inkworth (lead): drifts in to 110 m, squeezes, then jets back to 280 m behind an ink cloud.

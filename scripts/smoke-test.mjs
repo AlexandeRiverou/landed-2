@@ -194,6 +194,7 @@ try {
     window.POWERUPS_FOR_TEST = (await import('./src/powerups.js')).POWERUPS;
     window.OBJ_FOR_TEST = await import('./src/objectives.js');
     window.BOSSES_FOR_TEST = (await import('./src/enemies.js')).BOSSES;
+    window.PACE_FOR_TEST = (await import('./src/enemies.js')).PACE;
     window.BOSS_MOVES_FOR_TEST = (await import('./src/bossmoves.js')).MOVES;
     window.MINE_FOR_TEST = (await import('./src/enemies.js')).MINE;
     window.TOAD_FEET_FOR_TEST = (await import('./src/models.js')).TOAD_FEET;
@@ -201,6 +202,7 @@ try {
     window.SPIDER_FEET_FOR_TEST = (await import('./src/models.js')).SPIDER_FEET;
     window.MECH_FEET_FOR_TEST = (await import('./src/models.js')).MECH_FEET;
     window.HERMIT_FEET_FOR_TEST = (await import('./src/models.js')).HERMIT_FEET;
+    window.BOUND_FOR_TEST = (await import('./src/bossmoves.js')).BOUND;
     window.QUESTS_FOR_TEST = await import('./src/quests.js');
     window.WORLD_FOR_TEST = await import('./src/world.js');
   });
@@ -1111,12 +1113,14 @@ try {
         if (!fly(30 * 3, () => !!mv().lash)) return l;
         const L = mv().lash, hits = mv().hits, hull = p.health, speed0 = p.speed;
         const side = new V().crossVectors(L.dir, new V(0, 1, 0)).normalize();
+        let nibbled = 0; // (a Clingy Moth that latched on meanwhile nibbles 2 hull/s: not the tongue's doing)
         for (let i = 0; i < 6 && mv().lash === L; i++) {
           p.pos.copy(L.from).addScaledVector(L.dir, 120).addScaledVector(side, off); p.prevPos.copy(p.pos);
+          nibbled += G.enemies.list.filter((x) => x.latched && !x.dead).length * 2 * (1 / 30) / window.PACE_FOR_TEST;
           p.invuln = 0; p.grace = 1; G.step(1 / 30); // not step(): it makes the plane invulnerable, and a tongue leaves an invulnerable plane alone
         }
         l.hit = mv().hits - hits;
-        l.hull = +(hull - p.health).toFixed(1);
+        l.hull = +Math.max(0, hull - p.health - nibbled).toFixed(1);
         l.slowed = +(speed0 - p.speed).toFixed(1);
         p.invuln = 99; p.health = p.maxHealth;
         return l;
@@ -1568,6 +1572,101 @@ try {
       delete r.frames;
       return r;
     };
+    // Lord Thundermutton: his model (two horns, a bell, roots, a waterfall, all moving), then straight flight with him
+    // trailing and bounding ahead, then three Island Clonks: flown into, turned out of, and with both horns off.
+    const ramChecks = (e) => {
+      const p = G.player, V = p.pos.constructor, u = e.mesh.userData, T = G.terrain, mv = () => e.mv || {};
+      const r = { parts: { horns: u.parts.filter((x) => x.name === 'ramHorn').length, bell: u.parts.filter((x) => x.mult >= 2 && x.name !== 'crown').length, roots: u.roots.length, fall: !!u.fall }, volleys: [], frames: 0, ahead: 0, behindNear: 0, show: 0, faceYou: 0, bounds: 0, dropsMax: 0, dropAge: 0, behindTells: 0 };
+      const clear = () => { G.enemies.shots.splice(0).forEach((x) => G.scene.remove(x.mesh)); G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x)); };
+      // Flying straight on along f at a steady height (clear of the ground ahead), `side` m to the right of the line.
+      const f = new V(p.forward.x, 0, p.forward.z);
+      if (f.lengthSq() < 0.01) f.set(0, 0, -1);
+      f.normalize();
+      const line = p.pos.clone();
+      let y = p.pos.y, travelled = 0;
+      const fly = (n, { until = () => false, side = 0, hurt = false } = {}) => {
+        for (let i = 0; i < n; i++) {
+          const shots0 = new Set(G.enemies.shots), v0 = mv().volleys, tell0 = mv().tell > 0;
+          travelled += p.speed / 30;
+          const at = line.clone().addScaledVector(f, travelled).add(new V(-f.z, 0, f.x).multiplyScalar(typeof side === 'function' ? side() : side));
+          y = Math.max(y, T.surfaceHeight(at.x + f.x * 200, at.z + f.z * 200) + 90, T.surfaceHeight(at.x, at.z) + 90);
+          at.y = y;
+          p.pos.copy(at); p.prevPos.copy(at); p.quat.setFromUnitVectors(new V(0, 0, -1), f); p.updateAxes();
+          p.health = p.maxHealth; e.hp = e.maxHp; e.dazed = 0;
+          if (hurt) { clear(); p.invuln = 0; p.grace = 1; G.step(1 / 30); } else { p.grace = 1; step(1); }
+          if (mv().volleys > v0) r.volleys.push(G.enemies.shots.filter((x) => !shots0.has(x) && x.src === e).length);
+          if (!tell0 && mv().tell > 0) { const to = new V(e.pos.x - p.pos.x, 0, e.pos.z - p.pos.z).normalize(); if (to.dot(f) <= 0.3) r.behindTells++; }
+          r.dropsMax = Math.max(r.dropsMax, u.drops?.length || 0);
+          for (const d of u.drops || []) r.dropAge = Math.max(r.dropAge, +d.userData.t.toFixed(1));
+          if (until()) return true;
+        }
+        return false;
+      };
+      // The model moves: fleece breathing, roots swaying, the waterfall's bands sliding.
+      const snap = () => [u.puffs[1].scale.x, u.roots[0].rotation.x, u.bands[0].position.y].map((v) => +v.toFixed(3));
+      const s0 = snap();
+      fly(60);
+      const s1 = snap();
+      r.moving = s0.map((v, k) => v !== s1[k]);
+      // 45 s on, straight: he stays ahead (90-260 m, in front), never right behind you, and turns to face you once landed.
+      const bounds0 = mv().bounds || 0;
+      fly(30 * 45, {
+        until: () => {
+          const to = new V().subVectors(e.pos, p.pos), d = to.length(), fwd = to.dot(f);
+          r.frames++;
+          if (fwd > 0.3 * d && d > 90 && d < 260) r.ahead++;
+          if (fwd < 0 && d < 40) r.behindNear++;
+          if (mv().phase === 'show' && mv().t > 0.5 && !(mv().tell > 0)) {
+            r.show++;
+            const back = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z), dyaw = Math.abs(Math.atan2(Math.sin(back - e.yaw), Math.cos(back - e.yaw)));
+            if (dyaw < Math.PI / 6) r.faceYou++;
+          }
+          if (r.frames === 30 * 30) r.bounds30 = (mv().bounds || 0) - bounds0;
+          return false;
+        },
+      });
+      r.bounds = (mv().bounds || 0) - bounds0;
+      r.ahead = r.frames ? +(r.ahead / r.frames).toFixed(2) : 0;
+      r.faceYou = r.show ? +(r.faceYou / r.show).toFixed(2) : 0;
+      r.raft = +u.raft.scale.x.toFixed(2);
+      // The next Island Clonk: wait for the rear-up, look at the islands once they lock, then fly into them ('hit') or
+      // turn out from between them ('turn').
+      const clonk = (how) => {
+        if (!fly(30 * 40, { until: () => mv().tell > 0 && mv().slab })) return null;
+        const m = mv(), S = m.slab, l = { tell: +m.tell0.toFixed(2) };
+        if (!fly(30 * 3, { until: () => S.el >= window.BOUND_FOR_TEST.lock + 0.05 })) return l;
+        Object.assign(l, { gap: Math.round(S.gapAtLock), r: S.r, edge: +(S.r - Math.abs(S.off)).toFixed(1), drawn: !!u.clonkFx?.group.visible && u.clonkFx.up.visible && u.clonkFx.down.visible });
+        const h0 = m.hits, d0 = m.dodges, hull = p.health, speed0 = p.speed, score0 = G.score;
+        let slowed = 0, dazed = 0;
+        // turning out: from 0.25 s after the lock, drifting sideways at 20 m/s away from their centre, out to their edge
+        // plus 20 m (a steady bank a player can make, not a jump)
+        const t0 = G.time + 0.2, out = -Math.sign(S.off), far = l.edge + 20;
+        const side = how === 'turn' ? () => out * Math.min(far, Math.max(0, G.time - t0) * 20) : 0;
+        fly(30 * 2, {
+          side, hurt: true,
+          until: () => {
+            if (m.hits > h0 && !slowed) slowed = +(speed0 - p.speed).toFixed(1);
+            if (e.dazed > 0) dazed = Math.max(dazed, +e.dazed.toFixed(1));
+            if (S.clapped && !l.hull) { l.hull = +(hull - p.health).toFixed(1); p.health = p.maxHealth; }
+            return S.clapped;
+          },
+        });
+        Object.assign(l, { hits: m.hits - h0, dodges: m.dodges - d0, slowed, dazed, score: G.score - score0 });
+        p.speed = speed0;
+        const clapT = G.time;
+        fly(30 * 4, { until: () => !m.slab });
+        l.goneIn = +(G.time - clapT).toFixed(1);
+        l.gone = !m.slab && !u.clonkFx.group.visible;
+        return l;
+      };
+      r.hit = clonk('hit');
+      r.turn = clonk('turn');
+      for (const c of u.parts.filter((x) => x.name === 'ramHorn')) { let n = 0; while (!c.broken && n < 60) { G.enemies.damagePart(e, c, 1, c.obj.getWorldPosition(new V())); n++; } r.hornHits = n; }
+      r.bare = clonk('turn');
+      r.volleys = r.volleys.slice(0, 4);
+      delete r.frames;
+      return r;
+    };
     // Where the player is (and back there): Glacierra's long checks shouldn't move every later boss's fight elsewhere.
     const place = () => ({ pos: G.player.pos.clone(), prev: G.player.prevPos.clone(), quat: G.player.quat.clone(), speed: G.player.speed });
     const putBack = (s) => { const p = G.player; p.pos.copy(s.pos); p.prevPos.copy(s.prev); p.quat.copy(s.quat); p.speed = s.speed; p.updateAxes(); };
@@ -1604,7 +1703,7 @@ try {
       if (roof) Object.assign(G.world, { cave: kind === 'crystalSpider' ? 1 : 0, tunnels: 0, city: 0, underwater: false });
       if (sea || swim) seaUp();
       else if (ground) { Object.assign(G.world, { amp: 0.15, seaLevel: -400, spikes: walks && !strider ? spikes : 0 }, strider && { terrace: 0, mesa: 0, canyon: 0 }); G.terrain.rebuildAll(); step(30); }
-      const done0 = G.objectives.completed, spot0 = (kind === 'auroraRay' || kind === 'sunBeetle' || kind === 'harvestOwl' || kind === 'castleDragon' || kind === 'boomboxMech' || kind === 'hermitKing') && place();
+      const done0 = G.objectives.completed, spot0 = (kind === 'auroraRay' || kind === 'sunBeetle' || kind === 'harvestOwl' || kind === 'castleDragon' || kind === 'boomboxMech' || kind === 'hermitKing' || kind === 'cloudRam') && place();
       const list = startBoss(kind, { mod: null, duo: false });
       const e = list[0];
       let afloat = true;
@@ -1693,6 +1792,7 @@ try {
       if (kind === 'crystalSpider' && e.kind === kind) out.spider = spiderChecks(e);
       if (kind === 'boomboxMech' && e.kind === kind) out.mech = mechChecks(e);
       if (kind === 'hermitKing' && e.kind === kind) out.hermit = hermitChecks(e);
+      if (kind === 'cloudRam' && e.kind === kind) out.ram = ramChecks(e);
       if (e.mv) Object.assign(out.loopAt[kind], { blocked: e.mv.blocked || 0, why: e.mv.why, wl: G.world.underwater ? null : G.world.seaLevel, g: Math.round(G.terrain.surfaceHeight(e.pos.x, e.pos.z)), by: Math.round(e.pos.y), py: Math.round(G.player.pos.y) });
       e.hp = 0;
       step(3);
@@ -1774,6 +1874,13 @@ try {
       O.bossDeck = ['kingDrone', 'gooseQueen', 'hermitKing'];
       G.zones.index = ZONES.findIndex((z) => z.name === 'Sunken Reef');
       L.hermitHome = draw();
+      // Lord Thundermutton in the floating islands.
+      O.bossDeck = ['cloudRam', 'gooseQueen'];
+      G.zones.index = ZONES.findIndex((z) => z.name === 'Meadowlands');
+      L.ramElsewhere = draw();
+      O.bossDeck = ['kingDrone', 'gooseQueen', 'cloudRam'];
+      G.zones.index = ZONES.findIndex((z) => z.name === 'Sky Islands');
+      L.ramHome = draw();
       // Duchess Brûlée in the castle lands.
       O.bossDeck = ['castleDragon', 'gooseQueen'];
       G.zones.index = ZONES.findIndex((z) => z.name === 'Meadowlands');
@@ -1920,6 +2027,7 @@ try {
           if (kind === 'crystalSpider') Object.assign(S, { webs: e.mv?.webs || 0, tells: e.webTip ? 1 : 0 });
           if (kind === 'boomboxMech') Object.assign(S, { drops: e.mv?.drops || 0, tells: e.dropTip ? 1 : 0 });
           if (kind === 'hermitKing') Object.assign(S, { rows: e.mv?.rows || 0, tells: e.rowTip ? 1 : 0 });
+          if (kind === 'cloudRam') Object.assign(S, { bounds: e.mv?.bounds || 0, clonks: e.mv?.clonks || 0, tells: e.clonkTip ? 1 : 0 });
           M.kinds[kind] = S;
           end();
           if (spot0) putBack(spot0);
@@ -2492,12 +2600,18 @@ try {
       return +best.toFixed(2);
     };
     out.bulletCrater = deepestDrop(spot, bulletBefore);
-    const orbSpot = spot.clone().addScaledVector(G.player.right, 60);
+    // The orb lands on open ground: inside an old crater (a boss going down leaves a deep one) a new hit only merges into
+    // it and may not dig any deeper, under a tunnel's rock lip the ground's height reads as the lip's top, and on a city block the orb lands on a rooftop. 60 m to
+    // the right of the bullet spot, or further on until clear of both.
+    const untouched = (c) => [0, 12, -12].every((dx) => [0, 12, -12].every((dz) => window.WORLD_FOR_TEST.craterDepthAt(c.x + dx, c.z + dz) === 0 && !(G.world.tunnels && G.terrain.overhang(c.x + dx, c.z + dz)))) && (!G.world.city || [0, 6, -6].every((dx) => [0, 6, -6].every((dz) => window.WORLD_FOR_TEST.cityRoofAt(c.x + dx, c.z + dz) === -Infinity)));
+    let orbSpot = spot.clone().addScaledVector(G.player.right, 60), orbK = 0;
+    while (!untouched(orbSpot) && orbK < 40) { orbSpot.addScaledVector(G.player.forward, 15); orbK++; }
     const orbGround0 = G.terrain.surfaceHeight(orbSpot.x, orbSpot.z);
     const orbBefore = snapshot(orbSpot);
     G.enemies.fireOrb(orbSpot.clone().setY(orbGround0 + 3), new G.player.pos.constructor(0, -1, 0), 50, 10);
     step(30);
     out.orbCrater = deepestDrop(orbSpot, orbBefore);
+    out.orbAt = { k: orbK, roof: G.world.city ? window.WORLD_FOR_TEST.cityRoofAt(orbSpot.x, orbSpot.z) : null, ground: Math.round(orbGround0), sea: G.world.seaLevel, tunnels: G.world.tunnels, city: G.world.city, cave: G.world.cave, depth: +window.WORLD_FOR_TEST.craterDepthAt(orbSpot.x, orbSpot.z).toFixed(1) };
     // A burst of 20 bullets into one spot digs a big pit, and the mesh shows it right away (not a chunk per 0.15 s).
     const pitSpot = spot.clone().addScaledVector(G.player.right, -60);
     const pitBefore = snapshot(pitSpot);
@@ -4127,6 +4241,7 @@ try {
       // snaps the string across your path (33). A barrel roll through the snap gets you out of it unhurt.
       const kiteRun = (roll) => {
         fresh();
+        while (p.bullets.length) p.removeBullet(p.bullets.length - 1); // (shots still flying from the last check would hit the new pair)
         p.pos.y = G.terrain.surfaceHeight(p.pos.x, p.pos.z) + 150;
         p.prevPos.copy(p.pos);
         const k = E.spawn('kites', ahead(120)), kp = k.pair;
@@ -5997,6 +6112,10 @@ try {
     [(({ lands: l }) => l && l.mechElsewhere === 'gooseQueen' && l.mechHome === 'boomboxMech')(report.serpent || {}), `DJ Gigawatt only comes in the digital lands, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
     [(({ hermit: s }) => s && s.onGround >= 0.8 && s.walked >= 60 && s.lift[1] - s.lift[0] > 0.1 && s.trail >= 30 && s.sideOn >= 0.7 && s.faceYou >= 0.7 && s.volleys.length >= 1 && s.volleys.every((n) => n === 4) && s.hit?.tell >= 1.3 && s.hit.claws < -0.5 && s.hit.cols === 12 && s.hit.gaps === 3 && s.hit.near === 1 && s.hit.ahead === 0 && s.hit.drawn === 12 && s.hit.hits === 1 && s.hit.hull > 0 && s.hit.slowed >= 4 && s.hit.bob > 0 && s.hit.passed === 0 && s.hit.gone && s.gap?.hits === 0 && s.gap.hull === 0 && s.gap.passed === 1 && s.gap.dazed > 0 && s.gap.gone && s.clawHits >= 1 && s.clawHits <= 12 && s.bare?.cols === 8 && s.bare.gaps === 7 && s.bare.ahead === 0)(report), `Baron Barnacle: feet on the ground as he scuttles, legs stepping, side-on with his face your way while he trails; 4-bubble volleys; a 1.3 s+ drum with his claws up, then a Geyser Row across your path: 12 columns with 3 gaps (one a small nudge off your line, none dead ahead); a column flown into costs hull and speed and bobs you up, a gap flown through is a dodge (he's dazed); with both claws off it has 7 gaps (${JSON.stringify(report.hermit)})`],
     [(({ lands: l }) => l && l.hermitElsewhere === 'gooseQueen' && l.hermitHome === 'hermitKing')(report.serpent || {}), `Baron Barnacle only comes on the Sunken Reef, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
+    [(({ lands: l }) => l && l.ramElsewhere === 'gooseQueen' && l.ramHome === 'cloudRam')(report.serpent || {}), `Lord Thundermutton only comes in the Sky Islands, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
+    [(({ ram: s }) => s && s.parts.horns === 2 && s.parts.bell >= 1 && s.parts.roots >= 6 && s.parts.fall && s.moving.every(Boolean) && s.ahead >= 0.75 && s.behindNear === 0 && s.show >= 30 && s.faceYou >= 0.7 && s.bounds30 >= 2 && s.dropsMax >= 1 && s.dropAge <= 4 && s.raft === 1 && s.volleys.length >= 1 && s.volleys.every((n) => n === 4) && s.behindTells === 0
+      && s.hit?.tell >= 1.6 && Math.abs(s.hit.gap - 55) <= 3 && s.hit.edge >= 10 && s.hit.edge <= 16 && s.hit.drawn && s.hit.hits === 1 && s.hit.hull >= 15 && s.hit.hull <= 20 && s.hit.slowed >= 5 && s.hit.dodges === 0 && s.hit.gone && s.hit.goneIn <= 2.5
+      && s.turn?.hits === 0 && !s.turn.hull && s.turn.dodges === 1 && s.turn.dazed > 0 && s.turn.score >= 25 && s.turn.gone && s.hornHits >= 1 && s.hornHits <= 12 && s.bare?.r === 16)(report), `Lord Thundermutton: horns, a bell, roots and a waterfall, all moving; flying straight on he stays 90-260 m ahead (75%+), never right behind you, bounds island to island (2+ in 30 s, the old island gone within 4 s) and faces you once landed; 4-orb Static Puff volleys; an Island Clonk only from in front: a 1.6 s+ rear-up, islands locked 55 m over and under you with their edge 10-16 m off your line; flown into, one CLONK for 15-20 hull and some speed; turned out of (a 20 m/s sideways drift), no hull and a dodge (+25, he's dazed); all gone within 2.5 s; with both horns off the islands are 32 m across (${JSON.stringify(report.ram)})`],
     [(({ lands: l }) => l && l.spiderElsewhere === 'gooseQueen' && l.spiderHome === 'crystalSpider')(report.serpent || {}), `Queen Quartzelle only comes in the Crystal Caverns, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
     [(({ lands: l }) => l && l.turtleElsewhere === 'gooseQueen' && l.turtleHome === 'islandTurtle')(report.serpent || {}), `Grandma Atolla only comes in the Tropical Archipelago, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
     [(({ lands: l }) => l && l.dragonElsewhere === 'gooseQueen' && l.dragonHome === 'castleDragon')(report.serpent || {}), `Duchess Brûlée only comes in the castle lands, and comes first there (${JSON.stringify(report.serpent?.lands)})`],
@@ -6019,6 +6138,7 @@ try {
         crystalSpider: (s) => s.webs + s.tells >= 1, // (a web spinning up counts)
         boomboxMech: (s) => s.drops + s.tells >= 1, // (a crouch counts)
         hermitKing: (s) => s.rows + s.tells >= 1, // (a drum counts)
+        cloudRam: (s) => s.bounds >= 1 || s.clonks + s.tells >= 1, // (a bound, or a rear-up)
       };
       const kinds = report.moves?.kinds || {}, miss = Object.keys(SIG).filter((k) => !kinds[k] || !SIG[k](kinds[k]));
       const hz = report.moves?.hazards || [], fired = hz.filter((h) => h.fired >= 0);
