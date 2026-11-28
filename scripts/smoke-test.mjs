@@ -1022,6 +1022,7 @@ try {
       e.hp = e.maxHp - 3; p.grace = 1; step(2);
       r.after = u.mirages.filter((x) => x.visible).length;
       for (const h of u.parts.filter((x) => x.name === 'horn')) { let n = 0; while (!h.broken && n < 60) { G.enemies.damagePart(e, h, 1, h.obj.getWorldPosition(new V())); n++; } r.hornHits = n; }
+      { const d = new V(p.pos.x - e.pos.x, 0, p.pos.z - e.pos.z); if (d.lengthSq() < 1) d.set(1, 0, 0); p.pos.copy(e.pos).addScaledVector(d.normalize(), 150); p.prevPos.copy(p.pos); }
       const a0 = e.attacks, t0 = G.time;
       r.noHorn = volley().filter((x) => !x.fake).length;
       if (r.noHorn !== 3) r.dbg = { attacks: e.attacks - a0, s: +(G.time - t0).toFixed(1), chase: e.chase?.state ?? !!e.chase, cd: +(e.cd || 0).toFixed(1), dist: Math.round(e.pos.distanceTo(p.pos)), dazed: +(e.dazed || 0).toFixed(1), mir: +(e.mv?.mir || 0).toFixed(1), dead: p.dead, landed: !!p.landed, alive: G.enemies.list.includes(e), shots: G.enemies.shots.filter((x) => x.src === e).length, horn: e.broken?.horn || 0, behind: e.behind };
@@ -1337,7 +1338,7 @@ try {
     const mechChecks = (e) => {
       const p = G.player, V = p.pos.constructor, u = e.mesh.userData, T = G.terrain, mv = () => e.mv || {};
       const r = { volleys: [], onGround: 0, frames: 0, walked: 0, swing: [9, -9] };
-      const feet = window.MECH_FEET_FOR_TEST * e.mesh.scale.x, leg = u.mechLegs[0];
+      const feet = () => window.MECH_FEET_FOR_TEST * e.mesh.scale.x, leg = u.mechLegs[0];
       let up = 60; // how high park() holds the plane over the ground
       // 150 m from him, facing him (his Bass Drop only comes from in front of you).
       const park = () => {
@@ -1345,7 +1346,7 @@ try {
         if (d.lengthSq() < 1) d.set(1, 0, 0);
         d.normalize();
         // (round him to a spot whose ground is near his: the land here may have deep pits, which he stays out of)
-        const g0 = e.pos.y - feet;
+        const g0 = e.pos.y - feet();
         for (let k = 0; k < 12; k++) {
           p.pos.copy(e.pos).addScaledVector(d, 150);
           if (Math.abs(T.surfaceHeight(p.pos.x, p.pos.z) - g0) < 25) break;
@@ -1361,7 +1362,7 @@ try {
           p.grace = 1; p.health = p.maxHealth; e.hp = e.maxHp; park(); step(1);
           if (mv().volleys > v0) r.volleys.push(G.enemies.shots.filter((x) => !shots0.has(x) && x.src === e).length);
           r.frames++;
-          const dy = e.pos.y - feet - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y);
+          const dy = e.pos.y - feet() - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y);
           if (Math.abs(dy) < 3) r.onGround++;
           else { const O = (r.offGround ||= {}); const k = `${mv().phase}/${mv().tell > 0 ? 'tell' : mv().slam > 0 ? 'slam' : e.dazed > 0 ? 'dazed' : '-'}/${Math.round(mv().moving || 0) > 20 ? 'fast' : 'slow'}`; O[k] = (O[k] || 0) + 1; }
           // (what the fight looked like, for a failure's report)
@@ -1378,6 +1379,7 @@ try {
           if (mv().due) D.due++;
           D.cd = +(e.cd || 0).toFixed(1); D.att = e.attacks; D.bosses = G.enemies.list.filter((x) => x.boss).map((x) => x.kind).join();
           if (Math.abs(dy) >= 3) { const wet = (G.world.underwater ? -Infinity : G.world.seaLevel) - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y); D.wet = Math.max(D.wet ?? -1e9, Math.round(wet)); D.gy = Math.max(D.gy ?? -1e9, Math.round(T.surfaceHeight(e.pos.x, e.pos.z) - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y))); }
+          D.scale = [Math.min(D.scale?.[0] ?? 9, +e.mesh.scale.x.toFixed(2)), Math.max(D.scale?.[1] ?? 0, +e.mesh.scale.x.toFixed(2))];
           D.zone = G.zones.current.name; D.sea = G.world.seaLevel; D.amp = G.world.amp; D.ver = G.terrain.version; D.rebuildAt = G.terrain.rebuildAt;
           r.walked += Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
           const s = leg.rotation.x;
@@ -1395,7 +1397,7 @@ try {
         // Fly the way whose ground stays nearest his for 3 km (he never walks down a cliff or into a deep pit, which a
         // straight line here might cross).
         {
-          const g0 = e.pos.y - feet, best = { k: 0, v: Infinity }, f = f0.clone();
+          const g0 = e.pos.y - feet(), best = { k: 0, v: Infinity }, f = f0.clone();
           for (let k = 0; k < 12; k++, f.applyAxisAngle(new V(0, 1, 0), Math.PI / 6)) {
             let v = 0;
             for (let t = 100; t <= 3000; t += 50) v = Math.max(v, Math.abs(T.surfaceHeight(e.pos.x + f.x * t, e.pos.z + f.z * t) - g0));
@@ -1757,7 +1759,7 @@ try {
             return m.ball !== B;
           },
         });
-        Object.assign(l, { flew, hits: m.hits - h0, dodges: m.dodges - d0, smashed: m.smashed - k0, slowed, dazed, score: G.score - score0, gone: !m.ball && !u.driveFx.group.visible });
+        Object.assign(l, { flew, hits: m.hits - h0, dodges: m.dodges - d0, smashed: m.smashed - k0, slowed, dazed, score: G.score - score0, gone: !m.ball && !u.driveFx.group.visible, end: B.end, minD: Math.round(B.minD ?? -1), hp: B.hp, raged: !!e.enraged });
         p.speed = speed0;
         return l;
       };

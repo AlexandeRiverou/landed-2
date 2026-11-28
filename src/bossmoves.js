@@ -3569,7 +3569,7 @@ export const MOVES = {
         B.hp -= b.dmg || 1;
         G.fx.sparkle(B.pos.clone().addScaledVector(B.dir, B.r * 0.5), '#ffb03a');
         if (B.hp <= 0) {
-          B.state = 'gone'; B.t = 0; m.smashed++; m.dodge = null;
+          B.state = 'gone'; B.end = 'smashed'; B.t = 0; m.smashed++; m.dodge = null;
           G.score += D.bonus;
           G.fx.popText(_c.copy(B.pos).add(_a.set(0, 8, 0)), `+${D.bonus} FORE-GIVEN!`);
           G.fx.emit(B.pos, 30, { colors: ['#8a8498', '#b4adc4', '#ffd23a', '#ff6a1a'], speed: 45, life: 1, size: 3, up: 2 });
@@ -3581,6 +3581,7 @@ export const MOVES = {
       }
       if (!p.dead && !p.landed && !B.done) {
         const rel = _a.subVectors(p.pos, B.pos), d = rel.length(), along = rel.dot(B.dir);
+        B.minD = Math.min(B.minD ?? Infinity, d); // its closest pass so far
         if (d < B.r + D.hitPad) {
           B.done = true;
           if (p.dodging || p.invuln > 0) { if (p.dodging) { m.dodges++; dodgeEnd(en, e); } }
@@ -3592,18 +3593,18 @@ export const MOVES = {
             G.fx.popText(p.pos.clone().addScaledVector(p.forward, 20).add(_b.set(0, 6, 0)), 'FORE!');
             G.fx.emit(B.pos, 30, { colors: ['#ffd23a', '#ff6a1a', '#8a8498'], speed: 50, life: 0.8, size: 4, up: 0, ring: true });
             G.audio.tone(70, 0.4, { type: 'sawtooth', vol: 0.1, slide: -30 });
-            B.state = 'gone'; B.t = 0;
+            B.state = 'gone'; B.end = 'hit'; B.t = 0;
             return;
           }
         } else if (along < 0 && !B.passed) {
           B.passed = true; B.done = true;
-          if (d < B.r + D.near) { m.dodges++; dodgeEnd(en, e); }
+          if (B.minD < B.r + D.near) { m.dodges++; dodgeEnd(en, e); }
         }
       }
       if (_a.subVectors(p.pos, B.pos).dot(B.dir) < 0) B.pastT += dt;
       if (B.pastT > D.past || B.t > D.life) {
         G.fx.emit(B.pos, 18, { colors: ['#ffd23a', '#ff6a1a', '#8a8498'], speed: 30, life: 0.7, size: 3, up: 0 });
-        B.state = 'gone'; B.t = 0;
+        B.state = 'gone'; B.end = B.pastT > D.past ? 'past' : 'life'; B.t = 0;
       }
     },
     // Every frame (animate): his facing, the rock's bob and list, boosters, flag, antenna, helmet fog, his swing, the
