@@ -1247,7 +1247,7 @@ try {
     const spiderChecks = (e) => {
       const p = G.player, V = p.pos.constructor, u = e.mesh.userData, T = G.terrain, mv = () => e.mv || {};
       const r = { volleys: [], roofed: !!mv().roof, flip: +(e.flipK || 0).toFixed(2), onRock: 0, frames: 0, walked: 0, swing: [9, -9] };
-      const feet = window.SPIDER_FEET_FOR_TEST * e.mesh.scale.x, leg = u.spiderLegs[1];
+      const feet = () => window.SPIDER_FEET_FOR_TEST * e.mesh.scale.x, leg = u.spiderLegs[1];
       const park = () => {
         const d = new V(p.pos.x - e.pos.x, 0, p.pos.z - e.pos.z);
         if (d.lengthSq() < 1) d.set(1, 0, 0);
@@ -1259,7 +1259,7 @@ try {
           const shots0 = new Set(G.enemies.shots), v0 = mv().volleys, at = e.pos.clone();
           p.grace = 1; p.health = p.maxHealth; e.hp = e.maxHp; park(); step(1);
           if (mv().volleys > v0) r.volleys.push(G.enemies.shots.filter((x) => !shots0.has(x) && x.src === e).length);
-          if (mv().roof) { r.frames++; if (Math.abs(e.pos.y + feet - T.ceilingHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) r.onRock++; }
+          if (mv().roof) { r.frames++; const dy = e.pos.y + feet() - T.ceilingHeight(e.pos.x, e.pos.z, e.pos.y); if (Math.abs(dy) < 3) r.onRock++; else { const D = (r.offRock ||= { dy: [1e9, -1e9], scale: [9, 0], n: {} }); D.dy = [Math.min(D.dy[0], Math.round(dy)), Math.max(D.dy[1], Math.round(dy))]; D.scale = [Math.min(D.scale[0], +e.mesh.scale.x.toFixed(2)), Math.max(D.scale[1], +e.mesh.scale.x.toFixed(2))]; const k = `${mv().phase}/${mv().tell > 0 ? 'tell' : '-'}/${Math.round(mv().moving || 0) > 20 ? 'fast' : 'slow'}`; D.n[k] = (D.n[k] || 0) + 1; D.zone = G.zones.current.name; } }
           r.walked += Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
           const s = leg.rotation.y - leg.userData.base;
           r.swing = [Math.min(r.swing[0], +s.toFixed(2)), Math.max(r.swing[1], +s.toFixed(2))];
@@ -1288,9 +1288,9 @@ try {
           if (i === 0) R.start = Math.round(lead);
           R.frames++;
           if (lead > 0) R.ahead++;
-          if (!m.roof && Math.abs(e.pos.y - feet - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) R.floor++; // walking the cave floor
+          if (!m.roof && Math.abs(e.pos.y - feet() - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) R.floor++; // walking the cave floor
           if (u.dragFx?.visible) R.line = 1;
-          if (R.floor && m.roof && Math.abs(e.pos.y + feet - T.ceilingHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) R.back = 1; // up on the roof again
+          if (R.floor && m.roof && Math.abs(e.pos.y + feet() - T.ceilingHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) R.back = 1; // up on the roof again
           if (m.phase === 'show') {
             R.shown++;
             if (lead > 0) R.aheadShown++;
@@ -1478,13 +1478,13 @@ try {
     const hermitChecks = (e) => {
       const p = G.player, V = p.pos.constructor, u = e.mesh.userData, T = G.terrain, mv = () => e.mv || {};
       const r = { volleys: [], onGround: 0, frames: 0, walked: 0, lift: [9, -9], trail: 0, sideOn: 0, faceYou: 0 };
-      const feet = window.HERMIT_FEET_FOR_TEST * e.mesh.scale.x, leg = u.crabLegs[1];
+      const feet = () => window.HERMIT_FEET_FOR_TEST * e.mesh.scale.x, leg = u.crabLegs[1];
       // 150 m from him, 40 m up, facing him (his Geyser Row only comes from in front of you).
       const park = () => {
         const d = new V(p.pos.x - e.pos.x, 0, p.pos.z - e.pos.z);
         if (d.lengthSq() < 1) d.set(1, 0, 0);
         d.normalize();
-        const g0 = e.pos.y - feet;
+        const g0 = e.pos.y - feet();
         for (let k = 0; k < 12; k++) {
           p.pos.copy(e.pos).addScaledVector(d, 150);
           if (Math.abs(T.surfaceHeight(p.pos.x, p.pos.z) - g0) < 25) break;
@@ -1500,7 +1500,7 @@ try {
           p.grace = 1; p.health = p.maxHealth; e.hp = e.maxHp; park(); step(1);
           if (mv().volleys > v0) r.volleys.push(G.enemies.shots.filter((x) => !shots0.has(x) && x.src === e).length);
           r.frames++;
-          if (Math.abs(e.pos.y - feet - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) r.onGround++;
+          if (Math.abs(e.pos.y - feet() - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) r.onGround++;
           r.walked += Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
           r.lift = [Math.min(r.lift[0], +leg.rotation.z.toFixed(2)), Math.max(r.lift[1], +leg.rotation.z.toFixed(2))];
           if (until()) return true;
@@ -1514,7 +1514,7 @@ try {
         const m = mv(), f0 = new V(p.forward.x, 0, p.forward.z);
         if (f0.lengthSq() < 0.01) f0.set(0, 0, -1);
         f0.normalize();
-        const g0 = e.pos.y - feet, best = { k: 0, v: Infinity }, f = f0.clone();
+        const g0 = e.pos.y - feet(), best = { k: 0, v: Infinity }, f = f0.clone();
         for (let k = 0; k < 12; k++, f.applyAxisAngle(new V(0, 1, 0), Math.PI / 6)) {
           let v = 0;
           for (let t = 100; t <= 1500; t += 50) v = Math.max(v, Math.abs(T.surfaceHeight(e.pos.x + f.x * t, e.pos.z + f.z * t) - g0));
@@ -1640,6 +1640,9 @@ try {
       // turn out from between them ('turn').
       const clonk = (how) => {
         if (!fly(30 * 40, { until: () => mv().tell > 0 && mv().slab })) return null;
+        // Level flight from here on: high enough over the next kilometre (and its sides) that the plane never has to climb
+        // over a hill mid-shot (a climb isn't flying straight on, so it would throw the line off).
+        for (let s = 0; s <= 1000; s += 20) for (const o of [-90, 0, 90]) y = Math.max(y, T.surfaceHeight(p.pos.x + f.x * s - f.z * o, p.pos.z + f.z * s + f.x * o) + 90);
         const m = mv(), S = m.slab, l = { tell: +m.tell0.toFixed(2) };
         if (!fly(30 * 3, { until: () => S.el >= window.BOUND_FOR_TEST.lock + 0.05 })) return l;
         Object.assign(l, { gap: Math.round(S.gapAtLock), r: S.r, edge: +(S.r - Math.abs(S.off)).toFixed(1), drawn: !!u.clonkFx?.group.visible && u.clonkFx.up.visible && u.clonkFx.down.visible });
@@ -1729,6 +1732,9 @@ try {
       // steady 20 m/s sideways ('turn') or shoot at it ('shoot', the guns held forward, 4 volleys a second; one shot at it on the tee).
       const shot = (how) => {
         if (!fly(30 * 40, { until: () => mv().tell > 0 && mv().ball })) return null;
+        // Level flight from here on: high enough over the next kilometre (and its sides) that the plane never has to climb
+        // over a hill mid-shot (a climb isn't flying straight on, so it would throw the line off).
+        for (let s = 0; s <= 1000; s += 20) for (const o of [-90, 0, 90]) y = Math.max(y, T.surfaceHeight(p.pos.x + f.x * s - f.z * o, p.pos.z + f.z * s + f.x * o) + 90);
         const m = mv(), B = m.ball, l = { tell: +m.tell0.toFixed(2), tee: u.teeBall.visible, clubHot: 0 };
         let hpTee = null;
         if (how === 'shoot') {
