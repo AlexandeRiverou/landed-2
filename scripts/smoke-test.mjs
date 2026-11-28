@@ -2603,9 +2603,9 @@ try {
     // The orb lands on open ground: inside an old crater (a boss going down leaves a deep one) a new hit only merges into
     // it and may not dig any deeper, under a tunnel's rock lip the ground's height reads as the lip's top, and on a city block the orb lands on a rooftop. 60 m to
     // the right of the bullet spot, or further on until clear of both.
-    const untouched = (c) => [0, 12, -12].every((dx) => [0, 12, -12].every((dz) => window.WORLD_FOR_TEST.craterDepthAt(c.x + dx, c.z + dz) === 0 && !(G.world.tunnels && G.terrain.overhang(c.x + dx, c.z + dz)) && !(G.world.city && window.WORLD_FOR_TEST.cityRoofAt(c.x + dx, c.z + dz) > -Infinity)));
+    const untouched = (c) => [0, 12, -12].every((dx) => [0, 12, -12].every((dz) => window.WORLD_FOR_TEST.craterDepthAt(c.x + dx, c.z + dz) === 0 && !(G.world.tunnels && G.terrain.overhang(c.x + dx, c.z + dz)))) && (!G.world.city || [0, 6, -6].every((dx) => [0, 6, -6].every((dz) => window.WORLD_FOR_TEST.cityRoofAt(c.x + dx, c.z + dz) === -Infinity)));
     let orbSpot = spot.clone().addScaledVector(G.player.right, 60), orbK = 0;
-    while (!untouched(orbSpot) && orbK < 12) { orbSpot.addScaledVector(G.player.forward, 60); orbK++; }
+    while (!untouched(orbSpot) && orbK < 40) { orbSpot.addScaledVector(G.player.forward, 15); orbK++; }
     const orbGround0 = G.terrain.surfaceHeight(orbSpot.x, orbSpot.z);
     const orbBefore = snapshot(orbSpot);
     G.enemies.fireOrb(orbSpot.clone().setY(orbGround0 + 3), new G.player.pos.constructor(0, -1, 0), 50, 10);
