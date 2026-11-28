@@ -7,7 +7,7 @@
 // Dragonlings elsewhere.
 // Regular enemies spawn in a cone in front of the player (Hold The Line also sends them from the flanks and above).
 import * as THREE from 'three';
-import { makeDrone, makeMine, makeGull, makeUfo, makeStorm, makePigeon, makeGoose, makeCrown, makeBlimp, makeBee, makeJelly, makeCannon, makeRivalJet, makeOctopus, makeCrab, makePuffer, makeUmbrella, makeGrudgeRock, makePebble, makeGrumbling, makeOwl, makeKite, makeMoth, makeCarrier, makeFort, makeDeckFighter, makeEmberBat, makeMagmaSpitter, makeCometCharger, makeFlyingSquirrel, makeCrystalBat, makeHailSprite, makeGlitchBug, makeSporePopper, makeSandNoodle, makeGumdropPopper, makeIcicleLancer, makeSwordfish, makeDragonling, makeLavaSerpent, makeAuroraRay, makeSunBeetle, makeHarvestOwl, makeToadBaron, makeCastleDragon, makeIslandTurtle, makeCrystalSpider, makeBoomboxMech, makeHermitKing, CARRIER_HULL, CARRIER_DECK, FORT_HULL, deckSpot, disposeTree } from './models.js';
+import { makeDrone, makeMine, makeGull, makeUfo, makeStorm, makePigeon, makeGoose, makeCrown, makeBlimp, makeBee, makeJelly, makeCannon, makeRivalJet, makeOctopus, makeCrab, makePuffer, makeUmbrella, makeGrudgeRock, makePebble, makeGrumbling, makeOwl, makeKite, makeMoth, makeCarrier, makeFort, makeDeckFighter, makeEmberBat, makeMagmaSpitter, makeCometCharger, makeFlyingSquirrel, makeCrystalBat, makeHailSprite, makeGlitchBug, makeSporePopper, makeSandNoodle, makeGumdropPopper, makeIcicleLancer, makeSwordfish, makeDragonling, makeLavaSerpent, makeAuroraRay, makeSunBeetle, makeHarvestOwl, makeToadBaron, makeCastleDragon, makeIslandTurtle, makeCrystalSpider, makeBoomboxMech, makeHermitKing, makeCloudRam, CARRIER_HULL, CARRIER_DECK, FORT_HULL, deckSpot, disposeTree } from './models.js';
 import { pick, rand, T } from './texts.js';
 import { waterLine } from './world.js';
 import { MEGA, TINY } from './powerups.js';
@@ -446,6 +446,19 @@ export const BOSSES = {
     taunts: ['Baron Barnacle: "I own this shell. And the coral. And the chest. And, shortly, you."', 'Baron Barnacle: "Sideways is the only civilised way to walk."', 'Baron Barnacle: "My cousin rents a hut on Grandma Atolla. I did not get the family good looks. I got the claws."', 'Baron Barnacle: "Mind the garden. It took four hundred years."'],
     rage: ['Baron Barnacle has gone a deeper shade of red.', 'He is snapping at the water itself now.'],
   },
+  // Land boss for the floating islands: a pompous storm ram who rides his own floating island. He trails ahead of you,
+  // bounds island to island ahead of you (his old island falls into the void) and turns to face you after each landing,
+  // firing Static Puffs from his horns; every 3rd attack (2nd enraged), while in front of you, he rears up and two islands
+  // clap shut around your line (the Island Clonk, see BOUND). His gold horns are breakable (smaller islands), his bell is soft.
+  cloudRam: {
+    make: makeCloudRam, scale: 4, crownY: 0.75, crownZ: 0.1, crownS: 0.4, radius: 22, hp: 95, speed: 30, lead: 150, sway: 0, dmg: 20, face: 'none', // his move turns him
+    lands: ['Sky Islands'],
+    name: 'Lord Thundermutton, the Cloud Ram', short: 'Lord Thundermutton', noun: 'Lord Thundermutton',
+    move: 'bound',
+    desc: 'A pompous storm ram with a cloud for a fleece and gold horns crackling with static, riding a floating island of his own, waterfall and all. He trails ahead of you firing Static Puffs from his horns, then bounds to a fresh island further ahead (his old one tumbles into the void) and turns to face you: aim for the brass bell on his collar. When he rears up and his horns flare, islands close in from above and below: turn out from between them before they CLONK (or roll through). Snap his horns off for smaller islands.',
+    taunts: ['Lord Thundermutton: "Mind the gap. It is about to stop being a gap."', 'Lord Thundermutton: "Baa? I do not baa. I PROCLAIM."', 'Lord Thundermutton: "Physics filed for leave. I signed the form."', 'Lord Thundermutton: "I butted this island off a mountain. Gravity never came back for it."'],
+    rage: ['Lord Thundermutton has lost his cool. And some wool.', 'His horns are crackling. So is his patience.'],
+  },
   octopus: {
     make: makeOctopus, scale: 3.5, crownY: 8.2, crownS: 1.1, radius: 24, hp: 95, speed: 30, lead: 170, sway: 60, dmg: 20, face: 'player',
     name: 'Admiral Inkworth, the Sky Octopus', short: 'Admiral Inkworth', noun: 'Admiral Inkworth',
@@ -536,6 +549,7 @@ const BOSS_BREAK_TEXT = {
   gem: 'Back crystal shattered! Queen Quartzelle\'s webs are smaller now.',
   speaker: 'Speaker busted! DJ Gigawatt\'s Bass Drop is lower now.',
   pincer: 'Claw snapped off! Baron Barnacle\'s geyser rows have wider gaps now.',
+  ramHorn: 'Horn snapped off! Lord Thundermutton\'s islands are smaller now.',
 };
 // Breakaway news ({short} = the boss): when it loses you, and when it comes back.
 const SHOOK_OFF = ['{short} lost you! Hull mending fast.', 'Clean getaway! {short} is sulking.', '{short} lost sight of you. Hull mending!'];
@@ -776,7 +790,7 @@ export class Enemies {
       else e.heading.lerp(_w.normalize(), 1 - Math.exp(-dt * 1.5)).normalize();
       const sway = mv?.side ?? Math.sin(e.t * 0.6 + e.orbitPhase) * d.sway;
       _w.copy(p.pos).addScaledVector(e.heading, mv?.lead ?? d.lead).add(_pp.set(-e.heading.z, 0, e.heading.x).multiplyScalar(sway));
-      _w.y += 10 + Math.sin(e.t * 0.8) * 10;
+      _w.y += 10 + Math.sin(e.t * 0.8) * 10 + (mv?.lift || 0); // (a move may lift the slot: Lord Thundermutton's leap)
       _w.sub(e.pos).multiplyScalar(mv?.gain ?? 1.6);
       // Swinging back in front after a U-turn: go around the player, not through them (no closing in, nudged off).
       if (dist < e.radius + (e.behind ? 110 : mv?.near ?? 110)) {
@@ -1006,6 +1020,10 @@ export class Enemies {
       case 'hermitKing':
         cd = 2.4; // bubble volleys; every 3rd attack (2nd enraged), in front of you, a drum and a Geyser Row instead (see the geyser move)
         BOSS_MOVES.geyser.attack(this, e, n);
+        break;
+      case 'cloudRam':
+        cd = 2.4; // Static Puff volleys; every 3rd attack (2nd enraged), in front of you, a rear-up and an Island Clonk instead (see the bound move)
+        BOSS_MOVES.bound.attack(this, e, n);
         break;
       case 'crystalSpider':
         cd = 2.4; // crystal shard volleys; every 3rd attack (2nd enraged) a rear-up and a Web Wall instead (see the web move)
@@ -1531,6 +1549,7 @@ export class Enemies {
       case 'gem': if (e.boss) e.hp -= e.maxHp * 0.04; break;
       case 'speaker': if (e.boss) e.hp -= e.maxHp * 0.04; break;
       case 'pincer': if (e.boss) e.hp -= e.maxHp * 0.04; break;
+      case 'ramHorn': if (e.boss) e.hp -= e.maxHp * 0.04; break;
     }
     // Every boss break is news; regular enemies only mention the dramatic ones, quietly.
     const text = (e.elite && part.name === 'prop' && GARY.propText) || (e.boss && BOSS_BREAK_TEXT[part.name]) || BREAK_TEXT[part.name];
@@ -2128,6 +2147,7 @@ export class Enemies {
     if (u.toad) BOSS_MOVES.leap.pose(this, e, dt); // Count Ribbiton's facing, sac, tongue and shadow
     if (u.owl) BOSS_MOVES.gust.pose(this, e, dt); // Lady Hootrude's rear-up, her gust and its leaves
     if (u.mech) BOSS_MOVES.beat.pose(this, e, dt); // DJ Gigawatt's stomp, skate, crouch, speakers and his Bass Drop wall
+    if (u.ram) BOSS_MOVES.bound.pose(this, e, dt); // Lord Thundermutton's facing, raft, fleece, horns, bell, leaps and his Island Clonk
     if (u.hermit) BOSS_MOVES.geyser.pose(this, e, dt); // Baron Barnacle's scuttle, claws, eyestalks, garden and his Geyser Row
     if (u.spider) BOSS_MOVES.web.pose(this, e, dt); // Queen Quartzelle's walk, turning over onto the roof, rear-up and her Web Wall
     if (u.turtle) BOSS_MOVES.whirl.pose(this, e, dt); // Grandma Atolla's nap, paddling, rear-up and her Whirlpool

@@ -465,6 +465,25 @@ doesn't by itself, but flying on from where it put you does.
   off your line, and the slot dead ahead never does, so every row asks for a small turn and one always finds a gap. Flying into a column costs 16 hull and 12 m/s and bobs you up;
   crossing the row through a gap, or rolling through a column, is a dodge (+25, he's dazed). His two claws are
   breakable (5 gaps with one off, 7 with both); his eyes on stalks are soft.
+- Lord Thundermutton, the Cloud Ram (the Sky Islands' land boss; the deck brings him only there, and first there once
+  the two openers are done): a pompous storm ram with a cloud for a fleece (puffs that breathe), gold spiral horns with a
+  cyan static line flickering along them, amber goat eyes, slate legs and a brass cowbell on a pink collar. He rides a
+  floating island of his own: lilac rock, a grass top with flowers, a stubby tree, a flag, roots dangling into the void
+  and a waterfall pouring off its edge; it banks into his turns and bobs. A lead boss: he holds a slot 150 m ahead of you
+  and 55 m aside (the side swaps every 8 s). Every 7 s (5 s enraged; first 3 s in, or as soon as he's been behind you 2 s)
+  he crouches 0.3 s and bounds: a 1.1 s leap (apex 25 m) to 180 m ahead and 30 m to the other side. His old island tips
+  away into the void (gone in 3 s) and a new one forms under his hooves as he lands; then he turns to face you for 4.5 s:
+  your clear shot at the bell. Most attacks are a volley of 4 Static Puffs (9 each) from his horn tips in turn (from his
+  mouth once both are off). Every 3rd attack (2nd enraged), while he's in front of you (not mid-leap) and within 320 m, he
+  rears up with his horns flaring cyan and paws the grass for 1.4 s (2 s the first time, with a tip; 1.1 s enraged): the
+  Island Clonk. Two islands come in on your line ahead, an upside-down one dropping from 160 m above and one rising from
+  160 m below, to 55 m over and under you, rune discs pulsing on their faces, pebbles trickling off them, the upper one's
+  waterfall pouring through the gap. They follow your line for 0.5 s, then lock with their centre 6 to 14 m to one side of
+  it, then slam shut at your height in 0.35 s (CLONK: a shock ring, dust, a camera shake within 80 m) and break into
+  tumbling pieces, gone in 1.8 s. Caught between them (within their radius and 14
+  m of the clap height): 18 hull and 10 m/s. Outside them but within 40 m of their edge, or rolling through: a dodge (+25,
+  and he's dazed). Each horn you snap off (2 hp, 4% of his hp) shrinks the islands (radius 26 m, then 21 m, then 16 m).
+  His bell is the weak spot (x2.5). 95 hp.
 - Weak spots (on bosses and enemies alike) wear a faint warm halo in their own colour that breathes slowly: there when
   you look for it, never loud. A hit flashes it white for a moment.
 - Admiral Inkworth the Sky Octopus (a lead boss): jets away and back behind ink clouds, lobbing ink and orb spirals.
