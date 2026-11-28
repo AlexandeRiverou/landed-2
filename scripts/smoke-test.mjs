@@ -147,10 +147,10 @@ try {
     // Canyon Country's trestle (land 3) does the same with __smokeTrestle, and the Candy Kingdom's gumball machine with
     // __smokeGumball (its gumballs' colours and the chute's aim roll aside too), the Dune Sea's caravan with
     // __smokeCaravan, the Meadowlands' barn (land 0, flown by nearly every check) with __smokeBarn, and the Giant's
-    // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock and the Cloud Kingdom's harp with
-    // __smokeHarp.
+    // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock, the Cloud Kingdom's harp with __smokeHarp and
+    // Low Orbit's space station with __smokeStation.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -5957,7 +5957,46 @@ try {
       out.pillar = { hits: hits.filter((n) => n === HARP.dmg).length, off: Math.hypot(L.x - HARP.pillarX, L.z) >= 2.6 + r - 0.1, at: [+L.x.toFixed(1), +L.y.toFixed(1), +L.z.toFixed(1)] };
       p.speed = v0; p.wind.copy(w0);
     }
-    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo;
+    // Low Orbit: a space station ahead, its wheel turning. Threading the wheel between the spokes is +25, up to three
+    // times; the astronaut waves back (+10 once); the hull is solid: one knock, and you're shoved clear.
+    const { STATION } = await import('./src/setpieces.js');
+    out.cloudStation = !!SP.stationInfo;
+    window.__smokeStation = true;
+    into('Low Orbit');
+    G.zones.asteroids.configure(0, false); // no tumbling rocks in the way of these checks
+    for (let k = 0; k < 40 && !SP.stationInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const sn0 = SP.stationInfo;
+    out.station = !!sn0;
+    if (sn0) {
+      const cs = Math.cos(sn0.yaw), sn = Math.sin(sn0.yaw), r = 2.5 * (p.sizeScale || 1);
+      const put = (lx, ly, lz) => { p.pos.set(sn0.pos.x + lx * cs + lz * sn, sn0.pos.y + ly, sn0.pos.z - lx * sn + lz * cs); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const still = () => { p.speed = 0.001; p.gust.set(0, 0, 0); clear(); };
+      out.stationAhead = Math.abs(sn0.pos.y - p.pos.y) < 40;
+      // Through the wheel, midway between two spokes (they turn, so aim each frame): +25, no knock.
+      const thread = (rho) => { for (let k = 0; k <= 40; k++) { const a = sn0.spin + Math.PI / 4; put(Math.cos(a) * rho, Math.sin(a) * rho, 40 - k * 2); still(); G.step(1 / 30); } };
+      const wait = (n) => { for (let k = 0; k < n; k++) { put(0, STATION.R * 3, 200); still(); G.step(1 / 30); } };
+      hits.length = 0;
+      const s19 = G.score;
+      thread(32);
+      out.stThread = { threads: sn0.threads, score: G.score - s19, need: STATION.score, hits: hits.length };
+      wait(70); thread(40); wait(70); thread(45); wait(70); thread(38); // only three count (all clear of the astronaut)
+      out.stThread.most = sn0.threads; out.stThread.total = G.score - s19; out.stThread.hits2 = hits.length;
+      // Past the astronaut: he waves back, +10 once, no knock.
+      const s20 = G.score, A = SP.astroAt(G.time, p.pos.clone());
+      put(A.x + 6, A.y, A.z + 6); still(); G.step(1 / 30);
+      out.stWave = { waved: sn0.waved, score: G.score - s20, need: STATION.waveScore, hits: hits.length };
+      // Into a spoke: one knock, and you're shoved clear of it.
+      hits.length = 0;
+      sn0.bumpT = 0; sn0.prevZ = null;
+      const sa = sn0.spin;
+      put(Math.cos(sa) * 30, Math.sin(sa) * 30, 0.5); still(); G.step(1 / 30);
+      const L = SP.archLocal(sn0, p.pos.clone()), a2 = sn0.spin, along = L.x * Math.cos(a2) + L.y * Math.sin(a2);
+      out.stSpoke = { hits: hits.filter((n) => n === STATION.dmg).length, off: Math.hypot(L.x - Math.cos(a2) * along, L.y - Math.sin(a2) * along, L.z) >= STATION.spokeR + r - 0.1 };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     p.damage = damage;
     p.god = god;
@@ -6411,6 +6450,7 @@ try {
     [(({ setPieces: q }) => q.can && !q.meadowCan && !q.beltCan && q.canGrounded && q.handle?.threaded && q.handle.score >= q.handle.need && q.handle.score < q.handle.need + 15 && q.handle.again < q.handle.need && q.handle.hits === 0 && q.water?.splashed && q.water.score >= q.water.need && q.water.hits === 0 && q.water.down > 0 && q.drum?.hits === 1 && q.drum.off)(report), `set pieces: the Giant's Garden has its giant watering can (no other land does), standing on the ground; flying under its top handle is +30 once with no bump; its dripping water is +10 once, pushes you down and never knocks you; the drum is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { can: report.setPieces.can, meadow: report.setPieces.meadowCan, belt: report.setPieces.beltCan, grounded: report.setPieces.canGrounded, handle: report.setPieces.handle, water: report.setPieces.water, drum: report.setPieces.drum })})`],
     [(({ setPieces: q }) => q.flock && !q.gardenFlock && !q.beltFlock && q.flockWading && q.flight?.calm && q.flight.up && q.flight.score >= q.flight.need && q.flight.score < q.flight.need + 15 && q.flight.alt > q.flight.needAlt * 0.8 && q.flight.home && q.join?.up && q.join.joined && q.join.score >= q.join.need && q.join.score < q.join.need + 15 && q.join.puff && q.join.hits === 0)(report), `set pieces: the Salt Mirror has its flamingo flock (no other land does), every bird wading on its own spot; buzzing it sends it up (+10 once), it flies its loop and lands back on its spots; flying along with the leader is +40 once; brushing a bird never knocks you (${JSON.stringify(report.setPieces && { flock: report.setPieces.flock, garden: report.setPieces.gardenFlock, belt: report.setPieces.beltFlock, wading: report.setPieces.flockWading, flight: report.setPieces.flight, join: report.setPieces.join })})`],
     [(({ setPieces: q }) => q.harp && !q.saltHarp && !q.beltHarp && q.harpGrounded && q.strum?.plucked >= 1 && !q.strum.gliss && q.strum.score === 0 && q.strum.hits === 0 && q.gliss?.gliss && q.gliss.plucked >= 6 && q.gliss.score >= q.gliss.need && q.gliss.score < q.gliss.need + 15 && q.gliss.again < q.gliss.need && q.gliss.hits === 0 && q.pillar?.hits === 1 && q.pillar.off)(report), `set pieces: the Cloud Kingdom has its golden harp (no other land does), its pedestal on the cloud; flying through the strings plucks them and never knocks you; skimming along them is +40 once ("Glissando!"); the gold pillar is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { harp: report.setPieces.harp, salt: report.setPieces.saltHarp, belt: report.setPieces.beltHarp, grounded: report.setPieces.harpGrounded, strum: report.setPieces.strum, gliss: report.setPieces.gliss, pillar: report.setPieces.pillar })})`],
+    [(({ setPieces: q }) => q.station && !q.cloudStation && !q.beltStation && q.stationAhead && q.stThread?.threads === 1 && q.stThread.score === q.stThread.need && q.stThread.hits === 0 && q.stThread.most === 3 && q.stThread.total === 3 * q.stThread.need && q.stThread.hits2 === 0 && q.stWave?.waved && q.stWave.score === q.stWave.need && q.stWave.hits === 0 && q.stSpoke?.hits === 1 && q.stSpoke.off)(report), `set pieces: Low Orbit has its space station (no other land does), ahead at about your height; threading the wheel between its spokes is +25, up to three times, and never knocks you; the astronaut waves back (+10 once); a spoke is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { station: report.setPieces.station, cloud: report.setPieces.cloudStation, belt: report.setPieces.beltStation, ahead: report.setPieces.stationAhead, thread: report.setPieces.stThread, wave: report.setPieces.stWave, spoke: report.setPieces.stSpoke })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],
