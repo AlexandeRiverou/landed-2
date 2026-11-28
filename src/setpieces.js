@@ -2,7 +2,7 @@
 // meteors falling onto the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales and
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
-// Salt Mirror's flamingo flock and the Cloud Kingdom's golden harp.
+// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp and the Low Orbit space station.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -276,6 +276,19 @@ export const HARP = {
   dmg: 6, bumpEvery: 1,
 };
 
+// Low Orbit: an old space station, its big wheel turning slowly on a still hub. Thread through the wheel between its
+// spokes for a bonus; its solar wings stick out past the rim. An astronaut on a tether floats in front of the hub and
+// waves back if you fly by. The hull is solid.
+export const STATION = {
+  near: 600, far: 900, drop: 1600,
+  R: 60, tube: 4.5, hubR: 9, hubL: 18, // the wheel's radius and its tube; the hub at its middle and its length
+  spokes: 4, spokeR: 2, spin: 0.15, // the spokes (with their lift cars), how fat they are to hit; the wheel's spin (rad/s)
+  wing: [10, 52, 20], // the two solar wings on the rim: how far past it they start, how long they are and how wide
+  score: 25, most: 3, every: 2, // threading the wheel: +25, up to 3 times per station, at least 2 s apart
+  tether: 16, wave: 16, waveScore: 10, // the astronaut floats this far out; fly this close and he waves back, +10 once
+  dmg: 6, bumpEvery: 1,
+};
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion();
@@ -283,7 +296,7 @@ const CAPS = ['#ff4dc4', '#7aff5a', '#4de8ff', '#b07aff'];
 
 const _local = new THREE.Vector3(), _col = new THREE.Color(), _white = new THREE.Color('#ffffff');
 const _m4 = new THREE.Matrix4(), _dir = new THREE.Vector3(), _pos = new THREE.Vector3();
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
 const SPRAY = ['#ffffff', '#e8f6ff', '#bfe4ff'];
 const FIRE = ['#ffd23a', '#ff8a1f', '#ff5a14'];
 const SMOKE = ['#3a3030', '#4a4040', '#5a504c'];
@@ -342,6 +355,11 @@ export class SetPieces {
     this.harpTip = false;
     this.harpBumpTip = false;
     this.harpMats = null; // made with the first harp, like the mill's
+    this.station = null;
+    this.stationT = 0;
+    this.stationTip = false;
+    this.stationBumpTip = false;
+    this.stationMats = null; // made with the first station, like the mill's
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -406,6 +424,8 @@ export class SetPieces {
     this.flockT = 0;
     this.dropHarp();
     this.harpT = 0;
+    this.dropStation();
+    this.stationT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -497,6 +517,7 @@ export class SetPieces {
     if (this.kind === 'can') { this.updateCan(dt); return; }
     if (this.kind === 'flock') { this.updateFlock(dt); return; }
     if (this.kind === 'harp') { this.updateHarp(dt); return; }
+    if (this.kind === 'station') { this.updateStation(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -3101,5 +3122,324 @@ export class SetPieces {
       }
     }
     this.poseStrings(t);
+  }
+
+  // Low Orbit: the space station.
+  get stationInfo() { return this.station; }
+
+  dropStation() {
+    if (!this.station) return;
+    this.G.scene.remove(this.station.group);
+    for (const geo of new Set(this.station.geos)) geo.dispose();
+    this.station.cars.dispose(); this.station.carLit.dispose(); // their instance buffers
+    this.station = null;
+  }
+
+  // Ahead of you at about your height, its wheel facing you, with room under it for its solar wings.
+  placeStation() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), S = STATION, span = S.R + S.tube + S.wing[0] + S.wing[1];
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 24; tries++) {
+      const dd = rand(S.near, S.far), s = rand(-0.3, 0.3) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const y = p.pos.y + rand(-12, 12);
+      if (G.terrain.surfaceHeight(x, z) > y - span - 20) continue;
+      return this.buildStation(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
+    }
+    return null;
+  }
+
+  buildStation(x, y, z, yaw) {
+    const M = (this.stationMats ||= {
+      hull: new THREE.MeshLambertMaterial({ color: '#e6eaef', flatShading: true }),
+      dark: new THREE.MeshLambertMaterial({ color: '#59636f', flatShading: true }),
+      gold: new THREE.MeshLambertMaterial({ color: '#d9a93e', emissive: '#4a3206', emissiveIntensity: 0.4, flatShading: true }),
+      panel: new THREE.MeshLambertMaterial({ color: '#1f3f96', emissive: '#0b1a4a', emissiveIntensity: 0.5, flatShading: true }),
+      cell: new THREE.MeshLambertMaterial({ color: '#7f9ee8', emissive: '#203a80', emissiveIntensity: 0.4 }),
+      window: new THREE.MeshBasicMaterial({ color: '#ffe7a0' }),
+      dish: new THREE.MeshLambertMaterial({ color: '#dfe4ea', side: THREE.DoubleSide, flatShading: true }),
+      red: new THREE.MeshBasicMaterial({ color: '#ff3a3a', transparent: true }),
+      green: new THREE.MeshBasicMaterial({ color: '#3aff6a', transparent: true }),
+      beacon: new THREE.MeshBasicMaterial({ color: '#ff5040', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      suit: new THREE.MeshLambertMaterial({ color: '#f6f6f2', flatShading: true }),
+      visor: new THREE.MeshLambertMaterial({ color: '#ffbf3a', emissive: '#a86a00', emissiveIntensity: 0.6 }),
+      tether: new THREE.LineBasicMaterial({ color: '#f0f0f0' }),
+    });
+    const S = STATION, g = new THREE.Group(), geos = [], R = S.R, T = S.tube;
+    const mesh = (geo, mat, parent) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
+    // The wheel: a white ring with gold-foil bands, its modules and lit windows, four spokes and the two solar wings.
+    const wheel = new THREE.Group();
+    g.add(wheel);
+    mesh(new THREE.TorusGeometry(R, T, 12, 72), M.hull, wheel);
+    for (const s of [-1, 1]) mesh(new THREE.TorusGeometry(R, 0.5, 6, 72), M.gold, wheel).position.z = s * (T - 0.3);
+    mesh(new THREE.TorusGeometry(R + T - 0.4, 0.7, 6, 72), M.dark, wheel);
+    for (let k = 0; k < 8; k++) { // the habitat modules, between the spokes
+      const a = (k + 0.5) / 8 * Math.PI * 2, mod = mesh(new THREE.CylinderGeometry(T + 1.4, T + 1.4, 13, 14), M.hull, wheel);
+      mod.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); mod.rotation.z = a;
+      for (const e of [-1, 1]) {
+        const band = mesh(new THREE.CylinderGeometry(T + 1.7, T + 1.7, 1.4, 14), M.gold, wheel);
+        band.position.set(Math.cos(a) * R - Math.sin(a) * e * 5.5, Math.sin(a) * R + Math.cos(a) * e * 5.5, 0); band.rotation.z = a;
+      }
+    }
+    for (let k = 0; k < 64; k++) { // windows on both faces of the rim
+      const a = k / 64 * Math.PI * 2;
+      for (const s of [-1, 1]) {
+        const w = mesh(new THREE.BoxGeometry(1.7, 1.1, 0.4), M.window, wheel);
+        w.position.set(Math.cos(a) * (R - 1), Math.sin(a) * (R - 1), s * (T + (k % 8 === 4 ? 1.35 : 0.05))); w.rotation.z = a + Math.PI / 2;
+      }
+    }
+    for (let k = 0; k < S.spokes; k++) {
+      const a = k / S.spokes * Math.PI * 2, len = R - T - S.hubR, sp = mesh(new THREE.CylinderGeometry(1.4, 1.4, len, 10), M.dark, wheel);
+      sp.position.set(Math.cos(a) * (S.hubR + len / 2), Math.sin(a) * (S.hubR + len / 2), 0); sp.rotation.z = a - Math.PI / 2;
+      for (const rr of [0.25, 0.75]) { const rg = mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.8, 10), M.gold, wheel); rg.position.set(Math.cos(a) * (S.hubR + len * rr), Math.sin(a) * (S.hubR + len * rr), 0); rg.rotation.z = a - Math.PI / 2; }
+      const nav = mesh(new THREE.SphereGeometry(1.1, 8, 6), k % 2 ? M.green : M.red, wheel); // nav lights on the rim's outer edge
+      nav.position.set(Math.cos(a) * (R + T + 0.8), Math.sin(a) * (R + T + 0.8), 0);
+    }
+    const [w0, wl, ww] = S.wing;
+    for (const s of [-1, 1]) { // the solar wings, past the rim at 45 and 225 degrees
+      const a = Math.PI / 4 + (s > 0 ? 0 : Math.PI), dx = Math.cos(a), dy = Math.sin(a), r0 = R + T;
+      const strut = mesh(new THREE.CylinderGeometry(0.9, 0.9, w0 + 2, 8), M.dark, wheel);
+      strut.position.set(dx * (r0 + w0 / 2), dy * (r0 + w0 / 2), 0); strut.rotation.z = a - Math.PI / 2;
+      for (let j = 0; j < 3; j++) {
+        const seg = wl / 3, rc = r0 + w0 + seg * (j + 0.5);
+        const pn = mesh(new THREE.BoxGeometry(seg - 1.2, ww, 0.5), M.panel, wheel);
+        pn.position.set(dx * rc, dy * rc, 0); pn.rotation.z = a;
+        for (const c of [-1, 0, 1]) { // the cell lines, front and back
+          const ln = mesh(new THREE.BoxGeometry(seg - 1.6, 0.35, 0.62), M.cell, wheel);
+          ln.position.set(dx * rc - dy * c * ww / 4, dy * rc + dx * c * ww / 4, 0); ln.rotation.z = a;
+        }
+        const fr = mesh(new THREE.BoxGeometry(0.6, ww + 0.6, 0.8), M.gold, wheel);
+        fr.position.set(dx * (rc + seg / 2 - 0.3), dy * (rc + seg / 2 - 0.3), 0); fr.rotation.z = a;
+      }
+      const spine = mesh(new THREE.BoxGeometry(wl, 0.8, 0.9), M.gold, wheel);
+      spine.position.set(dx * (r0 + w0 + wl / 2), dy * (r0 + w0 + wl / 2), 0); spine.rotation.z = a;
+    }
+    // The lift cars that ride up and down the spokes.
+    const carGeo = new THREE.BoxGeometry(3.6, 4.2, 3.6), litGeo = new THREE.BoxGeometry(2.4, 1.2, 3.8);
+    geos.push(carGeo, litGeo);
+    const cars = new THREE.InstancedMesh(carGeo, M.hull, S.spokes), carLit = new THREE.InstancedMesh(litGeo, M.window, S.spokes);
+    for (const im of [cars, carLit]) { im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); wheel.add(im); }
+    this.mergeStatic(wheel, [cars, carLit], geos);
+    // The hub stays still on its bearing: a drum with a docking ring, a dish and an antenna with a blinking beacon.
+    const hub = new THREE.Group();
+    g.add(hub);
+    const HL = S.hubL;
+    mesh(new THREE.CylinderGeometry(S.hubR, S.hubR, HL, 20), M.hull, hub).rotation.x = Math.PI / 2;
+    for (const zz of [-HL / 2 + 1.5, 0, HL / 2 - 1.5]) mesh(new THREE.TorusGeometry(S.hubR + 0.2, 0.6, 6, 24), M.gold, hub).position.z = zz;
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, w = mesh(new THREE.BoxGeometry(1.4, 1.4, 0.4), M.window, hub); w.position.set(Math.cos(a) * (S.hubR - 2.5), Math.sin(a) * (S.hubR - 2.5), HL / 2 + 0.1); }
+    mesh(new THREE.TorusGeometry(3.4, 0.9, 8, 20), M.dark, hub).position.z = HL / 2 + 0.6; // the docking port
+    const back = mesh(new THREE.CylinderGeometry(5, 7, 6, 16), M.dark, hub);
+    back.rotation.x = Math.PI / 2; back.position.z = -HL / 2 - 3;
+    // The dish, on a short mast off the hub's front face, its hollow side tipped out and up.
+    const mast = mesh(new THREE.CylinderGeometry(0.5, 0.5, 3, 6), M.dark, hub);
+    mast.rotation.x = Math.PI / 2; mast.position.set(5, 5, HL / 2 + 1.5);
+    const dish = mesh(new THREE.SphereGeometry(5, 16, 8, 0, Math.PI * 2, 0, 0.9), M.dish, hub);
+    dish.rotation.set(-Math.PI / 2 + 0.35, 0.35, 0); dish.position.set(5, 5, HL / 2 + 3).addScaledVector(_q.set(0, 1, 0).applyEuler(dish.rotation), -5);
+    const horn = mesh(new THREE.ConeGeometry(0.5, 2.2, 6), M.dark, hub); // its feed horn, at the focus, facing the dish
+    horn.rotation.copy(dish.rotation); horn.position.set(5, 5, HL / 2 + 3).addScaledVector(_q.set(0, 1, 0).applyEuler(dish.rotation), -2.6);
+    const ant = mesh(new THREE.CylinderGeometry(0.35, 0.35, 12, 6), M.dark, hub);
+    ant.rotation.x = Math.PI / 2; ant.position.set(-3, 4, HL / 2 + 6);
+    const beacon = mesh(new THREE.SphereGeometry(1.2, 10, 8), M.beacon, hub);
+    beacon.position.set(-3, 4, HL / 2 + 12.4);
+    this.mergeStatic(hub, [], geos);
+    // The astronaut, on a tether from the docking port: white suit, gold visor, backpack, one arm free to wave.
+    const astro = new THREE.Group();
+    const torso = mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.75, 10), M.suit, astro);
+    torso.position.y = 0.05;
+    mesh(new THREE.SphereGeometry(0.3, 12, 9), M.suit, astro).position.y = 0.62;
+    const visor = mesh(new THREE.SphereGeometry(0.22, 12, 8), M.visor, astro);
+    visor.scale.set(1, 0.75, 0.55); visor.position.set(0, 0.64, 0.17);
+    mesh(new THREE.BoxGeometry(0.5, 0.62, 0.26), M.suit, astro).position.set(0, 0.12, -0.3);
+    mesh(new THREE.BoxGeometry(0.3, 0.16, 0.06), M.gold, astro).position.set(0, 0.22, 0.31); // the chest pack
+    for (const s of [-1, 1]) {
+      const leg = mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.62, 8), M.suit, astro);
+      leg.position.set(s * 0.14, -0.6, 0); leg.rotation.z = s * 0.12;
+      mesh(new THREE.BoxGeometry(0.16, 0.12, 0.26), M.dark, astro).position.set(s * 0.18, -0.92, 0.04);
+    }
+    const arms = [-1, 1].map((s) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(s * 0.4, 0.3, 0);
+      astro.add(pivot);
+      mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.55, 8), M.suit, pivot).position.y = -0.27;
+      mesh(new THREE.SphereGeometry(0.1, 8, 6), M.dark, pivot).position.y = -0.58; // the glove
+      return pivot;
+    });
+    this.mergeStatic(astro, arms, geos);
+    astro.scale.setScalar(2.6);
+    g.add(astro);
+    const tetherGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
+    geos.push(tetherGeo);
+    const tether = new THREE.Line(tetherGeo, M.tether);
+    tether.frustumCulled = false;
+    g.add(tether);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    this.G.scene.add(g);
+    this.station = { group: g, geos, wheel, cars, carLit, astro, arms, tether, pos: g.position, yaw, spin: 0,
+      threads: 0, threadT: -99, prevZ: null, waved: false, waveT: 0, tumbleT: 0, flashT: 0, bumpT: 0, puffT: 1, seen: false };
+    this.poseStation(0);
+    return this.station;
+  }
+
+  // Where the astronaut floats (in the station's frame), drifting slowly round in front of the hub.
+  astroAt(t, out) {
+    const S = STATION;
+    return out.set(5 + Math.sin(t * 0.21) * 4, 3 + Math.cos(t * 0.17) * 5, S.hubL / 2 + S.tether - 2 + Math.sin(t * 0.13) * 2);
+  }
+
+  // How far out along spoke k its lift car is at time t.
+  stationCar(t, k) {
+    const S = STATION, len = S.R - S.tube - S.hubR;
+    return S.hubR + 5 + (len - 10) * (0.5 + 0.5 * Math.sin(t * 0.35 + k * 1.9));
+  }
+
+  poseStation(t) {
+    const h = this.station, S = STATION, m4 = _m4, q = _qb, sc = _q.set(1, 1, 1);
+    h.wheel.rotation.z = h.spin;
+    const len = S.R - S.tube - S.hubR;
+    for (let k = 0; k < S.spokes; k++) {
+      const a = k / S.spokes * Math.PI * 2, rr = this.stationCar(t, k);
+      q.setFromAxisAngle(_Z, a - Math.PI / 2);
+      m4.compose(_pos.set(Math.cos(a) * rr, Math.sin(a) * rr, 0), q, sc);
+      h.cars.setMatrixAt(k, m4);
+      m4.compose(_pos.set(Math.cos(a) * (rr + 0.6), Math.sin(a) * (rr + 0.6), 0), q, sc);
+      h.carLit.setMatrixAt(k, m4);
+    }
+    h.cars.instanceMatrix.needsUpdate = true;
+    h.carLit.instanceMatrix.needsUpdate = true;
+    // The astronaut: drifting, turning a little, his free arm waving hello (harder once you're close).
+    const A = this.astroAt(t, h.astro.position), close = h.waveT > 0;
+    const spun = h.tumbleT > 0 ? (2 - h.tumbleT) * Math.PI * 2 : 0; // a full somersault when you fly right through him
+    h.astro.rotation.set(0.25 * Math.sin(t * 0.3) + spun, 0.4 * Math.sin(t * 0.11), 0.2 * Math.sin(t * 0.23));
+    h.arms[1].rotation.z = 2.5 + (close ? 0.5 : 0.25) * Math.sin(t * (close ? 9 : 4));
+    h.arms[0].rotation.z = -0.35 - 0.15 * Math.sin(t * 0.7);
+    // The tether: a lazy curve from the docking port to his backpack.
+    const pos = h.tether.geometry.attributes.position, sx = 0, sy = 0, sz = S.hubL / 2 + 0.6;
+    for (let i = 0; i < 16; i++) {
+      const u = i / 15, sag = Math.sin(u * Math.PI);
+      pos.setXYZ(i, sx + (A.x - sx) * u + sag * 2.5 * Math.sin(t * 0.4), sy + (A.y - sy) * u - sag * 2, sz + (A.z - 0.8 - sz) * u);
+    }
+    pos.needsUpdate = true;
+  }
+
+  updateStation(dt) {
+    const G = this.G, p = G.player, S = STATION;
+    if (this.station && Math.hypot(this.station.pos.x - p.pos.x, this.station.pos.z - p.pos.z) > S.drop) this.dropStation();
+    if (!this.station && !G.terrain.stale && (this.stationT -= dt) <= 0) { this.stationT = 0.5; this.placeStation(); }
+    const h = this.station;
+    if (!h) return;
+    const t = G.time, M = this.stationMats;
+    h.spin = (h.spin + S.spin * dt) % (Math.PI * 2);
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.waveT = Math.max(0, h.waveT - dt);
+    h.tumbleT = Math.max(0, h.tumbleT - dt);
+    h.flashT = Math.max(0, h.flashT - dt);
+    M.window.color.set(h.flashT > 0 && (h.flashT * 6) % 1 < 0.5 ? '#ffffff' : '#ffe7a0'); // the windows flash for a hat-trick
+    const blink = (t % 1.4) < 0.18;
+    M.red.opacity = M.green.opacity = blink ? 1 : 0.25;
+    M.beacon.opacity = (t + 0.7) % 1.4 < 0.25 ? 1 : 0.15;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    // Now and then a thruster on a module puffs to keep the wheel true.
+    if (dist < 1200 && (h.puffT -= dt) <= 0) {
+      h.puffT = rand(0.8, 2.2);
+      const a = h.spin + (Math.floor(rand(0, 8)) + 0.5) / 8 * Math.PI * 2, lx = Math.cos(a) * (S.R + S.tube + 1.5), ly = Math.sin(a) * (S.R + S.tube + 1.5);
+      G.fx.emit(_pos.set(h.pos.x + lx * cs, h.pos.y + ly, h.pos.z - lx * sn), 8, { colors: ['#ffffff', '#dfe8ff'], speed: 7, life: 0.9, size: 2.2, gravity: 0, drag: 0.6 });
+    }
+    // Tumbling rocks don't drift through the station: they bounce off it with a puff of dust.
+    const rocks = G.zones?.asteroids?.list;
+    if (rocks && dist < 1200) for (const a of rocks) {
+      const dx = a.pos.x - h.pos.x, dz = a.pos.z - h.pos.z, lx = dx * cs - dz * sn, ly = a.pos.y - h.pos.y, lz = dx * sn + dz * cs;
+      const rr = Math.hypot(lx, ly), near = rr < S.hubR + a.size + 2;
+      if (rr > S.R + S.tube + a.size) continue;
+      const z0 = near ? -S.hubL / 2 - 6 - a.size : -S.tube - a.size, z1 = near ? S.hubL / 2 + 14 + a.size : S.tube + a.size;
+      if (lz <= z0 || lz >= z1) continue;
+      const out = z1 - lz < lz - z0 ? z1 - lz : z0 - lz, ax = Math.sin(h.yaw), az = Math.cos(h.yaw); // the station's axis, in the world
+      a.pos.x += ax * out; a.pos.z += az * out;
+      const vn = a.vel.x * ax + a.vel.z * az;
+      if (vn * out < 0) { a.vel.x -= 2 * vn * ax; a.vel.z -= 2 * vn * az; }
+      G.fx.emit(a.pos, 6, { colors: ['#b8b0a4', '#e6eaef'], speed: 5, life: 0.8, size: 2.5, gravity: 0, drag: 0.6 });
+    }
+    if (!h.seen && dist < 350) {
+      h.seen = true;
+      if (!this.stationTip) { this.stationTip = true; G.ui.notify('A space station! Thread through its turning wheel, between the spokes.', 'info', 4, 1); }
+    }
+    if (!p.dead) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      // Waving back: fly close past the astronaut.
+      const A = this.astroAt(t, _a);
+      const dA = Math.hypot(L.x - A.x, L.y - A.y, L.z - A.z);
+      if (dA < 4 + r && h.tumbleT <= 0) h.tumbleT = 2; // right through him: a harmless somersault on his tether
+      if (dA < S.wave + r) {
+        h.waveT = 3;
+        if (!h.waved) {
+          h.waved = true;
+          G.score += S.waveScore;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${S.waveScore} The astronaut waves back!`);
+        }
+      }
+      // The hull is solid: the rim, the spokes, the hub with its dish and antenna, and the solar wings.
+      let hit = false;
+      const push = (mx, my, mz) => {
+        p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my;
+        this.archLocal(h, L);
+        hit = true;
+      };
+      const seg = (ax, ay, az, bx, by, bz, rad) => { // a round bar from a to b in the station's frame
+        const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz || 1;
+        const k = Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu));
+        const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz);
+        if (d < rad + r) { const m = d > 1e-3 ? (rad + r - d) / d : 0; push(dx * m, d > 1e-3 ? dy * m : rad + r, dz * m); }
+      };
+      { // the rim, its modules bulging out
+        const rr = Math.hypot(L.x, L.y), dr = rr - S.R, d = Math.hypot(dr, L.z);
+        const ang = ((Math.atan2(L.y, L.x) - h.spin) / (Math.PI * 2) * 8 % 1 + 1) % 1; // where round the rim, in module widths
+        const rad = Math.abs(ang - 0.5) * (Math.PI * 2 / 8) * S.R < 6.5 + r ? S.tube + 1.4 : S.tube;
+        if (d < rad + r && rr > 1e-3) { const m = d > 1e-3 ? (rad + r - d) / d : 0; push(L.x / rr * dr * m, L.y / rr * dr * m, d > 1e-3 ? L.z * m : rad + r); }
+      }
+      for (let k = 0; k < S.spokes; k++) {
+        const a = h.spin + k / S.spokes * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+        seg(c * S.hubR, s * S.hubR, 0, c * (S.R - S.tube), s * (S.R - S.tube), 0, S.spokeR);
+        const cr = this.stationCar(t, k);
+        seg(c * cr, s * cr, -0.6, c * cr, s * cr, 0.6, 2.4); // its lift car
+      }
+      { // the hub: a drum from its back cap to the docking port
+        const rr = Math.hypot(L.x, L.y), z0 = -S.hubL / 2 - 6 - r, z1 = S.hubL / 2 + 1.5 + r, orad = S.hubR + r - rr;
+        if (orad > 0 && L.z > z0 && L.z < z1) {
+          const oz = Math.min(z1 - L.z, L.z - z0);
+          if (oz < orad) push(0, 0, z1 - L.z < L.z - z0 ? oz : -oz);
+          else if (rr > 1e-3) push(L.x / rr * orad, L.y / rr * orad, 0); else push(0, orad, 0);
+        }
+      }
+      seg(5, 5, S.hubL / 2 + 2, 5, 5, S.hubL / 2 + 5, 3.8); // the dish
+      seg(-3, 4, S.hubL / 2, -3, 4, S.hubL / 2 + 13, 1.4); // the antenna
+      { // the solar wings: flat in the wheel's plane, past the rim
+        const [w0, wl, ww] = S.wing;
+        for (const off of [0, Math.PI]) {
+          const a = h.spin + Math.PI / 4 + off, u = L.x * Math.cos(a) + L.y * Math.sin(a), v = -L.x * Math.sin(a) + L.y * Math.cos(a);
+          const r0 = S.R + S.tube + w0;
+          if (u > r0 - r && u < r0 + wl + r && Math.abs(v) < ww / 2 + r && Math.abs(L.z) < 0.5 + r) push(0, 0, Math.sign(L.z || 1) * (0.5 + r - Math.abs(L.z)));
+          else if (u > S.R + S.tube && u < r0 && Math.abs(v) < 0.9 + r && Math.abs(L.z) < 0.9 + r) push(0, 0, Math.sign(L.z || 1) * (0.9 + r - Math.abs(L.z))); // its strut
+        }
+      }
+      // Threading the wheel: crossing its plane between the hub and the rim.
+      if (!hit && h.prevZ !== null && Math.sign(L.z) !== Math.sign(h.prevZ) && Math.abs(L.z - h.prevZ) < 40 && Math.hypot(L.x, L.y) > S.hubR + r && Math.hypot(L.x, L.y) < S.R - S.tube - 1.4 - r) {
+        if (h.threads < S.most && t - h.threadT >= S.every) {
+          h.threads++; h.threadT = t;
+          G.score += S.score;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), h.threads === 1 ? `+${S.score} Threaded the station!` : h.threads < S.most ? `+${S.score} Threaded it again!` : `+${S.score} Hat-trick! The crew cheers`);
+          G.fx.emit(p.pos, 26, { colors: ['#ffe7a0', '#3aff6a', '#ff3a3a', '#ffffff'], speed: 12, life: 1.2, size: 2.2, gravity: 0, drag: 0.6 });
+          G.audio?.sparkle?.();
+          if (h.threads === S.most) h.flashT = 2;
+        }
+      }
+      h.prevZ = L.z;
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = S.bumpEvery;
+        p.damage(S.dmg);
+        G.fx.emit(p.pos, 18, { colors: ['#e6eaef', '#ffe7a0', '#ffffff'], speed: 18, life: 0.8, size: 4 });
+        if (!this.stationBumpTip) { this.stationBumpTip = true; G.ui.notify('Mind the hull! Thread between the spokes instead.', 'warn', 4, 1); }
+      }
+    }
+    if (dist < 1400) this.poseStation(t);
   }
 }
