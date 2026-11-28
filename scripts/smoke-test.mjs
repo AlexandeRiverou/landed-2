@@ -1110,6 +1110,7 @@ try {
         fly(Math.round(mv().tell0 * 15));
         l.swell = +e.mesh.userData.sac.scale.x.toFixed(2);
         if (!fly(30 * 3, () => !!mv().lash)) return l;
+        G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x)); // (a moth that latched on meanwhile would nibble the hull)
         const L = mv().lash, hits = mv().hits, hull = p.health, speed0 = p.speed;
         const side = new V().crossVectors(L.dir, new V(0, 1, 0)).normalize();
         for (let i = 0; i < 6 && mv().lash === L; i++) {
@@ -2597,12 +2598,17 @@ try {
       return +best.toFixed(2);
     };
     out.bulletCrater = deepestDrop(spot, bulletBefore);
-    const orbSpot = spot.clone().addScaledVector(G.player.right, 60);
+    // The orb lands on fresh ground: inside an old crater (a boss going down leaves a deep one) a new hit only merges into
+    // it and may not dig any deeper. 60 m to the right of the bullet spot, or further on until clear of old craters.
+    const untouched = (c) => [0, 12, -12].every((dx) => [0, 12, -12].every((dz) => window.WORLD_FOR_TEST.craterDepthAt(c.x + dx, c.z + dz) === 0));
+    let orbSpot = spot.clone().addScaledVector(G.player.right, 60), orbK = 0;
+    while (!untouched(orbSpot) && orbK < 12) { orbSpot.addScaledVector(G.player.forward, 60); orbK++; }
     const orbGround0 = G.terrain.surfaceHeight(orbSpot.x, orbSpot.z);
     const orbBefore = snapshot(orbSpot);
     G.enemies.fireOrb(orbSpot.clone().setY(orbGround0 + 3), new G.player.pos.constructor(0, -1, 0), 50, 10);
     step(30);
     out.orbCrater = deepestDrop(orbSpot, orbBefore);
+    out.orbAt = { k: orbK, ground: Math.round(orbGround0), sea: G.world.seaLevel, depth: +window.WORLD_FOR_TEST.craterDepthAt(orbSpot.x, orbSpot.z).toFixed(1) };
     // A burst of 20 bullets into one spot digs a big pit, and the mesh shows it right away (not a chunk per 0.15 s).
     const pitSpot = spot.clone().addScaledVector(G.player.right, -60);
     const pitBefore = snapshot(pitSpot);
@@ -4232,6 +4238,7 @@ try {
       // snaps the string across your path (33). A barrel roll through the snap gets you out of it unhurt.
       const kiteRun = (roll) => {
         fresh();
+        while (p.bullets.length) p.removeBullet(p.bullets.length - 1); // (shots still flying from the last check would hit the new pair)
         p.pos.y = G.terrain.surfaceHeight(p.pos.x, p.pos.z) + 150;
         p.prevPos.copy(p.pos);
         const k = E.spawn('kites', ahead(120)), kp = k.pair;
