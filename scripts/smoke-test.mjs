@@ -2600,18 +2600,18 @@ try {
       return +best.toFixed(2);
     };
     out.bulletCrater = deepestDrop(spot, bulletBefore);
-    // The orb lands on fresh ground: inside an old crater (a boss going down leaves a deep one) a new hit only merges into
-    // it and may not dig any deeper. 60 m to the right of the bullet spot, or further on until clear of old craters.
-    const untouched = (c) => [0, 12, -12].every((dx) => [0, 12, -12].every((dz) => window.WORLD_FOR_TEST.craterDepthAt(c.x + dx, c.z + dz) === 0));
+    // The orb lands on open ground: inside an old crater (a boss going down leaves a deep one) a new hit only merges into
+    // it and may not dig any deeper, and under a tunnel's rock lip (or a city roof) the ground's height reads as the lip's top. 60 m to
+    // the right of the bullet spot, or further on until clear of both.
+    const untouched = (c) => [0, 12, -12].every((dx) => [0, 12, -12].every((dz) => window.WORLD_FOR_TEST.craterDepthAt(c.x + dx, c.z + dz) === 0 && !(G.world.tunnels && G.terrain.overhang(c.x + dx, c.z + dz)) && !(G.world.city && window.WORLD_FOR_TEST.cityRoofAt(c.x + dx, c.z + dz) > window.WORLD_FOR_TEST.heightAt(c.x + dx, c.z + dz) + 0.5)));
     let orbSpot = spot.clone().addScaledVector(G.player.right, 60), orbK = 0;
     while (!untouched(orbSpot) && orbK < 12) { orbSpot.addScaledVector(G.player.forward, 60); orbK++; }
     const orbGround0 = G.terrain.surfaceHeight(orbSpot.x, orbSpot.z);
     const orbBefore = snapshot(orbSpot);
     G.enemies.fireOrb(orbSpot.clone().setY(orbGround0 + 3), new G.player.pos.constructor(0, -1, 0), 50, 10);
     step(30);
-    G.terrain.update(G.player.pos, 999); // (the chunk under it rebuilt now: a queue of chunks left to rebuild by the checks before can hold it back)
     out.orbCrater = deepestDrop(orbSpot, orbBefore);
-    out.orbAt = { k: orbK, ground: Math.round(orbGround0), sea: G.world.seaLevel, depth: +window.WORLD_FOR_TEST.craterDepthAt(orbSpot.x, orbSpot.z).toFixed(1) };
+    out.orbAt = { k: orbK, ground: Math.round(orbGround0), sea: G.world.seaLevel, tunnels: G.world.tunnels, city: G.world.city, cave: G.world.cave, depth: +window.WORLD_FOR_TEST.craterDepthAt(orbSpot.x, orbSpot.z).toFixed(1) };
     // A burst of 20 bullets into one spot digs a big pit, and the mesh shows it right away (not a chunk per 0.15 s).
     const pitSpot = spot.clone().addScaledVector(G.player.right, -60);
     const pitBefore = snapshot(pitSpot);
