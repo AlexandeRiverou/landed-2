@@ -3262,6 +3262,26 @@ try {
   // and targets it; from there, holding W (boosting or not) loops without touching the roof, thanks to the tuck; the
   // hints fit a cave; easier() tightens the tuck. Outside caves loops are as before. No safety net: a crash is only
   // recorded (no life lost), grace and invulnerability are off, no enemies, and objectives don't complete mid-check.
+  // Landing grades: BUTTER (the game's namesake) pays well over the next grade and allows a sink of up to 1.8 m/s, so a
+  // careful approach can earn it. Grades a level touchdown at a few sink rates straight through player.grade, after a
+  // long enough flight to earn points, and puts the score, air time and last landing back after.
+  report.landingGrades = await page.evaluate(async () => {
+    const G = window.G, p = G.player;
+    const { LANDING_GRADES } = await import('./src/player.js');
+    const saved = { score: G.score, air: p.airTime, last: p.lastLanding, ever: p.everLanded, quat: p.quat.clone(), prev: p.prevPos.clone() };
+    const grades = {};
+    for (const sink of [1.4, 1.75, 1.9]) {
+      p.quat.identity(); p.updateAxes(); // wings level
+      p.airTime = 30;
+      p.prevPos.copy(p.pos); p.prevPos.y += sink / 30;
+      const g = p.grade(1 / 30);
+      grades[sink] = { grade: g.id, points: g.points };
+    }
+    const nice = LANDING_GRADES.find((g) => g.id === 'nice').points;
+    G.score = saved.score; p.airTime = saved.air; p.lastLanding = saved.last; p.everLanded = saved.ever; p.quat.copy(saved.quat); p.updateAxes(); p.prevPos.copy(saved.prev);
+    return { grades, nice, butter: LANDING_GRADES[0] };
+  });
+
   report.caveLoop = await page.evaluate(async () => {
     const G = window.G, p = G.player, V = p.pos.constructor, Y = new V(0, 1, 0);
     const { ZONES } = await import('./src/zones.js');
@@ -5868,8 +5888,11 @@ try {
       const put = (lx, ly, lz) => p.pos.set(a.pos.x + lx * cs + lz * sn, a.pos.y + ly, a.pos.z - lx * sn + lz * cs);
       hits.length = 0;
       const s3 = G.score;
-      for (let k = 0; k <= 40; k++) { put(0, a.spring * 0.6, 20 - k); clear(); G.step(1 / 30); }
-      for (let k = 0; k <= 40; k++) { put(0, a.spring * 0.6, -20 + k); clear(); G.step(1 / 30); } // back through: no second bonus
+      // Off to one side of the frost heart (it sits in the middle of the opening near this height, and how near depends on
+      // the arch's rolled size), still well inside the legs: a plain thread, whatever the dice gave this arch.
+      const beside = ARCH.heartR + 10;
+      for (let k = 0; k <= 40; k++) { put(beside, a.spring * 0.6, 20 - k); clear(); G.step(1 / 30); }
+      for (let k = 0; k <= 40; k++) { put(beside, a.spring * 0.6, -20 + k); clear(); G.step(1 / 30); } // back through: no second bonus
       out.thread = { threaded: a.threaded, heart: a.heartHit, score: G.score - s3, hits: hits.filter((n) => n === ARCH.dmg).length };
       // Again, right through the frost heart in the middle of the opening (it bobs, so aim at where it is now): the
       // heart's bonus instead of the plain one, still no bump. A few short steps, rolled aside, so this extra pass can't
@@ -7109,7 +7132,7 @@ try {
     ach.title = await btn();
     ach.play = await ap.evaluate(() => {
       const G = window.G, A = G.achievements, p = G.player;
-      p.lastLanding = { grade: 'butter', points: 150 };
+      p.lastLanding = { grade: 'butter', points: 200 };
       p.events.push('landed');
       A.update(1 / 30);
       p.events.length = 0; // as main.js does after every frame
@@ -7448,6 +7471,7 @@ try {
     [(({ landing: l }) => l.glide && l.touchSpeed < l.base * 0.8 && !l.wrongWay.glide && l.wrongWay.speed > l.base * 0.95)(report), `landing: lined up on the runway's glide path the plane eases down to approach speed by itself; flying the wrong way along it keeps cruise speed (${JSON.stringify({ touch: report.landing.touchSpeed, base: report.landing.base, wrongWay: report.landing.wrongWay })})`],
     [report.takeoff.airborne && report.takeoff.lifted > 0 && report.takeoff.climb > 5, 'landing: pulling up on the ground takes off and climbs away'],
     [report.hop.landed && report.hop.points === 0, 'landing: hopping straight back down earns no bonus'],
+    [(({ grades: g, nice, butter }) => butter.sink === 1.8 && butter.points === 200 && g[1.4].grade === 'butter' && g[1.75].grade === 'butter' && g[1.75].points === 200 && g[1.9].grade === 'nice' && g[1.9].points === nice && nice < 200)(report.landingGrades), `landing grades: a level touchdown sinking up to 1.8 m/s is BUTTER and pays 200, faster is Nice (${JSON.stringify(report.landingGrades)})`],
     [report.diveCrash === 'ground' && report.waterCrash.reason === 'water' && !report.waterCrash.landed, 'landing: a steep dive onto flat ground still crashes, and so does settling onto water'],
     [report.ghostLanded === false, 'landing: Ghost Mode skims the ground instead of landing'],
     [report.pads.landed && /🌾 0\.0 \//.test(report.pads.dusting), 'landing: taxiing on the ground is not crop dusting'],

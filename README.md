@@ -113,7 +113,7 @@ setup, the SteamPipe templates in `electron/steam/` and the release checklist ar
 **Landing** (`src/player.js`): it's in the name. Touch down gently on flat dry ground and you land instead of
 crashing: sink under 7 m/s, wings within about 25° of level, nose not pointed steeply down, and not mid-stunt. Come
 in too hard, too steep or too banked, or hit water or a wall, and it's still a crash. Every touchdown kicks up dust
-and gets a grade: **BUTTER!** (150 pts), **Nice landing!** (80), **Firm landing.** (40) or **That counts.
+and gets a grade: **BUTTER!** (200 pts, with golden sparks and a chime), **Nice landing!** (80), **Firm landing.** (40) or **That counts.
 Technically.** (10). Points only pay after 15 s in the air since your last touchdown or respawn, so no hopping for
 cash. On the ground you roll out to taxi speed; steer with roll or yaw, `Shift` boosts, shooting still works, and
 pitch down and stunts do nothing. **Pull up to take off**: the plane speeds up and lifts off at about 31 m/s. Roll
