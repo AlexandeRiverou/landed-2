@@ -181,7 +181,7 @@ export class Achievements {
   tick(realDt) {
     if (this.toastT > 0) { this.toastT -= realDt; if (this.toastT <= 0) this.toast.classList.remove('show'); return; }
     if (this.toastT > -0.5) { this.toastT -= realDt; return; } // a beat between two toasts
-    if (!this.queue.length || document.getElementById('zone-card')?.classList.contains('show')) return; // never over a new land's name
+    if (!this.queue.length || document.getElementById('zone-card')?.classList.contains('show') || this.G.postcards?.isShowing()) return; // never over a new land's name or a postcard
     const a = this.queue.shift();
     if (a) this.showToast(a);
   }
@@ -262,6 +262,7 @@ export class Achievements {
 
   open() {
     this.G.hangar?.close?.();
+    this.G.postcards?.close?.();
     this.opener = document.activeElement;
     this.fill();
     this.panel.classList.remove('hidden');
