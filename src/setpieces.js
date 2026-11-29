@@ -4535,7 +4535,7 @@ export class SetPieces {
       sucker: new THREE.MeshLambertMaterial({ color: '#f3cdb2', emissive: '#40201a', emissiveIntensity: 0.3 }),
       eye: new THREE.MeshLambertMaterial({ color: '#f2c24a', emissive: '#6a4300', emissiveIntensity: 0.45 }),
       pupil: new THREE.MeshBasicMaterial({ color: '#140808' }),
-      ray: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+      ray: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }), // faded by hand: fog would add its colour
     });
     const R = WRECK, W = R.W, H = R.H, g2 = R.gap / 2, g = new THREE.Group(), geos = [], keep = [];
     const mesh = (geo, mat, parent = g) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
@@ -4665,8 +4665,12 @@ export class SetPieces {
     const miz = (cab.z0 + cab.z1) / 2 + 1;
     cyl(0.7, 0.9, 7, M.wood, 0, cab.y1 + 4, miz);
     for (let k = 0; k < 5; k++) { const a = k * 1.25 + 0.4; box(0.4, 1.3 + (k % 3) * 0.6, 0.4, M.wood, Math.cos(a) * 0.45, cab.y1 + 7.7, miz + Math.sin(a) * 0.45, a, -0.2, 0.18); }
-    box(1.4, 2, 1.4, M.iron, 0, cab.y1 + 2.4, cab.z1 + 0.6);
-    { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1.4, 1), M.glow); geos.push(o.geometry); o.position.set(0, cab.y1 + 2.4, cab.z1 + 0.6); lamps.add(o); }
+    { const lz = cab.z1 - 0.6, ly = cab.y1 + 0.65; // standing on the cabin roof: a base, four bars and a cap round the light
+      box(1.6, 0.3, 1.6, M.iron, 0, ly + 0.15, lz);
+      for (const [bx, bz] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) box(0.16, 2.1, 0.16, M.iron, bx, ly + 1.35, lz + bz);
+      box(1.7, 0.35, 1.7, M.iron, 0, ly + 2.55, lz);
+      cyl(0.25, 0.6, 0.5, M.iron, 0, ly + 2.95, lz);
+      const o = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2, 1.2), M.glow); geos.push(o.geometry); o.position.set(0, ly + 1.3, lz); lamps.add(o); }
     { const ax = -W - 7, az = -g2 - R.bowL + 6, ay = sandTop(ax, az) + 0.4, an = new THREE.Group();
       an.position.set(ax, ay, az); an.rotation.set(0.25, 0.6, 1.15); g.add(an);
       const part = (geo, px, py, pz, rz = 0) => { geos.push(geo); const o = new THREE.Mesh(geo, M.iron); o.position.set(px, py, pz); o.rotation.z = rz; an.add(o); };
@@ -4691,14 +4695,15 @@ export class SetPieces {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       return geo;
     };
-    const head = { c: new THREE.Vector3(0, H + 3, 20), m: new THREE.Vector3(0, H + 6.5, 26) };
-    const blob = (geo, mat = M.octo) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); octo.add(o); return o; };
+    const head = { c: new THREE.Vector3(0, H + 2.1, 20), m: new THREE.Vector3(0, H + 5.4, 27) }, skins = [];
+    const blob = (geo) => skins.push(geo); // merged into one mesh below
     blob(skin(new THREE.SphereGeometry(1, 22, 16)).scale(4.6, 3.8, 4.2).translate(head.c.x, head.c.y, head.c.z));
-    blob(skin(new THREE.SphereGeometry(1, 22, 16)).scale(5.2, 6.2, 6.2).rotateX(0.6).translate(head.m.x, head.m.y, head.m.z));
-    for (let k = 0; k < 14; k++) { const a = k * 2.4, b = 0.3 + (k % 5) * 0.22; blob(skin(new THREE.SphereGeometry(0.5 + (k % 3) * 0.2, 7, 5), 1).translate(head.m.x + Math.cos(a) * 5 * Math.cos(b), head.m.y + Math.sin(b) * 5.8, head.m.z + Math.sin(a) * 5.6 * Math.cos(b))); } // warts
+    const mant = new THREE.Matrix4().makeRotationX(0.5).multiply(new THREE.Matrix4().makeScale(5.4, 5.8, 7)).setPosition(head.m); // reclining back
+    blob(skin(new THREE.SphereGeometry(1, 22, 16)).applyMatrix4(mant));
+    for (let k = 0; k < 14; k++) { const a = k * 2.4, b = 0.3 + (k % 5) * 0.22; _pos.set(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)).multiplyScalar(0.96).applyMatrix4(mant); blob(skin(new THREE.SphereGeometry(0.5 + (k % 3) * 0.2, 7, 5), 1).translate(_pos.x, _pos.y, _pos.z)); } // warts
     const eyes = [];
     for (const sx of [-1, 1]) {
-      const c = new THREE.Vector3(sx * 3.6, H + 4.6, 18), rest = new THREE.Vector3(sx, 0.25, -0.4).normalize();
+      const c = new THREE.Vector3(sx * 3.6, H + 3.7, 18), rest = new THREE.Vector3(sx, 0.25, -0.4).normalize();
       blob(skin(new THREE.SphereGeometry(1.45, 12, 9), 1).translate(c.x, c.y, c.z)); // the socket, seen when it blinks
       blob(skin(new THREE.SphereGeometry(1, 10, 6), 1).scale(1.9, 0.6, 1.3).rotateZ(-sx * 0.35).translate(c.x - sx * 0.2, c.y + 1.45, c.z + 0.2)); // the brow
       const eg = new THREE.Group(); eg.position.copy(c); octo.add(eg);
@@ -4706,24 +4711,25 @@ export class SetPieces {
       pup.position.z = 1.3; geos.push(ball.geometry, pup.geometry); eg.add(ball, pup);
       eyes.push({ g: eg, c, rest, look: rest.clone() });
     }
+    { const geo = mergeGeometries(skins); for (const k of skins) k.dispose(); geos.push(geo); octo.add(new THREE.Mesh(geo, M.octo)); }
     g.add(octo); keep.push(octo);
     // Its arms: chains of beads, thick at the root, fine at the tip, suckers underneath. Four wrapped over the rails
     // and down the hull, one coiled up the mainmast, one round the chest, two reaching up into the water.
-    const st = halves[1], root = new THREE.Vector3(0, H + 1.4, 21.5), arms = [];
+    const st = halves[1], root = new THREE.Vector3(0, H + 0.4, 21.5), arms = [];
     const wrap = (sx, zz) => {
       const s = this.wreckSt(st, zz), sandY = (lx) => sandTop(lx, zz + 4) + 1;
       return [root.clone().add(new THREE.Vector3(sx * 2.4, 0, (zz - 21.5) * 0.35)), new THREE.Vector3(sx * (W * s.w - 1.5), H + 0.9, zz),
         new THREE.Vector3(sx * (W * s.w + 0.9), H + 0.4 + s.s, zz + 0.5), new THREE.Vector3(sx * (this.wreckHalfW(s, H * 0.62) + 1), H * 0.62, zz + 1.5),
-        new THREE.Vector3(sx * (this.wreckHalfW(s, H * 0.25) + 1.3), H * 0.25, zz + 2.5), new THREE.Vector3(sx * (W + 4), sandY(W + 4), zz + 4),
-        new THREE.Vector3(sx * (W + 8.5), sandY(W + 8.5) + 0.4, zz + 3)];
+        new THREE.Vector3(sx * (this.wreckHalfW(s, H * 0.25) + 1.3), H * 0.25, zz + 2.5), new THREE.Vector3(sx * (W + 4), sandY(sx * (W + 4)), zz + 4),
+        new THREE.Vector3(sx * (W + 8.5), sandY(sx * (W + 8.5)) + 0.4, zz + 3)];
     };
     for (const [sx, zz] of [[-1, 16.5], [-1, 25.5], [1, 17.5], [1, 27]]) arms.push({ kind: 'wrap', sx, n: R.armN, len: 1, r0: 1.35, curve: new THREE.CatmullRomCurve3(wrap(sx, zz)) });
     { const pts = [root.clone().add(new THREE.Vector3(1.5, 0, 3)), new THREE.Vector3(1.8, H - 0.4, 30), new THREE.Vector3(2.4, H - 0.2, 33.6)];
       for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * 0.75, c = mtop(2 + i * 1.5); pts.push(c.add(new THREE.Vector3(Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4))); }
       arms.push({ kind: 'coil', sx: 1, n: 30, r0: 1.2, curve: new THREE.CatmullRomCurve3(pts) }); }
-    arms.push({ kind: 'chest', sx: -1, n: R.armN, r0: 1.3, curve: new THREE.CatmullRomCurve3([root.clone().add(new THREE.Vector3(-1.5, 0, -2.5)), new THREE.Vector3(-3.5, H + 0.8, 14.4),
-      new THREE.Vector3(-4.4, H * 0.55, 13.1), new THREE.Vector3(-4.8, cy + 2.6, 9), new THREE.Vector3(-4.6, cy + 1, 4), new THREE.Vector3(-3.4, cy + 1.2, 1.2),
-      new THREE.Vector3(-2.7, cy + 3, -0.2), new THREE.Vector3(-2.1, cy + 4.6, 0.9)]) });
+    arms.push({ kind: 'chest', sx: -1, n: R.armN, r0: 1.3, curve: new THREE.CatmullRomCurve3([root.clone().add(new THREE.Vector3(-1.5, 0, -2.5)), new THREE.Vector3(-3.4, H + 0.2, 11.2),
+      new THREE.Vector3(-4.4, H * 0.55, 11.0), new THREE.Vector3(-4.8, Math.max(cy + 2.6, sandTop(-4.8, 9) + 1), 9), new THREE.Vector3(-4.6, Math.max(cy + 1, sandTop(-4.6, 4) + 0.9), 4), new THREE.Vector3(-3.3, cy + 1.1, 2.6),
+      new THREE.Vector3(-1.4, cy + 1.2, 2.5), new THREE.Vector3(0.4, cy + 2.2, 2.8)]) });
     for (const sx of [-1, 1]) arms.push({ kind: 'reach', sx, n: 24, r0: 1.5, len: 30, base: root.clone().add(new THREE.Vector3(sx * 2.2, 1, 2.5)), ph: sx > 0 ? 2.1 : 0, pts: [] });
     arms.forEach((a, i) => { a.pts = Array.from({ length: a.n }, () => new THREE.Vector3()); a.ph ??= i * 1.37; a.free = a.kind === 'coil' ? 0.9 : a.kind === 'chest' ? 0.8 : 0.72; });
     const nBeads = arms.reduce((t, a) => t + a.n, 0), beadGeo = new THREE.IcosahedronGeometry(1, 1), suckGeo = new THREE.SphereGeometry(1, 6, 4);
@@ -4734,11 +4740,11 @@ export class SetPieces {
     // Shafts of light down from the surface, faint, swaying.
     const top = (this.G.world.seaLevel - y) / R.scale, rays = []; // up to the surface
     for (const [lx, lz, rb, k] of [[-14, -36, 7, 0.8], [6, -4, 9, 1], [-5, 24, 8, 0.9], [17, 44, 7, 0.7], [-21, 60, 6, 0.6]]) {
-      const ht = top + 4, geo = new THREE.CylinderGeometry(rb * 0.35, rb, ht, 14, 4, true), a = geo.attributes.position, col = [];
+      const ht = top + 12, geo = new THREE.CylinderGeometry(rb * 0.35, rb, ht, 14, 4, true), a = geo.attributes.position, col = [];
       for (let i = 0; i < a.count; i++) { const v = ((a.getY(i) + ht / 2) / ht) ** 1.6 * k; col.push(0.62 * v, 0.86 * v, v); }
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geos.push(geo);
-      const o = new THREE.Mesh(geo, M.ray); o.position.set(lx, ht / 2 - 4, lz); o.rotation.set(0.05, 0, 0.12); o.renderOrder = 2;
+      const o = new THREE.Mesh(geo, M.ray); o.position.set(lx, ht / 2 - 12, lz); // down into the sand o.rotation.set(0.05, 0, 0.12); o.renderOrder = 2;
       g.add(o); keep.push(o); rays.push({ mesh: o, ph: lx * 0.3 + lz * 0.1 });
     }
     this.mergeStatic(g, keep, geos);
@@ -4767,7 +4773,7 @@ export class SetPieces {
     return out.set(c.x + Math.sin(u * 1.7 + c.ph) * 1.2, h.chestY + 3 + u * R.coinRise, c.z + Math.cos(u * 1.3 + c.ph) * 1.2);
   }
 
-  poseWreck(dt) {
+  poseWreck(dt, dist = 0) {
     const h = this.wreck, R = WRECK, t = h.wt, m4 = _m4, q = _qb, sc = _q;
     // The lamps glow softly, now brighter, now dimmer.
     this.wreckMats.glow.opacity = 0.65 + 0.15 * Math.sin(t * 1.3) + 0.05 * Math.sin(t * 3.7);
@@ -4818,10 +4824,12 @@ export class SetPieces {
       if (!c.group.visible) continue;
       this.wreckCoin(h, c, c.group.position);
       c.coin.rotation.z = t * 2.5 + c.ph;
-    }    // The light shafts sway and shimmer, faintly.
-    this.wreckMats.ray.opacity = 0.11 + 0.035 * Math.sin(t * 0.6) + 0.015 * Math.sin(t * 1.7);
+    }
+    // The light shafts sway and shimmer, faintly.
+    const fog = this.G.scene.fog, far = fog ? fog.far : 1e9, fade = Math.min(1, Math.max(0, (far - dist) / 300)); // fading out into the murk
+    this.wreckMats.ray.opacity = (0.11 + 0.035 * Math.sin(t * 0.6) + 0.015 * Math.sin(t * 1.7)) * fade;
     for (const r of h.rays) { r.mesh.rotation.z = 0.12 + 0.03 * Math.sin(t * 0.25 + r.ph); r.mesh.scale.x = r.mesh.scale.z = 1 + 0.08 * Math.sin(t * 0.4 + r.ph * 2); }
-    this.poseOcto(h, dt);
+    if (dist < far + 100) this.poseOcto(h, dt); // no writhing out of sight
   }
 
   // The octopus: its skin shimmers, and flushes dark when you buzz it; it blinks, its eyes follow you, and its arms
@@ -4859,7 +4867,7 @@ export class SetPieces {
         for (let k = 0; k < N; k++) {
           const u = k / (N - 1), w = Math.max(0, (u - a.free) / (1 - a.free)), lift = a.kind === 'chest' ? h.lidA : 0;
           a.curve.getPoint(u, P[k]);
-          if (w > 0) P[k].add(_a.set(a.sx * Math.sin(t * 0.9 + a.ph) * 1.4 * w + lift * 1.4 * w, ((0.6 + Math.sin(t * 1.3 + a.ph)) * 1.4 + fl * 1.5) * w * w + lift * 3 * w, Math.cos(t * 0.8 + a.ph) * 1.6 * w * w));
+          if (w > 0) P[k].add(_a.set(a.sx * Math.sin(t * 0.9 + a.ph) * 1.4 * w + lift * 0.4 * w, ((0.6 + Math.sin(t * 1.3 + a.ph)) * 1.4 + fl * 1.5) * w * w + lift * 3 * w, Math.cos(t * 0.8 + a.ph) * 1.6 * w * w + lift * 1.2 * w));
         }
       }
       for (let k = 0; k < N; k++, n++) {
@@ -4872,7 +4880,8 @@ export class SetPieces {
         o.beads.setMatrixAt(n, m4);
         // Suckers on the inside of each bend (toward the hull, the mast, the sand when it's straight).
         _a.copy(A).add(B).sub(P[k]).sub(P[k]).multiplyScalar(30);
-        if (a.kind === 'wrap') _a.x -= a.sx; _a.y -= 0.6;
+        if (a.kind === 'wrap') _a.x -= a.sx;
+        _a.y -= 0.6;
         _a.addScaledVector(_dir, -_a.dot(_dir));
         if (_a.lengthSq() < 1e-6) _a.set(0, -1, 0); else _a.normalize();
         m4.compose(_pos.copy(P[k]).addScaledVector(_a, r * 0.78), q, sc.setScalar(r * 0.42));
@@ -4951,7 +4960,11 @@ export class SetPieces {
       for (const a of o.arms) if (a.kind === 'reach') for (let k = 0; k + 2 < a.n; k += 2) seg(a.pts[k], a.pts[k + 2], 0.14 + a.r0 * (1 - k / (a.n - 1)) ** 0.9);
       if (hit && !wood) {
         o.flush = 1;
-        if (h.bumpT <= 0) G.fx.emit(p.pos, 26, { colors: ['#1a1024', '#2c1838', '#120a18'], speed: 7, life: 2.2, size: 3.4, gravity: -0.5, drag: 0.8 });
+        if (h.bumpT <= 0) for (let k = 0; k < 3; k++) { // a cloud of ink: dark puffs swelling and fading
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: k ? '#1f1428' : '#140c1c', transparent: true, opacity: 0.6, depthWrite: false }));
+          puff.position.copy(p.pos).add(_dir.set(rand(-4, 4), rand(-2, 4), rand(-4, 4)));
+          G.fx.addTimed?.(puff, 2 + k * 0.5, (o, f) => { o.scale.setScalar(3 + (1 - f) * 7); o.material.opacity = 0.6 * f; });
+        }
       }
       const nearHead = Math.hypot(L.x - o.head.c.x, L.y - o.head.c.y, L.z - o.head.c.z) < R.flush;
       o.flush += ((nearHead ? 1 : 0) - o.flush) * Math.min(1, dt * (nearHead ? 3 : 0.5));
@@ -4959,7 +4972,7 @@ export class SetPieces {
         h.bumpT = R.bumpEvery; h.knocks++; h.knockT = t;
         p.damage(R.dmg);
         G.audio?.tone?.(90, 0.3, { type: 'triangle', vol: 0.14, slide: -30 });
-        G.fx.emit(p.pos, 14, { colors: ['#8a5c36', '#5a391f', '#e8f8ff'], speed: 10, life: 0.9, size: 1.6, gravity: -2, drag: 0.7 });
+        G.fx.emit(p.pos, 14, { colors: wood ? ['#8a5c36', '#5a391f', '#e8f8ff'] : ['#e8f8ff', '#bfe8ff'], speed: 10, life: 0.9, size: 1.6, gravity: -2, drag: 0.7 });
       }
       // Through the gap between the halves, side to side, under the rails: +30 once, unless you knocked the wood.
       const inGap = Math.abs(L.z) < R.gap / 2 - r && L.y > h.chestY && L.y < R.H + 6;
@@ -4990,6 +5003,6 @@ export class SetPieces {
       const near = Math.hypot(L.x - Math.sin(R.tilt) * 20, L.y - R.H - 18, L.z - h.mz) < 34;
       h.spook += ((near ? 1 : 0) - h.spook) * Math.min(1, dt * (near ? 2 : 0.4));
     }
-    if (dist < R.drop) this.poseWreck(dt);
+    if (dist < R.drop) this.poseWreck(dt, dist);
   }
 }
