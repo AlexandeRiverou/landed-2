@@ -1052,11 +1052,12 @@ try {
     // time), then beats a band of leaves. A band that reaches you shoves you flat along its travel (up to 45 m/s, fading
     // within a second) and costs some speed, once a gust, and leaves the tailwind vector alone; low over the ground it
     // doesn't shove at all. With both ear tufts shot off a gust is 42 m wide, shoves 22 m/s and costs no speed.
-    // Her turn can come in Frozen Peaks, whose ice arches stand up to 150 m tall: on the step her gust is measured, an arch
-    // still stands there and rolls its dice as usual, but can't shove the plane off the height the check put it at.
-    const archesStill = (f) => {
+    // Her turn can come in Frozen Peaks, whose ice arches stand up to 150 m tall: through her turn an arch still stands,
+    // animates and rolls its dice as usual, but the plane her checks fly about passes it as if it weren't there (no
+    // shove, no knock, no threading bonus), so the arch can't change the heights, speed or score her checks measure.
+    const archesAside = (f) => {
       const SPa = G.zones.setPieces, own = Object.hasOwn(SPa, 'updateArches'), ua = SPa.updateArches, p = G.player;
-      SPa.updateArches = function (dt) { const at = p.pos.clone(), r = ua.call(this, dt); p.pos.copy(at); return r; };
+      SPa.updateArches = function (dt) { const d = p.dead; p.dead = true; try { return ua.call(this, dt); } finally { p.dead = d; } }; // (it leaves a gone plane alone)
       try { return f(); } finally { if (own) SPa.updateArches = ua; else delete SPa.updateArches; }
     };
     const owlChecks = (e) => {
@@ -1093,7 +1094,7 @@ try {
         g.pre = b.hit; b.hit = false; b.prev = Infinity; // a fresh band (it may have brushed the plane as it came out)
         put();
         const speed0 = p.speed;
-        p.grace = 1; archesStill(() => G.step(1 / 30)); // not step(): it makes the plane invulnerable, and a gust leaves an invulnerable plane alone
+        p.grace = 1; G.step(1 / 30); // not step(): it makes the plane invulnerable, and a gust leaves an invulnerable plane alone
         g.hit = e.mv.hits - hits;
         g.clear = +(p.pos.y - under(p.pos.y)).toFixed(1);
         g.dead = p.dead;
@@ -1930,7 +1931,7 @@ try {
       if (swim && e.kind === kind) out.serpent = serpentChecks(e);
       if (kind === 'auroraRay' && e.kind === kind) out.ray = rayChecks(e);
       if (kind === 'sunBeetle' && e.kind === kind) out.beetle = beetleChecks(e);
-      if (kind === 'harvestOwl' && e.kind === kind) out.owl = owlChecks(e);
+      if (kind === 'harvestOwl' && e.kind === kind) out.owl = archesAside(() => owlChecks(e));
       if (kind === 'toadBaron' && e.kind === kind) out.toad = toadChecks(e);
       if (kind === 'castleDragon' && e.kind === kind) out.dragon = dragonChecks(e);
       if (kind === 'islandTurtle' && e.kind === kind) out.turtle = turtleChecks(e, turtleNap);
