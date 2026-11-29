@@ -1052,14 +1052,6 @@ try {
     // time), then beats a band of leaves. A band that reaches you shoves you flat along its travel (up to 45 m/s, fading
     // within a second) and costs some speed, once a gust, and leaves the tailwind vector alone; low over the ground it
     // doesn't shove at all. With both ear tufts shot off a gust is 42 m wide, shoves 22 m/s and costs no speed.
-    // Her turn can come in Frozen Peaks, whose ice arches stand up to 150 m tall: through her turn an arch still stands,
-    // animates and rolls its dice as usual, but the plane her checks fly about passes it as if it weren't there (no
-    // shove, no knock, no threading bonus), so the arch can't change the heights, speed or score her checks measure.
-    const archesAside = (f) => {
-      const SPa = G.zones.setPieces, own = Object.hasOwn(SPa, 'updateArches'), ua = SPa.updateArches, p = G.player;
-      SPa.updateArches = function (dt) { const d = p.dead; p.dead = true; try { return ua.call(this, dt); } finally { p.dead = d; } }; // (it leaves a gone plane alone)
-      try { return f(); } finally { if (own) SPa.updateArches = ua; else delete SPa.updateArches; }
-    };
     const owlChecks = (e) => {
       const p = G.player, V = p.pos.constructor, r = { deaths: 0 };
       const fly = (n, until = () => false) => {
@@ -1326,7 +1318,7 @@ try {
             if (to.x * Math.sin(e.yaw) + to.z * Math.cos(e.yaw) > 0.7) R.facing++;
           }
         }
-        r.race = { start: R.start, dashes: m.dashes - dashes0, ahead: +(R.ahead / R.frames).toFixed(2), shown: +(R.shown / 30).toFixed(1), aheadShown: R.shown ? +(R.aheadShown / R.shown).toFixed(2) : 0, facing: R.shown ? +(R.facing / R.shown).toFixed(2) : 0, drops: m.drops - drops0, floor: +(R.floor / 30).toFixed(1), line: R.line, back: R.back };
+        r.race = { base: Math.round(p.baseSpeed), start: R.start, dashes: m.dashes - dashes0, ahead: +(R.ahead / R.frames).toFixed(2), shown: +(R.shown / 30).toFixed(1), aheadShown: R.shown ? +(R.aheadShown / R.shown).toFixed(2) : 0, facing: R.shown ? +(R.facing / R.shown).toFixed(2) : 0, drops: m.drops - drops0, floor: +(R.floor / 30).toFixed(1), line: R.line, back: R.back };
       }
       // The next Web Wall, with the plane flown through its plane `off` m from its middle (`off` 'edge': 25 m past its edge).
       const web = (off) => {
@@ -1823,6 +1815,12 @@ try {
     // Each boss's turn rolls from its own stream (the page's seed and the boss's name), and so does what comes after the
     // loop: a new boss (which reshuffles the boss deck) or a change to one boss's checks can't shift every later check.
     const ownRolls = (name) => window.__smokeSeed?.([...name].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0, (window.__smokeBase ?? 0) ^ 0x811c9dc5));
+    // Bosses in the cold lands fight in Frozen Peaks, whose ice arches stand up to 150 m tall: through the boss turns an
+    // arch still stands, animates and rolls its dice as usual, but the plane the checks fly about passes it as if it
+    // weren't there (no shove, no knock, no threading bonus), so an arch can't move, slow or score the plane a boss's
+    // checks measure, or what the next boss's turn starts from. (The arches' own check comes later.)
+    const SPa = G.zones.setPieces, ownUA = Object.hasOwn(SPa, 'updateArches'), ua0 = SPa.updateArches;
+    SPa.updateArches = function (dt) { const p = G.player, d = p.dead; p.dead = true; try { return ua0.call(this, dt); } finally { p.dead = d; } }; // (it leaves a gone plane alone)
     for (const kind of Object.keys(window.BOSSES_FOR_TEST)) {
       ownRolls(kind);
       // A Time Freeze or Slow-Mo grabbed from the last boss's drop would stop this one from attacking.
@@ -1931,7 +1929,7 @@ try {
       if (swim && e.kind === kind) out.serpent = serpentChecks(e);
       if (kind === 'auroraRay' && e.kind === kind) out.ray = rayChecks(e);
       if (kind === 'sunBeetle' && e.kind === kind) out.beetle = beetleChecks(e);
-      if (kind === 'harvestOwl' && e.kind === kind) out.owl = archesAside(() => owlChecks(e));
+      if (kind === 'harvestOwl' && e.kind === kind) out.owl = owlChecks(e);
       if (kind === 'toadBaron' && e.kind === kind) out.toad = toadChecks(e);
       if (kind === 'castleDragon' && e.kind === kind) out.dragon = dragonChecks(e);
       if (kind === 'islandTurtle' && e.kind === kind) out.turtle = turtleChecks(e, turtleNap);
@@ -1949,6 +1947,7 @@ try {
       if (ground) { Object.assign(G.world, { amp, seaLevel, spikes, terrace, mesa, canyon }); G.terrain.rebuildAll(); step(30); }
       G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x));
     }
+    if (ownUA) SPa.updateArches = ua0; else delete SPa.updateArches;
     ownRolls('after the boss loop');
     if (!out.carrier) out.carrier = { spawned: false };
     if (!out.serpent) out.serpent = { spawned: false };
