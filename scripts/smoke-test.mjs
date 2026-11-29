@@ -6289,7 +6289,7 @@ try {
   // Achievements and the Trophy Room (achievements.js): a fresh context with 1 hidden coin and an old save (Loop won,
   // 9 butter landings). The coin unlocks Finders Keepers quietly at boot; a 10th butter landing, a beaten King Drone and a
   // power-up unlock theirs through the same calls the game makes, each once, with a toast and a Steam bridge call; the
-  // Trophy Room shows all 22 on 4 shelves; Enter in it doesn't take off, Escape closes it; it all survives a reload.
+  // Trophy Room shows all 25 on 4 shelves; Enter in it doesn't take off, Escape closes it; it all survives a reload.
   const ach = {};
   {
     const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
@@ -6341,6 +6341,28 @@ try {
     await ap.reload();
     await ap.waitForFunction(() => window.G && window.G.step && window.G.achievements, null, { timeout: 30000 });
     ach.reloaded = await ap.evaluate(() => { const A = window.G.achievements; return { ids: A.unlockedIds().join(), butter: A.state.n.butter, sync: window.__steamCalls[0] }; });
+    // David's four (Nov 28): inside a hollow mountain for 2 s (a stand-in tunnel roof over the plane), a meteor shot down
+    // (the call setpieces.js makes), every plane in the Hangar, and every boss counting Grumbleglobe.
+    ach.extra = await ap.evaluate(() => {
+      const G = window.G, A = G.achievements, p = G.player, T = G.terrain, ceil = T.ceilingHeight, tun = G.world.tunnels;
+      const out = {};
+      G.world.tunnels = 1; T.ceilingHeight = () => p.pos.y + 30;
+      try {
+        for (let k = 0; k < 4; k++) A.update(0.26);
+        out.early = A.has('hollow');
+        for (let k = 0; k < 8; k++) A.update(0.26);
+        out.hollow = A.has('hollow');
+      } finally { T.ceilingHeight = ceil; G.world.tunnels = tun; }
+      A.meteor();
+      out.meteor = A.has('meteor');
+      out.planesBefore = A.has('full_hangar');
+      G.hangar.owned = new Set(['pup', 'dart', 'bee', 'hornet']);
+      A.check();
+      out.planes = A.has('full_hangar');
+      A.fill();
+      out.bossDesc = document.querySelector('#trophies .trophy[data-id="every_boss"]').textContent;
+      return out;
+    });
     await ctx.close();
   }
   report.ach = ach;
@@ -6764,10 +6786,11 @@ try {
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
     [shop.lore.open && shop.lore.n === 12 && shop.lore.sub.startsWith('1/12') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 11 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 12 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
     [shop.flight.started && shop.flight.kind === 'dart' && shop.flight.inScene && shop.flight.finite && !shop.flight.dead, `hangar: the picked plane takes off and flies (${JSON.stringify(shop.flight)})`],
-    [ach.boot.ids === 'loop,coin' && ach.boot.total === 22 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/22', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/22 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
+    [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
-    [ach.room.open && ach.room.tiles === 22 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/22' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/13`, `trophy room: 22 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
-    [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/22', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
+    [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/13`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
+    [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/25', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
+    [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 2 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
     [report.achDev.dev && report.achDev.refused, `achievements: once the dev menu opens, that flight unlocks nothing (${JSON.stringify(report.achDev)})`],

@@ -825,6 +825,7 @@ export class SetPieces {
         G.fx.explosion(m.pos);
         G.fx.emit(m.pos, 30, { colors: ['#5a4a44', '#7a6a58', '#ff8a1f'], speed: 35, life: 1.4, size: 4, gravity: -20 });
         G.fx.popText(m.pos.clone(), `+${METEOR.score} Meteor smashed!`);
+        G.achievements?.meteor();
         G.audio.explode?.();
         if (!this.meteorTip) { this.meteorTip = true; G.ui.notify('Nice shot! Meteors are worth points if you hit them before they land.', 'info', 4, 1); }
         this.dropMeteor(i);

@@ -250,7 +250,7 @@ Things Steam asks for before you can release. Check the partner site for the ful
 
 ## Achievements
 
-The game already has 22 achievements (`src/achievements.js`, `ACHIEVEMENTS`), saved locally. Each one has a fixed
+The game already has 25 achievements (`src/achievements.js`, `ACHIEVEMENTS`), saved locally. Each one has a fixed
 Steamworks API name (`steam`, e.g. `ACH_BUTTER`), and the counted ones also name a stat (`stat`, e.g.
 `STAT_BUTTER_LANDINGS`) and a `goal`. To put them on Steam:
 

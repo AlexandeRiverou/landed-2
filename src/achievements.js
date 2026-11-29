@@ -1,4 +1,4 @@
-// Achievements and the Trophy Room. 22 achievements, saved in this browser (localStorage `landed.achievements`), and a
+// Achievements and the Trophy Room. 25 achievements, saved in this browser (localStorage `landed.achievements`), and a
 // Trophy Room panel off the title card (and the Game Over card) that shows every one on its shelf.
 //
 // Steam: every achievement has a fixed Steamworks API name (`steam`, e.g. ACH_BUTTER). The desktop build can hook in
@@ -14,6 +14,8 @@ import { BOSSES } from './enemies.js';
 import { POWERUPS } from './powerups.js';
 import { ZONES } from './zones.js';
 import { LORE } from './finds.js';
+import { PLANES } from './hangar.js';
+import { world } from './world.js';
 
 const KEY = 'landed.achievements';
 const STUNTS = ['Immelmann', 'Split-S', 'Barrel roll'];
@@ -33,13 +35,15 @@ export const ACHIEVEMENTS = [
   { id: 'airshow', steam: 'ACH_AIR_SHOW', stat: 'STAT_STUNTS', cat: 'flying', tier: 'silver', icon: '🎪', name: 'Air Show', desc: 'Pull off an Immelmann, a Split-S and a barrel roll.', goal: STUNTS.length, count: (s) => s.set.stunts.length },
   { id: 'par', steam: 'ACH_UNDER_PAR', stat: 'STAT_UNDER_PAR', cat: 'flying', tier: 'silver', icon: '⏱️', name: 'Under Par', desc: 'Beat the par time on 10 objectives.', goal: 10, count: (s) => s.n.par },
   { id: 'natural', steam: 'ACH_NATURAL_TALENT', cat: 'flying', tier: 'gold', icon: '🌟', name: 'Natural Talent', desc: 'Finish 5 objectives in a row in one flight, no hints needed.' },
+  { id: 'hollow', steam: 'ACH_HOLLOW_MOUNTAIN', cat: 'flying', tier: 'silver', icon: '⛰️', name: 'Inside Job', desc: 'Fly inside a hollow mountain (Hollow Peaks) for 2 seconds.' },
   { id: 'splash', steam: 'ACH_SPLASH_ONE', cat: 'combat', tier: 'bronze', icon: '💥', name: 'Splash One', desc: 'Shoot down your first enemy.' },
   { id: 'ace', steam: 'ACH_ACE', stat: 'STAT_KILLS', cat: 'combat', tier: 'silver', icon: '🛩️', name: 'Ace', desc: 'Shoot down 100 enemies.', goal: 100, count: (s) => s.n.kills },
   { id: 'streak', steam: 'ACH_ON_A_ROLL', cat: 'combat', tier: 'silver', icon: '🔥', name: 'On a Roll', desc: 'Chain kills up to the top x3 streak.' },
   { id: 'candy', steam: 'ACH_CANDY_STORE', stat: 'STAT_POWERUPS', cat: 'combat', tier: 'gold', icon: '🍬', name: 'Kid in a Candy Store', desc: `Try all ${Object.keys(POWERUPS).length} power-ups.`, goal: Object.keys(POWERUPS).length, count: (s) => s.set.powerups.length },
+  { id: 'meteor', steam: 'ACH_METEOR', cat: 'combat', tier: 'silver', icon: '☄️', name: 'Meteor Smasher', desc: 'Shoot down a falling meteor before it lands (the Moon and Mars).' },
   { id: 'crown', steam: 'ACH_CROWN_SNATCHER', cat: 'bosses', tier: 'bronze', icon: '👑', name: 'Crown Snatcher', desc: 'Beat your first boss.' },
   { id: 'hunter', steam: 'ACH_BIG_GAME_HUNTER', stat: 'STAT_BOSSES', cat: 'bosses', tier: 'gold', icon: '🏹', name: 'Big Game Hunter', desc: 'Beat 10 different bosses.', goal: 10, count: (s) => s.set.bosses.length },
-  { id: 'every_boss', steam: 'ACH_NOTHING_LEFT', stat: 'STAT_BOSSES', cat: 'bosses', tier: 'platinum', icon: '🐉', name: 'Nothing Left to Fight', desc: `Beat every boss in the sky, all ${BOSS_IDS.length} of them.`, goal: BOSS_IDS.length, count: (s) => s.set.bosses.length },
+  { id: 'every_boss', steam: 'ACH_NOTHING_LEFT', stat: 'STAT_BOSSES', cat: 'bosses', tier: 'platinum', icon: '🐉', name: 'Nothing Left to Fight', desc: `Kill every boss, all ${BOSS_IDS.length + 1} of them, Grumbleglobe included.`, goal: BOSS_IDS.length + 1, count: (s) => s.set.bosses.length + (s.won.planet ? 1 : 0) },
   { id: 'planet', steam: 'ACH_PLANET_POPPER', cat: 'bosses', tier: 'gold', icon: '🪐', name: 'Planet Popper', desc: 'Beat Grumbleglobe, the planet with opinions.' },
   { id: 'aboard', steam: 'ACH_WELCOME_ABOARD', cat: 'bosses', tier: 'gold', icon: '⚓', name: 'Welcome Aboard', desc: 'Land on HMS Overkill\'s flight deck, mid-fight.', secret: 'A secret. Some boats have runways.' },
   { id: 'long_haul', steam: 'ACH_LONG_HAUL', cat: 'explore', tier: 'silver', icon: '🗺️', name: 'Long Haul', desc: 'Fly through 10 lands in one flight.' },
@@ -47,12 +51,14 @@ export const ACHIEVEMENTS = [
   { id: 'coin', steam: 'ACH_FINDERS_KEEPERS', cat: 'explore', tier: 'bronze', icon: '🪙', name: 'Finders Keepers', desc: 'Find a hidden coin.' },
   { id: 'bookworm', steam: 'ACH_BOOKWORM', stat: 'STAT_LORE', cat: 'explore', tier: 'gold', icon: '📜', name: 'Bookworm', desc: `Read all ${LORE.length} lore notes.`, goal: LORE.length, count: (s, G) => G.finds?.lore?.size || 0 },
   { id: 'new_wings', steam: 'ACH_NEW_WINGS', cat: 'explore', tier: 'bronze', icon: '🔑', name: 'New Wings', desc: 'Buy a plane in the Hangar.' },
+  { id: 'full_hangar', steam: 'ACH_FULL_HANGAR', stat: 'STAT_PLANES', cat: 'explore', tier: 'gold', icon: '🛩️', name: 'Full Hangar', desc: `Unlock all ${PLANES.length} planes in the Hangar.`, goal: PLANES.length, count: (s, G) => G.hangar?.owned?.size || 1 },
   { id: 'five_figures', steam: 'ACH_FIVE_FIGURES', cat: 'explore', tier: 'gold', icon: '💯', name: 'Five Figures', desc: 'Score 10,000 points in one flight.' },
 ];
 const byId = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 const known = (id) => Object.hasOwn(byId, id);
 const SETS = { stunts: STUNTS, powerups: Object.keys(POWERUPS), bosses: BOSS_IDS, lands: ZONES.map((z) => z.name) }; // what each list may hold
 const TIERS = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
+const HOLLOW_T = 2; // s inside a hollow mountain for Inside Job
 const TOAST_TIME = 4.2; // seconds a toast stays (real time), then the next one in the queue slides in
 const steam = () => window.landedDesktop?.steam || null;
 
@@ -98,7 +104,7 @@ export class Achievements {
   }
 
   // A run starts over (main.js flyAgain): the per-flight counters go back to zero.
-  resetRun() { this.run = { clean: 0, lands: new Set(), kills: this.G.stats?.kills || 0, dev: false }; }
+  resetRun() { this.run = { clean: 0, lands: new Set(), kills: this.G.stats?.kills || 0, dev: false, hollow: 0 }; }
 
   // The developer menu was opened (devmenu.js): nothing counts until the next fresh run.
   devUsed() { this.run.dev = true; }
@@ -122,6 +128,9 @@ export class Achievements {
     this.check();
   }
 
+  // A meteor was shot down (setpieces.js, the Moon and Mars).
+  meteor() { if (!this.run.dev) this.unlock('meteor'); }
+
   // A power-up was picked up (powerups.js activate).
   powerup(id) { if (POWERUPS[id] && !this.run.dev) { this.add('powerups', id); this.check(); } }
 
@@ -141,6 +150,10 @@ export class Achievements {
     this.pollT -= dt;
     if (this.pollT > 0) return;
     this.pollT = 0.25;
+    // Inside a hollow mountain: Hollow Peaks' tunnels, with rock over you, flying (not parked), for HOLLOW_T seconds.
+    const inside = world.tunnels && !world.underwater && !p.dead && !p.landed && G.terrain.ceilingHeight(p.pos.x, p.pos.z, p.pos.y) < Infinity;
+    this.run.hollow = inside ? this.run.hollow + 0.25 : 0;
+    if (this.run.hollow >= HOLLOW_T) this.unlock('hollow');
     // Kills: G.stats.kills is this run's count (back to 0 on Fly again).
     const k = G.stats.kills;
     if (k < this.run.kills) this.run.kills = 0;
