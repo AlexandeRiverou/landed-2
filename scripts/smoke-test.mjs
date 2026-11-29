@@ -6280,9 +6280,55 @@ try {
   }
   report.shop = shop;
 
+  // Gamepad: a fake standard pad flies, shoots, boosts, does a stunt, presses menu buttons and rumbles on a hit.
+  report.pad = await page.evaluate(() => {
+    const G = window.G, inp = G.input;
+    const real = navigator.getGamepads, saved = { p: inp.p, r: inp.r, handlers: inp.handlers, gestures: inp.gestures, invert: inp.invert };
+    const effects = [];
+    const pad = { index: 0, connected: true, id: 'fake', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      vibrationActuator: { playEffect: (type, o) => { effects.push({ type, ...o }); return Promise.resolve('complete'); } } };
+    navigator.getGamepads = () => [pad];
+    const pressed = [];
+    inp.handlers = { PadA: () => pressed.push('A'), PadStart: () => pressed.push('Start'), PadB: () => pressed.push('B') };
+    inp.gestures = []; inp.invert = false; inp.pad = null;
+    const settle = () => { let s; for (let i = 0; i < 60; i++) s = inp.state(1 / 30); return s; };
+    const out = {};
+    try {
+      inp.poll();
+      out.idle = settle();
+      pad.axes = [0.1, -0.1, 0, 0]; out.dead = settle();                 // inside the deadzone: nothing
+      pad.axes = [0, -1, 0, 0]; out.climb = settle();                    // stick up climbs
+      pad.axes = [1, 0, 0, 0]; out.bank = settle();
+      pad.axes = [0, 0, 0, 0];
+      pad.buttons[7].value = 1; pad.buttons[6].value = 1; pad.buttons[5].pressed = true; out.fire = settle();
+      pad.buttons[7].value = 0; pad.buttons[6].value = 0; pad.buttons[5].pressed = false;
+      pad.axes = [0, 0, -0.1, -0.95]; inp.poll(); inp.poll(); out.stunt = inp.gestures.slice(); // one push, one stunt
+      pad.axes = [0, 0, 0, 0]; inp.poll(); inp.clearQueued(); out.cleared = inp.gestures.length === 0; // what start() and resume do
+      pad.buttons[0].pressed = true; inp.poll(); inp.poll(); pad.buttons[0].pressed = false; inp.poll();
+      pad.buttons[9].pressed = true; inp.poll(); pad.buttons[9].pressed = false; inp.poll();
+      out.pressed = pressed.slice();
+      const before = effects.length, since = G.player.sinceHit, god = G.player.god, inv = G.player.invuln, dodge = G.player.dodging, hp = G.player.health, dead = G.player.dead;
+      Object.assign(G.player, { god: false, invuln: 0, dodging: false, dead: false, health: 1000 });
+      const shield = G.powerups.has; G.powerups.has = () => false;
+      G.player.damage(10, true);
+      G.powerups.has = shield;
+      Object.assign(G.player, { god, invuln: inv, dodging: dodge, health: hp, dead, sinceHit: since });
+      out.rumble = effects.slice(before);
+      out.keysStill = (() => { navigator.getGamepads = () => []; inp.poll(); inp.keys.add('KeyW'); const s = settle(); inp.keys.delete('KeyW'); return s.pitch; })();
+    } finally {
+      navigator.getGamepads = real;
+      Object.assign(inp, saved); inp.pad = null; inp.padPrev = [];
+    }
+    const r = (s) => s && { pitch: +s.pitch.toFixed(2), roll: +s.roll.toFixed(2), yaw: s.yaw, boost: s.boost, shoot: s.shoot };
+    return { ...out, idle: r(out.idle), dead: r(out.dead), climb: r(out.climb), bank: r(out.bank), fire: r(out.fire) };
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ pad: p }) => p.idle.pitch === 0 && !p.idle.shoot && p.dead.pitch === 0 && p.dead.roll === 0 && p.climb.pitch > 0.95 && p.bank.roll > 0.95
+      && p.fire.shoot && p.fire.boost && p.fire.yaw === 1 && p.stunt.length === 1 && p.stunt[0] === 'up' && p.cleared && p.pressed.join() === 'A,Start'
+      && p.rumble.length === 1 && p.rumble[0].type === 'dual-rumble' && p.rumble[0].strongMagnitude > 0.3 && p.keysStill > 0.95)(report), `gamepad: left stick flies (deadzone, up climbs), RT shoots, LT boosts, RB rudder, a right-stick push is one stunt (dropped if queued before take-off or resume), A and Start press once each, a hit rumbles, and the keyboard still flies with no pad (${JSON.stringify(report.pad)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],
     [(({ finds: { spots: s } }) => ['low', 'peak', 'sky'].every((k) => s[k].kinds.length === 1 && s[k].kinds[0] === k && s[k].minD > 150 && s[k].maxD < 1000)
       && s.low.minUp >= 4.9 && s.low.maxUp <= 6.1 && s.peak.minUp >= 4.9 && s.peak.maxUp <= 7.1 && s.sky.minSide >= 69 && (s.sky.minUp >= 199 || s.sky.maxY <= 1080) && s.sky.maxY <= 1080)(report), `hidden finds: spots 150-1000 m away; low ones 6 m over the ground, behind-a-peak ones 7 m over it, sky ones 200-300 m up (never over 1080 m) and 70 m+ off your line (${JSON.stringify(report.finds.spots)})`],

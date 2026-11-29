@@ -146,6 +146,7 @@ function start() {
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
+  G.input.clearQueued(); // a stunt pushed on the title card doesn't fire on take-off
   if (!G.started) {
     G.started = true;
     if (!settings.music && G.audio.music?.enabled) G.audio.music.toggle();
@@ -244,6 +245,7 @@ function continueRun() { if (canContinue()) flyAgain(true); }
 function setPaused(v) {
   if (!G.started || G.gameOver) return;
   G.paused = v;
+  if (!v) G.input.clearQueued(); // nor one pushed while paused
   $('pause').classList.toggle('hidden', !v);
   if (v) $('pause-quip').textContent = pick(T.pause);
   G.audio.setEngine(0, !v);
@@ -266,6 +268,17 @@ G.input.on('Escape', () => setPaused(!G.paused));
 G.input.on('KeyM', () => { G.ui.notify(G.audio.toggleMute() ? 'Muted. The engine is now imaginary.' : 'Sound on. Vroom.', 'info', 2); saveSettings(); });
 G.input.on('KeyN', () => { if (G.audio.music) G.ui.notify(G.audio.music.toggle() ? 'Music on. Breathe in. Fly calmly.' : 'Music off. Just you and the wind.', 'info', 2); saveSettings(); });
 G.input.on('KeyI', () => { G.input.invert = !G.input.invert; G.ui.notify(G.input.invert ? 'Pitch inverted: W dives, like a real pilot.' : 'Pitch normal: W climbs, like a sensible person.', 'info', 3); saveSettings(); });
+// Gamepad: the same actions as the keys above (src/input.js has the full mapping).
+G.input.on('PadA', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else if (G.paused) setPaused(false); });
+G.input.on('PadStart', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else setPaused(!G.paused); });
+G.input.on('PadB', () => { if (G.paused) setPaused(false); });
+G.input.on('PadY', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); });
+G.input.on('PadView', () => G.input.handlers.KeyI?.());
+G.input.onPad = (on) => {
+  if (on) G.ui.notify('🎮 Controller ready. Left stick flies, RT shoots, LT boosts, right stick for stunts, View inverts.', 'info', 4);
+  else if (G.started && !G.paused && !G.gameOver) { setPaused(true); G.ui.notify('🎮 Controller disconnected. Paused until you are back.', 'warn', 4); }
+  else G.ui.notify('🎮 Controller disconnected.', 'warn', 3);
+};
 addEventListener('visibilitychange', () => { if (document.hidden && G.started && !G.paused) setPaused(true); });
 
 addEventListener('resize', () => {
@@ -281,6 +294,7 @@ function frame() {
   // At most 0.05 s a frame, and never negative: a clock that jumps back (a test's fake clock) mustn't run time backwards.
   const dt = THREE.MathUtils.clamp(clock.getDelta(), 0, 0.05);
   G.devmenu.update();
+  G.input.poll(); // gamepad buttons work on the title, pause and game over cards too
   if (G.paused) {
     if (!G.started) titleCamera(dt);
     G.terrain.update(G.player.pos, 1);
