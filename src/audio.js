@@ -94,6 +94,7 @@ export class Sfx {
     this.nextTick = this.ctx.currentTime + 0.06;
     this.tone(1800, 0.05, { type: 'triangle', vol: 0.05 }); this.tone(2400, 0.04, { type: 'sine', vol: 0.03, delay: 0.02 });
   }
+  nearMiss() { this.noise(0.22, { vol: 0.1, freq: 2600 }); this.tone(900, 0.22, { type: 'triangle', vol: 0.05, slide: -500 }); } // something zipped past
   whoosh() { this.noise(0.45, { vol: 0.14, freq: 1600 }); this.tone(300, 0.45, { type: 'triangle', vol: 0.04, slide: 300 }); }
   // The pull-up warning (pullup.js): a soft two-note beep, a touch higher when it's urgent.
   pullUp(urgent = false) {

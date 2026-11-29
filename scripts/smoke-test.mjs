@@ -4038,6 +4038,57 @@ try {
     while (p.boost < 1 && frames < 30 * 8) { step(1); frames++; }
     out.boost.regen = +(frames / 30).toFixed(2);
     Object.assign(p.stats, stats);
+    // Near misses (enemies.js NEAR): an orb or a diving drone that comes within a few metres and goes by is +15, once per
+    // shot or enemy and once per cooldown; one further off pays nothing, nor does one in Relax Mode. It runs on its own
+    // dice (and the plane holds still, enemies frozen), so the page's stream and the checks after it don't move.
+    const rng = Math.random;
+    let roll = 7;
+    Math.random = () => ((roll = (roll * 16807) % 2147483647) - 1) / 2147483646;
+    try {
+      const E = G.enemies, side = p.right.clone(), hold = p.pos.clone(), h0 = p.health;
+      p.invuln = 0;
+      p.health = 1e6;
+      p.sinceHit = 99;
+      E.nearAt = -Infinity;
+      const pass = (off) => {
+        const s0 = G.score, n0 = notes.length, m0 = E.nearMisses;
+        const from = hold.clone().addScaledVector(side, off).addScaledVector(p.forward, -40);
+        E.fireOrb(from, p.forward, 60, 10);
+        for (let k = 0; k < 60 && E.shots.length; k++) { p.pos.copy(hold); E.updateShots(1 / 30); }
+        E.shots.splice(0).forEach((s) => G.scene.remove(s.mesh));
+        return { points: G.score - s0, paid: E.nearMisses - m0, notes: notes.slice(n0).filter((n) => /^Near miss!/.test(n)) };
+      };
+      out.near = { close: pass(8), again: pass(8) };
+      E.nearAt = -Infinity;
+      out.near.far = pass(20);
+      E.nearAt = -Infinity;
+      G.setRelax(true);
+      out.near.relax = pass(8);
+      G.setRelax(false);
+      E.nearAt = -Infinity;
+      G.powerups.active.set('freeze', 999);
+      const d = E.spawn('drone', hold.clone().addScaledVector(side, 11));
+      const dive = (at) => { d.pos.copy(hold).addScaledVector(side, at); p.pos.copy(hold); E.update(1 / 30); };
+      const s0 = G.score;
+      dive(11); dive(25);
+      out.near.drone = { points: G.score - s0, alive: !d.dead, hp: p.health };
+      E.nearAt = -Infinity;
+      dive(11); dive(25);
+      out.near.droneAgain = G.score - s0 - out.near.drone.points;
+      // Rolling right through an orb is a near miss too; just after a hit, nothing pays.
+      E.nearAt = -Infinity;
+      p.dodging = true;
+      out.near.roll = pass(0);
+      p.dodging = false;
+      E.nearAt = -Infinity;
+      p.sinceHit = 0;
+      out.near.hurt = pass(8);
+      p.sinceHit = 99;
+      E.list.slice().forEach((e) => E.removeEnemy(e));
+      G.powerups.active.clear();
+      p.health = h0;
+      p.pos.copy(hold);
+    } finally { Math.random = rng; }
     for (const name of Object.keys(calls)) delete G.audio[name];
     G.ui.notify = notify;
     G.ui.flash = flash;
@@ -7423,6 +7474,9 @@ try {
     [F.approachWall.approach && F.approachWall.dead && F.approachWall.reason?.startsWith('ground') && F.approachWall.lead >= 1.0, `pull up: on approach, a steep rise behind a landable strip warns at least 1 s before the crash (${JSON.stringify(F.approachWall)})`],
     [F.seaGlide.dead &&F.seaGlide.reason?.startsWith('water') && F.seaGlide.lead >= 1.0, `pull up: a gentle glide onto the sea warns at least 1 s before the splash (${JSON.stringify(F.seaGlide)})`],
     [!F.seaLevel.shown && !F.seaLevel.dead, `pull up: level flight 6 m over the sea for 8 s never warns (${JSON.stringify(F.seaLevel)})`],
+    [(({ close: c, again: a, far: f, relax: r }) => c.points === 15 && c.paid === 1 && c.notes.length === 1 && / \+15$/.test(c.notes[0]) && a.points === 0 && a.paid === 0 && f.points === 0 && f.paid === 0 && r.points === 0 && r.paid === 1 && r.notes.length === 1)(F.near), `near miss: an orb that just misses you is +15 with a "Near miss!" note; a second one inside the cooldown, one 20 m off and one in Relax Mode pay nothing (${JSON.stringify(F.near)})`],
+    [(({ roll: r, hurt: h }) => r.points === 15 && r.paid === 1 && h.points === 0 && h.paid === 0)(F.near), `near miss: barrel-rolling through an orb is +15; just after being hit nothing pays (${JSON.stringify(F.near && { roll: F.near.roll, hurt: F.near.hurt })})`],
+    [(({ drone: d, droneAgain: a }) => d.points === 15 && d.alive && a === 0)(F.near), `near miss: a drone that dives close and goes by is +15, once per drone (${JSON.stringify(F.near && { drone: F.near.drone, again: F.near.droneAgain })})`],
     [(({ shave1: a }) => a.shown && !a.dead && a.off && a.min >= 3 && a.min < 7 && a.points === 25 && a.notes.length === 1 && / \+25$/.test(a.notes[0]))(F), `pull up: pulling out 3-7 m above the ground pays a close shave, +25 (${JSON.stringify(F.shave1)})`],
     [(({ shave2: b }) => b.shown && !b.dead && b.points === 0 && b.notes.length === 0)(F), 'pull up: a second close shave inside 15 s pays nothing'],
     [(({ shaveRelax: r }) => r.shown && r.points === 0 && /Bragging rights only/.test(r.notes[0]))(F), 'pull up: Relax Mode still warns, and a close shave is bragging rights only'],
