@@ -6309,6 +6309,7 @@ try {
       // The chest opens: catch the first coin as it floats up, +3.
       away(); SP.wreckOpen(wr);
       for (let k = 0; k < 10; k++) at(0, 300, 300);
+      wr.coins.slice(1).forEach((c) => { c.group.visible = false; }); // just the first coin: the next one rises close behind it
       const s1 = G.score, c0 = wr.caught, cv = SP.wreckCoin(wr, wr.coins[0], p.pos.clone());
       at(cv.x, cv.y, cv.z);
       out.wrCoin = { score: G.score - s1, need: WRECK.coinScore, caught: wr.caught - c0 };
