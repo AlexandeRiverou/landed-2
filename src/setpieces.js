@@ -375,12 +375,12 @@ const WRECK_PROF = [[1, 1], [1, 0.78], [0.97, 0.56], [0.9, 0.36], [0.76, 0.19], 
 // for a bonus. Knock a rising cow out of the beam and it floats back down safely. The hull is solid: a knock, and
 // you're shoved clear.
 export const SAUCER = {
-  near: 600, far: 900, drop: 1700,
+  near: 1150, far: 1300, drop: 1800, // it appears out in the haze, not in clear view
   R: 70,                 // the rim's radius
   belly: 16,             // the hatch in its belly, this far under the rim
   hover: 110,            // the belly hangs at least this high over the crop circle
   clear: 40,             // and the rim at least this high over the ground under it
-  slope: 30,             // the most the ground may rise and fall across the crop circle
+  slope: 15,             // the most the ground may rise and fall across the crop circle (no crystal spike in it)
   hatchR: 11, beamR: 32, // the tractor beam: as wide as the hatch at the top, this wide on the ground
   lift: 10,              // m/s up in the beam, easing off under the belly
   beamFor: 0.7, beamScore: 25, // stay in the beam this long (about a pass through its middle): +25 once per saucer
@@ -5069,12 +5069,16 @@ export class SetPieces {
       const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
       const gc = ground(0, 0);
       let lo = gc, hi = gc, rim = -Infinity;
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), g = ground(c * 36, n * 36);
-        lo = Math.min(lo, g); hi = Math.max(hi, g);
-        rim = Math.max(rim, g, ground(c * U.R, n * U.R), ground(c * U.R * 0.6, n * U.R * 0.6));
+      for (let k = 0; k < 16; k++) { // the crop circle: dry and fairly level, no spike in it
+        const a = (k / 16) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+        for (const r of [9, 18, 27, 36]) { const g = ground(c * r, n * r); lo = Math.min(lo, g); hi = Math.max(hi, g); }
       }
-      if (hi - lo > U.slope || lo < sea + 2) continue; // cows graze on dry, fairly level ground
+      if (hi - lo > U.slope || lo < sea + 2) continue;
+      rim = hi;
+      for (let k = 0; k < 24; k++) { // and the ground under the rest of the hull, for the rim to clear
+        const a = (k / 24) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+        for (const r of [45, 58, U.R]) rim = Math.max(rim, ground(c * r, n * r));
+      }
       const y = Math.max(gc + U.hover + U.belly, rim + U.clear);
       if (y - U.belly - gc > U.hover + 70) continue; // a spike under the rim would leave the beam too long
       return this.buildSaucer(x, y, z, yaw, gc, (lx, lz) => ground(lx, lz) - gc);
@@ -5293,14 +5297,15 @@ export class SetPieces {
   }
 
   // Where a cow's body is, in the farm's frame (the ground under the saucer's middle).
-  saucerCowAt(h, c, out) { return out.set(c.x, c.y + 3.4 * SAUCER.cowS * (c.state === 'rise' ? c.shrink : 1), c.z); }
+  saucerCowAt(h, c, out) { return out.set(c.x, c.y + 3.4 * SAUCER.cowS * (c.state === 'graze' ? 1 : c.shrink), c.z); }
 
   poseSaucer(dt, dist = 0) {
     const h = this.saucer, U = SAUCER, M = this.saucerMats, t = h.wt;
     h.hull.rotation.y += U.spin * dt;
     h.group.rotation.x = Math.sin(t * 0.37) * 0.02; // a gentle wobble
     h.group.rotation.z = Math.sin(t * 0.29 + 1) * 0.02;
-    const fog = this.G.scene.fog, far = fog ? fog.far : 1e9, fade = Math.min(1, Math.max(0, (far - dist) / 300));
+    const fog = this.G.scene.fog, far = fog ? fog.far : 1e9, f0 = fog ? fog.near : far;
+    const fv = Math.min(1, Math.max(0, (dist - f0) / Math.max(1, far - f0))), fade = 1 - fv * fv * (3 - 2 * fv); // the beam hazes over like the hull
     const near = dist < far + 200; // no animating what's lost in the haze
     if (near) {
       const step = Math.floor(t * 10); // the rim's lights chase round
@@ -5349,7 +5354,7 @@ export class SetPieces {
     for (const c of h.cows) {
       c.group.visible = c.state !== 'gone';
       if (!c.group.visible) continue;
-      const s = U.cowS * (c.state === 'rise' ? c.shrink : c.state === 'graze' ? c.pop : 1);
+      const s = U.cowS * (c.state === 'graze' ? c.pop : c.shrink);
       c.group.position.set(c.x, c.y, c.z);
       c.group.scale.setScalar(Math.max(0.01, s));
       const air = c.state !== 'graze', tumble = c.state === 'rise' ? Math.min(1, c.t / 2) : c.state === 'fall' ? Math.max(0, c.vy / -9) * 0.6 : 0;
@@ -5418,10 +5423,10 @@ export class SetPieces {
       } else if (c.state === 'fall') { // let down softly by the beam
         c.vy = Math.max(-9, c.vy - 12 * dt);
         c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
-        c.spin += dt * 0.5; c.gait += dt * 10;
+        c.spin += dt * 0.5; c.gait += dt * 10; c.shrink = Math.min(1, c.shrink + dt * 2);
         const gy = h.ground(c.x, c.z);
         if (c.y <= gy) {
-          Object.assign(c, { state: 'graze', y: gy, walkT: 0, vx: 0, vy: 0, vz: 0 });
+          Object.assign(c, { state: 'graze', y: gy, walkT: 0, vx: 0, vy: 0, vz: 0, shrink: 1 });
           if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.pos.x, h.gc + gy + 1, -c.x * sn + c.z * cs + h.pos.z), 10, { colors: ['#c77dff', '#e4ff9c'], speed: 6, life: 0.8, size: 2.2, gravity: -6, drag: 1 });
         }
       }
@@ -5432,7 +5437,7 @@ export class SetPieces {
       // The beam: it lifts you, easing off well under the belly so you hover there; stay in it a moment for +25 once.
       const lo = h.gc - h.pos.y, topY = -U.belly;
       let inBeam = false;
-      if (L.y < topY - 2 && L.y > lo) inBeam = rho < U.hatchR + (U.beamR - U.hatchR) * (topY - L.y) / (topY - lo);
+      if (!p.landed && L.y < topY - 2 && L.y > lo) inBeam = rho < U.hatchR + (U.beamR - U.hatchR) * (topY - L.y) / (topY - lo);
       h.glow += ((inBeam ? 1 : 0) - h.glow) * Math.min(1, dt * 3);
       if (inBeam) {
         const k = Math.min(1, Math.max(0, (topY - 6 - L.y) / 24)), up = U.lift * k * dt;
@@ -5455,7 +5460,7 @@ export class SetPieces {
         this.saucerCowAt(h, c, _pos);
         if (Math.hypot(L.x - _pos.x, L.y + fy - _pos.y, L.z - _pos.z) > U.cowR + r) continue;
         const dx = _pos.x - L.x, dz = _pos.z - L.z, dn = Math.hypot(dx, dz) || 1;
-        Object.assign(c, { state: 'fall', vx: dx / dn * 3, vy: 2, vz: dz / dn * 3, shrink: 1 });
+        Object.assign(c, { state: 'fall', vx: dx / dn * 3, vy: 2, vz: dz / dn * 3 }); // a cow nearly in the hatch grows back as it drops
         h.angryT = 2.5;
         G.audio?.tone?.(150, 0.7, { type: 'sawtooth', vol: 0.06, slide: -50 }); // moo
         if (!c.saved) {
