@@ -3570,6 +3570,18 @@ try {
     out.warm.side = { edge: pip.classList.contains('edge'), note: notes[notes.length - 1] };
     F.clear();
     out.warm.cleared = pip.style.display;
+    // A lore note's marker: parchment corner brackets and a distance tag, no ring, no box. Never the HUD message
+    // bubble's .note class (it boxed the marker in a gray rectangle), and the chevron points its way off screen.
+    F.drop('note', p.pos.clone().addScaledVector(p.forward, 120)); F.find.t = 0; F.update(0.016);
+    const disp = (sel) => getComputedStyle(pip.querySelector(sel)).display;
+    out.warm.lore = { lore: pip.classList.contains('lore'), bubble: pip.classList.contains('note'), bg: getComputedStyle(pip).backgroundColor,
+      border: getComputedStyle(pip).borderTopWidth, frame: disp('.frame'), ring: disp('.ring'), tag: pip.querySelector('.tag').textContent };
+    F.find.pos.copy(p.pos).addScaledVector(p.right, -120); F.update(0.016);
+    out.warm.lore.edge = { edge: pip.classList.contains('edge'), arrow: disp('.arrow'), spark: disp('.spark'), ang: pip.style.getPropertyValue('--ang') };
+    F.clear();
+    F.drop('coin', p.pos.clone().addScaledVector(p.forward, 120)); F.find.t = 0; F.update(0.016);
+    out.warm.lore.coinRing = !pip.classList.contains('lore') && disp('.ring') === 'block' && disp('.frame') === 'none';
+    F.clear();
     G.ui.notify = notify;
     // A coin: points, full boost, a hull patch, counted (and remembered).
     F.clear();
@@ -6642,6 +6654,9 @@ try {
     [(({ finds: { warm: w } }) => !w.far.beam && w.far.pip === 'none' && w.far.notes === 0 && !w.mid.beam && w.mid.pip === 'none' && w.mid.notes === 0
       && !w.near.beam && w.near.tall === 0 && w.near.pip === 'block' && w.near.ring && w.near.glint > w.far.glint * 1.4 && w.near.notes.length === 1 && w.near.notes[0].startsWith('✨ Something glints nearby, just ahead')
       && w.side.edge && w.side.note.includes('off to your left') && w.cleared === 'none')(report), `hidden finds get warmer: no column of light at any range, nothing extra from 700 m or 380 m, and at 120 m a bigger twinkle, one "something glints nearby" line and a ring on it (a sparkle at the screen edge when it's off to the side) (${JSON.stringify(report.finds.warm)})`],
+    [(({ finds: { warm: { lore: l } } }) => l.lore && !l.bubble && l.bg === 'rgba(0, 0, 0, 0)' && l.border === '0px' && l.frame === 'block' && l.ring === 'none'
+      && /^📜 \d+ m$/.test(l.tag) && l.edge.edge && l.edge.arrow === 'block' && l.edge.spark === 'none' && l.edge.ang.endsWith('rad') && l.coinRing)(report),
+      `lore note marker: parchment corner brackets and a "📜 120 m" tag with no box behind it, a scroll and chevron at the screen edge; coins keep their ring (${JSON.stringify(report.finds.warm.lore)})`],
     [(({ finds: { coin: c } }) => c.gone && c.score === 120 && c.boost === 1 && Math.abs(c.hull - 30) < 0.01 && c.run === 1 && c.total === 1 && c.stored === '1')(report), `hidden coin: +120, boost refilled, +20 hull, counted and remembered (${JSON.stringify(report.finds.coin)})`],
     [(({ finds: { note: n, title: t, last: l, allRead: a, reset: r, n: N } }) => N === 12 && n.score === 150 && n.shown && !n.paused && n.count === '📜 Lore 1/12' && n.title && n.stored && n.notLast && n.folded && t.startsWith('📜 Lore 1/12 · 🪙 1 hidden coin found') && l.early === 0 && l.then && a === 'coin' && r.none && r.timer === 30 && r.runCoins === 0 && r.lore === 12)(report), `lore notes: +150 and a card "Lore 1/12" (no pause, a click folds it), remembered, counted on the title card; the last page only comes last, then notes turn into coins; a new run keeps what you read (${JSON.stringify({ note: report.finds.note, title: report.finds.title, last: report.finds.last, allRead: report.finds.allRead, reset: report.finds.reset })})`],
     [report.firstObjective === 'hoop', 'first objective is a hoop'],
