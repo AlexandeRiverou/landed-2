@@ -507,11 +507,11 @@ const GONDOLA_SKINS = ['#f5c99a', '#c88a5a', '#8a5a3a', '#ffe0b8', '#e0a878'];
 function ghash(x, y, z) { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); }
 
 // Hollow Peaks: the Sleeping Giant. A colossal stone head grows out of a mound in the mountains, a forest for its hair,
-// its shoulders sunk in the hills either side. It snores puffs of mist, birds nest on its mossy brows, a waterfall
-// beard pours off its chin, and as you come near its heavy eyelids open and its eyes follow you. Its mouth breathes
+// its shoulders sunk in the hills either side. It snores puffs of mist, birds nest on its mossy brows, a mossy
+// beard hangs off its chin, and as you come near its heavy eyelids open and its eyes follow you. Its mouth breathes
 // slowly open and shut, and its throat runs clean through the back of its head: fly in one end and out the other and
 // it laughs. It never shuts on you. The head, the face, the shoulders and the mound are solid (a knock, never a
-// crash); the water, the mist and the birds aren't.
+// crash); the beard, the mist and the birds aren't.
 export const GIANT = {
   near: 1150, far: 1300, drop: 1800, collide: 400, // it appears out in the haze; solid (and the bonuses count) within 400 m
   tries: 10, relax: 12,      // spots tried every quarter second; after 3 s, wilder ground will do (after 6 s, the best yet)
@@ -529,15 +529,15 @@ export const GIANT = {
   cycle: 20, gaps: [30, 52], pass: 12, yawnGap: 40, // the jaw's 20 s: resting 30 m open, yawning to 52, shut; you can get through at 12
   mouthScore: 30, yawnScore: 40, beardScore: 20, snoreScore: 10, // through the mouth: +30, or +40 in the yawn (the better counts); the beard +20, a snore +10
   breath: 7, puff: [8, 22], puffLife: 4, puffSpeed: 6, // a breath every 7 s: snore puffs grow from 8 to 22 m over 4 s, drifting out at 6 m/s
-  wake: 700, sleep: 900, track: 1.5, lid: [0.15, 0.6], // its eyes open within 700 m (shut again past 900) and follow you
-  beardR: 48, beardZ: 10, beardA: 1.75, // the beard: a U of falling water round the chin, 48 m round, 100 degrees either side
+  wake: 700, sleep: 900, track: 1.5, lid: [0.15, 0.85], // its eyes open within 700 m (shut again past 900) and follow you
+  beardR: 48, beardZ: 10, beardA: 1.35, beardLen: 40, beardStrands: 30, // the beard: a U of mossy strands under the jaw, 48 m round, 77 degrees either side, up to 40 m long
   chin: 58,                  // the jaw's depth under the lower lip (the beard hangs off its underside)
   neckZ: -60,                // the neck at the back of the hollow behind the beard (60 m round), well back from the water
   laugh: 2.5,                // the laugh after a pass, s
   waitLen: 200,              // heading for its mouth within 200 m in front of its lips, it waits for you (or opens early)
   dmg: 6, bumpEvery: 1,      // a knock: 6 (x1.5), at most once a second
 };
-const GIANT_STONE = ['#9a9286', '#a39b8e', '#8f887c', '#968e82'];
+const GIANT_STONE = ['#c9a684', '#c09c78', '#cfae8c', '#c4a27f']; // warm sandstone
 // The two holes in its solid head: the throat (out through the nape) and the mouth in front of it.
 const GIANT_HOLES = [[-GIANT.throat[0], GIANT.throat[0], GIANT.throat[1], GIANT.throat[2], -260, GIANT.lipZ - 10], [-GIANT.mouthW, GIANT.mouthW, GIANT.throat[1], GIANT.throat[2], GIANT.lipZ - 20, 160]];
 
@@ -7379,7 +7379,6 @@ export class SetPieces {
     const M = (this.giantMats ||= {
       paint: lam('#ffffff', { vertexColors: true }), // the stone, the moss, the pines: one mesh, coloured per piece
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // the glow-worms in its throat
-      water: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
       bird: lam('#f4f2ec'),
       wing: lam('#d8d4ca', { side: THREE.DoubleSide }),
     });
@@ -7466,21 +7465,26 @@ export class SetPieces {
       const px = hx + Math.sin(a) * sr * ax, pz = hz + Math.cos(a) * sr * az, py = hy + sy * ay - 2;
       pine(px, py, pz, 10 + 12 * ghash(k, 1, 9), true);
     }
-    // The face: its brows (mossy, nests on them), sockets, cheeks, nose and nostrils, ears, the upper lip and teeth.
+    // The face, kindly: soft arched brows (mossy, nests on them), round rosy cheeks, a button nose, ears, a smile and
+    // two big front teeth.
+    const blob = (L, c, px, py, pz, sx2, sy2, sz2, rz = 0) => part(L, new THREE.IcosahedronGeometry(1, 2), c, mat(px, py, pz, 0, 0, rz, sx2, sy2, sz2));
     for (const sx of [-1, 1]) {
-      rock(S, GIANT_STONE, 30, 9, 16, sx * 40, 210, 40, 2, 0.14, 1);
-      rock(S, ['#5f8a3a', '#7aa04a'], 24, 3.5, 11, sx * 40, 217, 41, 1, 0.2);
-      part(S, new THREE.TorusGeometry(16.5, 3, 6, 18), '#6a6460', mat(sx * 40, 190, 39, sx * -0.3));
-      rock(S, GIANT_STONE, 28, 24, 20, sx * 60, 148, 28, 2, 0.08);
+      part(S, new THREE.TorusGeometry(40, 4.5, 6, 14, Math.PI * 0.45), GIANT_STONE[1], mat(sx * 40, 177, 40, 0, 0, Math.PI * 0.275, 1, 1, 2.4)); // a brow, a soft arch
+      part(S, new THREE.TorusGeometry(41.5, 2.5, 4, 14, Math.PI * 0.4), '#6f9a3f', mat(sx * 40, 177, 41, 0, 0, Math.PI * 0.3, 1, 1, 3.6)); // moss along its top
+      rock(S, GIANT_STONE, 30, 26, 20, sx * 60, 146, 28, 2, 0.06); // a round cheek
+      blob(S, '#e3a08c', sx * 64, 148, 45, 17, 11, 4); // and its blush
       rock(S, GIANT_STONE, 12, 30, 20, sx * 96, 165, -20, 2, 0.12);
-      rock(S, ['#6a6460'], 7, 18, 10, sx * 100, 165, -16, 1, 0.1); // the ear's hollow
-      for (const [tx, tw2] of [[10, 6], [26, 6]]) box(S, '#e8e2d0', tw2, 6, 4, sx * tx, tr - 3, C.lipZ + 1);
+      rock(S, ['#a8826a'], 7, 18, 10, sx * 100, 165, -16, 1, 0.1); // the ear's hollow
     }
-    rock(S, GIANT_STONE, 20, 28, 24, 0, 168, 62, 2, 0.08);
-    rock(S, ['#8a6a60'], 40, 7, 8, 0, tr + 6, C.lipZ - 1, 2, 0.06); // the upper lip
-    for (const sx of [-1, 1]) rock(S, ['#8a6a60'], 7, 9, 8, sx * 42, tr - 4, C.lipZ - 4, 1, 0.1); // the corners of the mouth
-    rock(NOS, ['#3a3430'], 6, 5, 4, -9, 0, 0, 1, 0.1);
-    rock(NOS, ['#3a3430'], 6, 5, 4, 9, 0, 0, 1, 0.1);
+    blob(S, '#d6a48a', 0, 166, 64, 22, 20, 20); // a round button nose
+    rock(S, ['#c4806e'], 40, 6, 8, 0, tr + 5, C.lipZ - 1, 2, 0.05); // the upper lip
+    for (const sx of [-1, 1]) {
+      blob(S, '#c4806e', sx * 41, tr - 2, C.lipZ - 3, 8, 6, 7, sx * 0.6); // the corners of its smile, turned up
+      blob(S, '#c4a27f', sx * 50, tr + 4, C.lipZ - 4, 9, 7, 6); // and the dimples' rise beside them
+      box(S, '#fbf6ea', 10, 6, 4, sx * 6, tr - 3, C.lipZ + 1); // a big front tooth
+    }
+    rock(NOS, ['#7a4a3c'], 5, 4, 3, -8, 0, 0, 1, 0.1);
+    rock(NOS, ['#7a4a3c'], 5, 4, 3, 8, 0, 0, 1, 0.1);
     // The throat: a tunnel through the head, its floor a tongue, glow-worms on its roof; boulders round the nape's mouth.
     {
       const z0 = C.napeZ - 16, z1 = C.lipZ - 6, len = z1 - z0, zc = (z0 + z1) / 2;
@@ -7513,12 +7517,12 @@ export class SetPieces {
       const col = part(S, q, '#7a9a4a').attributes.color;
       for (let i = 0; i < P.count; i += 3) {
         const cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, h = ghash(i, 4, 4);
-        _col.set(cy > -40 + 30 * h ? (h > 0.5 ? '#7a9a4a' : '#6a8a40') : h > 0.5 ? '#8a8278' : '#7a7268');
+        _col.set(cy > -40 + 30 * h ? (h > 0.5 ? '#7a9a4a' : '#6a8a40') : h > 0.5 ? '#b8956f' : '#a8875f');
         for (let k = 0; k < 3; k++) col.setXYZ(i + k, _col.r, _col.g, _col.b);
       }
       const skirt = Math.max(10, -70 - (low - 70));
       { // a scree slope, flaring out as it falls, stone with patches of moss
-        const q = part(S, new THREE.CylinderGeometry(C.foot, C.foot + C.flare * skirt, skirt, 48, 4, true), '#7a7268', mat(0, -70 - skirt / 2, C.moundZ));
+        const q = part(S, new THREE.CylinderGeometry(C.foot, C.foot + C.flare * skirt, skirt, 48, 4, true), '#a8875f', mat(0, -70 - skirt / 2, C.moundZ));
         const P = q.attributes.position, cl = q.attributes.color;
         for (let i = 0; i < P.count; i++) {
           const px = P.getX(i), py = P.getY(i), pz = P.getZ(i), j = 1 + 0.06 * (ghash(Math.round(px), Math.round(py), Math.round(pz)) - 0.5);
@@ -7541,31 +7545,36 @@ export class SetPieces {
         rock(S, GIANT_STONE, 8 + 8 * ghash(k, 1, 1), 6 + 5 * ghash(k, 2, 2), 8 + 6 * ghash(k, 3, 3), px, this.giantMound(px, pz) + 2, pz, 1, 0.3, 1);
       }
       // The neck, where the beard hollow ends.
-      cyl(S, '#8f887c', 56, 62, tf + 70, 16, 0, (tf - 70) / 2, C.neckZ);
+      cyl(S, '#b8946f', 56, 62, tf + 70, 16, 0, (tf - 70) / 2, C.neckZ);
     }
-    // The pool at the beard's foot: water in a rock basin, sat on the highest ground under it.
+    // The floor under its chin (the highest ground there), with a little flower meadow round it.
     let poolY = -Infinity;
     for (const [px, pz] of [[0, 62], [26, 62], [-26, 62], [0, 36], [0, 88]]) poolY = Math.max(poolY, this.giantMound(px, pz), ground(px, pz) - y);
     poolY += 1;
-    part(S, new THREE.CylinderGeometry(34, 36, 30, 28, 1, true), '#7a7268', mat(0, poolY - 13.5, 62));
-    part(S, new THREE.TorusGeometry(34, 2.2, 5, 28), '#8f887c', mat(0, poolY + 0.6, 62, 0, Math.PI / 2));
+    for (let k = 0; k < 14; k++) {
+      const a = -1.6 + 3.2 * k / 13, rr = 40 + 14 * ghash(k, 4, 4), px = Math.sin(a) * rr, pz = C.beardZ + Math.cos(a) * rr;
+      const fy = Math.max(this.giantMound(px, pz), ground(px, pz) - y);
+      rock(S, ['#5f8a3a', '#6f9a3f'], 12, 7, 12, px, fy + 3, pz, 1, 0.25);
+      rock(S, [['#f4a6c0', '#ffd34d', '#ffffff', '#c9a0f0'][k & 3]], 6, 3, 6, px, fy + 9, pz, 1, 0.3);
+    }
     // The jaw: the chin, the lower lip and its teeth, built with the lip's top at 0; it rides up and down.
     rock(J, GIANT_STONE, 48, 29, 32, 0, -29, 28, 2, 0.08);
-    rock(J, ['#9a8e80', '#8f887c'], 40, 10, 14, 0, -50, 44, 2, 0.1, 1); // the chin's point, mossy underneath
-    rock(J, ['#8a6a60'], 40, 7, 8, 0, -6, C.lipZ + 1, 2, 0.06);
-    for (const sx of [-1, 1]) for (const tx of [18, 32]) box(J, '#e8e2d0', 6, 6, 4, sx * tx, 2, C.lipZ + 1);
+    rock(J, ['#c09c78', '#b8946f'], 40, 10, 14, 0, -50, 44, 2, 0.1, 1); // the chin's point, mossy underneath
+    rock(J, ['#c4806e'], 40, 7, 8, 0, -6, C.lipZ + 1, 2, 0.06); // the lower lip, curving up at its ends into the smile
+    for (const sx of [-1, 1]) blob(J, '#c4806e', sx * 33, -1, C.lipZ, 10, 6, 7, sx * 0.45);
     for (let k = 0; k < 10; k++) part(J, new THREE.ConeGeometry(1.2, 6 + 6 * ghash(k, 4, 2), 4).rotateX(Math.PI), '#5f8a3a', mat(-36 + k * 8, -56, 50 + 6 * ghash(k, 2, 7))); // moss dangling off it
     // The eyes: whites, blue irises and pupils, in their own frame so they can look about; heavy stone lids.
     const eyes = [];
     for (let s = 0; s < 2; s++) {
       const sx = s ? 1 : -1, EB = [];
       part(EB, new THREE.SphereGeometry(14, 16, 12), '#f0ece0');
-      part(EB, new THREE.CylinderGeometry(6.5, 6.5, 1, 16), '#6a9ab8', mat(0, 0, 13.3, 0, Math.PI / 2));
-      part(EB, new THREE.CylinderGeometry(3, 3, 1, 12), '#2a2a30', mat(0, 0, 14, 0, Math.PI / 2));
-      part(EB, new THREE.SphereGeometry(1.4, 6, 4), '#ffffff', mat(2.2, 2.2, 14.2)); // a glint
-      part(LID[s], new THREE.SphereGeometry(15.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#958d81');
-      part(LID[s], new THREE.TorusGeometry(15.6, 1.1, 4, 18), '#6a6460', mat(0, 0, 0, 0, Math.PI / 2)); // its edge
-      part(LOW[s], new THREE.SphereGeometry(15.4, 18, 4, 0, Math.PI * 2, Math.PI * 0.72, Math.PI * 0.28), '#958d81');
+      part(EB, new THREE.SphereGeometry(14.15, 20, 4, 0, Math.PI * 2, 0, 0.6), '#5a8fb8', mat(0, 0, 0, 0, Math.PI / 2)); // the iris, a cap on the eyeball
+      part(EB, new THREE.SphereGeometry(14.3, 16, 3, 0, Math.PI * 2, 0, 0.3), '#20242c', mat(0, 0, 0, 0, Math.PI / 2)); // the pupil
+      part(EB, new THREE.SphereGeometry(1.9, 8, 6), '#ffffff', mat(2.6, 2.8, 14.1)); // a glint
+      part(EB, new THREE.SphereGeometry(0.9, 6, 4), '#ffffff', mat(-2.4, -2, 14.3)); // and a little one
+      part(LID[s], new THREE.SphereGeometry(15.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#c9a684');
+      part(LID[s], new THREE.TorusGeometry(15.6, 1.1, 4, 18), '#8a6a50', mat(0, 0, 0, 0, Math.PI / 2)); // its lashes' line
+      part(LOW[s], new THREE.SphereGeometry(15.4, 18, 4, 0, Math.PI * 2, Math.PI * 0.72, Math.PI * 0.28), '#c9a684');
       const eg = new THREE.Group(), ball = new THREE.Group(), lid = new THREE.Group(), lowl = new THREE.Group();
       eg.position.set(sx * 40, 190, 36);
       eg.add(ball, lid, lowl);
@@ -7575,7 +7584,7 @@ export class SetPieces {
       merged(LOW[s], M.paint, lowl);
       eyes.push({ eg, ball, lid, lowl, sx, yaw: 0, pitch: 0 });
     }
-    const nests = [[-40, 219.5, 40], [40, 219.5, 40], [0, 197, 64]];
+    const nests = [[-40, 224, 40], [40, 224, 40], [0, 187, 66]];
     for (const [nx, ny, nz] of nests) part(S, new THREE.TorusGeometry(3.2, 1.2, 4, 10), '#8a6a3a', mat(nx, ny, nz, 0, Math.PI / 2));
     merged(S, M.paint, g);
     merged(GL, M.glow, g);
@@ -7583,31 +7592,41 @@ export class SetPieces {
     g.add(jaw);
     merged(J, M.paint, jaw);
     const nose = new THREE.Group();
-    nose.position.set(0, 146, 80);
+    nose.position.set(0, 152, 75);
     g.add(nose);
     merged(NOS, M.paint, nose);
-    // The beard: a U of falling water round the chin, from the jaw down to the ground; its top row follows the jaw.
-    const BC = 28, BR = 9, beardBottom = new Float32Array(BC + 1), bp = new Float32Array((BC + 1) * (BR + 1) * 3), bc = new Float32Array((BC + 1) * (BR + 1) * 4), bi = [];
-    for (let i = 0; i <= BC; i++) {
-      const a = -C.beardA + 2 * C.beardA * i / BC, px = Math.sin(a) * C.beardR, pz = C.beardZ + Math.cos(a) * C.beardR;
-      beardBottom[i] = Math.max(this.giantMound(px, pz), ground(px, pz) - y, poolY - 1);
-      for (let j = 0; j <= BR; j++) { const v = (i * (BR + 1) + j) * 3; bp[v] = px; bp[v + 2] = pz; }
+    // The beard: a U of mossy green strands round the chin, two layers deep, ragged at the ends with a flower or two;
+    // each strand hangs off the jaw and sways. Built once (colours, widths, lengths); posed every frame.
+    const BC = GIANT.beardStrands, BR = 6, NS = BC * 2, beardBottom = new Float32Array(NS), strands = [];
+    const bp = new Float32Array(NS * (BR + 1) * 2 * 3), bcl = new Float32Array(NS * (BR + 1) * 2 * 3), bi = [];
+    const mossTop = new THREE.Color('#3f6a2a'), mossTip = new THREE.Color('#86b84e'), bloom = ['#f4a6c0', '#ffd34d', '#ffffff', '#c9a0f0'].map((c) => new THREE.Color(c));
+    for (let n = 0; n < NS; n++) {
+      const layer = n >= BC ? 1 : 0, i = n % BC, a = -C.beardA + 2 * C.beardA * (i + 0.5 * layer + 0.25) / BC;
+      const rr = C.beardR - 5 * layer, px = Math.sin(a) * rr, pz = C.beardZ + Math.cos(a) * rr;
+      beardBottom[n] = Math.max(this.giantMound(px, pz), ground(px, pz) - y, poolY) + 1;
+      const len = C.beardLen * (0.55 + 0.45 * ghash(n, 7, 3)) * (layer ? 0.8 : 1), w = 3.2 + 1.6 * ghash(n, 2, 8);
+      const flower = ghash(n, 5, 1) < 0.35 ? bloom[n & 3] : null;
+      // Where it hangs from: the underside of the jaw's rock (or its chin's point) over it, tucked 3 m in.
+      const kj = (px / 48) ** 2 + ((pz - 28) / 32) ** 2, kc = (px / 40) ** 2 + ((pz - 44) / 14) ** 2;
+      let att = -29 - 29 * Math.sqrt(Math.max(0, 1 - kj));
+      if (kc < 1) att = Math.min(att, -50 - 10 * Math.sqrt(1 - kc));
+      strands.push({ px, pz, ca: Math.cos(a), sa: Math.sin(a), len, w, att: att + 3, ph: ghash(n, 9, 2) * 6.3 });
+      for (let j = 0; j <= BR; j++) {
+        const u = j / BR, c = flower && j === BR ? flower : mossTop.clone().lerp(mossTip, u).multiplyScalar(0.85 + 0.3 * ghash(n, j, 4));
+        for (let e = 0; e < 2; e++) bcl.set([c.r, c.g, c.b], ((n * (BR + 1) + j) * 2 + e) * 3);
+      }
+      for (let j = 0; j < BR; j++) { const v = (n * (BR + 1) + j) * 2; bi.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
     }
-    for (let i = 0; i < BC; i++) for (let j = 0; j < BR; j++) { const a = i * (BR + 1) + j, b = a + BR + 1; bi.push(a, b, a + 1, b, b + 1, a + 1); }
     const beardGeo = new THREE.BufferGeometry();
     beardGeo.setAttribute('position', new THREE.BufferAttribute(bp, 3).setUsage(THREE.DynamicDrawUsage));
-    beardGeo.setAttribute('color', new THREE.BufferAttribute(bc, 4).setUsage(THREE.DynamicDrawUsage));
+    beardGeo.setAttribute('color', new THREE.BufferAttribute(bcl, 3));
     beardGeo.setIndex(bi);
     geos.push(beardGeo);
-    const beard = new THREE.Mesh(beardGeo, M.water);
+    const beardMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    mats.push(beardMat);
+    const beard = new THREE.Mesh(beardGeo, beardMat);
     beard.frustumCulled = false;
     g.add(beard);
-    const poolGeo = new THREE.CircleGeometry(34, 28).rotateX(-Math.PI / 2);
-    { const n = poolGeo.attributes.position.count, c = new Float32Array(n * 4); for (let i = 0; i < n; i++) c.set([0.75, 0.9, 0.98, 0.72], i * 4); poolGeo.setAttribute('color', new THREE.BufferAttribute(c, 4)); }
-    geos.push(poolGeo);
-    const pool = new THREE.Mesh(poolGeo, M.water);
-    pool.position.set(0, poolY, 62);
-    g.add(pool);
     // Snore puffs: a few soft balls of mist, each its own fading material.
     const puffGeo = new THREE.IcosahedronGeometry(1, 1);
     geos.push(puffGeo);
@@ -7629,9 +7648,9 @@ export class SetPieces {
     for (let k = 0; k < 6; k++) birds.push({ nest: nests[k >> 1], off: (k & 1) ? 2.2 : -2.2, b: 0, fly: 0, a: k * 1.05, ph: k * 1.7, x: 0, y: 0, z: 0, yaw: 0 });
     this.G.scene.add(g);
     this.giant = {
-      group: g, geos, insts, mats, pos: g.position, yaw, pines, eyes, jaw, nose, low, beard, beardBottom, BC, BR, pool, poolY, puffs, bodies, wings, birds,
+      group: g, geos, insts, mats, pos: g.position, yaw, pines, eyes, jaw, nose, low, beard, beardBottom, strands, BR, poolY, puffs, bodies, wings, birds,
       jt: 0, gap: C.gaps[0], gapBase: C.gaps[0], holding: false, hic: false, mm: false, lidF: C.lid[0], awake: false, blinkT: rand(5, 9), blink: 0, wideT: 0,
-      laughT: 0, hoT: [], breathT: 0, puffK: 0, bumpT: 0, washT: 0, blessT: 0,
+      laughT: 0, hoT: [], breathT: 0, puffK: 0, bumpT: 0, ruffleT: 0, blessT: 0,
       state: null, entryGap: 0, mz: null, beardPrev: null,
       got: 0, washed: false, blessed: false, seen: false, swallows: 0, opens: 0, laughs: 0, splashes: 0, knocks: 0, holds: 0, hics: 0,
     };
@@ -7643,18 +7662,21 @@ export class SetPieces {
   poseGiant(dt, dist) {
     const h = this.giant, C = GIANT, G = this.G, t = G.time || 0;
     h.jaw.position.y = C.throat[2] - h.gap;
-    // The beard: its top row hangs off the jaw; streaks of white run down it.
-    const top = h.jaw.position.y - C.chin, P = h.beard.geometry.attributes.position, Cl = h.beard.geometry.attributes.color, BR = h.BR;
-    for (let i = 0; i <= h.BC; i++) {
-      const bot = h.beardBottom[i], tt = Math.max(top, bot + 4);
-      for (let j = 0; j <= BR; j++) {
-        const v = i * (BR + 1) + j, u = j / BR, yy = tt + (bot - tt) * u;
-        P.setY(v, yy);
-        const s = 0.82 + 0.18 * Math.sin(yy * 0.35 + t * 9 + i * 1.7), a = (0.55 + 0.25 * Math.sin(i * 2.3 + t * 3)) * (1 - 0.35 * u) * (i === 0 || i === h.BC ? 0.3 : 1);
-        Cl.setXYZW(v, 0.82 * s + 0.18, 0.92 * s + 0.08, 0.98, a);
+    // The beard: each strand hangs off the jaw (tucked a little into it), narrowing to its tip, and sways in the
+    // breeze; a ruffle (you, flying through) sets it swinging harder for a moment.
+    if (dist < 1400) {
+      const P = h.beard.geometry.attributes.position.array, BR = h.BR, gust = 1 + 2.5 * h.ruffleT;
+      for (let n = 0; n < h.strands.length; n++) {
+        const q = h.strands[n], bot = h.beardBottom[n], top = h.jaw.position.y + q.att;
+        for (let j = 0; j <= BR; j++) {
+          const u = j / BR, yy = Math.max(bot, top - q.len * u), sw = u * u * gust * (2.2 * Math.sin(t * 1.3 + q.ph) + 0.8 * Math.sin(t * 3.1 + q.ph * 2));
+          const cx = q.px + q.sa * sw, cz = q.pz + q.ca * sw, hw = q.w * (1 - 0.55 * u), v = (n * (BR + 1) + j) * 6;
+          P[v] = cx - q.ca * hw; P[v + 1] = yy; P[v + 2] = cz + q.sa * hw;
+          P[v + 3] = cx + q.ca * hw; P[v + 4] = yy; P[v + 5] = cz - q.sa * hw;
+        }
       }
+      h.beard.geometry.attributes.position.needsUpdate = true;
     }
-    P.needsUpdate = true; Cl.needsUpdate = true;
     // The nostrils flare on the in-breath.
     const bt = (h.breathT % C.breath), fl = bt < 4 ? 1 + 0.15 * Math.sin(Math.PI * bt / 4) : 1;
     h.nose.scale.set(fl, fl, fl);
@@ -7667,7 +7689,7 @@ export class SetPieces {
     else if (h.jt >= 14 && h.jt < 18.5) f *= 0.55; // drowsy as it shuts
     if (h.blink > 0) f = 0;
     for (const e of h.eyes) {
-      e.lid.rotation.x = (1 - f) * Math.PI / 2;
+      e.lid.rotation.x = Math.PI / 2 - f * (Math.PI / 2 + 0.4); // shut at 0; wide awake, its edge well above the pupil
       e.lowl.rotation.x = laughing ? -0.55 : 0;
       e.ball.rotation.set(-e.pitch, e.yaw, 0, 'YXZ');
     }
@@ -7764,7 +7786,7 @@ export class SetPieces {
     const b1 = h.breathT % C.breath;
     if (b1 < b0 && dist < 500) G.audio?.tone?.(55, 3.2, { type: 'sawtooth', vol: 0.04 * (1 - dist / 500), slide: 18 });
     if (b0 < 4 && b1 >= 4) {
-      for (const sx of [-1, 1]) { const q = h.puffs[h.puffK++ % h.puffs.length]; q.t = 0; q.x = sx * 9; q.y = 146; q.z = 82; }
+      for (const sx of [-1, 1]) { const q = h.puffs[h.puffK++ % h.puffs.length]; q.t = 0; q.x = sx * 8; q.y = 150; q.z = 79; }
       if (dist < 500) G.audio?.tone?.(900, 1.4, { type: 'sine', vol: 0.015, slide: -300 });
     }
     for (const q of h.puffs) q.t += dt;
@@ -7788,11 +7810,11 @@ export class SetPieces {
       bd.fly = Math.max(0, bd.fly - dt);
       bd.b = bd.fly > 0 ? Math.min(1, bd.b + dt) : Math.max(0, bd.b - dt / 2);
     }
-    if (h.washT > 0) { h.washT = Math.max(0, h.washT - dt); p.pos.y -= 4 * dt; }
+    if (h.ruffleT > 0) h.ruffleT = Math.max(0, h.ruffleT - dt);
     if (h.blessT > 0) { h.blessT = Math.max(0, h.blessT - dt); p.pos.x += 6 * sn * dt; p.pos.z += 6 * cs * dt; }
-    if (dist < 500 && Math.random() < dt * 3) { // spray where the beard meets the pool
+    if (dist < 500 && Math.random() < dt * 0.6) { // now and then a leaf drifts off its beard
       const a = rand(-C.beardA, C.beardA);
-      G.fx.emit(world(Math.sin(a) * C.beardR, h.poolY + 1, C.beardZ + Math.cos(a) * C.beardR, new THREE.Vector3()), 3, { colors: ['#ffffff', '#e8f6ff'], speed: 5, life: 1.4, size: 3.5, gravity: -1, drag: 1 });
+      G.fx.emit(world(Math.sin(a) * C.beardR, tr - h.gap - C.chin - C.beardLen * 0.6, C.beardZ + Math.cos(a) * C.beardR, new THREE.Vector3()), 1, { colors: ['#86b84e', '#6f9a3f'], speed: 2, life: 3, size: 2, gravity: -1.5, drag: 1 });
     }
     if (near) {
       // Through its mouth: across the lips inside the opening, then out across the nape inside the throat (or the
@@ -7816,22 +7838,22 @@ export class SetPieces {
           h.laughT = C.laugh; h.hoT = [0, 0.45, 0.9]; h.laughs++;
           for (const bd of h.birds) bd.fly = rand(6, 8);
           if (dist < 300) G.shake?.(0.2, 0.4);
-          for (const sx of [-1, 1]) G.fx.emit(world(sx * 40, 214, 44, new THREE.Vector3()), 10, { colors: ['#b8b0a2', '#9a9286', '#7aa04a'], speed: 6, life: 1.6, size: 2.4, gravity: -6 });
+          for (const sx of [-1, 1]) G.fx.emit(world(sx * 40, 214, 44, new THREE.Vector3()), 10, { colors: ['#d8bc98', '#c9a684', '#7aa04a'], speed: 6, life: 1.6, size: 2.4, gravity: -6 });
         }
       }
-      // The beard: through the falling water, a splash every time and a little push down; +20 once.
+      // The beard: through its hanging strands, a rustle of leaves every time; +20 once.
       {
         const bx = L.x, bz = L.z - C.beardZ, side = Math.hypot(bx, bz) - C.beardR, a = Math.atan2(bx, bz), topY = tr - h.gap - C.chin;
-        if (Math.abs(a) < C.beardA && L.y < topY && L.y > h.poolY - 2) {
+        if (Math.abs(a) < C.beardA && L.y < topY + 20 && L.y > Math.max(h.poolY - 2, topY - C.beardLen)) {
           if (h.beardPrev !== null && Math.sign(side) !== Math.sign(h.beardPrev)) {
-            h.splashes++; h.washT = 0.4;
-            G.fx.emit(p.pos, 40, { colors: ['#ffffff', '#e8f6ff', '#bfe6fa'], speed: 14, life: 1, size: 2.4, gravity: -8, drag: 0.6 });
-            G.ui.flash?.('#d8f2ff', 0.25);
-            G.audio?.tone?.(500, 0.6, { type: 'sine', vol: 0.04, slide: -320 });
+            h.splashes++; h.ruffleT = 1.2;
+            G.fx.emit(p.pos, 30, { colors: ['#86b84e', '#6f9a3f', '#f4a6c0', '#ffd34d'], speed: 10, life: 1.6, size: 2.2, gravity: -3, drag: 0.8 });
+            G.ui.flash?.('#e8ffd8', 0.15);
+            G.audio?.tone?.(900, 0.25, { type: 'triangle', vol: 0.03, slide: 300 });
             if (!h.washed) {
               h.washed = true;
               G.score += C.beardScore;
-              G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.beardScore} Beard wash!`);
+              G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.beardScore} Beard tickle!`);
               G.audio?.sparkle?.();
             }
           }
@@ -7854,7 +7876,7 @@ export class SetPieces {
       }
       // Solid: the head (but not its throat or mouth), the jaw, the lips and teeth, its features, the shoulders, the
       // mound, the neck and the pines of its hair. A knock, and you're shoved clear. Behind the beard
-      // (in its hollow, under the chin) you can't see the rock for the water: there it only nudges you.
+      // (in its hollow, under the chin) it only nudges you: that's a place to explore, not a wall.
       const soft = Math.hypot(L.x, L.z - C.beardZ) < C.beardR + 4 && L.y < tr - h.gap - C.chin + 4;
       let hit = false;
       const push = (mx, my, mz2) => { p.pos.x += mx * cs + mz2 * sn; p.pos.z += -mx * sn + mz2 * cs; p.pos.y += my; L.x += mx; L.y += my; L.z += mz2; hit = true; };
@@ -7891,12 +7913,11 @@ export class SetPieces {
       pv(ell(0, lo - 29, 28, 48, 29, 32)); pv(ell(0, lo - 50, 44, 40, 10, 14)); pv(ell(0, lo - 6, C.lipZ + 1, 40, 7, 8)); // the jaw, its point, the lower lip
       pv(boxOut(-40, 40, tr, tr + 12, C.lipZ - 7, C.lipZ + 7)); // the upper lip
       for (const sx of [-1, 1]) {
-        for (const tx of [10, 26]) pv(boxOut(sx * tx - 3, sx * tx + 3, tr - 6, tr, C.lipZ - 1, C.lipZ + 3)); // the teeth
-        for (const tx of [18, 32]) pv(boxOut(sx * tx - 3, sx * tx + 3, lo, lo + 5, C.lipZ - 1, C.lipZ + 3));
-        pv(ell(sx * 40, 210, 40, 30, 9, 16)); pv(ell(sx * 60, 148, 28, 28, 24, 20)); pv(ell(sx * 96, 165, -20, 12, 30, 20)); pv(ell(sx * 40, 190, 36, 15.6, 15.6, 15.6));
+        pv(boxOut(sx * 6 - 5, sx * 6 + 5, tr - 6, tr, C.lipZ - 1, C.lipZ + 3)); // a front tooth
+        pv(ell(sx * 40, 213, 40, 27, 9, 11)); pv(ell(sx * 60, 146, 28, 30, 26, 20)); pv(ell(sx * 96, 165, -20, 12, 30, 20)); pv(ell(sx * 40, 190, 36, 15.6, 15.6, 15.6));
         pv(ell(sx * 150, 30, -60, 80, 80, 70));
       }
-      pv(ell(0, 168, 62, 20, 28, 24));
+      pv(ell(0, 166, 64, 22, 20, 20));
       if (L.y > -70 - r) pv(ell(0, -70, C.moundZ, C.foot, 110, C.foot));
       else if (L.y > h.low - 70) { // the scree under its rim: out the shortest way, off the slope or up over the rim
         const dx = L.x, dz = L.z - C.moundZ, d = Math.hypot(dx, dz), R = C.foot + C.flare * (-70 - L.y) + r;
@@ -7916,7 +7937,7 @@ export class SetPieces {
           h.bumpT = C.bumpEvery; h.knocks++;
           p.damage(C.dmg);
           G.audio?.tone?.(70, 0.35, { type: 'square', vol: 0.06, slide: -20 });
-          G.fx.emit(p.pos, 14, { colors: ['#b8b0a2', '#9a9286', '#7aa04a'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+          G.fx.emit(p.pos, 14, { colors: ['#d8bc98', '#c9a684', '#7aa04a'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
           if (atLips && h.gap < C.pass) {
             h.wideT = 1;
             G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Mmf!');
