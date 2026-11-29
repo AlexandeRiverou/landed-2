@@ -1,20 +1,23 @@
 // Buddy Plane power-up: a friendly wingman swoops in from behind, tucks in off your right wing and flies with you,
-// turning its nose toward the nearest enemy and firing mint-green homing tracers at it. Its kills are yours (points,
+// turning its nose toward the nearest enemy and firing mint-green tracers at it (a good shot, not a perfect one). Its kills are yours (points,
 // kill streak, trophies). It banks with you and into its own turns, bobs in the air, blinks its wingtip lights, flutters
 // its pilot's scarf, waggles its wings hello and goodbye, does a victory roll after a kill, circles overhead while you
 // are landed (or respawning), and peels off and climbs away when the power-up wears off. Enemies never target it.
 import * as THREE from 'three';
 import { makePlane, disposeTree } from './models.js';
-import { pick } from './texts.js';
+import { pick, rand } from './texts.js';
 import { groundAt } from './objectives.js';
 
 // offset: formation spot off your right wing in m (right, up, back), wider when you're big (Mega Ram) and tighter
 // under a low roof. It engages the nearest enemy within `range` m whose direction from you is at least `cone` (a
-// cosine: -0.2 is about 100° off your nose, so not straight behind). Every `every` s it fires a pair of homing tracers,
-// each doing dmg× your bullet damage (boss× that again on a boss), at your speed + `muzzle` m/s for `life` s. It takes
-// `arrive` s to swoop into formation and `leave` s to fly off. While you're landed or down it circles `orbit` m out,
-// `orbitUp` m over you.
-export const BUDDY = { offset: [15, 3, 2], range: 320, cone: -0.2, every: 0.45, dmg: 0.6, boss: 0.5, muzzle: 300, life: 1.7, arrive: 2.2, leave: 3, orbit: 55, orbitUp: 40 };
+// cosine: -0.2 is about 100° off your nose, so not straight behind), after a `react` s look before its first shot at a
+// new target. Every `every` s it fires a pair of plain (not homing) tracers, each doing dmg× your bullet damage (boss×
+// that again on a boss), at your speed + `muzzle` m/s for `life` s. It's a good shot, not a perfect one (David, Nov 28:
+// "make it fail sometimes, otherwise it becomes an auto-shooter"): it leads a moving target only `leadK` of the way,
+// every volley wobbles up to `wobble` rad, and one volley in `miss` goes wide by `wide` rad. `scale` is its size (yours
+// is 1). It takes `arrive` s to swoop into formation and `leave` s to fly off. While you're landed or down it circles
+// `orbit` m out, `orbitUp` m over you.
+export const BUDDY = { offset: [14, 3, 2], range: 320, cone: -0.2, react: 0.8, every: 1.1, dmg: 0.6, boss: 0.5, muzzle: 300, life: 1.7, leadK: 0.6, wobble: 0.025, miss: 0.35, wide: [0.06, 0.12], scale: 0.7, arrive: 2.2, leave: 3, orbit: 55, orbitUp: 40 };
 
 const SKIN = { name: 'Buddy', body: '#2ec4a0', wing: '#f4fbff', accent: '#24406e', glow: '#000000' };
 const LINES = {
@@ -73,7 +76,9 @@ export class Buddy {
       const circling = p.dead || p.landed;
       this.pos.lerp(this.spot(circling), 1 - Math.exp(-dt * 5));
       if (circling) { up = _y; this.wantFace(_v.copy(this.vel).setY(0).normalize()); } else {
+        const was = this.target?.e;
         this.target = this.pickTarget(dt);
+        if (this.target && this.target.e !== was) this.cd = Math.max(this.cd, BUDDY.react); // a moment to line up a new one
         if (this.target) {
           aim = this.lead(this.target);
           this.wantFace(_v.copy(p.forward).lerp(aim, 0.65).normalize());
@@ -144,7 +149,7 @@ export class Buddy {
     if (this.rollT > 0) { this.rollT = Math.max(0, this.rollT - dt); roll += Math.PI * 2 * ease(1 - this.rollT / 0.9); }
     g.rotateZ(roll);
     g.position.copy(this.pos);
-    g.scale.setScalar(0.95 * (this.phase === 'leave' ? Math.min(1, (BUDDY.leave - this.phaseT) * 1.5) : 1));
+    g.scale.setScalar(BUDDY.scale * (this.phase === 'leave' ? Math.min(1, (BUDDY.leave - this.phaseT) * 1.5) : 1));
     m.prop.rotation.z += dt * 40;
     // Wingtip lights blink in turn; the scarf flutters faster when it banks.
     const blink = Math.sin(this.t * 6) > 0.4;
@@ -183,7 +188,7 @@ export class Buddy {
     const p = this.G.player, speed = p.speed + BUDDY.muzzle;
     const d = t.at.distanceTo(this.pos);
     const at = _v.copy(t.at);
-    if (t.e.vel && !t.e.planet) at.addScaledVector(t.e.vel, d / speed);
+    if (t.e.vel && !t.e.planet) at.addScaledVector(t.e.vel, BUDDY.leadK * d / speed); // under-leads: fast movers slip past
     return new THREE.Vector3().subVectors(at, this.pos).normalize();
   }
 
@@ -191,12 +196,16 @@ export class Buddy {
     const G = this.G, p = G.player, m = this.model;
     const speed = p.speed + BUDDY.muzzle, dmg = p.stats.damage * BUDDY.dmg * (t.e.boss ? BUDDY.boss : 1);
     m.group.updateMatrixWorld(true);
+    // Its aim wobbles, and now and then a whole volley goes wide.
+    const off = Math.random() < BUDDY.miss ? rand(...BUDDY.wide) : rand(0, BUDDY.wobble), spin = rand(0, Math.PI * 2);
+    _w.set(Math.cos(spin), Math.sin(spin), 0).applyQuaternion(m.group.quaternion);
+    dir = dir.clone().addScaledVector(_w.projectOnPlane(dir).normalize(), Math.tan(off)).normalize();
     for (const f of m.flashes) {
       const pos = f.mesh.getWorldPosition(new THREE.Vector3());
       const mesh = new THREE.Mesh(p.bulletGeo, this.tracer);
       mesh.position.copy(pos);
       G.scene.add(mesh);
-      p.bullets.push({ mesh, pos, vel: dir.clone().multiplyScalar(speed), life: BUDDY.life, dmg, homing: true, buddy: true });
+      p.bullets.push({ mesh, pos, vel: dir.clone().multiplyScalar(speed), life: BUDDY.life, dmg, homing: false, buddy: true });
       f.t = 0.07;
     }
     G.audio.tone(560, 0.05, { type: 'square', vol: 0.03, slide: -220 });

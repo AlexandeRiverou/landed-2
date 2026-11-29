@@ -2708,10 +2708,17 @@ try {
       const B = P.buddy, rel = B.pos.clone().sub(p.pos);
       const buddy = { phase: B.phase, right: +rel.dot(p.right).toFixed(1), close: rel.length() < 40 };
       for (const e of [...E.list]) if (!e.boss) E.removeEnemy(e); // nothing nearer for it to pick instead
-      const bd = E.spawn('drone', ahead(250)), s5 = G.score;
-      let tracers = 0;
-      for (let i = 0; i < 30 * 3 && !bd.dead; i++) { step(1); tracers = Math.max(tracers, p.bullets.filter((b) => b.buddy).length); }
-      Object.assign(buddy, { tracers, downed: bd.dead, byBuddy: !!bd.byBuddy, pts: G.score - s5, cheered: B.kills });
+      // It isn't a sure shot (plain tracers, a wobble, a wide volley now and then), so the drone is held 150 m ahead and it
+      // gets a while to bring it down.
+      const bd = E.spawn('drone', ahead(150)), s5 = G.score;
+      let tracers = 0, homing = false;
+      for (let i = 0; i < 30 * 15 && !bd.dead; i++) {
+        bd.pos.copy(ahead(150));
+        step(1);
+        const mine = p.bullets.filter((b) => b.buddy);
+        tracers = Math.max(tracers, mine.length); homing ||= mine.some((b) => b.homing);
+      }
+      Object.assign(buddy, { tracers, homing, downed: bd.dead, byBuddy: !!bd.byBuddy, pts: G.score - s5, cheered: B.kills, scale: +B.model?.group.scale.x.toFixed(2), every: BUDDY.every });
       if (!bd.dead) E.removeEnemy(bd);
       P.active.delete('buddy'); P.active.delete('freeze'); step(1);
       buddy.leaving = B.phase;
@@ -6806,7 +6813,7 @@ try {
     [report.powerupDurShort?.length === 0, `every timed power-up lasts at least 1.5x its old duration (short: ${JSON.stringify(report.powerupDurShort)})`],
     [(({ hitStop: h }) => h.want >= 0.04 && h.want <= 0.06 && h.drone === h.want && h.bee === 0 && h.crash === 0 && h.reduced === 0)(report), `A kill you make freezes the frame for a beat, except small fry, crashes and with reduced motion (${JSON.stringify(report.hitStop)})`],
     [(({ sizePU: { mega: m, tiny: t, whiff, rate, megaBoss } }) => m.scale > 2 && m.popped && m.pts >= m.want && m.boss >= megaBoss * 0.5 && m.dazed && m.cd && m.bump === 0 && m.armored > 0 && Math.abs(m.armored * 2 - m.plain) < 0.01 && t.scale === 0.5 && t.whiffed && t.pts === whiff && t.hurt === 0 && t.low === rate && t.high === 0)(report), `Mega Ram pops regulars for 1.5x points, rams and dazes bosses, halves hits; Tiny Ace whiffs shots for points and pays daredevil points low down only (${JSON.stringify(report.sizePU)})`],
-    [((b) => b && b.phase === 'fly' && b.right > 5 && b.close && b.tracers > 0 && b.downed && b.byBuddy && b.pts > 0 && b.cheered >= 1 && b.leaving === 'leave' && b.gone)(report.buddyPU), `Buddy Plane flies off your right wing, shoots an enemy down with its own tracers for your points, cheers, then flies off (${JSON.stringify(report.buddyPU)})`],
+    [((b) => b && b.phase === 'fly' && b.right > 5 && b.close && b.tracers > 0 && !b.homing && b.every >= 1 && b.scale < 0.8 && b.downed && b.byBuddy && b.pts > 0 && b.cheered >= 1 && b.leaving === 'leave' && b.gone)(report.buddyPU), `Buddy Plane flies off your right wing, smaller than you, shoots an enemy down with its own slower, plain tracers for your points, cheers, then flies off (${JSON.stringify(report.buddyPU)})`],
     [(({ sizePU: { shock: k, shockDmg, shockEvery } }) => k.popped && k.pts > 0 && k.farAlive && k.blimpHit === shockDmg && k.shotGone && k.cd === shockEvery && k.waits && k.holds && k.boss > 0)(report), `Shockwave pops and chips enemies in range, wipes their shots, spares the far ones, recharges, holds its charge with nothing near and chips bosses (${JSON.stringify(report.sizePU?.shock)})`],
     [(({ turbo: t }) => t && !t.idle && t.held && t.tank >= 0.01 && t.turboMul > t.plainMul)(report), `Turbo only boosts while held, faster than plain boost and free (${JSON.stringify(report.turbo)})`],
     [report.weakPointDamage === report.weakPointExpected, 'weak points multiply damage'],

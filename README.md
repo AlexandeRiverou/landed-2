@@ -305,8 +305,10 @@ hit a normal plane whiffs past for +15, and flying within 15 m of the ground, wa
 second), Shockwave (45 s: every 3 s, when an enemy or an enemy shot is within 60 m, a blast ring bursts out of the
 plane, popping small fry, chipping bigger enemies and bosses, and wiping enemy shots in range) and Buddy Plane (40 s,
 `src/buddy.js`, tuning in `BUDDY`: a wingman in mint and navy paint swoops in from behind and flies off your right wing,
-turns toward the nearest enemy within 320 m that isn't behind you and fires pairs of homing mint tracers at it, each
-doing 0.6× your bullet damage, half that on bosses; its kills, points and streaks are yours. It banks, bobs, waggles
+turns toward the nearest enemy within 320 m that isn't behind you and, after a moment to line up, fires a pair of plain
+mint tracers about once a second, each doing 0.6× your bullet damage, half that on bosses. It's a good shot, not a
+perfect one: it under-leads fast movers, its aim wobbles and about a third of its volleys go wide. Its kills, points and
+streaks are yours, and it's a little smaller than your plane. It banks, bobs, waggles
 hello and goodbye, does victory rolls, circles overhead while you're landed or down, and climbs away when it ends).
 
 **Progression** (`src/progression.js`): your score is XP. Each level promotes you to a new rank (Cadet Who Means Well
