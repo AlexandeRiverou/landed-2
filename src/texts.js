@@ -104,6 +104,13 @@ export const T = {
     "Lithobraking is not an approved maneuver.",
     "The ground says hi. Very firmly.",
   ],
+  // An enemy shot or a diving enemy just missed you (enemies.js NEAR).
+  nearDodge: [
+    "Near miss! You felt the breeze on that one.",
+    "Near miss! Missed you by a whisker.",
+    "Near miss! Rude. Also, nice dodge.",
+    "Near miss! That one had your name on it. Misspelled.",
+  ],
   // Pulling out of a pull-up warning (the red ground glow) very low (pullup.js).
   closeShave: [
     "Close shave! The grass felt that.",

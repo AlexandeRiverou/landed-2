@@ -160,6 +160,9 @@ export const MAGMA = { under: [2, 3.5], rise: 0.6, up: 2.8, wind: 0.7, sink: 0.5
 export const COMET = { hold: 170, side: 80, every: [3.5, 5.5], wind: 1.1, speed: 150, dash: 1.5, coast: 1.4, range: 380 };
 // Everything enemy-side (movement, shots, attack timers) runs at this pace so the game feels unhurried.
 export const PACE = 0.85;
+// Near miss: an enemy shot, or a diving or charging enemy, comes within `pad` m of hitting you and goes by. Pays
+// `points` once per shot and once per enemy, and at most once every `cooldown` s, so it rewards dodging, not hovering.
+export const NEAR = { pad: 4, points: 15, cooldown: 4 };
 // Spiky Balloon proximity fuse: inside arm m it stops, blinks red and beeps for fuse s (enemy time), then pops.
 // Everything inside blast m takes dmgMax at the centre down to dmgMin at the edge (before ENEMY_DMG). Shoot it while
 // it blinks to pop it safely, or veer or boost away: flying straight past close still gets you nicked.
@@ -598,6 +601,8 @@ export class Enemies {
     this.intros = []; // intro lines waiting their turn (Hold The Line, see INTRO_GAP): { text, type, e, n }
     this.introN = 0; // queue order, to find the oldest
     this.introCd = 0;
+    this.nearAt = -Infinity; // last near miss paid (G.time, see NEAR)
+    this.nearMisses = 0;     // near misses paid so far (for the smoke test)
     this.nibbleAt = -99; // when a Grumbling last bit you (see GRUMBLE_GAP)
     this.orbMats = new Map();
     this.breather = false; // every boss alive has lost you or is coming back (not waiting): see player.js regen
@@ -1437,6 +1442,12 @@ export class Enemies {
         e.vel.copy(toP).normalize().multiplyScalar(-60);
         }
       }
+      // A diver or charger that came close and went by without touching you: a near miss (see NEAR).
+      if (!e.boss && !e.nearPaid && !touching && (e.def.kamikaze || e.def.act === 'charge') && e.type !== 'mine') {
+        const r = e.radius + 4 * p.sizeScale;
+        if (dist < r + NEAR.pad && !calm) e.nearBy = true;
+        else if (e.nearBy && dist > r + NEAR.pad * 2) { e.nearBy = false; e.nearPaid = this.nearMiss(); }
+      }
       // Bullets: weak points and breakable parts first, then the body. A moth on your wing is out of your line of fire.
       const broad = e.latched ? -1 : (e.def.reach ? e.def.reach * e.mesh.scale.x / e.def.scale : e.radius * 1.8 + 3) ** 2;
       for (let b = p.bullets.length - 1; b >= 0; b--) {
@@ -2227,11 +2238,17 @@ export class Enemies {
           if (!(this.frostNews > this.G.time)) { this.frostNews = this.G.time + 6; this.G.ui.notify('Frostbite! Your boost iced over.', 'bad', 2); }
         }
       }
-      else if (!p.dead && !s.whiffed && d2 < s.r2 && this.G.powerups.has('tiny')) {
+      else if (!p.dead && !s.whiffed && !s.fake && !s.nearPaid && d2 < s.r2 && this.G.powerups.has('tiny')) {
         // Tiny Ace: it would have hit a normal-size plane.
         s.whiffed = true;
         this.G.score += TINY.whiff;
         this.G.fx.popText(_pp.copy(p.pos).addScaledVector(p.up, 5), `Whiff! +${TINY.whiff}`);
+      }
+      // A near miss: it came within NEAR.pad m of hitting you (Tiny Ace's Whiff pays instead), then went by.
+      if (!hit && !s.fake && !s.whiffed && !s.nearPaid) {
+        const r = Math.sqrt(s.r2) * p.sizeScale;
+        if (d2 < (r + NEAR.pad) ** 2) s.nearBy = true;
+        else if (s.nearBy && d2 > (r + NEAR.pad * 2) ** 2) { s.nearBy = false; s.nearPaid = this.nearMiss(); }
       }
       const ground = !hit && s.pos.y < this.G.terrain.surfaceHeight(s.pos.x, s.pos.z, s.pos.y);
       if (ground && s.fake) this.G.fx.emit(s.pos, 6, { colors: ['#ffe8a0', '#bfefff'], speed: 12, life: 0.5, size: 4 }); // no crater
@@ -2242,6 +2259,20 @@ export class Enemies {
       }
       if (hit || ground || s.life <= 0) { this.G.scene.remove(s.mesh); this.shots.splice(i, 1); }
     }
+  }
+
+  // Something just missed you (a shot or a diver went by). Pays NEAR.points once per NEAR.cooldown s, only while you
+  // could have been hurt. True when it paid (that shot or enemy won't pay again).
+  nearMiss() {
+    const G = this.G, p = G.player;
+    if (p.dead || p.landed || p.god || p.invuln > 0 || G.time - this.nearAt < NEAR.cooldown) return false;
+    this.nearAt = G.time;
+    this.nearMisses++;
+    G.audio.nearMiss();
+    if (G.relax) { G.ui.notify('Near miss! Bragging rights only (Relax Mode).', 'good', 3, 1); return true; }
+    G.score += NEAR.points;
+    G.ui.notify(`${T.nearDodge[this.nearMisses % T.nearDodge.length]} +${NEAR.points}`, 'good', 3, 1); // in turn: rolls no dice
+    return true;
   }
 
   // An armed Spiky Balloon: it brakes, swells and blinks faster and faster (a beep on each blink), then sets e.boom.
