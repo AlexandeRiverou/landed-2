@@ -6976,12 +6976,21 @@ try {
       for (let z = GEODE.R + 200; z >= GEODE.R + 40; z -= 1.5) at(new V(0, 0, z));
       out.geWait = { opens: ge.opens - op0, u: +ge.u.toFixed(3), hits: hits.length };
       // The six spires: skim past each and it rings. All six: it blooms wide, +40 once; again, no more score.
-      const ring = () => { for (const sp of ge.spires) { away(); at(new V(sp.x + GEODE.spireR + 8, sp.base + sp.h + 4, sp.z)); } };
+      // (each from a side where the cave floor is well under you: it's spiky round the spires)
+      const low = (L) => G.terrain.surfaceHeight(world(L).x, world(L).z) - ge.pos.y < L.y - 6;
+      const by = (sp) => {
+        for (const dy of [4, 8]) for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4, L = new V(sp.x + Math.cos(a) * (GEODE.spireR + 8), sp.base + sp.h + dy, sp.z + Math.sin(a) * (GEODE.spireR + 8));
+          if (low(L)) return L;
+        }
+        return null;
+      };
+      const ring = () => { for (const sp of ge.spires) { away(); const L = by(sp); if (L) at(L); } };
       away(); hits.length = 0; s0 = G.score;
       const c0 = ge.chimes, g0 = ge.songs;
       ring();
       let bmax = -1; for (let k = 0; k < 30 * 3; k++) { at(far); bmax = Math.max(bmax, ge.s); }
-      out.geSong = { score: G.score - s0, need: GEODE.songScore, chimes: ge.chimes - c0, songs: ge.songs - g0, bloom: +bmax.toFixed(1), want: GEODE.bloom, hits: hits.length };
+      out.geSong = { score: G.score - s0, need: GEODE.songScore, nowhere: ge.spires.filter((sp) => !by(sp)).length, chimes: ge.chimes - c0, songs: ge.songs - g0, bloom: +bmax.toFixed(1), want: GEODE.bloom, hits: hits.length };
       for (let k = 0; k < 30 * 5; k++) at(far);
       s0 = G.score; ring();
       out.geSong.again = G.score - s0; out.geSong.songs2 = ge.songs - g0;
@@ -6991,8 +7000,8 @@ try {
       const open = () => { ge.ct = 1; ge.u = 1; ge.bloomT = 0; };
       out.geShell = knock(new V(GEODE.shut + 10, GEODE.R - 3, 0), shut, (L) => { const [hx, hy] = SP.geodeHalf(ge, 1, L.x, L.y, [0, 0]); return Math.hypot(hx, hy, L.z) >= GEODE.R + r - 0.05; });
       out.geHeart = knock(new V(0, GEODE.heartUp, 0), open, (L) => Math.hypot(L.x / (GEODE.heart[0] + r), (L.y - ge.heart.position.y) / (GEODE.heart[1] + r), L.z / (GEODE.heart[0] + r)) >= 0.999);
-      const sp = ge.spires[0];
-      out.geSpire = knock(new V(sp.x + 1, sp.base + sp.h * 0.5, sp.z), shut, (L) => Math.hypot(L.x - sp.x, L.z - sp.z) >= GEODE.spireR + r - 0.05);
+      const sp = ge.spires.reduce((a, b) => (b.h > a.h ? b : a)); // the tallest, well over the floor round its foot
+      out.geSpire = knock(new V(sp.x + 1, sp.base + sp.h - 10, sp.z), shut, (L) => Math.hypot(L.x - sp.x, L.z - sp.z) >= GEODE.spireR + r - 0.05);
       out.geParts = { spires: ge.spires.length, halves: ge.halves.length, boulders: ge.boulders.length };
       // No rock pokes up through its dais, anywhere its halves can reach. (The ground is flat between the points of its
       // 8 m grid, so its highest points are grid points.)
