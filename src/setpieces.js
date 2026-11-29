@@ -3,7 +3,7 @@
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
 // Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's
-// shipwreck, the Alien World's mothership and Blockland's block roller coaster.
+// shipwreck, the Alien World's mothership, Blockland's block roller coaster and the Sky Islands' sky gondola.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -455,6 +455,42 @@ const COASTER_PATH = (() => {
 })();
 const COASTER_COLORS = ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a', '#a05ae0'];
 
+// Sky Islands: the Sky Gondola. A big floating island with a little town and a clock tower, three smaller islands
+// bobbing round it, each tied to it by a pair of sagging cables, and cable cars full of waving riders running across
+// the void between them nonstop (two to a span, passing mid-way). A wide waterfall pours off the hub's rim and fades
+// into mist far below. Skim under each span for a bonus (a bigger one with a car overhead), all three for more, and fly
+// through the waterfall for a shower. The islands, the buildings and the cars are solid; the cables only twang.
+export const GONDOLA = {
+  near: 1150, far: 1300, drop: 1800, // it appears out in the haze, like the mothership
+  tries: 10,                // spots tried every half second
+  hubR: 60, hubDepth: 80, hubBob: 1, hubBobT: 17, // the hub island: its radius, its rock underside's depth, its bob (m, s)
+  // The satellites: angle round the hub (0 is toward you as you come), distance from the hub's middle, height of its
+  // deck over the hub's, radius. No span points straight at you as you come.
+  sats: [[0.5, 185, 22, 24], [2.6, 175, -12, 22], [4.7, 195, 34, 26]],
+  satDepth: 1.7,            // a satellite's rock underside, this many radii deep
+  bob: 4, bobT: [10, 12, 14], // the satellites bob this far (m) up and down, this often (s)
+  station: 52, stationH: 12.8, line: 4, // hub stations this far out; the lines this high over the deck, this far each side of the span's middle
+  mouth: 14,                // the lines run level this far out of each station (6 m past the rim), then sag between
+  sag: [6, 12],             // a span's sag: tight with its island bobbed up, slack bobbed down
+  segs: 24,                 // pieces each cable is drawn in
+  speed: 6, dwell: 3, hang: 5, // a car's average m/s along its span; s in each station; m it hangs under its line
+  swing: 0.35, swingW: 1.4, swingMax: 0.11, // how far a car swings back as it speeds up and slows down (about 6 degrees at most)
+  wave: 45,                 // the riders wave when you're this close
+  under: [13, 40], clear: 12, // under a span: 13 to 40 m below its cables (clear of the cars), 12 m clear of either island
+  underScore: 15, waveScore: 30, waveNear: 25, tourScore: 25, // +15 under a span; +30 with a car within 25 m (the better counts); +25 all three
+  fall: -0.45, fallW: 22, fallH: 200, showerH: 120, showerScore: 30, // the waterfall: where on the rim, how wide, how far it falls; through its top 120 m: +30 once
+  collide: 420,             // within this of the hub's middle it's solid (and the bonuses count)
+  carR: 3.5, cableR: 1.2,   // a car's size, for knocks; the cables twang within this
+  dmg: 6, bumpEvery: 1,     // a knock on an island, a building or a car: 6 (x1.5), at most once a second
+};
+const GONDOLA_WALLS = ['#fff4e0', '#ffd8e8', '#d8f0ff', '#e8ffd8', '#fff0b0', '#f0e0ff'];
+const GONDOLA_ROOFS = ['#e86a6a', '#6a8ae8', '#e8a24a', '#a06ad8', '#4ab89a'];
+const GONDOLA_CARS = ['#e8524a', '#ffc83a', '#4a9ae8'];
+const GONDOLA_SHIRTS = ['#e84a8a', '#4ac7e8', '#ffd23a', '#7ad84a', '#a05ae0', '#ff8a3a'];
+const GONDOLA_SKINS = ['#f5c99a', '#c88a5a', '#8a5a3a', '#ffe0b8', '#e0a878'];
+// A fixed hash in [0, 1) of a point (so the rock jitter matches where faces meet, and the layout's the same every time).
+function ghash(x, y, z) { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); }
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -464,6 +500,7 @@ const _local = new THREE.Vector3(), _col = new THREE.Color(), _col2 = new THREE.
 const _m4 = new THREE.Matrix4(), _dir = new THREE.Vector3(), _pos = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
 const _cl = new THREE.Vector3(); // the coaster's: where you are, for its riders to wave at
+const _eu = new THREE.Euler(0, 0, 0, 'YXZ'), _m4b = new THREE.Matrix4(), _s3 = new THREE.Vector3(); // the gondola's
 const SPRAY = ['#ffffff', '#e8f6ff', '#bfe4ff'];
 const FIRE = ['#ffd23a', '#ff8a1f', '#ff5a14'];
 const SMOKE = ['#3a3030', '#4a4040', '#5a504c'];
@@ -542,6 +579,8 @@ export class SetPieces {
     this.saucerMats = null; // made with the first saucer
     this.coaster = null; this.coasterT = 0; this.coasterTip = false; this.coasterMiss = 0;
     this.coasterMats = null; this.coasterTrack = null; // made with the first coaster
+    this.gondola = null; this.gondolaT = 0; this.gondolaTip = false;
+    this.gondolaMats = null; // made with the first gondola
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -620,6 +659,8 @@ export class SetPieces {
     this.saucerT = 0;
     this.dropCoaster();
     this.coasterT = 0; this.coasterMiss = 0;
+    this.dropGondola();
+    this.gondolaT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -718,6 +759,7 @@ export class SetPieces {
     if (this.kind === 'wreck') { this.updateWreck(dt); return; }
     if (this.kind === 'saucer') { this.updateSaucer(dt); return; }
     if (this.kind === 'coaster') { this.updateCoaster(dt); return; }
+    if (this.kind === 'gondola') { this.updateGondola(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -6289,5 +6331,665 @@ export class SetPieces {
       }
     } else h.prevX = null;
     if (dist < C.drop) this.poseCoaster(dt, dist);
+  }
+
+  // ---------- Sky Islands: the Sky Gondola ----------
+  get gondolaInfo() { return this.gondola; }
+
+  dropGondola() {
+    if (!this.gondola) return;
+    this.G.scene.remove(this.gondola.group);
+    for (const geo of new Set(this.gondola.geos)) geo.dispose();
+    for (const im of this.gondola.insts) im.dispose(); // their instance buffers
+    this.gondola = null;
+  }
+
+  // Ahead of you, its hub's deck a little under your height, side on, high over the void (nothing under it for miles).
+  placeGondola() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), C = GONDOLA;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < C.tries; tries++) {
+      const d = rand(C.near, C.far), sd = rand(-0.3, 0.3) * d, x = p.pos.x + f.x * d - f.z * sd, z = p.pos.z + f.z * d + f.x * sd;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z), cs = Math.cos(yaw), sn = Math.sin(yaw); // its +z faces you
+      const y = Math.max(p.pos.y - 25 + rand(-8, 8), G.world.seaLevel + 200);
+      const low = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      let ok = low(0, 0) < y - C.hubDepth - 60;
+      for (const [a, D, dy, r] of C.sats) if (ok && low(Math.sin(a) * D, Math.cos(a) * D) > y + dy - r * C.satDepth - 60) ok = false;
+      if (ok) return this.buildGondola(x, y, z, yaw);
+    }
+    return null;
+  }
+
+  buildGondola(x, y, z, yaw) {
+    const C = GONDOLA, lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+    const M = (this.gondolaMats ||= {
+      paint: lam('#ffffff', { vertexColors: true }), // nearly everything: one mesh per island and per car, coloured per piece
+      glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // lit windows, the lighthouse lamp, the foam at the lip
+      glass: new THREE.MeshBasicMaterial({ color: '#cfeeff', transparent: true, opacity: 0.32, depthWrite: false }),
+      cable: lam('#3a3a4a'),
+      bell: new THREE.MeshPhongMaterial({ color: '#f2c23a', specular: '#fff6c0', shininess: 70, flatShading: true }),
+      fall: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      foam: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false }),
+      mist: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.14, depthWrite: false }),
+      flag: lam('#ffffff', { vertexColors: true, side: THREE.DoubleSide }),
+    });
+    const g = new THREE.Group(), hub = new THREE.Group(), geos = [], insts = [], boxes = [], chimneys = [];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    g.add(hub);
+    // A piece: non-indexed, coloured, moved into place, ready to merge with the rest of its mesh.
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).setPosition(px, py, pz); };
+    const box = (L, c, w, hh, d, px, py, pz, ry = 0) => part(L, new THREE.BoxGeometry(w, hh, d), c, mat(px, py, pz, ry));
+    const pyr = (L, c, w, d, hh, px, py, pz, ry = 0) => // a square roof w by d at its eaves, its eaves at py
+      part(L, new THREE.ConeGeometry(1, hh, 4).rotateY(Math.PI / 4).scale(w / 2 / 0.7071, 1, d / 2 / 0.7071), c, mat(px, py + hh / 2, pz, ry));
+    const cyl = (L, c, r0, r1, hh, segs, px, py, pz, ry = 0, rx = 0, rz = 0) => part(L, new THREE.CylinderGeometry(r0, r1, hh, segs), c, mat(px, py, pz, ry, rx, rz));
+    const ball = (L, c, rr, px, py, pz) => part(L, new THREE.IcosahedronGeometry(rr, 0), c, mat(px, py, pz));
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null; // (can't happen: every piece is made the same way)
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    const moved = (L, sub, px, pz, ry) => { _eu.set(0, ry, 0); _m4b.makeRotationFromEuler(_eu).setPosition(px, 0, pz); for (const q of sub) L.push(q.applyMatrix4(_m4b)); };
+    // An island: a grass top, a band of earth, a jagged lilac rock cone under it with smaller cones, boulders and roots.
+    const island = (L, R, depth, rocks) => {
+      cyl(L, '#8fdc7a', R, R * 0.985, 2.4, 32, 0, -1.2, 0);
+      cyl(L, '#c89a7a', R * 0.985, R * 0.93, 4.2, 32, 0, -4.5, 0);
+      const cone = (rr, hh, segs, cx, cz, top, c) => {
+        const q = new THREE.ConeGeometry(rr, hh, segs, 5, true).toNonIndexed(), P = q.attributes.position;
+        for (let i = 0; i < P.count; i++) { // jitter it, keyed on where each corner is, so the faces still meet
+          const px = P.getX(i), py = P.getY(i), pz = P.getZ(i);
+          if (py < -hh / 2 + 0.01) continue; // the rim stays put, flush with the earth
+          const kx = Math.round(px * 100) / 100, ky = Math.round(py * 100) / 100, kz = Math.round(pz * 100) / 100, k = 1 + (ghash(kx, ky, kz) - 0.5) * 0.34 * Math.min(1, (py + hh / 2) / hh * 3);
+          P.setXYZ(i, px * k, py + (ghash(kz, kx, ky) - 0.5) * hh * 0.05, pz * k);
+        }
+        q.rotateX(Math.PI); // point down
+        part(L, q, c, mat(cx, top - hh / 2, cz));
+      };
+      cone(R * 0.93, depth, 22, 0, 0, -6.6, '#b8a8c8');
+      for (let k = 0; k < rocks; k++) {
+        const a = k * 2.1 + 0.4;
+        cone(R * (0.3 + 0.08 * (k % 2)), depth * (0.45 + 0.1 * (k % 3)), 8, Math.sin(a) * R * 0.52, Math.cos(a) * R * 0.52, -6, k % 2 ? '#9d8fb4' : '#a99bc0');
+      }
+      for (let k = 0, n = Math.round(R / 5); k < n; k++) { // roots dangling off the rim, and boulders on its flanks
+        const a = k * 2.399, rr = R * (0.82 + 0.1 * ghash(k, R, 1)), l = 6 + 8 * ghash(R, k, 2);
+        part(L, new THREE.ConeGeometry(0.35 + R * 0.006, l, 4).rotateX(Math.PI), '#8a6a5a', mat(Math.sin(a) * rr, -6.4 - l / 2, Math.cos(a) * rr, 0, 0.15 * Math.sin(a * 3), 0.15 * Math.cos(a * 3)));
+        ball(L, '#9d8fb4', R * 0.05 + 0.6, Math.sin(a + 1) * R * 0.88, -7.6, Math.cos(a + 1) * R * 0.88);
+      }
+    };
+    const tree = (L, px, pz, s = 1) => {
+      cyl(L, '#8a6a4a', 0.4 * s, 0.6 * s, 3 * s, 6, px, 1.5 * s, pz);
+      ball(L, '#6fcf7a', 2.6 * s, px, 4.6 * s, pz);
+      ball(L, '#a8e88a', 1.7 * s, px + 0.7 * s, 6.2 * s, pz - 0.4 * s);
+    };
+    // A station house: a platform the cars dock over, posts, a back wall, a roof, and the cables running round to its
+    // bull wheel. Its open end (+z) faces along the span.
+    const station = (L, px, pz, ry, isl, roof) => {
+      const sub = [];
+      box(sub, '#d8c8b8', 16, 5, 13, 0, 2.5, 0);
+      box(sub, '#b8a898', 16.4, 0.5, 13.4, 0, 5.1, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(sub, '#8a5a4a', 1, 10.5, 1, sx * 7.6, 10.6, sz * 6.1);
+      box(sub, '#fff0dc', 16, 10.5, 0.8, 0, 10.6, -6.3);
+      box(sub, roof, 17.4, 0.8, 14.6, 0, 16.1, 0);
+      pyr(sub, roof, 17.4, 14.6, 3.6, 0, 16.5, 0);
+      for (const sx of [-1, 1]) cyl(sub, '#3a3a4a', 0.22, 0.22, 2.2, 5, sx * C.line, C.stationH, -1, 0, Math.PI / 2);
+      moved(L, sub, px, pz, ry);
+      boxes.push({ isl, x: px, z: pz, ry, hx: 8.7, hz: 7.3, y0: -6, y1: 20 });
+    };
+    // A little house, its door facing the plaza: lit windows, a roof, maybe a chimney (which smokes).
+    const house = (L, GL, px, pz, ry, w, hh, d, k) => {
+      const sub = [], gsub = [], rh = 3.6 + w * 0.12;
+      box(sub, GONDOLA_WALLS[k % GONDOLA_WALLS.length], w, hh, d, 0, hh / 2, 0);
+      box(sub, '#c8b8a8', w + 0.6, 0.6, d + 0.6, 0, 0.3, 0);
+      pyr(sub, GONDOLA_ROOFS[k % GONDOLA_ROOFS.length], w + 1.2, d + 1.2, rh, 0, hh, 0);
+      box(sub, '#6a4a3a', 1.5, 2.6, 0.3, 0, 1.3, d / 2 + 0.1);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(gsub, '#ffe9a0', 1.2, 1.2, 0.25, sx * w * 0.28, hh * 0.62, sz * (d / 2 + 0.1));
+      if (k % 2) {
+        box(sub, '#b06a5a', 1.1, 3, 1.1, w * 0.25, hh + 2.4, -d * 0.15);
+        const cs = Math.cos(ry), sn = Math.sin(ry), lx = w * 0.25, lz = -d * 0.15;
+        chimneys.push(new THREE.Vector3(px + lx * cs + lz * sn, hh + 4.2, pz - lx * sn + lz * cs));
+      }
+      moved(L, sub, px, pz, ry);
+      moved(GL, gsub, px, pz, ry);
+      boxes.push({ isl: 0, x: px, z: pz, ry, hx: w / 2 + 0.6, hz: d / 2 + 0.6, y0: -6, y1: hh + rh });
+    };
+
+    // ---- the hub ----
+    const HL = [], HG = [], R = C.hubR, tz = -4;
+    island(HL, R, C.hubDepth, 5);
+    cyl(HL, '#e8dcc8', 12, 12, 0.3, 24, 0, 0.1, tz); // the plaza round the tower
+    // The clock tower: a plinth, a tall shaft with two bands, a clock on each face, an open belfry and a blue spire.
+    box(HL, '#d8c8b8', 11, 2, 11, 0, 1, tz);
+    box(HL, '#fff0dc', 9, 24, 9, 0, 14, tz);
+    box(HL, '#e8a24a', 9.6, 0.8, 9.6, 0, 14, tz);
+    box(HL, '#e8a24a', 9.6, 0.8, 9.6, 0, 26.4, tz);
+    const faces = [];
+    for (let k = 0; k < 4; k++) {
+      const ry = k * Math.PI / 2, nx = Math.sin(ry), nz = Math.cos(ry);
+      cyl(HL, '#4a5a8a', 3.6, 3.6, 0.4, 24, nx * 4.6, 20, tz + nz * 4.6, ry, Math.PI / 2);
+      cyl(HL, '#fffaf0', 3.1, 3.1, 0.4, 24, nx * 4.85, 20, tz + nz * 4.85, ry, Math.PI / 2);
+      faces.push({ ry, x: nx * 5.1, z: tz + nz * 5.1 });
+    }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(HL, '#fff0dc', 1.4, 7, 1.4, sx * 3.8, 30.3, tz + sz * 3.8);
+    box(HL, '#e8a24a', 10, 1, 10, 0, 34.3, tz);
+    pyr(HL, '#6a8ae8', 10.4, 10.4, 10, 0, 34.8, tz);
+    ball(HL, '#f2c23a', 0.8, 0, 45.4, tz);
+    cyl(HL, '#f2c23a', 0.12, 0.12, 3, 4, 0, 47, tz);
+    boxes.push({ isl: 0, x: 0, z: tz, ry: 0, hx: 5.5, hz: 5.5, y0: -6, y1: 45 });
+    // The bell, which swings when a car docks.
+    const bell = new THREE.Group();
+    bell.position.set(0, 33.4, tz);
+    hub.add(bell);
+    const BL = [];
+    cyl(BL, '#ffffff', 0.9, 2.1, 2.4, 12, 0, -1.9, 0);
+    ball(BL, '#ffffff', 0.95, 0, -0.75, 0);
+    merged(BL, M.bell, bell);
+    // The clock's hands (one set per face).
+    const handGeo = part([], new THREE.BoxGeometry(0.45, 1, 0.25).translate(0, 0.5, 0), '#2a2a3a');
+    geos.push(handGeo);
+    const hands = new THREE.InstancedMesh(handGeo, M.paint, 8);
+    hands.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    hub.add(hands);
+    insts.push(hands);
+    // The stream from the pond to the rim, and the waterfall it pours over.
+    const fa = C.fall, wx = Math.sin(fa) * (R - 1), wz = Math.cos(fa) * (R - 1), px0 = -16, pz0 = 20;
+    cyl(HL, '#e8dcb0', 8.4, 8.4, 0.2, 18, px0, 0.06, pz0);
+    cyl(HL, '#7fc8ee', 7, 7, 0.3, 18, px0, 0.14, pz0);
+    {
+      const dx = wx - px0, dz = wz - pz0, len = Math.hypot(dx, dz), ry = Math.atan2(dx, dz);
+      box(HL, '#e8dcb0', 8, 0.2, len, px0 + dx / 2, 0.06, pz0 + dz / 2, ry);
+      box(HL, '#7fc8ee', 6, 0.3, len, px0 + dx / 2, 0.14, pz0 + dz / 2, ry);
+    }
+    { // the stream widens into a basin as wide as the waterfall at the lip
+      const bx = Math.sin(fa) * (R - 6.5), bz = Math.cos(fa) * (R - 6.5);
+      box(HL, '#e8dcb0', C.fallW + 2, 0.2, 12, bx, 0.06, bz, fa);
+      box(HL, '#7fc8ee', C.fallW, 0.3, 11, bx, 0.14, bz, fa);
+      for (const sx of [-1, 1]) part(HL, new THREE.ConeGeometry(1, 8, 3).rotateY(sx * 0.3), '#7fc8ee', mat(bx + Math.cos(fa) * sx * 6, 0.14, bz - Math.sin(fa) * sx * 6, fa, Math.PI / 2)); // (flared in)
+    }
+    box(HG, '#f4fbff', C.fallW + 2, 0.7, 3, wx, 0.25, wz, fa); // foam at the lip
+    // The stations, one for each span, at the rim.
+    const spans = C.sats.map(([a, D, dy, r], k) => {
+      const dx = Math.sin(a), dz = Math.cos(a), hx = dx * C.station, hz = dz * C.station, off = r - 8;
+      station(HL, hx, hz, a, 0, GONDOLA_ROOFS[k + 1]);
+      return { k, a, D, dy, r, dx, dz, nx: dz, nz: -dx, hx, hz, cx: dx * D, cz: dz * D, sx: dx * (D - off), sz: dz * (D - off), len: D - off - C.station,
+        satY: dy, ay: C.stationH, by: dy + C.stationH, sag: (C.sag[0] + C.sag[1]) / 2, got: 0, prev: null, sat: null, flag: null };
+    });
+    // The town: houses round the plaza, clear of the tower, the stations and the stream, and trees between.
+    const clearOf = (px, pz, gap) => {
+      if (Math.hypot(px, pz - tz) < 13 + gap) return false;
+      if (Math.hypot(px, pz) > R - 9 - gap * 0.5) return false;
+      for (const s of spans) if (Math.hypot(px - s.hx, pz - s.hz) < 15 + gap) return false;
+      const dx = wx - px0, dz = wz - pz0, u = Math.max(0, Math.min(1, ((px - px0) * dx + (pz - pz0) * dz) / (dx * dx + dz * dz)));
+      if (Math.hypot(px - px0 - dx * u, pz - pz0 - dz * u) < 9 + gap) return false;
+      return true;
+    };
+    const homes = [];
+    for (let k = 0; k < 80 && homes.length < 10; k++) {
+      const a = k * 2.399 + 0.7, rr = 18 + ((k * 7.3) % 30), px = Math.sin(a) * rr, pz = Math.cos(a) * rr;
+      if (!clearOf(px, pz, 0) || homes.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 12)) continue;
+      homes.push([px, pz]);
+      const w = 6 + 2 * ghash(k, 1, 3), d = 6 + 2 * ghash(k, 2, 3), hh = 5 + 2.5 * ghash(k, 3, 3);
+      house(HL, HG, px, pz, Math.atan2(-px, -(pz - tz)), w, hh, d, homes.length);
+    }
+    for (let k = 0, n = 0; k < 120 && n < 14; k++) {
+      const a = k * 1.7 + 0.2, rr = 14 + ((k * 11.7) % 40), px = Math.sin(a) * rr, pz = Math.cos(a) * rr;
+      if (!clearOf(px, pz, -3) || homes.some((q) => Math.hypot(q[0] - px, q[1] - pz) < 8)) continue;
+      tree(HL, px, pz, 0.9 + 0.4 * ghash(k, 5, 5));
+      n++;
+    }
+    merged(HL, M.paint, hub);
+    merged(HG, M.glow, hub);
+
+    // ---- the waterfall: a wide sheet arcing off the lip and falling 200 m, fading into mist ----
+    const fall = new THREE.Group();
+    fall.position.set(wx, -0.3, wz);
+    fall.rotation.y = fa;
+    hub.add(fall);
+    const sheet = new THREE.PlaneGeometry(1, 1, 6, 30), SP = sheet.attributes.position, cols = new Float32Array(SP.count * 4);
+    for (let i = 0; i < SP.count; i++) {
+      const cx = SP.getX(i), d = 0.5 - SP.getY(i), w = this.gondolaFallW(d);
+      SP.setXYZ(i, cx * w * 2, -d * C.fallH, this.gondolaFallZ(d) + Math.sin(cx * 13) * 0.4);
+      _col.set('#bfe6fa').lerp(_white, Math.min(1, d * 1.6));
+      cols.set([_col.r, _col.g, _col.b, 0.72 * Math.min(1, Math.max(0, (1 - d) / 0.45))], i * 4);
+    }
+    sheet.setAttribute('color', new THREE.BufferAttribute(cols, 4));
+    sheet.deleteAttribute('uv');
+    geos.push(sheet);
+    fall.add(new THREE.Mesh(sheet, M.fall));
+    const bandGeo = new THREE.BoxGeometry(1, 2.2, 0.4), mistGeo = new THREE.IcosahedronGeometry(1, 1);
+    geos.push(bandGeo, mistGeo);
+    const bands = new THREE.InstancedMesh(bandGeo, M.foam, 14), mist = new THREE.InstancedMesh(mistGeo, M.mist, 7);
+    for (const im of [bands, mist]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); fall.add(im); insts.push(im); }
+
+    // ---- the satellites ----
+    for (const s of spans) {
+      const L = [], GL = [], sat = new THREE.Group(), k = s.k, r = s.r, ox = s.dx, oz = s.dz, qx = s.nx, qz = s.nz;
+      sat.position.set(s.cx, s.dy, s.cz);
+      g.add(sat);
+      s.sat = sat;
+      island(L, r, r * C.satDepth, 3);
+      const off = r - 8;
+      station(L, -ox * off, -oz * off, s.a + Math.PI, k + 1, GONDOLA_ROOFS[k + 2]);
+      const at = (u, v) => [ox * u + qx * v, oz * u + qz * v]; // u out from the hub, v across
+      for (const [u, v] of [[6, -11], [-2, 13], [12, 6]]) tree(L, ...at(u, v), 0.9);
+      if (k === 0) { // a windmill, its sails turning
+        const [px, pz] = at(5, 3);
+        cyl(L, '#fff4e0', 2.4, 3.4, 10, 8, px, 5, pz);
+        part(L, new THREE.ConeGeometry(3, 3.5, 8), '#e86a6a', mat(px, 11.75, pz));
+        boxes.push({ isl: k + 1, x: px, z: pz, ry: 0, hx: 3.4, hz: 3.4, y0: -6, y1: 13.5 });
+        const sails = new THREE.Group(), SL = [];
+        sails.position.set(px + ox * 3.4, 9, pz + oz * 3.4);
+        sails.rotation.y = s.a;
+        for (let b = 0; b < 4; b++) {
+          const q = new THREE.BoxGeometry(1.4, 7.5, 0.2).translate(0, 4.4, 0).rotateZ(b * Math.PI / 2);
+          part(SL, q, '#fffaf0');
+          part(SL, new THREE.BoxGeometry(0.3, 8, 0.3).translate(0, 4, 0).rotateZ(b * Math.PI / 2), '#8a5a4a');
+        }
+        cyl(SL, '#8a5a4a', 0.6, 0.6, 0.8, 8, 0, 0, 0, 0, Math.PI / 2);
+        const sm = merged(SL, M.paint, sails);
+        sat.add(sails);
+        s.sails = sm;
+      } else if (k === 1) { // a little cafe under striped umbrellas
+        for (const [u, v, c] of [[4, -3, '#e86a6a'], [9, 2, '#6a8ae8'], [3, 5, '#ffc83a']]) {
+          const [px, pz] = at(u, v);
+          cyl(L, '#f4f4f4', 0.12, 0.12, 3.2, 4, px, 1.6, pz);
+          part(L, new THREE.ConeGeometry(2.4, 1.1, 8), c, mat(px, 3.5, pz));
+          cyl(L, '#fffaf0', 1.1, 1.1, 0.15, 10, px, 1.1, pz);
+        }
+      } else { // a striped lighthouse with a lit lamp
+        const [px, pz] = at(7, -2);
+        cyl(L, '#fffaf0', 2.2, 2.8, 6, 10, px, 3, pz);
+        cyl(L, '#e8524a', 1.9, 2.2, 6, 10, px, 9, pz);
+        cyl(L, '#fffaf0', 1.7, 1.9, 4, 10, px, 14, pz);
+        cyl(L, '#3a3a4a', 2.7, 2.7, 0.4, 12, px, 16.2, pz);
+        cyl(GL, '#fff2a0', 1.5, 1.5, 2.4, 10, px, 17.6, pz);
+        part(L, new THREE.ConeGeometry(2.2, 2.5, 10), '#e8524a', mat(px, 20, pz));
+        boxes.push({ isl: k + 1, x: px, z: pz, ry: 0, hx: 2.8, hz: 2.8, y0: -6, y1: 21.5 });
+      }
+      { // a flag on a pole
+        const [px, pz] = at(-4, -10);
+        cyl(L, '#f4f4f4', 0.15, 0.15, 9, 5, px, 4.5, pz);
+        const fg = part([], new THREE.PlaneGeometry(3.4, 2, 3, 1).translate(1.7, 0, 0), GONDOLA_CARS[k]);
+        geos.push(fg);
+        const flag = new THREE.Mesh(fg, M.flag);
+        flag.position.set(px, 8, pz);
+        sat.add(flag);
+        s.flag = flag;
+      }
+      merged(L, M.paint, sat);
+      merged(GL, M.glow, sat);
+    }
+
+    // ---- the bull wheels, the cables and the cars ----
+    const WL = [];
+    cyl(WL, '#5a5a6a', C.line + 0.3, C.line + 0.3, 0.6, 14, 0, 0, 0);
+    for (let b = 0; b < 2; b++) box(WL, '#e8a24a', 2 * C.line + 0.4, 0.35, 0.7, 0, 0.35, 0, b * Math.PI / 2);
+    const wheelGeo = mergeGeometries(WL);
+    for (const q of WL) q.dispose();
+    geos.push(wheelGeo);
+    const wheels = new THREE.InstancedMesh(wheelGeo, M.paint, spans.length * 2);
+    const cableGeo = new THREE.CylinderGeometry(0.35, 0.35, 1, 5);
+    geos.push(cableGeo);
+    const cables = new THREE.InstancedMesh(cableGeo, M.cable, spans.length * 2 * C.segs);
+    const armGeo = part([], new THREE.BoxGeometry(0.26, 1.05, 0.26).translate(0, 0.5, 0), '#ffffff');
+    geos.push(armGeo);
+    const arms = new THREE.InstancedMesh(armGeo, M.paint, spans.length * 2 * 3);
+    for (const im of [wheels, cables, arms]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); insts.push(im); }
+    const glassGeo = new THREE.BoxGeometry(3.5, 1.75, 4.5).translate(0, -4.45, 0);
+    geos.push(glassGeo);
+    const cars = [];
+    let ai = 0;
+    for (const s of spans) for (let j = 0; j < 2; j++) {
+      const k = s.k, group = new THREE.Group(), swing = new THREE.Group(), L = [], paint = GONDOLA_CARS[(k + j) % GONDOLA_CARS.length];
+      group.add(swing);
+      g.add(group);
+      box(L, '#3a3a4a', 1, 0.7, 2.2, 0, 0, 0); // the grip on the cable, its wheels, the hanger
+      for (const sz of [-1, 1]) cyl(L, '#5a5a6a', 0.4, 0.4, 0.5, 8, 0, 0.3, sz * 0.7, 0, 0, Math.PI / 2);
+      box(L, '#5a5a6a', 0.35, 3.2, 0.35, 0, -1.7, 0);
+      box(L, paint, 3.9, 0.45, 4.9, 0, -3.4, 0); // the roof
+      pyr(L, paint, 3.6, 4.6, 0.8, 0, -3.18, 0);
+      box(L, '#5a5a6a', 3.7, 0.35, 4.7, 0, -6.7, 0); // the floor
+      for (const sz of [-1, 1]) box(L, paint, 3.7, 1.25, 0.2, 0, -5.95, sz * 2.25);
+      for (const sx of [-1, 1]) box(L, paint, 0.2, 1.25, 4.5, sx * 1.75, -5.95, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(L, '#f4f4f4', 0.25, 3, 0.25, sx * 1.75, -5, sz * 2.25);
+      const riders = [];
+      for (const [rx, rz] of [[-0.9, 1.1], [0.8, 0.2], [-0.4, -1.2]]) { // the riders, each with an arm to wave
+        const q = ai + riders.length, shirt = GONDOLA_SHIRTS[q % GONDOLA_SHIRTS.length];
+        cyl(L, shirt, 0.42, 0.5, 1.5, 6, rx, -5.75, rz);
+        ball(L, GONDOLA_SKINS[(q * 3 + 1) % GONDOLA_SKINS.length], 0.45, rx, -4.62, rz);
+        if (q % 3 === 0) cyl(L, GONDOLA_ROOFS[q % GONDOLA_ROOFS.length], 0.48, 0.48, 0.25, 8, rx, -4.22, rz);
+        arms.setColorAt(q, _col.set(shirt));
+        riders.push({ x: rx, y: -5.15, z: rz, ph: ghash(q, 7, 7) * 6.28, a: -2.94 });
+      }
+      ai += riders.length;
+      merged(L, M.paint, swing);
+      swing.add(new THREE.Mesh(glassGeo, M.glass));
+      const P = 2 * (s.len / C.speed + C.dwell);
+      cars.push({ k, j, group, swing, riders, ph: k * 7 + j * P / 2, u: j, u0: j, acc: 0, th: 0, thv: 0, cheer: 0, cab: new THREE.Vector3() });
+    }
+    arms.instanceColor.needsUpdate = true;
+    this.G.scene.add(g);
+    this.gondola = { group: g, hub, geos, insts, boxes, chimneys, spans, cars, bell, hands, faces, fall, bands, mist, wheels, cables, arms,
+      pos: g.position, yaw, wt: 0, hubY: 0, bumpT: 0, twangT: 0, bellK: 0, knocks: 0, twangs: 0, docks: 0, showers: 0,
+      toured: false, showered: false, seen: false, fallPrev: null };
+    this.gondolaFrame(this.gondola);
+    for (const c of cars) this.gondolaCar(this.gondola, c);
+    this.poseGondola(0, 0);
+    return this.gondola;
+  }
+
+  // The waterfall's half width and how far out it has arced, d of the way down (0 at the lip, 1 at the bottom).
+  gondolaFallW(d) { return GONDOLA.fallW / 2 * (1 + 0.6 * d); }
+  gondolaFallZ(d) { return 1 + 19 * Math.sqrt(Math.max(0, d)); }
+
+  // Where everything is now: the hub's and each satellite's bob, and each span's ends and sag (tight with its island
+  // bobbed up, slack bobbed down).
+  gondolaFrame(h) {
+    const C = GONDOLA, t = h.wt;
+    h.hubY = C.hubBob * Math.sin(t * 2 * Math.PI / C.hubBobT);
+    h.hub.position.y = h.hubY;
+    for (const s of h.spans) {
+      const b = C.bob * Math.sin(t * 2 * Math.PI / C.bobT[s.k] + s.k * 2.1);
+      s.satY = s.dy + b;
+      s.sat.position.y = s.satY;
+      s.sag = C.sag[1] + (C.sag[0] - C.sag[1]) * (b / C.bob + 1) / 2;
+      s.ay = h.hubY + C.stationH;
+      s.by = s.satY + C.stationH;
+    }
+  }
+
+  // A point on line j (0 or 1) of a span, u of the way from the hub's station to the satellite's (the gondola's frame).
+  gondolaLine(s, j, u, out) {
+    const o = (j ? -1 : 1) * GONDOLA.line;
+    return out.set(s.hx + (s.sx - s.hx) * u + s.nx * o, this.gondolaY(s, u), s.hz + (s.sz - s.hz) * u + s.nz * o);
+  }
+
+  // A span's cable height u of the way along: level out of each station's mouth, sagging between the two.
+  gondolaY(s, u) {
+    const m = GONDOLA.mouth, x = u * s.len, run = s.len - 2 * m;
+    if (x <= m) return s.ay;
+    if (x >= s.len - m) return s.by;
+    const v = (x - m) / run;
+    return s.ay + (s.by - s.ay) * v - s.sag * 4 * v * (1 - v);
+  }
+
+  // Where a car is along its span (0 docked at the hub, 1 at the satellite) and how hard it's speeding up along it. The
+  // two cars on a span run opposite ways: when one leaves the hub, the other leaves the satellite.
+  gondolaCar(h, c) {
+    const C = GONDOLA, s = h.spans[c.k], T = s.len / C.speed, D = C.dwell, P = 2 * (T + D), k = Math.PI * Math.PI * s.len / (2 * T * T);
+    let tau = ((h.wt + c.ph) % P + P) % P;
+    if (tau < D) { c.u = 0; c.acc = 0; return; }
+    tau -= D;
+    if (tau < T) { const x = tau / T; c.u = 0.5 - 0.5 * Math.cos(Math.PI * x); c.acc = k * Math.cos(Math.PI * x); return; }
+    tau -= T;
+    if (tau < D) { c.u = 1; c.acc = 0; return; }
+    const x = (tau - D) / T;
+    c.u = 0.5 + 0.5 * Math.cos(Math.PI * x);
+    c.acc = -k * Math.cos(Math.PI * x);
+  }
+
+  poseGondola(dt, dist) {
+    const h = this.gondola, C = GONDOLA, t = h.wt;
+    // The cables: each line a sagging curve in pieces, from station to station (drawn thicker far off, so they read).
+    let ci = 0;
+    const thick = Math.min(4, Math.max(1, dist / 250));
+    for (const s of h.spans) for (let j = 0; j < 2; j++) {
+      this.gondolaLine(s, j, 0, _a);
+      for (let i = 1; i <= C.segs; i++) {
+        this.gondolaLine(s, j, i / C.segs, _b);
+        _dir.subVectors(_b, _a);
+        const len = _dir.length();
+        _qa.setFromUnitVectors(_Y, _dir.divideScalar(len || 1));
+        _pos.addVectors(_a, _b).multiplyScalar(0.5);
+        h.cables.setMatrixAt(ci++, _m4.compose(_pos, _qa, _s3.set(thick, len, thick)));
+        _a.copy(_b);
+      }
+    }
+    h.cables.instanceMatrix.needsUpdate = true;
+    // The cars hang off their lines, swinging; the bull wheels turn as they go.
+    for (const c of h.cars) {
+      const s = h.spans[c.k];
+      this.gondolaLine(s, c.j, c.u, c.group.position);
+      c.group.rotation.y = s.a;
+      c.swing.rotation.x = c.th;
+      c.swing.rotation.z = 0.025 * Math.sin(t * 0.9 + c.ph);
+    }
+    for (let k = 0; k < h.spans.length; k++) {
+      const s = h.spans[k], turn = h.cars[k * 2].u * s.len / (C.line + 0.3);
+      _qa.setFromAxisAngle(_Y, turn);
+      _pos.set(s.hx - s.dx * 2, s.ay, s.hz - s.dz * 2);
+      h.wheels.setMatrixAt(k * 2, _m4.compose(_pos, _qa, _s3.set(1, 1, 1)));
+      _qa.setFromAxisAngle(_Y, -turn);
+      _pos.set(s.sx + s.dx * 2, s.by, s.sz + s.dz * 2);
+      h.wheels.setMatrixAt(k * 2 + 1, _m4.compose(_pos, _qa, _s3));
+    }
+    h.wheels.instanceMatrix.needsUpdate = true;
+    // The bell swings after a car docks.
+    h.bell.rotation.z = Math.sin(t * 5.5) * 0.4 * h.bellK;
+    h.bell.rotation.x = Math.sin(t * 4.1) * 0.12 * h.bellK;
+    if (dist > C.near * 0.9) return; // far off, the rest is too small to see move
+    // The riders wave at you when you're close, and at the other car as they pass it; they cheer when you go under.
+    const L = this.archLocal(h, _local);
+    let ai = 0;
+    for (const c of h.cars) {
+      const other = h.cars[c.k * 2 + 1 - c.j], meet = Math.abs(other.u - c.u) * h.spans[c.k].len < 20 && c.u > 0 && c.u < 1;
+      const near = c.cab.distanceTo(L) < C.wave;
+      c.group.updateMatrix();
+      c.swing.updateMatrix();
+      const sg = (L.x - c.cab.x) * h.spans[c.k].nx + (L.z - c.cab.z) * h.spans[c.k].nz < 0 ? -1 : 1; // which side of the car you're on
+      for (const r of c.riders) {
+        const want = c.cheer > 0 ? -0.25 + Math.sin(t * 11 + r.ph) * 0.3 : near || meet ? -0.55 + Math.sin(t * 8 + r.ph) * 0.45 : -2.94;
+        r.a += (want - r.a) * Math.min(1, dt * 7);
+        _m4.multiplyMatrices(c.group.matrix, c.swing.matrix);
+        _m4b.makeRotationZ(r.a * sg).setPosition(r.x + 0.5 * sg, r.y, r.z); // the arm on your side
+        h.arms.setMatrixAt(ai++, _m4.multiply(_m4b));
+      }
+    }
+    h.arms.instanceMatrix.needsUpdate = true;
+    // The clock keeps (fast) time: the minute hand goes round once a minute.
+    for (let k = 0; k < h.faces.length; k++) {
+      const f = h.faces[k];
+      for (let n = 0; n < 2; n++) {
+        const ang = n ? t * Math.PI * 2 / 60 : t * Math.PI * 2 / 720 + 1.3, len = n ? 2.6 : 1.7;
+        _eu.set(0, f.ry, -ang);
+        _m4.makeRotationFromEuler(_eu).scale(_s3.set(1, len, 1)).setPosition(f.x, 20, f.z);
+        h.hands.setMatrixAt(k * 2 + n, _m4);
+      }
+    }
+    h.hands.instanceMatrix.needsUpdate = true;
+    // The flags flap; the windmill turns.
+    for (const s of h.spans) {
+      s.flag.rotation.y = Math.sin(t * 5 + s.k) * 0.35;
+      if (s.sails) s.sails.rotation.z = -t * 0.8;
+    }
+    // Foam bands slide down the waterfall, widening as it falls; mist billows at its foot.
+    for (let i = 0; i < h.bands.count; i++) {
+      const d = ((t * 0.18 + i / h.bands.count + ghash(i, 1, 1) * 0.05) % 1) * 0.7;
+      const ox = (ghash(i, 3, 3) - 0.5) * this.gondolaFallW(d) * 0.6, w = Math.min(this.gondolaFallW(d) * 2 - 2 * Math.abs(ox), this.gondolaFallW(d) * 2 * (0.55 + 0.4 * ghash(i, 2, 2))) * (1 - d / 0.8);
+      _pos.set(ox, -d * C.fallH, this.gondolaFallZ(d) + 0.3);
+      h.bands.setMatrixAt(i, _m4.compose(_pos, _qb.identity(), _s3.set(w, 1 + 3 * d, 1)));
+    }
+    h.bands.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < h.mist.count; i++) {
+      const a = i * 2.4 + t * 0.07, sc = 13 + 6 * Math.sin(t * 0.5 + i * 1.7);
+      _pos.set(Math.sin(a) * 14, -C.fallH * (0.62 + 0.05 * (i % 3)) + Math.sin(t * 0.3 + i) * 3, this.gondolaFallZ(0.65) + Math.cos(a) * 8);
+      h.mist.setMatrixAt(i, _m4.compose(_pos, _qb.identity(), _s3.set(sc, sc * 0.6, sc)));
+    }
+    h.mist.instanceMatrix.needsUpdate = true;
+  }
+
+  updateGondola(dt) {
+    const G = this.G, p = G.player, C = GONDOLA;
+    if (this.gondola && Math.hypot(this.gondola.pos.x - p.pos.x, this.gondola.pos.z - p.pos.z) > C.drop) this.dropGondola();
+    if (!this.gondola && !G.terrain.stale && (this.gondolaT -= dt) <= 0) { this.gondolaT = 0.5; this.placeGondola(); }
+    const h = this.gondola;
+    if (!h) return;
+    h.wt += dt;
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.twangT = Math.max(0, h.twangT - dt);
+    h.bellK = Math.max(0, h.bellK - dt * 0.35);
+    const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    const world = (v, out) => out.set(h.pos.x + v.x * cs + v.z * sn, h.pos.y + v.y, h.pos.z - v.x * sn + v.z * cs);
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z);
+    if (!h.seen && dist < 650) {
+      h.seen = true;
+      if (!this.gondolaTip) { this.gondolaTip = true; G.ui.notify('The Sky Gondola! Skim under its cables (more with a cable car overhead) and fly through the waterfall.', 'info', 4, 1); }
+    }
+    this.gondolaFrame(h);
+    // The cars: along their spans, swinging back as they speed up and forward as they slow down, swaying on after.
+    for (const c of h.cars) {
+      c.u0 = c.u;
+      this.gondolaCar(h, c);
+      c.cheer = Math.max(0, c.cheer - dt);
+      const want = Math.max(-C.swingMax, Math.min(C.swingMax, c.acc / 9.8 * C.swing));
+      c.thv += (C.swingW * C.swingW * (want - c.th) - 0.3 * C.swingW * c.thv) * dt;
+      c.th += c.thv * dt;
+      const s = h.spans[c.k];
+      this.gondolaLine(s, c.j, c.u, c.cab);
+      c.cab.x += s.dx * -5 * Math.sin(c.th);
+      c.cab.z += s.dz * -5 * Math.sin(c.th);
+      c.cab.y -= 5 * Math.cos(c.th);
+      if (c.u === 0 && c.u0 > 0) { // docked at the hub: the bell rings
+        h.docks++;
+        h.bellK = 1;
+        if (dist < 900) { const k = dist < 350 ? 1 : 0.45; G.audio?.tone?.(784, 1.1, { type: 'triangle', vol: 0.05 * k }); G.audio?.tone?.(988, 1.1, { type: 'triangle', vol: 0.03 * k }); }
+      } else if (c.u === 1 && c.u0 < 1 && dist < 350) G.audio?.tone?.(1175, 0.5, { type: 'triangle', vol: 0.03 }); // and a ding at the far end
+      else if (c.u0 === 0 && c.u > 0 && dist < 250) G.audio?.tone?.(220, 0.25, { type: 'square', vol: 0.025, slide: 60 }); // off it goes, with a clunk
+    }
+    // Smoke from the chimneys and spray at the waterfall's foot, when you're close enough to see them.
+    if (dist < 500) {
+      if (Math.random() < dt * 1.5) {
+        const ch = h.chimneys[Math.floor(Math.random() * h.chimneys.length)];
+        if (ch) G.fx.emit(world(_pos.set(ch.x, ch.y + h.hubY, ch.z), new THREE.Vector3()), 2, { colors: ['#f4f4f8', '#e0e0ea'], speed: 1.5, life: 2.5, size: 2.4, gravity: -2, drag: 1 });
+      }
+      if (Math.random() < dt * 2) {
+        h.fall.updateWorldMatrix(true, false);
+        G.fx.emit(h.fall.localToWorld(new THREE.Vector3(rand(-14, 14), -C.fallH * 0.55, this.gondolaFallZ(0.55))), 3, { colors: ['#ffffff', '#e8f6ff'], speed: 4, life: 1.6, size: 4, gravity: -1, drag: 1 });
+      }
+    }
+    if (!p.dead && dist < C.collide) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      // Under a span: across it, 10 to 40 m under its cables, clear of both islands. +15 once, or +30 with a car near.
+      for (const s of h.spans) {
+        const ex = L.x - s.hx, ez = L.z - s.hz, u = (ex * s.dx + ez * s.dz) / s.len, side = ex * s.nx + ez * s.nz;
+        if (s.prev != null && Math.sign(side) !== Math.sign(s.prev) && u > 0 && u < 1) {
+          const below = this.gondolaY(s, u) - L.y;
+          if (below >= C.under[0] && below <= C.under[1] && Math.hypot(L.x, L.z) > C.hubR + C.clear && Math.hypot(L.x - s.cx, L.z - s.cz) > s.r + C.clear) {
+            const near = h.cars.filter((c) => c.k === s.k && Math.abs(c.u - u) * s.len < C.waveNear), want = near.length ? C.waveScore : C.underScore;
+            const pop = p.pos.clone().setY(p.pos.y + 6);
+            if (want > s.got) {
+              G.score += want - s.got;
+              G.fx.popText(pop, near.length ? `+${want - s.got} Wave to the riders!` : `+${want} Under the line!`);
+              G.fx.emit(p.pos, 18, { colors: ['#ffffff', '#ffe9a0', '#bfe6fa'], speed: 9, life: 1, size: 1.6, drag: 0.7 });
+              G.audio?.sparkle?.();
+              s.got = want;
+            }
+            for (const c of near) c.cheer = 2.5;
+            if (!h.toured && h.spans.every((q) => q.got > 0)) {
+              h.toured = true;
+              G.score += C.tourScore;
+              G.fx.popText(pop.setY(pop.y + 4), `+${C.tourScore} Full line!`);
+              G.fx.emit(p.pos, 30, { colors: GONDOLA_CARS.concat(['#ffffff']), speed: 14, life: 1.3, size: 2.2, drag: 0.6 });
+              G.audio?.sparkle?.();
+            }
+          }
+        }
+        s.prev = side;
+      }
+      // Through the waterfall (its top 120 m): a shower. +30 once; a splash every time.
+      {
+        const fa = C.fall, cf = Math.cos(fa), sf = Math.sin(fa), fx = L.x - h.fall.position.x, fz = L.z - h.fall.position.z;
+        const lx = fx * cf - fz * sf, lz = fx * sf + fz * cf, ly = L.y - h.hubY - h.fall.position.y, d = -ly / C.fallH;
+        if (d > 0 && -ly < C.showerH && Math.abs(lx) < this.gondolaFallW(d) + r) {
+          const side = lz - this.gondolaFallZ(d);
+          if (h.fallPrev != null && Math.sign(side) !== Math.sign(h.fallPrev)) {
+            h.showers++;
+            G.fx.emit(p.pos, 40, { colors: ['#ffffff', '#e8f6ff', '#bfe6fa'], speed: 14, life: 1, size: 2.4, gravity: -8, drag: 0.6 });
+            G.ui.flash?.('#d8f2ff', 0.25);
+            G.audio?.tone?.(500, 0.6, { type: 'sine', vol: 0.04, slide: -320 });
+            if (!h.showered) {
+              h.showered = true;
+              G.score += C.showerScore;
+              G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.showerScore} Shower!`);
+              G.audio?.sparkle?.();
+            }
+          }
+          h.fallPrev = side;
+        } else h.fallPrev = null;
+      }
+      // The cables aren't solid: touch one and it twangs.
+      for (const s of h.spans) {
+        const ex = L.x - s.hx, ez = L.z - s.hz, u = (ex * s.dx + ez * s.dz) / s.len, side = ex * s.nx + ez * s.nz;
+        if (u <= 0 || u >= 1 || Math.abs(side) > C.line + C.cableR + r) continue;
+        const cy = this.gondolaY(s, u);
+        for (let j = 0; j < 2; j++) {
+          const o = j ? -C.line : C.line;
+          if (Math.hypot(side - o, L.y - cy) < C.cableR + r && h.twangT <= 0) {
+            h.twangT = 0.6; h.twangs++;
+            G.audio?.tone?.(196, 0.6, { type: 'triangle', vol: 0.05, slide: 70 });
+            G.fx.emit(p.pos, 8, { colors: ['#ffffff', '#e8e8f0'], speed: 6, life: 0.4, size: 1, drag: 1 });
+          }
+        }
+      }
+      // The islands, the buildings and the cars are solid: a knock, and you're shoved clear.
+      let hit = false;
+      const push = (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; L.x += mx; L.y += my; L.z += mz; hit = true; };
+      const isle = (cx, cy, cz, R, depth) => { // a grass top and earth band, then a rock cone tapering to a point
+        const dx = L.x - cx, dz = L.z - cz, rho = Math.hypot(dx, dz), yy = L.y - cy;
+        if (yy > r || yy < -6.6 - depth - r || rho > R * 1.1 + r) return;
+        const rr = yy > -6.6 ? R : R * 0.93 * 1.1 * Math.max(0, 1 - (-6.6 - yy) / depth);
+        if (rho > rr + r) return;
+        const up = r - yy, out = rr + r - rho;
+        if (yy > -6.6 && up < out) push(0, up, 0); // up onto the deck
+        else if (rho > 1e-3) push(dx / rho * out, 0, dz / rho * out); // or out the side of the rock
+        else push(out, 0, 0);
+      };
+      isle(0, h.hubY, 0, C.hubR, C.hubDepth);
+      for (const s of h.spans) isle(s.cx, s.satY, s.cz, s.r, s.r * C.satDepth);
+      for (const b of h.boxes) {
+        const s = b.isl ? h.spans[b.isl - 1] : null, iy = s ? s.satY : h.hubY, yy = L.y - iy;
+        if (yy < b.y0 - r || yy > b.y1 + r) continue;
+        const dx = L.x - (s ? s.cx : 0) - b.x, dz = L.z - (s ? s.cz : 0) - b.z, c = Math.cos(b.ry), sb = Math.sin(b.ry);
+        const bx = dx * c - dz * sb, bz = dx * sb + dz * c; // into the box's own frame
+        const ex = b.hx + r - Math.abs(bx), ez = b.hz + r - Math.abs(bz), ey = b.y1 + r - yy;
+        if (ex <= 0 || ez <= 0) continue;
+        if (ey < ex && ey < ez) push(0, ey, 0);
+        else if (ex < ez) { const m = Math.sign(bx || 1) * ex; push(m * c, 0, -m * sb); }
+        else { const m = Math.sign(bz || 1) * ez; push(m * sb, 0, m * c); }
+      }
+      for (const c of h.cars) {
+        const dx = L.x - c.cab.x, dy = L.y - c.cab.y, dz = L.z - c.cab.z, d = Math.hypot(dx, dy, dz), rad = C.carR + r;
+        if (d >= rad) continue;
+        const m = (rad - d) / (d || 1);
+        push(d > 1e-3 ? dx * m : 0, d > 1e-3 ? dy * m : rad, d > 1e-3 ? dz * m : 0);
+      }
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(140, 0.3, { type: 'square', vol: 0.06, slide: -40 });
+        G.fx.emit(p.pos, 14, { colors: ['#c8b8d8', '#8fdc7a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else {
+      for (const s of h.spans) s.prev = null;
+      h.fallPrev = null;
+    }
+    if (dist < C.drop) this.poseGondola(dt, dist);
   }
 }
