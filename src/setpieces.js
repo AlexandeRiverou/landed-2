@@ -541,6 +541,46 @@ const GIANT_STONE = ['#c9a684', '#c09c78', '#cfae8c', '#c4a27f']; // warm sandst
 // The two holes in its solid head: the throat (out through the nape) and the mouth in front of it.
 const GIANT_HOLES = [[-GIANT.throat[0], GIANT.throat[0], GIANT.throat[1], GIANT.throat[2], -260, GIANT.lipZ - 10], [-GIANT.mouthW, GIANT.mouthW, GIANT.throat[1], GIANT.throat[2], GIANT.lipZ - 20, 160]];
 
+// Crystal Caverns: the Singing Geode. A colossal geode on a stone dais, split down the middle along the way you come.
+// On a slow cycle its halves slide apart, rocking outward a little, to show their glowing crystal insides, and its heart
+// crystal rises out of them, spinning, then sinks back as they close. Fly down the crystal canyon between the halves for
+// a bonus. Round it stand six pastel crystal spires: skim past one and it lights up and hums its note, the hums building
+// into a chord. Each lit spire opens the geode a little wider, and all six within 30 s make it bloom. It never closes
+// on you: with you in it, or heading straight in, it holds open (or opens early).
+export const GEODE = {
+  near: 600, far: 950, side: 0.75, drop: 1250, // it appears out in the fog ahead, up to 75% of the way out to a side
+  tries: 10,                 // spots tried every quarter second
+  R: 34, Ri: 29, H: 20,      // the shell's outside and inside radius; its middle this high over the dais
+  bed: -12,                  // the crystal floor inside each half (its middle is 0)
+  hollow: 21,                // inside this (from a half's middle, over its floor) is open: the crystals' tips
+  shut: 2, open: 12, perSpire: 0.8, bloom: 19, // each half's slide out from the middle (m): shut, open, more per lit spire, blooming
+  tilt: 0.12,                // and how far it rocks outward when open (rad, more as it opens wider)
+  cycle: 20, openFor: 12.5, rate: 1 / 3.5, call: 1 / 2.5, // its cycle (s): open for the first 12.5 s; opening speed, and when called
+  hold: 9.5,                 // you in it or heading in: it holds open, then stays open 3 s after you've gone
+  wait: 220,                 // heading straight for it from within 220 m in front (or behind), it opens for you
+  heart: [5, 9], heartLow: -1, heartUp: 30, heartFree: 8.5, // the heart crystal's half-width and half-height; its height inside, and
+                             // risen; it only rises once the halves are this far apart (so it never brushes them)
+  dais: [54, 44],            // the stone dais: its half-length (along the split) and half-width; on rough floor it's the top
+  rough: 65,                 // of a rocky outcrop, its sides falling up to 65 m to the floor; it stands over all the ground
+                             // the halves can reach
+  ring: 76,                  // the spires stand round it this far out
+  spires: [[0.7, 48], [1.57, 44], [2.44, 40], [-2.44, 36], [-1.57, 32], [-0.7, 28]], // angle round (0 is toward you) and height
+  notes: [262, 294, 330, 392, 440, 523], // a pentatonic scale, the tallest the lowest
+  spireR: 4.5, chime: 14,    // a spire's radius; it rings when you pass within 14 m of it
+  litFor: 30, songScore: 40, // all six lit within 30 s: it blooms, +40 once
+  bloomFor: 6,               // how long it blooms (s)
+  lane: [-16, 14],           // the canyon between the halves, low and high
+  throughScore: 30,          // down the canyon from end to end: +30 once
+  roof: [82, 72, 22],        // the cave roof at least this far over the dais by its middle and over the dais, and over a spire's tip
+  collide: 280,              // within this of its middle it's solid (and the bonuses count)
+  dmg: 6, bumpEvery: 1,      // a knock: 6 (x1.5), at most once a second
+};
+const GEODE_ROCK = ['#5e5470', '#564c68', '#665b7a', '#4e4660']; // slate violet
+const GEODE_BANDS = [[29.8, '#f4eeff'], [30.9, '#c7b0f0'], [31.9, '#a8e6e0'], [32.9, '#eadfc4'], [34, '#7a6a90']]; // agate, inside out
+const GEODE_CRYSTALS = ['#b98cff', '#a070ff', '#d9b8ff', '#c9a0ff', '#6ff0e0', '#ff9ad8'];
+const GEODE_SPIRES = ['#ffb0c8', '#ffcfa0', '#fff2a0', '#b8f5c0', '#a8dcff', '#d8b8ff']; // rose, peach, lemon, mint, sky, lilac
+const _gq = [0, 0]; // a point in one of the geode's halves
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -631,6 +671,8 @@ export class SetPieces {
     this.gondolaMats = null; // made with the first gondola
     this.giant = null; this.giantT = 0; this.giantTip = false; this.giantShutTip = false; this.giantMiss = 0; this.giantBest = null;
     this.giantMats = null; // made with the first giant
+    this.geode = null; this.geodeT = 0; this.geodeMiss = 0; this.geodeTip = false;
+    this.geodeMats = null; // made with the first geode
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -712,6 +754,7 @@ export class SetPieces {
     this.dropGondola();
     this.gondolaT = 0;
     this.dropGiant(); this.giantT = 0; this.giantMiss = 0; this.giantBest = null;
+    this.dropGeode(); this.geodeT = 0; this.geodeMiss = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -812,6 +855,7 @@ export class SetPieces {
     if (this.kind === 'coaster') { this.updateCoaster(dt); return; }
     if (this.kind === 'gondola') { this.updateGondola(dt); return; }
     if (this.kind === 'giant') { this.updateGiant(dt); return; }
+    if (this.kind === 'geode') { this.updateGeode(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -7963,5 +8007,560 @@ export class SetPieces {
       h.mz = p.landed ? null : L.z;
     } else { h.mz = null; h.state = null; h.beardPrev = null; }
     if (dist < C.drop) this.poseGiant(dt, dist);
+  }
+
+  // ---------- the Crystal Caverns' singing geode ----------
+
+  get geodeInfo() { return this.geode; }
+
+  dropGeode() {
+    if (!this.geode) return;
+    this.G.scene.remove(this.geode.group);
+    for (const geo of new Set(this.geode.geos)) geo.dispose();
+    for (const im of this.geode.insts) im.dispose(); // the heart's motes
+    for (const m of this.geode.mats) m.dispose(); // its own glow, its heart's and the spires'
+    this.geode = null;
+  }
+
+  // A point in the geode's frame, in one half's own frame (sx: -1 the left half, 1 the right): into out (z is the same).
+  // A half slides out sx * s from the middle and rocks outward on the outer edge of its foot.
+  geodeHalf(h, sx, lx, ly, out) {
+    const C = GEODE, a = sx * h.tilt, c = Math.cos(a), s = Math.sin(a), qx = lx - sx * (h.s + h.F), qy = ly + C.H;
+    out[0] = qx * c - qy * s + sx * h.F;
+    out[1] = qx * s + qy * c - C.H;
+    return out;
+  }
+
+  // Ahead of you, its face toward you, out in the fog: on fairly even, dry floor (its dais stands just over the highest
+  // of all the ground its halves can reach), the cave roof well over its heart, its shell and each spire's tip, and its
+  // canyon's way in and out clear of the floor.
+  placeGeode() {
+    const G = this.G, p = G.player, C = GEODE, f = p.forward.clone().setY(0), sea = G.world.seaLevel, [ra, rb] = C.dais;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    const L = Math.min(1, this.geodeMiss / 8); // after 2 s with nowhere to stand, it settles for rougher ground and a lower roof
+    const rough = C.rough + 30 * L, r0 = C.roof[0] - 12 * L, r1 = C.roof[1] - 12 * L, r2 = C.roof[2] - 4 * L, spread = 14 + 8 * L;
+    for (let tries = 0; tries < C.tries; tries++) {
+      const d = rand(C.near, C.far), sd = rand(-C.side, C.side) * d, x = p.pos.x + f.x * d - f.z * sd, z = p.pos.z + f.z * d + f.x * sd;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z), cs = Math.cos(yaw), sn = Math.sin(yaw); // its +z faces you
+      // The rendered ground and roof are flat between the points of an 8 m grid, so their highest and lowest points
+      // are always grid points: check those. Visit the grid points in a box round (cx, cz) in its frame; stop at a no.
+      const grid = (cx, cz, hw, hd, fn) => {
+        const wx = x + cx * cs + cz * sn, wz = z - cx * sn + cz * cs, ex = Math.abs(cs) * hw + Math.abs(sn) * hd, ez = Math.abs(sn) * hw + Math.abs(cs) * hd;
+        for (let X = Math.ceil((wx - ex) / 8) * 8; X <= wx + ex; X += 8) for (let Z = Math.ceil((wz - ez) / 8) * 8; Z <= wz + ez; Z += 8) {
+          const dx = X - x, dz = Z - z, lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
+          if (Math.abs(lx - cx) <= hw && Math.abs(lz - cz) <= hd && fn(X, Z, lx, lz) === false) return false;
+        }
+        return true;
+      };
+      // Under the dais and everywhere the halves can reach: its top stands over all of it, its rock skirt down to the
+      // lowest of it.
+      let hi = -Infinity, lo = Infinity;
+      if (!grid(0, 0, ra + 6, rb + 6, (X, Z) => { const gh = G.terrain.surfaceHeight(X, Z); hi = Math.max(hi, gh); lo = Math.min(lo, gh); return hi - lo <= rough; })) continue;
+      if (!Number.isFinite(hi)) continue;
+      const gy = Math.max(hi + 0.5, sea + 3), y = gy + C.H; // (it may rise out of the glowing water)
+      // The cave roof well over it (most of all over its middle, where its heart rises).
+      let ok = grid(0, 0, ra + 6, rb + 6, (X, Z, lx, lz) => G.terrain.ceilingHeight(X, Z) >= gy + (Math.hypot(lx, lz) < 46 ? r0 : r1));
+      const spires = [];
+      for (let k = 0; ok && k < C.spires.length; k++) {
+        const [a, hh] = C.spires[k], lx = Math.sin(a) * C.ring, lz = Math.cos(a) * C.ring;
+        let lo2 = Infinity, hi2 = -Infinity, top = Infinity;
+        grid(lx, lz, C.spireR + 4, C.spireR + 4, (X, Z) => { const gh = G.terrain.surfaceHeight(X, Z); lo2 = Math.min(lo2, gh); hi2 = Math.max(hi2, gh); top = Math.min(top, G.terrain.ceilingHeight(X, Z)); });
+        const base = lo2 - 2;
+        if (!(hi2 - lo2 <= spread) || Math.abs(lo2 - gy) > rough || top < base + hh + r2) ok = false;
+        else spires.push({ k, a, x: lx, z: lz, base: base - y, h: hh, note: C.notes[k] });
+      }
+      // Its canyon clear out in front and behind: no rock rising into the way through, the roof well over it.
+      const far = C.R + 130, mid = (C.R + 8 + far) / 2, len = (far - C.R - 8) / 2;
+      for (const sz of [1, -1]) if (ok) ok = grid(0, sz * mid, 16, len, (X, Z) => G.terrain.surfaceHeight(X, Z) <= gy + 18 && G.terrain.ceilingHeight(X, Z) >= gy + 50);
+      if (ok) { this.geodeMiss = 0; return this.buildGeode(x, y, z, yaw, gy, lo, spires); }
+    }
+    this.geodeMiss++;
+    return null;
+  }
+
+  buildGeode(x, y, z, yaw, gy, lo, spires) {
+    const G = this.G, C = GEODE, lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+    const M = (this.geodeMats ||= {
+      paint: lam('#ffffff', { vertexColors: true }), // the rock, the agate, the dais, the spires' feet: coloured per piece
+    });
+    const glow = new THREE.MeshBasicMaterial({ vertexColors: true }); // every crystal; it pulses, so it's this geode's own
+    const heartMat = new THREE.MeshBasicMaterial({ vertexColors: true }); // the heart: it pulses too
+    const g = new THREE.Group(), geos = [], insts = [], mats = [glow, heartMat], boulders = [];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const cs = Math.cos(yaw), sn = Math.sin(yaw), ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs) - y;
+    // A piece: non-indexed, coloured, moved into place, ready to merge with the rest of its mesh.
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const flip = (q) => { // inside out: each triangle wound the other way
+      const P = q.attributes.position;
+      for (let i = 0; i < P.count; i += 3) {
+        const ax = P.getX(i + 1), ay = P.getY(i + 1), az = P.getZ(i + 1);
+        P.setXYZ(i + 1, P.getX(i + 2), P.getY(i + 2), P.getZ(i + 2));
+        P.setXYZ(i + 2, ax, ay, az);
+      }
+      return q;
+    };
+    // Unlit glass still looks cut: each face a little lighter or darker by which way it faces.
+    const facet = (q) => {
+      const P = q.attributes.position, Q = q.attributes.color;
+      for (let i = 0; i < P.count; i += 3) {
+        _a.set(P.getX(i), P.getY(i), P.getZ(i));
+        _b.set(P.getX(i + 1), P.getY(i + 1), P.getZ(i + 1)).sub(_a);
+        _q.set(P.getX(i + 2), P.getY(i + 2), P.getZ(i + 2)).sub(_a);
+        _b.cross(_q).normalize();
+        const k = 0.74 + 0.3 * Math.max(0, _b.x * 0.38 + _b.y * 0.8 + _b.z * 0.46);
+        for (let v = i; v < i + 3; v++) Q.setXYZ(v, Q.getX(v) * k, Q.getY(v) * k, Q.getZ(v) * k);
+      }
+      return q;
+    };
+    const shade = (q, colors, j = 0) => { // a colour per face, from a few shades
+      const Q = q.attributes.color;
+      for (let i = 0; i < Q.count; i += 3) {
+        _col.set(colors[Math.floor(ghash(i, j, colors.length) * colors.length) % colors.length]);
+        for (let v = i; v < i + 3; v++) Q.setXYZ(v, _col.r, _col.g, _col.b);
+      }
+      return q;
+    };
+    // A crystal: a hexagonal prism and its point, from (px, py, pz) along (dx, dy, dz), its tip paler.
+    const crystal = (L, c, px, py, pz, dx, dy, dz, len, rad) => {
+      _dir.set(dx, dy, dz).normalize();
+      _qa.setFromUnitVectors(_Y, _dir);
+      _m4b.compose(_pos.set(px, py, pz), _qa, _s3.set(1, 1, 1));
+      facet(part(L, new THREE.CylinderGeometry(rad * 0.8, rad, len * 0.7, 6).translate(0, len * 0.35, 0), c, _m4b));
+      _col2.set(c).lerp(_white, 0.45);
+      facet(part(L, new THREE.ConeGeometry(rad * 0.8, len * 0.3, 6).translate(0, len * 0.85, 0), '#' + _col2.getHexString(), _m4b));
+    };
+    const rock = (L, colors, rx, ry, rz, px, py, pz, j = 0.22) => {
+      const q = new THREE.IcosahedronGeometry(1, 1), P = q.attributes.position;
+      for (let i = 0; i < P.count; i++) {
+        const a = P.getX(i), b = P.getY(i), c = P.getZ(i), k = 1 + (ghash(Math.round(a * 1e3), Math.round(b * 1e3), Math.round(c * 1e3) + rx) - 0.5) * j;
+        P.setXYZ(i, a * k * rx + px, b * k * ry + py, c * k * rz + pz);
+      }
+      return shade(part(L, q, colors[0]), colors, rx);
+    };
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null; // (can't happen: every piece is made the same way)
+      geo.computeVertexNormals();
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    // Where the halves can ever reach (slid out to their widest, rocked out a little): nothing still stands in it.
+    const clear = (px, py, pz, rr) => {
+      for (const s of [C.shut, (C.shut + C.bloom) / 2, C.bloom]) for (const sx of [-1, 1]) {
+        if (py + rr < -C.H) continue;
+        if (sx * (px - sx * s) > -rr - 4 && Math.hypot(px - sx * s, Math.max(py, -C.H), pz) < C.R + rr + 4) return false;
+      }
+      return true;
+    };
+    const F = Math.sqrt(C.R * C.R - C.H * C.H), cb = Math.sqrt(C.Ri * C.Ri - C.bed * C.bed);
+    // ----- the two halves -----
+    const halves = [];
+    for (const sx of [-1, 1]) {
+      const piv = new THREE.Group(), half = new THREE.Group(), S = [], GL = [];
+      piv.position.set(sx * (C.shut + F), -C.H, 0); // its pivot: the outer edge of its foot, on the dais
+      half.position.set(-sx * F, C.H, 0);
+      piv.add(half);
+      g.add(piv);
+      const ph = sx < 0 ? -Math.PI / 2 : Math.PI / 2; // this side's half of a sphere
+      // The shell: rough slate-violet rock, jittered by where each corner is (but not at its rims), cut flat at the
+      // dais. Darker and greener low down, with a few pale flecks.
+      {
+        const q = new THREE.SphereGeometry(C.R, 40, 24, ph, Math.PI, 0, Math.acos(-C.H / C.R)).toNonIndexed(), P = q.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const a = P.getX(i), b = P.getY(i), c = P.getZ(i), ramp = Math.max(0, Math.min(1, Math.abs(a) / 6, (b + C.H) / 6));
+          const k = 1 + (ghash(Math.round(a * 100), Math.round(b * 100), Math.round(c * 100)) - 0.5) * 0.06 * ramp;
+          P.setXYZ(i, a * k, b * k, c * k);
+        }
+        const g2 = part(S, q, GEODE_ROCK[0]), Q = g2.attributes.color, Pq = g2.attributes.position;
+        for (let i = 0; i < Q.count; i += 3) {
+          const cy = (Pq.getY(i) + Pq.getY(i + 1) + Pq.getY(i + 2)) / 3, hh = ghash(i, sx, 3);
+          _col.set(cy < -C.H + 5 ? (hh > 0.5 ? '#3f565c' : '#465e60') : hh > 0.93 ? '#8a7ca2' : GEODE_ROCK[Math.floor(hh * 4) % 4]);
+          for (let v = i; v < i + 3; v++) Q.setXYZ(v, _col.r, _col.g, _col.b);
+        }
+      }
+      // Its foot, flat on the dais (seen when it rocks out).
+      part(S, new THREE.CircleGeometry(F, 32, sx < 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, -C.H, 0), '#3a3448');
+      // The cut face: agate bands round the hollow, inside out, and pale quartz under its crystal floor.
+      {
+        const arc = (s, r, a0, a1, n, first) => {
+          for (let k = 0; k <= n; k++) { const a = a0 + (a1 - a0) * k / n; if (first && !k) s.moveTo(Math.cos(a) * r, Math.sin(a) * r); else s.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        };
+        const face = (geo, c) => part(S, geo.rotateY(-sx * Math.PI / 2), c);
+        let r0 = C.Ri;
+        for (const [r1, c] of GEODE_BANDS) {
+          const s = new THREE.Shape(), A1 = Math.asin(-C.H / r1), A0 = Math.asin(-C.H / r0);
+          arc(s, r1, A1, Math.PI - A1, 48, true);
+          arc(s, r0, Math.PI - A0, A0, 48, false);
+          face(new THREE.ShapeGeometry(s), c);
+          r0 = r1;
+        }
+        const s = new THREE.Shape(), Ab = Math.asin(C.bed / C.Ri), Ah = Math.asin(-C.H / C.Ri);
+        arc(s, C.Ri, Math.PI - Ab, Math.PI - Ah, 10, true);
+        arc(s, C.Ri, Ah, Ab, 10, false);
+        face(new THREE.ShapeGeometry(s), '#e4dcf4');
+      }
+      // The hollow: its lining (dark, so the crystals glow) and its crystal floor.
+      shade(part(S, flip(new THREE.SphereGeometry(C.Ri, 36, 20, ph, Math.PI, 0, Math.acos(C.bed / C.Ri)).toNonIndexed()), '#3a2c58'), ['#3a2c58', '#42326a', '#34284e'], sx);
+      shade(part(S, new THREE.CircleGeometry(cb, 24, sx < 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(0, C.bed, 0), '#4a3a6a'), ['#4a3a6a', '#54447a'], sx + 5);
+      // Crystals: clusters all over the lining, pointing in; a bed of them on its floor; small points along its rim
+      // (so the shut seam glitters); and a few out on the shell, with patches of glowing lichen.
+      for (let k = 0, n = 0; k < 150 && n < 70; k++) {
+        const v = 1 - 2 * (k + 0.5) / 150, rr = Math.sqrt(1 - v * v), a = k * 2.39996, dx = Math.cos(a) * rr, dy = v, dz = Math.sin(a) * rr;
+        if (sx * dx < 0.18 || C.Ri * dy < C.bed + 3) continue;
+        n++;
+        const m = 1 + Math.floor(ghash(k, sx, 1) * 3);
+        for (let j = 0; j < m; j++) {
+          const hh = ghash(k, j, sx * 7), len = 4 + 4.5 * hh, rad = 0.8 + 0.9 * ghash(j, k, 2);
+          const ox = (ghash(k, j, 3) - 0.5) * 0.5, oy = (ghash(k, j, 4) - 0.5) * 0.5, oz = (ghash(k, j, 5) - 0.5) * 0.5;
+          const c = GEODE_CRYSTALS[Math.floor(ghash(k, j, 6) * GEODE_CRYSTALS.length) % GEODE_CRYSTALS.length];
+          crystal(GL, c, sx * Math.abs(dx) * (C.Ri - 0.4) + ox * 3, dy * (C.Ri - 0.4) + oy * 3, dz * (C.Ri - 0.4) + oz * 3, -dx + ox, -dy + oy, -dz + oz, len, rad);
+        }
+      }
+      for (let k = 0; k < 22; k++) {
+        const u = ghash(k, sx, 11), w = ghash(k, sx, 12), px = sx * (8 + 18 * u), half2 = Math.sqrt(Math.max(0, cb * cb - px * px)) - 3;
+        const pz = (w - 0.5) * 2 * half2, c = GEODE_CRYSTALS[k % GEODE_CRYSTALS.length];
+        crystal(GL, c, px, C.bed - 0.5, pz, sx * 0.3 * (ghash(k, 1, 13) - 0.3), 1, (ghash(k, 2, 13) - 0.5) * 0.7, 3 + 3 * ghash(k, 3, 13), 0.8 + 0.6 * ghash(k, 4, 13));
+      }
+      for (let k = 0; k < 18; k++) {
+        const a = Math.asin(C.bed / C.Ri) + (Math.PI - 2 * Math.asin(C.bed / C.Ri)) * (k + 0.5) / 18, rr = C.Ri + 0.6;
+        crystal(GL, k % 3 ? '#e8d8ff' : '#a8f4ec', 0, Math.sin(a) * rr, Math.cos(a) * rr, -sx * 0.35, -Math.sin(a), -Math.cos(a), 2.4 + ghash(k, sx, 21), 0.5);
+      }
+      for (let k = 0; k < 40; k++) {
+        const v = -0.45 + 1.3 * ghash(k, sx, 31), rr = Math.sqrt(Math.max(0, 1 - v * v)), a = (ghash(k, sx, 32) - 0.5) * Math.PI * 0.95;
+        const dx = sx * Math.cos(a) * rr, dz = Math.sin(a) * rr, dy = v;
+        if (dy * C.R < -C.H + 6) continue;
+        if (k < 8) crystal(GL, GEODE_CRYSTALS[k % 3], dx * (C.R - 1), dy * (C.R - 1), dz * (C.R - 1), dx + 0.3 * dz, dy + 0.4, dz, 4 + 3 * ghash(k, 1, 33), 1.1);
+        else { // a patch of lichen, flat on the rock
+          _qa.setFromUnitVectors(_Y, _dir.set(dx, dy, dz));
+          const s2 = 1.4 + 1.6 * ghash(k, 2, 33);
+          part(GL, new THREE.IcosahedronGeometry(1, 0), k % 4 ? '#7ff5d8' : '#c8ffb0', _m4b.compose(_pos.set(dx * C.R, dy * C.R, dz * C.R), _qa, _s3.set(s2, 1.1, s2)));
+        }
+      }
+      merged(S, M.paint, half);
+      merged(GL, glow, half);
+      halves.push({ sx, piv, half });
+    }
+    // ----- the dais it sits on, and what grows round it -----
+    const D = [], DG = [], [ra, rb] = C.dais;
+    {
+      // Its top: flagstones in rings, flat at the halves' feet.
+      const P = [], CL = [], rings = 6, segs = 48;
+      for (let i = 0; i < rings; i++) for (let k = 0; k < segs; k++) {
+        const r0 = i / rings, r1 = (i + 1) / rings, a0 = k / segs * Math.PI * 2, a1 = (k + 1) / segs * Math.PI * 2;
+        const pt = (rr, a) => [Math.sin(a) * rr * ra, -C.H, Math.cos(a) * rr * rb];
+        const A = pt(r0, a0), B = pt(r1, a0), Cc = pt(r1, a1), Dd = pt(r0, a1);
+        P.push(...A, ...B, ...Cc, ...A, ...Cc, ...Dd);
+        _col.set(['#4a4258', '#524a62', '#463e54', '#5a5068'][Math.floor(ghash(i, k, 41) * 4)]);
+        for (let v = 0; v < 6; v++) CL.push(_col.r, _col.g, _col.b);
+      }
+      const q = new THREE.BufferGeometry();
+      q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      q.setAttribute('color', new THREE.Float32BufferAttribute(CL, 3));
+      D.push(q);
+      // Its sides: rough rock flaring down to the floor (or into the water), more the further they fall.
+      const depth = -C.H - (Math.min(lo, G.world.seaLevel) - y) + 4, sk = new THREE.CylinderGeometry(1, 1.12 + depth * 0.006, depth, 48, 4, true).toNonIndexed(), Q = sk.attributes.position;
+      for (let i = 0; i < Q.count; i++) {
+        const a = Q.getX(i), b = Q.getY(i), c = Q.getZ(i), top = b > depth / 2 - 0.01, k = top ? 1 : 1 + (ghash(Math.round(a * 1e3), Math.round(b * 10), Math.round(c * 1e3)) - 0.5) * 0.12;
+        Q.setXYZ(i, a * k * ra, b - depth / 2 - C.H, c * k * rb);
+      }
+      shade(part(D, sk, GEODE_ROCK[0]), GEODE_ROCK, 9);
+    }
+    // Boulders round its rim, glowing mushrooms and crystal clusters on the floor round it, clear of the halves' reach
+    // and of the canyon's ends.
+    for (let k = 0, n = 0; k < 60 && n < 18; k++) {
+      const rr = 2.5 + 3 * ghash(k, 2, 51), a = k * 2.39996 + 0.3, s = 1 - rr * 0.4 / rb, px = Math.sin(a) * ra * s, pz = Math.cos(a) * rb * s;
+      if (Math.abs(px) < 16 || !clear(px, -C.H, pz, rr)) continue;
+      const py = -C.H + rr * 0.25;
+      n++;
+      rock(D, GEODE_ROCK, rr, rr * 0.7, rr * 0.9, px, py, pz);
+      boulders.push([px, py, pz, rr, rr * 0.7, rr * 0.9]);
+    }
+    for (let k = 0, n = 0; k < 80 && n < 16; k++) {
+      const a = k * 2.39996 + 1.1, s = 0.86 + 0.5 * ghash(k, 1, 61), px = Math.sin(a) * ra * s, pz = Math.cos(a) * rb * s;
+      if (Math.abs(px) < 12 || !clear(px, -C.H, pz, 4)) continue;
+      const py = s <= 1 ? -C.H : ground(px, pz);
+      if (py > -C.H + 8 || py < -C.H - 16) continue;
+      n++;
+      const hh = 2.5 + 3 * ghash(k, 2, 61), cap = 1.6 + 1.8 * ghash(k, 3, 61);
+      part(D, new THREE.CylinderGeometry(0.35 * cap, 0.45 * cap, hh, 6), '#e8e0d0', mat(px, py + hh / 2, pz));
+      part(DG, new THREE.SphereGeometry(cap, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), k % 3 ? '#7ff5d8' : '#ff9ad8', mat(px, py + hh - 0.2, pz, 0, 0, 0, 1, 0.7, 1));
+    }
+    for (let k = 0, n = 0; k < 80 && n < 10; k++) {
+      const a = k * 2.39996 + 2.2, s = 1.08 + 0.4 * ghash(k, 1, 71), px = Math.sin(a) * ra * s, pz = Math.cos(a) * rb * s;
+      if (Math.abs(px) < 18 || !clear(px, -C.H, pz, 8)) continue;
+      const py = ground(px, pz);
+      if (py > -C.H + 8 || py < -C.H - 16) continue;
+      n++;
+      for (let j = 0; j < 4; j++) {
+        const la = j * 1.7 + k, lean = j ? 0.45 : 0.1;
+        crystal(DG, GEODE_CRYSTALS[(k + j) % GEODE_CRYSTALS.length], px + Math.sin(la) * 1.2, py - 0.8, pz + Math.cos(la) * 1.2, Math.sin(la) * lean, 1, Math.cos(la) * lean, j ? 4 + 3 * ghash(k, j, 72) : 9, j ? 1 : 1.6);
+      }
+    }
+    // ----- the spires -----
+    for (const sp of spires) {
+      const body = new THREE.MeshBasicMaterial({ vertexColors: true }), tip = new THREE.MeshBasicMaterial({ vertexColors: true });
+      mats.push(body, tip);
+      const B = [], T = [], col = GEODE_SPIRES[sp.k], hh = sp.h, grp = new THREE.Group();
+      grp.position.set(sp.x, sp.base, sp.z);
+      grp.rotation.y = sp.a; // a face toward the geode
+      g.add(grp);
+      facet(part(B, new THREE.CylinderGeometry(C.spireR * 0.82, C.spireR, hh - 8, 6), col, mat(0, (hh - 8) / 2, 0)));
+      _col2.set(col).lerp(_white, 0.5);
+      facet(part(T, new THREE.ConeGeometry(C.spireR * 0.82, 8, 6), '#' + _col2.getHexString(), mat(0, hh - 4, 0)));
+      for (let j = 0; j < 3; j++) { // smaller crystals leaning off its foot
+        const la = j * 2.1 + sp.k;
+        crystal(B, col, Math.sin(la) * 4.2, 0.5, Math.cos(la) * 4.2, Math.sin(la) * 0.5, 1, Math.cos(la) * 0.5, 8 + 5 * ghash(sp.k, j, 81), 1.6);
+      }
+      const F2 = [];
+      for (let j = 0; j < 5; j++) { const la = j * 1.26 + 0.4; rock(F2, GEODE_ROCK, 2.2 + ghash(j, sp.k, 82), 1.6, 2.4, Math.sin(la) * 6, 1, Math.cos(la) * 6); }
+      merged(B, body, grp);
+      merged(T, tip, grp);
+      merged(F2, M.paint, grp);
+      sp.body = body; sp.tip = tip; sp.col = new THREE.Color(col); sp.litAt = null; sp.flash = 0; sp.humT = 0; sp.inside = false; sp.rung = 0;
+    }
+    merged(D, M.paint, g);
+    merged(DG, glow, g);
+    // ----- the heart, and the little crystals that circle it -----
+    const heart = new THREE.Group(), HL = [];
+    {
+      const q = part(HL, new THREE.OctahedronGeometry(1, 0), '#ffc2e6', mat(0, 0, 0, 0, 0, 0, C.heart[0], C.heart[1], C.heart[0]));
+      shade(q, ['#ffc2e6', '#ffa8d8', '#ffd6ee', '#f4b4ff']);
+      facet(q);
+      const q2 = part(HL, new THREE.OctahedronGeometry(1, 0), '#fff2c8', mat(0, 0, 0, Math.PI / 4, 0, 0, C.heart[0] * 0.55, C.heart[1] * 1.12, C.heart[0] * 0.55));
+      facet(q2);
+    }
+    merged(HL, heartMat, heart);
+    heart.position.y = C.heartLow;
+    g.add(heart);
+    const moteL = [];
+    facet(part(moteL, new THREE.OctahedronGeometry(1, 0), '#fff0b8', mat(0, 0, 0, 0, 0, 0, 1.1, 1.8, 1.1)));
+    const moteGeo = moteL[0];
+    geos.push(moteGeo);
+    const motes = new THREE.InstancedMesh(moteGeo, heartMat, 8);
+    motes.frustumCulled = false;
+    motes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    heart.add(motes);
+    insts.push(motes);
+    G.scene.add(g);
+    this.geode = {
+      group: g, geos, insts, mats, glow, heartMat, pos: g.position, yaw, gy, F, halves, heart, motes, spires, boulders,
+      ct: 0, u: 0, s: C.shut, tilt: 0, hv: 0, heartY: C.heartLow, bloomT: 0, bloomE: 0, clock: 0, flashT: 0, spin: 0,
+      lit: 0, bumpT: 0, state: null, mz: null, seen: false,
+      got: 0, sang: false, throughs: 0, songs: 0, chimes: 0, knocks: 0, holds: 0, opens: 0,
+    };
+    this.poseGeode(0);
+    return this.geode;
+  }
+
+  // Everything that moves, posed once a frame while you're within sight of it.
+  poseGeode(dt) {
+    const h = this.geode, C = GEODE, t = this.G.time || 0;
+    for (const hf of h.halves) { hf.piv.position.x = hf.sx * (h.s + h.F); hf.piv.rotation.z = -hf.sx * h.tilt; }
+    // The heart: risen, it bobs and spins (faster as it blooms) and its little crystals swing out round it; sunk, they
+    // tuck in close and small.
+    h.spin = (h.spin + dt * (0.5 + 2 * h.bloomE)) % (Math.PI * 10); // (10π: the motes turn 1.6 times as fast, so they wrap smoothly too)
+    const sc = 1 + 0.2 * h.bloomE + 0.08 * h.flashT;
+    h.heart.position.y = h.heartY + 1.2 * Math.sin(t * 1.4) * h.hv;
+    h.heart.rotation.y = h.spin;
+    h.heart.scale.setScalar(sc);
+    for (let k = 0; k < 8; k++) {
+      const a = -h.spin * 1.6 + k * Math.PI / 4, rr = (3 + 10 * h.hv) / sc, ms = Math.max(0.01, h.hv);
+      _eu.set(0, -a * 2, 0);
+      _qa.setFromEuler(_eu);
+      h.motes.setMatrixAt(k, _m4.compose(_pos.set(Math.cos(a) * rr, (3 * Math.sin(t * 1.3 + k * 1.7)) * h.hv, Math.sin(a) * rr), _qa, _s3.set(ms, ms, ms)));
+    }
+    h.motes.instanceMatrix.needsUpdate = true;
+    // Its glow: a slow pulse, brighter open, much brighter as it blooms.
+    h.glow.color.setScalar(0.82 + 0.12 * Math.sin(t * 1.7) + 0.12 * h.u + 0.4 * h.bloomE);
+    h.heartMat.color.setScalar(0.85 + 0.15 * Math.sin(t * 2.3) + 0.5 * h.bloomE + 0.3 * h.flashT);
+    // The spires: softly lit; brighter once rung (until their 30 s are up), flashing as they ring.
+    for (const sp of h.spires) {
+      const lv = 0.42 + (sp.litAt !== null ? 0.33 : 0) + 0.55 * sp.flash + 0.35 * h.bloomE + 0.04 * Math.sin(t * 2 + sp.k);
+      sp.body.color.setScalar(lv);
+      sp.tip.color.setScalar(Math.min(1.5, lv + 0.3));
+    }
+  }
+
+  updateGeode(dt) {
+    const G = this.G, p = G.player, C = GEODE;
+    if (this.geode && Math.hypot(this.geode.pos.x - p.pos.x, this.geode.pos.z - p.pos.z) > C.drop) this.dropGeode();
+    if (!this.geode && !G.terrain.stale && (this.geodeT -= dt) <= 0) { this.geodeT = 0.25; this.placeGeode(); }
+    const h = this.geode;
+    if (!h) return;
+    const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw), world = (lx, ly, lz, out) => out.set(h.pos.x + lx * cs + lz * sn, h.pos.y + ly, h.pos.z - lx * sn + lz * cs);
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), near = !p.dead && dist < C.collide;
+    const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+    h.clock += dt;
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.flashT = Math.max(0, h.flashT - dt);
+    if (!h.seen && dist < 400) {
+      h.seen = true;
+      if (!this.geodeTip) { this.geodeTip = true; G.ui.notify('A singing geode! Fly down its crystal canyon, then skim past all six spires to make it bloom.', 'info', 4, 1); }
+    }
+    // Its spires' 30 s: one rung longer ago than that goes dark again.
+    let lit = 0;
+    for (const sp of h.spires) {
+      sp.flash = Math.max(0, sp.flash - dt * 0.8);
+      if (sp.litAt !== null && h.clock - sp.litAt > C.litFor) sp.litAt = null;
+      if (sp.litAt !== null) {
+        lit++;
+        if ((sp.humT -= dt) <= 0) { sp.humT = 4; if (dist < 400) G.audio?.tone?.(sp.note, 4.6, { type: 'sine', vol: 0.02 }); } // its hum goes on
+      }
+    }
+    // Open and shut: open for the first part of its cycle. With you in it, or heading straight in from in front or
+    // behind, it holds open, or opens early (and faster); it stays open 3 s after you've gone.
+    const inZone = near && Math.abs(L.x) < h.s + 14 && Math.abs(L.z) < C.R + 12 && L.y > -C.H - 5 && L.y < C.R + 25;
+    const fz = p.forward.x * sn + p.forward.z * cs; // your heading along its canyon (+ out of its front)
+    const lined = near && !inZone && Math.abs(L.x) < 45 && L.y > C.lane[0] - 10 && L.y < C.lane[1] + 25;
+    const coming = lined && ((L.z > C.R && L.z < C.R + C.wait && fz < -0.6) || (L.z < -C.R && L.z > -C.R - C.wait && fz > 0.6));
+    const called = inZone || coming;
+    if (called) {
+      if (h.ct > C.hold) { if (h.u < 1) h.opens++; else h.holds++; }
+      h.ct = Math.min(h.ct, C.hold);
+    } else if (h.bloomT > 0) h.ct = Math.min(h.ct, C.hold);
+    else h.ct = (h.ct + dt) % C.cycle;
+    const want = called || h.bloomT > 0 || h.ct < C.openFor, was = h.u;
+    h.u = want ? Math.min(1, h.u + dt * (called ? C.call : C.rate)) : Math.max(0, h.u - dt * C.rate);
+    if (dist < 500) { // a soft stone rumble and a tinkle as it opens; a rumble as it closes
+      if (was === 0 && h.u > 0) { G.audio?.tone?.(58, 2.6, { type: 'sawtooth', vol: 0.03, slide: 22 }); G.audio?.tone?.(1760, 0.7, { type: 'sine', vol: 0.02, delay: 0.4 }); G.audio?.tone?.(2350, 0.6, { type: 'sine', vol: 0.015, delay: 0.7 }); }
+      if (was === 1 && h.u < 1) G.audio?.tone?.(66, 2.6, { type: 'sawtooth', vol: 0.03, slide: -18 });
+    }
+    // Blooming: wide open, its heart blazing, for a few seconds.
+    if (h.bloomT > 0) h.bloomT = Math.max(0, h.bloomT - dt);
+    const bt = C.bloomFor - h.bloomT;
+    h.bloomE = h.bloomT > 0 ? Math.min(1, bt / 0.8, h.bloomT / 1.2) : 0;
+    const e = h.u * h.u * (3 - 2 * h.u), wide = C.open + C.perSpire * lit;
+    let s = C.shut + (wide - C.shut) * e;
+    s += (C.bloom - s) * h.bloomE;
+    h.s = s;
+    h.tilt = C.tilt * Math.min(1.25, (s - C.shut) / (C.open - C.shut));
+    // The heart rises only once the halves are well apart, and is back inside before they come close.
+    const hv = Math.max(0, Math.min(1, (s - C.heartFree) / (C.open - C.heartFree)));
+    h.hv = hv * hv * (3 - 2 * hv);
+    h.heartY = C.heartLow + (C.heartUp - C.heartLow) * h.hv;
+    if (near) {
+      // A spire: skim past it and it rings (once each time you come by), lights up and hums its note. All six lit
+      // within 30 s and the geode blooms: +40 once.
+      for (const sp of h.spires) {
+        const dh = Math.hypot(L.x - sp.x, L.z - sp.z), by = L.y < sp.base + sp.h + 10 && L.y > sp.base - 5 && dh < C.spireR + C.chime + r;
+        if (by && !sp.inside) {
+          const first = sp.litAt === null;
+          sp.litAt = h.clock; sp.flash = 1; sp.humT = 4; sp.rung++; h.chimes++;
+          G.audio?.tone?.(sp.note, 4.2, { type: 'sine', vol: 0.06 });
+          G.audio?.tone?.(sp.note * 2, 2.4, { type: 'sine', vol: 0.02 });
+          G.audio?.tone?.(sp.note * 3, 1.2, { type: 'sine', vol: 0.008 });
+          const tp = world(sp.x, sp.base + sp.h - 3, sp.z, new THREE.Vector3());
+          G.fx.emit(tp, 16, { colors: [GEODE_SPIRES[sp.k], '#ffffff'], speed: 6, life: 1.4, size: 1.8, gravity: 2, drag: 0.8 });
+          if (first) { lit++; if (lit < C.spires.length) G.fx.popText(tp.setY(tp.y + 8), `${lit} of ${C.spires.length}`); }
+        }
+        sp.inside = by;
+      }
+      if (lit >= C.spires.length && h.spires.length >= C.spires.length) {
+        h.bloomT = C.bloomFor; h.songs++;
+        for (const sp of h.spires) { sp.litAt = null; sp.flash = 1; }
+        lit = 0;
+        for (let k = 0; k < C.notes.length; k++) G.audio?.tone?.(C.notes[k], 3.4, { type: 'triangle', vol: 0.05, delay: k * 0.13 });
+        G.audio?.tone?.(C.notes[0] / 2, 4, { type: 'sine', vol: 0.06, delay: 0.8 });
+        G.audio?.sparkle?.();
+        const hp = world(0, C.heartUp, 0, new THREE.Vector3());
+        G.fx.emit(hp, 60, { colors: GEODE_CRYSTALS.concat(GEODE_SPIRES), speed: 22, life: 2, size: 2.6, drag: 0.5 });
+        G.ui.flash?.('#f0e0ff', 0.2);
+        if (!h.sang) {
+          h.sang = true;
+          G.score += C.songScore;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.songScore} Crystal song!`);
+        } else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Crystal song!');
+      }
+      // Down the canyon between its halves, end to end (either way): +30 once; a glittering chime every time.
+      const E = C.R + 2, mz = h.mz, inLane = Math.abs(L.x) < h.s + 3 && L.y > C.lane[0] && L.y < C.lane[1];
+      if (mz !== null && !p.landed) {
+        if (mz > E && L.z <= E && inLane) h.state = 'front';
+        else if (mz < -E && L.z >= -E && inLane) h.state = 'back';
+        if (h.state && !(Math.abs(L.x) < h.s + 12 && L.y > -C.H - 5 && L.y < C.R + 10 && Math.abs(L.z) < E + 12)) h.state = null;
+        if ((h.state === 'front' && L.z < -E) || (h.state === 'back' && L.z > E)) {
+          h.state = null; h.throughs++; h.flashT = 1;
+          if (!h.got) {
+            h.got = C.throughScore;
+            G.score += C.throughScore;
+            G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.throughScore} Through the geode!`);
+          }
+          G.audio?.sparkle?.();
+          for (const k of [0, 2, 4]) G.audio?.tone?.(C.notes[k] * 2, 1.6, { type: 'sine', vol: 0.03, delay: k * 0.05 });
+          G.fx.emit(p.pos, 30, { colors: GEODE_CRYSTALS, speed: 14, life: 1.3, size: 2, drag: 0.6 });
+        }
+      }
+      // Solid: the halves (but not their hollows), the heart, the dais, the spires and the boulders. A knock, a
+      // glassy tonk, and you're pushed clear.
+      let hit = false;
+      const push = (mx, my, mz2) => { p.pos.x += mx * cs + mz2 * sn; p.pos.z += -mx * sn + mz2 * cs; p.pos.y += my; L.x += mx; L.y += my; L.z += mz2; hit = true; };
+      const ell = (cx, cy, cz, ex, ey, ez) => { // out of an egg: scaled out along the line from its middle
+        const dx = L.x - cx, dy = L.y - cy, dz = L.z - cz, k = Math.hypot(dx / (ex + r), dy / (ey + r), dz / (ez + r));
+        if (k >= 1) return null;
+        if (k < 1e-4) return [0, ey + r, 0];
+        const m = 1 / k - 1;
+        return [dx * m, dy * m, dz * m];
+      };
+      const pv = (v) => { if (v) push(v[0], v[1], v[2]); };
+      for (const hf of h.halves) {
+        const sx = hf.sx, [hx, hy] = this.geodeHalf(h, sx, L.x, L.y, _gq), hz = L.z, d = Math.hypot(hx, hy, hz);
+        if (sx * hx < -r || hy < -C.H - r || d > C.R + r) continue;
+        if (d < C.hollow - r && hy > C.bed + 3 + r) continue; // in its crystal hollow
+        let best = null, bl = Infinity;
+        const cand = (vx, vy, vz) => { const l = Math.hypot(vx, vy, vz); if (l < bl) { bl = l; best = [vx, vy, vz]; } };
+        const k0 = (C.R + r - d) / (d || 1);
+        cand(hx * k0, hy * k0, hz * k0); // off its outside
+        cand(-sx * r - hx, 0, 0); // out of its cut face
+        if (hy > C.bed + 3 + r && d > C.hollow - r) { const k1 = (C.hollow - r - d) / d; cand(hx * k1, hy * k1, hz * k1); } // into its hollow
+        if (d < C.hollow - r) cand(0, C.bed + 3 + r - hy, 0); // up onto its crystal floor
+        const a = -sx * h.tilt, c = Math.cos(a), s2 = Math.sin(a); // back into the geode's frame
+        push(best[0] * c - best[1] * s2, best[0] * s2 + best[1] * c, best[2]);
+      }
+      const sc = h.heart.scale.x;
+      pv(ell(0, h.heart.position.y, 0, C.heart[0] * sc, C.heart[1] * sc, C.heart[0] * sc));
+      const [ra, rb] = C.dais;
+      if (L.y < -C.H + r && L.y > -C.H - 30 && (L.x / (ra * 1.1)) ** 2 + (L.z / (rb * 1.1)) ** 2 < 1) push(0, -C.H + r - L.y, 0);
+      for (const sp of h.spires) {
+        const top = sp.base + sp.h, yy = L.y - sp.base;
+        if (yy < -10 || L.y > top + r) continue;
+        const dx = L.x - sp.x, dz = L.z - sp.z, d = Math.hypot(dx, dz), rr = (L.y > top - 8 ? C.spireR * 0.82 * Math.max(0.1, (top - L.y) / 8) : C.spireR) + r;
+        if (d < rr) { const m = (rr - d) / (d || 1); push(d > 1e-3 ? dx * m : rr, 0, d > 1e-3 ? dz * m : 0); }
+      }
+      for (const b of h.boulders) pv(ell(...b));
+      if (hit) {
+        h.state = null;
+        if (h.bumpT <= 0) {
+          h.bumpT = C.bumpEvery; h.knocks++;
+          p.damage(C.dmg);
+          G.audio?.tone?.(1180, 0.14, { type: 'sine', vol: 0.06, slide: -420 });
+          G.audio?.tone?.(590, 0.2, { type: 'triangle', vol: 0.03, slide: -200 });
+          G.fx.emit(p.pos, 14, { colors: ['#d9b8ff', '#a8f4ec', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+        }
+      }
+      h.mz = p.landed ? null : L.z;
+    } else {
+      h.mz = null; h.state = null;
+      for (const sp of h.spires) sp.inside = false;
+    }
+    h.lit = lit;
+    if (dist < C.drop) this.poseGeode(dt);
   }
 }

@@ -54,7 +54,7 @@ export const ZONES = [
   {
     name: 'Crystal Caverns', blurb: 'You flew into a cave. There is a ceiling now. Please respect the ceiling.',
     world: { palette: 'cavern', cave: 1, amp: 0.45, terrace: 0, mesa: 0, canyon: 0.8, spikes: 1.1, seaLevel: -5, snowLine: 9999, floatingIslands: 0, propTheme: 'cave', propDensity: 1.1, tempBias: -0.2 },
-    sky: 'cave', weather: 'spores', clouds: ['#ffffff', 0], fog: 0.45, mood: 'deep', noObjectives: ['altitude', 'stairs', 'meteors'], // no shooting stars under a rock ceiling
+    sky: 'cave', weather: 'spores', clouds: ['#ffffff', 0], fog: 0.45, mood: 'deep', setPiece: 'geode', noObjectives: ['altitude', 'stairs', 'meteors'], // no shooting stars under a rock ceiling
     lock: [...LOCK, 'weather', 'clouds', 'islands', 'fog', 'amp', 'sea', 'shape', 'spikes', 'mesa', 'canyon'],
   },
   {
