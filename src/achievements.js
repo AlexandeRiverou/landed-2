@@ -58,7 +58,7 @@ const byId = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 const known = (id) => Object.hasOwn(byId, id);
 const SETS = { stunts: STUNTS, powerups: Object.keys(POWERUPS), bosses: BOSS_IDS, lands: ZONES.map((z) => z.name) }; // what each list may hold
 const TIERS = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
-const HOLLOW_T = 5; // s inside (David, Nov 28: 5, not 2) a hollow mountain for Inside Job
+const HOLLOW_T = 5; // s inside a hollow mountain for Inside Job (David, Nov 28: 5, not 2)
 const HOLLOW_GAP = 1; // s out of the bore (a gap in the roof, a wobble past a wall) before that time starts over
 const TOAST_TIME = 4.2; // seconds a toast stays (real time), then the next one in the queue slides in
 const steam = () => window.landedDesktop?.steam || null;
