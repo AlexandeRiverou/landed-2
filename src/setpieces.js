@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rand } from './texts.js';
-import { tunnelsNear } from './world.js';
+import { tunnelsNear, cityDensity, CITY_AVENUE } from './world.js';
 
 export const GEYSER = {
   count: 5,              // vents kept around the player at once
@@ -581,6 +581,38 @@ const GEODE_CRYSTALS = ['#b98cff', '#a070ff', '#d9b8ff', '#c9a0ff', '#6ff0e0', '
 const GEODE_SPIRES = ['#ffb0c8', '#ffcfa0', '#fff2a0', '#b8f5c0', '#a8dcff', '#d8b8ff']; // rose, peach, lemon, mint, sky, lilac
 const _gq = [0, 0]; // a point in one of the geode's halves
 
+// Metropolis: the Grand Clockworks. An art-deco clock tower astride a crossing of two avenues, on four legs at the
+// corners, so both avenues run on under it through its archways. Over them: a parade deck, four skeleton clock faces
+// (their middles open on turning brass gears) whose minute hand goes round once a cycle, an open belfry with a great
+// bell and four little ones, a stepped verdigris crown and a gold spire with a blinking beacon. On the hour (the
+// minute hand on 12) it strikes: a chime and four bongs, its bells swinging, its doves scattering, and on every face
+// little doors open and a parade of wind-up figurines rolls out along a ledge and back in. Under it (in by one archway,
+// out by another) is +30 once; through the belfry rings its bells: +20, or +40 on the hour (the better counts, once).
+export const CLOCK = {
+  near: 600, far: 950, side: 0.75, drop: 1250, // it stands at a crossing out in the haze ahead
+  dense: 0.45, tall: 120, around: 150, // a quieter district: no roof within 150 m of it over 120 m (or it's hidden)
+  half: 24, leg: [16.2, 24.5], arch: 44, // the deck's half-width; a leg's inner and outer face; the archways' height
+  deck: 62, ledge: 50, ledgeOut: 27.8, // the parade deck up to 62, its ledge's floor and outer edge
+  door: [16, 2.5, 8],        // a door's middle (x), half-width and height
+  face: [81, 14, 8], storey: [62, 100], // a clock face's middle height, outer and inner (open) radius; the clock storey
+  cornice: [100, 106], belfry: [106, 140], pillar: 15, roof: [140, 146], // the belfry's floor and roof; its pillars inside 15
+  bell: [124, 7, 14.6],      // the great bell: its mouth's height and radius, and its length down from its beam
+  bells: 10.5, bellsLow: 134,  // the little bells: in the corners, hung down to 134 (well over the way through)
+  crown: [[18, 146, 164], [12, 164, 178]], dome: [178, 8], spire: [186, 218, 2.6], beacon: [219.6, 1.6],
+  cycle: 20, strikeFor: 8, grace: 1, // the minute hand goes round once a cycle; on 12 it strikes for 8 s (and 1 s grace)
+  bongs: [2.25, 3.75, 5.25, 6.75], swing: 0.17, // four bongs as the great bell swings out (up to 0.17 rad, 10°)
+  windUp: 17,                // from 17 s, the doors glow and its works whirr
+  doors: [19, 0.8, 11.8, 0.8], // they open at 19 s, over 0.8 s, and close at 11.8 s (once the parade's back in)
+  parade: [0.4, 6, 6],       // the parade sets out 0.4 s after the strike, at 6 m/s, one figure every 6 m
+  path: [20, 25.6],          // a figure from 20 (inside) out to 25.6 along the ledge
+  underScore: 30, ringScore: 20, hourScore: 40,
+  doves: 20,
+  collide: 300, dmg: 6, bumpEvery: 1, // within 300 m of it, it's solid (and its bonuses count)
+};
+const CLOCK_STONE = ['#e8d9b8', '#e2d1ae', '#ecdfc2', '#dccaa4'], CLOCK_TRIM = '#c9b48a', CLOCK_GOLD = '#ffc83a';
+const CLOCK_GREEN = '#5fae9a', CLOCK_NAVY = '#24305e', CLOCK_CREAM = '#fff4d8', CLOCK_BRASS = ['#c8963a', '#d8a84a', '#b8862c'];
+const CLOCK_CHIME = [523, 659, 784, 587]; // C E G D: an original little four-note call
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -673,6 +705,8 @@ export class SetPieces {
     this.giantMats = null; // made with the first giant
     this.geode = null; this.geodeT = 0; this.geodeMiss = 0; this.geodeTip = false;
     this.geodeMats = null; // made with the first geode
+    this.clock = null; this.clockT = 0; this.clockMiss = 0; this.clockTip = false;
+    this.clockMats = null; // made with the first clock tower
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -755,6 +789,7 @@ export class SetPieces {
     this.gondolaT = 0;
     this.dropGiant(); this.giantT = 0; this.giantMiss = 0; this.giantBest = null;
     this.dropGeode(); this.geodeT = 0; this.geodeMiss = 0;
+    this.dropClock(); this.clockT = 0; this.clockMiss = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -856,6 +891,7 @@ export class SetPieces {
     if (this.kind === 'gondola') { this.updateGondola(dt); return; }
     if (this.kind === 'giant') { this.updateGiant(dt); return; }
     if (this.kind === 'geode') { this.updateGeode(dt); return; }
+    if (this.kind === 'clock') { this.updateClock(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -8563,5 +8599,523 @@ export class SetPieces {
     }
     h.lit = lit;
     if (dist < C.drop) this.poseGeode(dt);
+  }
+
+  // ---------- Metropolis' Grand Clockworks ----------
+  get clockInfo() { return this.clock; }
+
+  dropClock() {
+    if (!this.clock) return;
+    this.G.scene.remove(this.clock.group);
+    for (const geo of new Set(this.clock.geos)) geo.dispose();
+    for (const im of this.clock.insts) im.dispose(); // its figurines and doves
+    for (const m of this.clock.mats) m.dispose(); // its doors' and beacon's own
+    this.clock = null;
+  }
+
+  // An avenue crossing out ahead, flat, dry and clear, in a district low enough for the tower to stand out.
+  placeClock() {
+    const G = this.G, p = G.player, C = CLOCK, B = G.world.city, sea = G.world.seaLevel, f = p.forward.clone().setY(0);
+    if (!B) return null;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    const L = Math.min(1, this.clockMiss / 8); // after 2 s with no crossing to stand on, it settles for a wider look
+    const near = C.near - 150 * L, far = C.far + 200 * L, side = C.side + 0.5 * L, dense = C.dense + 0.3 * L, tall = C.tall + 20 * L;
+    const S = 4 * B, mid = CITY_AVENUE / 2; // an avenue on every 4th line; a crossing's middle 20 m in from both
+    const cands = [];
+    for (let I = Math.floor((p.pos.x - far) / S); I <= Math.ceil((p.pos.x + far) / S); I++) {
+      for (let J = Math.floor((p.pos.z - far) / S); J <= Math.ceil((p.pos.z + far) / S); J++) {
+        const x = I * S + mid, z = J * S + mid, dx = x - p.pos.x, dz = z - p.pos.z, d = dx * f.x + dz * f.z, sd = dz * f.x - dx * f.z;
+        if (d < near || Math.hypot(dx, dz) > far || Math.abs(sd) > side * d) continue; // (never so far it's dropped at once)
+        cands.push({ x, z, k: Math.abs(sd) + 0.3 * Math.abs(d - (near + far) / 2) });
+      }
+    }
+    cands.sort((a, b) => a.k - b.k);
+    // The rendered ground and roofs are flat between the points of an 8 m grid (and roofs are sheer): check those.
+    const grid = (x, z, hw, fn) => {
+      for (let X = Math.ceil((x - hw) / 8) * 8; X <= x + hw; X += 8) for (let Z = Math.ceil((z - hw) / 8) * 8; Z <= z + hw; Z += 8) if (fn(X, Z) === false) return false;
+      return true;
+    };
+    for (const c of cands) {
+      if (cityDensity(c.x, c.z) > dense) continue;
+      let hi = -Infinity, lo = Infinity;
+      if (!grid(c.x, c.z, C.leg[1] + 1.5, (X, Z) => { const gh = G.terrain.surfaceHeight(X, Z); hi = Math.max(hi, gh); lo = Math.min(lo, gh); return hi - lo <= 3; })) continue;
+      if (!Number.isFinite(hi) || lo < sea + 2) continue; // not on the quay, not in the harbour
+      let roof = -Infinity;
+      if (!grid(c.x, c.z, C.around, (X, Z) => { const gh = G.terrain.surfaceHeight(X, Z) - hi; roof = Math.max(roof, gh); return gh <= tall; })) continue;
+      this.clockMiss = 0;
+      return this.buildClock(c.x, hi, c.z, lo, Math.max(0, roof));
+    }
+    this.clockMiss++;
+    return null;
+  }
+
+  buildClock(x, y, z, lo, roof) {
+    const G = this.G, C = CLOCK, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.clockMats ||= {
+      paint: lam(), // stone, gold, verdigris, the figurines: coloured per piece
+      lit: new THREE.MeshBasicMaterial({ vertexColors: true }), // the clock faces, lit at golden hour
+      bronze: lam({ side: THREE.DoubleSide }), // the bells (you can see up into them)
+      dove: lam(), // the doves' bodies and wings
+    });
+    const doorMat = lam({ emissive: '#ff8a3a', emissiveIntensity: 0 }); // the doors glow as it winds up
+    const beaconMat = new THREE.MeshBasicMaterial({ color: '#ff5a4a' });
+    const g = new THREE.Group(), geos = [], insts = [], mats = [doorMat, beaconMat];
+    g.position.set(x, y, z);
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const box = (list, color, x0, x1, y0, y1, z0, z1) => part(list, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), color, mat((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+    const stone = (k) => CLOCK_STONE[k % CLOCK_STONE.length];
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    // A face's pieces are made facing +z, then turned to face k (0 +z, 1 +x, 2 -z, 3 -x).
+    const faceRot = (k) => new THREE.Matrix4().makeRotationY(k * Math.PI / 2);
+    const onFaces = (list, fn) => { for (let k = 0; k < 4; k++) { const F = []; fn(F, k); const R = faceRot(k); for (const q of F) { q.applyMatrix4(R); list.push(q); } } };
+    const S = [], LT = []; // the stone (and gold) and the lit clock faces
+    // ----- the legs: four stone piers on sunk plinths, the avenues running on between them -----
+    const [l0, l1] = C.leg, A = C.arch, base = lo - y - 2;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const xa = Math.min(sx * l0, sx * l1), xb = Math.max(sx * l0, sx * l1), za = Math.min(sz * l0, sz * l1), zb = Math.max(sz * l0, sz * l1);
+      const ox = (v) => (v > 0 ? 0.6 : -0.6); // (out to its outer sides only: never into the lanes)
+      box(S, '#b8a888', sx > 0 ? xa : xa + ox(sx), sx > 0 ? xb + ox(sx) : xb, base, 1.6, sz > 0 ? za : za + ox(sz), sz > 0 ? zb + ox(sz) : zb); // its plinth, sunk 2 m under the street
+      box(S, stone(sx + sz + 2), xa, xb, 1.6, A, za, zb);
+      box(S, CLOCK_TRIM, xa - 0.5, xb + 0.5, A - 5, A - 3.6, za - 0.5, zb + 0.5); // a band near its top
+      for (const t of [0.3, 0.7]) { // gold stripes up its two outer faces
+        const gx = xa + (xb - xa) * t, gz = za + (zb - za) * t;
+        box(S, CLOCK_GOLD, gx - 0.35, gx + 0.35, 4, A - 6, sz > 0 ? zb : za - 0.25, sz > 0 ? zb + 0.25 : za);
+        box(S, CLOCK_GOLD, sx > 0 ? xb : xa - 0.25, sx > 0 ? xb + 0.25 : xa, 4, A - 6, gz - 0.35, gz + 0.35);
+      }
+    }
+    // ----- the parade deck, its ledge and doorways -----
+    const H = C.half;
+    box(S, stone(1), -H, H, A, C.deck, -H, H);
+    onFaces(S, (F, k) => {
+      box(F, CLOCK_GOLD, -H - 0.4, H + 0.4, A, A + 1.4, H, H + 0.4); // a gold band over the archway
+      for (let s = 0; s < 4; s++) box(F, s % 2 ? CLOCK_TRIM : stone(s), -12 + s * 3, 12 - s * 3, A + 1.4 + s * 0.9, A + 2.3 + s * 0.9, H, H + 0.5); // a stepped deco crest over it
+      box(F, CLOCK_TRIM, -H + 1, H - 1, C.ledge - 0.8, C.ledge, H, C.ledgeOut); // the ledge
+      for (let px = -22; px <= 22; px += 4) box(F, CLOCK_GOLD, px - 0.15, px + 0.15, C.ledge, C.ledge + 1.4, C.ledgeOut - 0.4, C.ledgeOut - 0.1); // its rail's posts
+      box(F, CLOCK_GOLD, -H + 1, H - 1, C.ledge + 1.4, C.ledge + 1.7, C.ledgeOut - 0.45, C.ledgeOut - 0.05);
+      const [dx, dw, dh] = C.door;
+      for (const s of [-1, 1]) { // a dark doorway each end, framed in gold
+        box(F, '#1c1a24', s * dx - dw, s * dx + dw, C.ledge, C.ledge + dh, H, H + 0.05);
+        box(F, CLOCK_GOLD, s * dx - dw - 0.5, s * dx + dw + 0.5, C.ledge + dh, C.ledge + dh + 0.6, H, H + 0.2);
+        for (const e of [-1, 1]) box(F, CLOCK_GOLD, s * dx + e * (dw + 0.25) - 0.25, s * dx + e * (dw + 0.25) + 0.25, C.ledge, C.ledge + dh, H, H + 0.2);
+      }
+      for (let px = -9; px <= 9; px += 4.5) box(F, CLOCK_TRIM, px - 0.4, px + 0.4, C.ledge + 2, C.deck - 1, H, H + 0.3); // fluting
+    });
+    // ----- the clock storey: a stone core, and on each face a facade round a square window behind its open dial -----
+    const [s0, s1] = C.storey, [fy, fR, fr] = C.face, W = 9.5;
+    box(S, stone(2), -21, 21, s0, s1, -21, 21);
+    onFaces(S, (F, k) => {
+      const w = k % 2 ? 21 : 23; // (the ±z facades run out to the corners; the ±x ones in between them)
+      box(F, stone(k), -w, -W, s0, s1, 21, 23);
+      box(F, stone(k + 1), W, w, s0, s1, 21, 23);
+      box(F, stone(k + 2), -W, W, s0, fy - W, 21, 23);
+      box(F, stone(k + 3), -W, W, fy + W, s1, 21, 23);
+      for (const s of [-1, 1]) for (const e of [0, 1]) box(F, e ? CLOCK_GOLD : CLOCK_TRIM, s * (17 + e * 2.2) - 0.45, s * (17 + e * 2.2) + 0.45, s0 + 3, s1 - 3 - e * 6, 23, 23.35); // fins
+      box(F, '#1c1a24', -W, W, fy - W, fy + W, 21, 21.05); // the back of the window
+      part(F, new THREE.CylinderGeometry(fr + 0.3, fr + 0.3, 0.3, 32), '#1c2244', mat(0, fy, 21.2, 0, Math.PI / 2)); // the dark plate behind the gears
+      // The dial: a ring of numerals with its middle open, gold-rimmed, lit.
+      part(F, new THREE.TorusGeometry(fR, 0.7, 6, 40), CLOCK_GOLD, mat(0, fy, 23.9));
+      part(F, new THREE.TorusGeometry(fr, 0.4, 6, 32), CLOCK_GOLD, mat(0, fy, 23.95));
+      for (let n = 0; n < 12; n++) { // the hours: bars, gold on the quarters
+        const a = n * Math.PI / 6, big = n % 3 === 0, hw = big ? 0.75 : 0.45, hh = big ? 1.9 : 1.3, rr = (fR + fr) / 2;
+        part(F, new THREE.BoxGeometry(hw * 2, hh * 2, 0.3), big ? CLOCK_GOLD : CLOCK_NAVY, mat(Math.sin(a) * rr, fy + Math.cos(a) * rr, 24.1, 0, 0, -a));
+      }
+      part(F, new THREE.CylinderGeometry(0.9, 0.9, 1.2, 12), CLOCK_GOLD, mat(0, fy, 24.4, 0, Math.PI / 2)); // the hands' boss
+    });
+    onFaces(LT, (F) => { // the dial's ring itself, cream and lit (its middle open on the gears)
+      const ring = new THREE.Shape();
+      ring.absarc(0, 0, fR, 0, Math.PI * 2, false);
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, fr, 0, Math.PI * 2, true);
+      ring.holes.push(hole);
+      part(F, new THREE.ExtrudeGeometry(ring, { depth: 0.8, bevelEnabled: false, curveSegments: 40 }), CLOCK_CREAM, mat(0, fy, 23.2));
+    });
+    // ----- the cornice, the belfry's pillars and roof, the crown and spire -----
+    box(S, CLOCK_TRIM, -H - 0.5, H + 0.5, C.cornice[0], C.cornice[0] + 1.5, -H - 0.5, H + 0.5);
+    box(S, stone(3), -H - 0.5, H + 0.5, C.cornice[0] + 1.5, C.cornice[1], -H - 0.5, H + 0.5);
+    box(S, CLOCK_GOLD, -H - 0.7, H + 0.7, C.cornice[1] - 0.6, C.cornice[1], -H - 0.7, H + 0.7);
+    const [b0, b1] = C.belfry, P = C.pillar;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const xa = Math.min(sx * P, sx * (H - 0.5)), xb = Math.max(sx * P, sx * (H - 0.5)), za = Math.min(sz * P, sz * (H - 0.5)), zb = Math.max(sz * P, sz * (H - 0.5));
+      box(S, stone(sx - sz + 2), xa, xb, b0, b1, za, zb);
+      box(S, CLOCK_GOLD, (xa + xb) / 2 - 0.4, (xa + xb) / 2 + 0.4, b0 + 3, b1 - 3, sz > 0 ? zb : za - 0.3, sz > 0 ? zb + 0.3 : za);
+      box(S, CLOCK_GOLD, sx > 0 ? xb : xa - 0.3, sx > 0 ? xb + 0.3 : xa, b0 + 3, b1 - 3, (za + zb) / 2 - 0.4, (za + zb) / 2 + 0.4);
+    }
+    onFaces(S, (F) => { for (let s = 0; s < 3; s++) box(F, s % 2 ? CLOCK_GOLD : CLOCK_TRIM, -P + s * 1.2, P - s * 1.2, b1 - 1.6 - s * 1.1, b1 - 0.5 - s * 1.1, H - 1, H - 0.5); }); // the openings' stepped heads
+    box(S, '#6a5038', -P, P, b1 - 1.4, b1, -0.7, 0.7); // the great bell's beam
+    box(S, CLOCK_GREEN, -H - 0.5, H + 0.5, C.roof[0], C.roof[1], -H - 0.5, H + 0.5);
+    box(S, CLOCK_GOLD, -H - 0.7, H + 0.7, C.roof[1] - 0.8, C.roof[1], -H - 0.7, H + 0.7);
+    C.crown.forEach(([w, c0, c1], i) => {
+      box(S, i ? CLOCK_GREEN : stone(i), -w, w, c0, c1, -w, w);
+      box(S, CLOCK_GOLD, -w - 0.4, w + 0.4, c1 - 0.8, c1, -w - 0.4, w + 0.4);
+      onFaces(S, (F) => { // a sunburst of gold fins, tallest in the middle
+        const n = i ? 3 : 5;
+        for (let j = 0; j < n; j++) { const fx = (j - (n - 1) / 2) * (w * 1.4 / n), up = (c1 - c0 - 3) * (1 - 0.35 * Math.abs(j - (n - 1) / 2) / ((n - 1) / 2 || 1)); box(F, CLOCK_GOLD, fx - 0.4, fx + 0.4, c0 + 1, c0 + 1 + up, w, w + 0.4); }
+      });
+    });
+    const [dy, dr] = C.dome, [sp0, sp1, spr] = C.spire;
+    part(S, new THREE.SphereGeometry(dr, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), CLOCK_GOLD, mat(0, dy, 0));
+    part(S, new THREE.CylinderGeometry(spr * 0.6, spr * 1.2, sp0 - dy - dr + 1, 8), CLOCK_TRIM, mat(0, (dy + dr - 1 + sp0) / 2, 0));
+    part(S, new THREE.ConeGeometry(spr, sp1 - sp0, 8), CLOCK_GOLD, mat(0, (sp0 + sp1) / 2, 0));
+    for (let s = 0; s < 3; s++) { const hy = sp0 + 4 + s * 7; part(S, new THREE.TorusGeometry(spr * (1 - (hy - sp0) / (sp1 - sp0)) + 0.1, 0.3, 4, 16), CLOCK_GOLD, mat(0, hy, 0, 0, Math.PI / 2)); } // rings up the spire
+    merged(S, M.paint, g);
+    merged(LT, M.lit, g);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(C.beacon[1], 12, 8), beaconMat);
+    geos.push(beacon.geometry);
+    beacon.position.y = C.beacon[0];
+    g.add(beacon);
+    // ----- what moves on each face: the gears, the hands, the doors -----
+    const gearGeo = (R, n, color) => {
+      const L2 = [];
+      part(L2, new THREE.CylinderGeometry(R * 0.84, R * 0.84, 0.5, 24), color, mat(0, 0, 0, 0, Math.PI / 2));
+      for (let t = 0; t < n; t++) { const a = t * Math.PI * 2 / n; part(L2, new THREE.BoxGeometry(R * 0.32, R * 0.24, 0.5), color, mat(Math.sin(a) * R * 0.9, Math.cos(a) * R * 0.9, 0, 0, 0, -a)); }
+      for (let t = 0; t < 4; t++) { const a = t * Math.PI / 2 + 0.4; part(L2, new THREE.BoxGeometry(R * 0.2, R * 0.9, 0.56), '#7a5a24', mat(Math.sin(a) * R * 0.4, Math.cos(a) * R * 0.4, 0, 0, 0, -a)); } // spokes
+      part(L2, new THREE.CylinderGeometry(R * 0.18, R * 0.18, 0.8, 10), '#ffe08a', mat(0, 0, 0, 0, Math.PI / 2));
+      const q = mergeGeometries(L2); for (const e of L2) e.dispose(); q.computeVertexNormals(); geos.push(q); return q;
+    };
+    // Three gears in mesh, on two planes (the middle one behind, the others a step in front): 1.5 m behind the dial.
+    const GEARS = [[-2.2, 0.8, 21.8, 4.6, 16, 0], [3.4, -1.8, 22.35, 3, 11, 1], [-3.2, -4.4, 22.35, 2, 8, 2]];
+    const gearGeos = GEARS.map(([, , , R, n, c]) => gearGeo(R, n, CLOCK_BRASS[c]));
+    const handGeo = (len, w, color) => {
+      const L2 = [];
+      part(L2, new THREE.BoxGeometry(w, len, 0.2), color, mat(0, len / 2 - 1.2, 0));
+      part(L2, new THREE.ConeGeometry(w * 1.1, 2, 4), color, mat(0, len - 0.2, 0, 0, 0, 0, 1, 1, 0.08)); // a flat arrowhead, no deeper than the hand
+      part(L2, new THREE.BoxGeometry(w * 1.8, 2.4, 0.2), color, mat(0, -1.6, 0)); // its counterweight
+      const q = mergeGeometries(L2); for (const e of L2) e.dispose(); q.computeVertexNormals(); geos.push(q); return q;
+    };
+    const minGeo = handGeo(12.2, 0.8, '#ffd36a'), hourGeo = handGeo(8, 1.2, '#ffc83a');
+    const doorGeo = (() => { // a red door with a gold panel, from its outer edge at x = 0 (it slides aside on the facade)
+      const [, dw, dh] = C.door, L2 = [];
+      part(L2, new THREE.BoxGeometry(dw * 2, dh, 0.3), '#d8463a', mat(dw, dh / 2, 0.15));
+      part(L2, new THREE.BoxGeometry(dw * 1.2, dh * 0.6, 0.12), CLOCK_GOLD, mat(dw, dh / 2, 0.36));
+      part(L2, new THREE.SphereGeometry(0.3, 6, 4), CLOCK_GOLD, mat(dw * 1.8, dh * 0.45, 0.5));
+      const q = mergeGeometries(L2); for (const e of L2) e.dispose(); q.computeVertexNormals(); geos.push(q); return q;
+    })();
+    const faces = [];
+    for (let k = 0; k < 4; k++) {
+      const fg = new THREE.Group();
+      fg.rotation.y = k * Math.PI / 2;
+      g.add(fg);
+      const gears = GEARS.map(([gx, gy2, gz, R], i) => { const m = new THREE.Mesh(gearGeos[i], M.paint); m.position.set(gx, fy + gy2, gz); fg.add(m); return { m, R }; });
+      const min = new THREE.Mesh(minGeo, M.paint), hr = new THREE.Mesh(hourGeo, M.paint);
+      hr.position.set(0, fy, 24.47); min.position.set(0, fy, 24.75); // (each clear of the gold ring it sweeps over, and of each other)
+      fg.add(min, hr);
+      const doors = [-1, 1].map((s) => { const d = new THREE.Mesh(doorGeo, doorMat); d.position.set(s * (C.door[0] + C.door[1]), C.ledge, H + 0.25); d.scale.x = -s; fg.add(d); return d; });
+      faces.push({ k, gears, min, hr, doors });
+    }
+    // ----- the bells -----
+    const bellProfile = [[0.01, 0], [0.24, 0], [0.27, -0.12], [0.3, -0.4], [0.36, -0.7], [0.46, -0.9], [0.5, -1], [0.46, -1]].map(([a, b]) => new THREE.Vector2(a * 14, b * CLOCK.bell[2]));
+    const bellGeo = (() => {
+      const L2 = [];
+      part(L2, new THREE.LatheGeometry(bellProfile, 20), '#d9a441');
+      part(L2, new THREE.TorusGeometry(6.6, 0.35, 4, 20), '#ffd36a', mat(0, -0.95 * C.bell[2], 0, 0, Math.PI / 2)); // a gold lip
+      part(L2, new THREE.CylinderGeometry(0.25, 0.25, 11, 6), '#6a5038', mat(0, -6.5, 0)); // the clapper's rod
+      part(L2, new THREE.SphereGeometry(1.3, 8, 6), '#8a6a3a', mat(0, -12.2, 0)); // and its ball
+      part(L2, new THREE.BoxGeometry(4.6, 1.2, 1.6), '#6a5038', mat(0, 0.4, 0)); // its yoke
+      const q = mergeGeometries(L2); for (const e of L2) e.dispose(); q.computeVertexNormals(); geos.push(q); return q;
+    })();
+    const bell = new THREE.Mesh(bellGeo, M.bronze);
+    bell.position.y = b1 - 1.4;
+    g.add(bell);
+    const small = [];
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const sb = new THREE.Mesh(bellGeo, M.bronze), sc = (b1 - C.bellsLow) / C.bell[2];
+      sb.position.set(sx * C.bells, b1, sz * C.bells);
+      sb.scale.setScalar(sc);
+      g.add(sb);
+      small.push({ m: sb, sx, sz, ph: small.length * 1.3 });
+    }
+    // ----- the figurines: five wind-up figures, one of each on every face -----
+    const FIG = [];
+    const fig = (fn) => { const L2 = []; fn(L2); const q = mergeGeometries(L2); for (const e of L2) e.dispose(); q.computeVertexNormals(); geos.push(q); FIG.push(q); };
+    const skin = '#f2c8a0', P2 = (L2, geo, c, ...m) => part(L2, geo, c, mat(...m));
+    fig((L2) => { // a drummer in a red coat and a tall black busby
+      P2(L2, new THREE.BoxGeometry(0.5, 1.6, 0.5), '#ffffff', -0.35, 0.8, 0); P2(L2, new THREE.BoxGeometry(0.5, 1.6, 0.5), '#ffffff', 0.35, 0.8, 0);
+      P2(L2, new THREE.CylinderGeometry(0.8, 0.95, 1.8, 8), '#e04848', 0, 2.5, 0);
+      P2(L2, new THREE.SphereGeometry(0.62, 8, 6), skin, 0, 3.8, 0);
+      P2(L2, new THREE.CylinderGeometry(0.55, 0.62, 1.5, 8), '#1c1c24', 0, 4.9, 0);
+      P2(L2, new THREE.CylinderGeometry(0.85, 0.85, 0.9, 12), '#ffffff', 0, 2.1, 0.95, 0, Math.PI / 2);
+      P2(L2, new THREE.TorusGeometry(0.85, 0.08, 4, 12), CLOCK_GOLD, 0, 2.1, 1.4);
+    });
+    fig((L2) => { // a trumpeter in blue, horn raised
+      P2(L2, new THREE.BoxGeometry(0.5, 1.6, 0.5), '#24305e', -0.35, 0.8, 0); P2(L2, new THREE.BoxGeometry(0.5, 1.6, 0.5), '#24305e', 0.35, 0.8, 0);
+      P2(L2, new THREE.CylinderGeometry(0.8, 0.95, 1.8, 8), '#3d6fd1', 0, 2.5, 0);
+      P2(L2, new THREE.SphereGeometry(0.62, 8, 6), skin, 0, 3.8, 0);
+      P2(L2, new THREE.CylinderGeometry(0.66, 0.66, 0.4, 10), '#ffc83a', 0, 4.4, 0);
+      P2(L2, new THREE.CylinderGeometry(0.5, 0.08, 1.3, 8), CLOCK_GOLD, 0, 3.7, 0.95, 0, Math.PI / 2 - 0.3);
+    });
+    fig((L2) => { // a dancing pair, arm in arm
+      P2(L2, new THREE.ConeGeometry(1, 2.4, 10), '#ff7ab8', -0.7, 1.2, 0); P2(L2, new THREE.CylinderGeometry(0.42, 0.5, 1, 8), '#ff7ab8', -0.7, 2.7, 0);
+      P2(L2, new THREE.SphereGeometry(0.5, 8, 6), skin, -0.7, 3.5, 0); P2(L2, new THREE.SphereGeometry(0.4, 6, 4), '#8a4a2a', -0.7, 3.8, -0.2);
+      P2(L2, new THREE.BoxGeometry(0.4, 1.5, 0.4), '#5a3a8a', 0.45, 0.75, 0); P2(L2, new THREE.BoxGeometry(0.4, 1.5, 0.4), '#5a3a8a', 1.05, 0.75, 0);
+      P2(L2, new THREE.CylinderGeometry(0.5, 0.55, 1.6, 8), '#7a4ad0', 0.75, 2.3, 0);
+      P2(L2, new THREE.SphereGeometry(0.52, 8, 6), skin, 0.75, 3.5, 0); P2(L2, new THREE.CylinderGeometry(0.45, 0.5, 0.6, 8), '#1c1c24', 0.75, 4.1, 0);
+      P2(L2, new THREE.BoxGeometry(1.2, 0.3, 0.3), skin, 0, 2.6, 0.3);
+    });
+    fig((L2) => { // a little yellow plane on a stand
+      P2(L2, new THREE.CylinderGeometry(0.16, 0.3, 2.2, 6), '#6a6a72', 0, 1.25, 0);
+      P2(L2, new THREE.CylinderGeometry(0.55, 0.4, 2.2, 8), '#ffd23a', 0, 2.8, 0, 0, Math.PI / 2);
+      P2(L2, new THREE.BoxGeometry(4, 0.18, 1), '#e04848', 0, 2.9, 0.3);
+      P2(L2, new THREE.BoxGeometry(1.4, 0.14, 0.5), '#e04848', 0, 2.9, -0.8);
+      P2(L2, new THREE.BoxGeometry(0.14, 0.9, 0.5), '#e04848', 0, 3.3, -0.8);
+      P2(L2, new THREE.BoxGeometry(1.6, 0.16, 0.1), '#3a3a40', 0, 2.8, 1.2);
+    });
+    fig((L2) => { // a baker in white with a pink cake held high
+      P2(L2, new THREE.BoxGeometry(0.5, 1.6, 0.5), '#8a8a96', -0.35, 0.8, 0); P2(L2, new THREE.BoxGeometry(0.5, 1.6, 0.5), '#8a8a96', 0.35, 0.8, 0);
+      P2(L2, new THREE.CylinderGeometry(0.85, 1, 1.8, 8), '#f8f4ec', 0, 2.5, 0);
+      P2(L2, new THREE.SphereGeometry(0.62, 8, 6), skin, 0, 3.8, 0);
+      P2(L2, new THREE.CylinderGeometry(0.7, 0.5, 1.3, 8), '#ffffff', 0, 4.8, 0);
+      P2(L2, new THREE.CylinderGeometry(0.9, 0.9, 0.7, 12), '#ff9ac8', 0, 5.0, 0.9); P2(L2, new THREE.SphereGeometry(0.22, 6, 4), '#e02a3a', 0, 5.5, 0.9);
+    });
+    const figs = FIG.map((geo) => {
+      const im = new THREE.InstancedMesh(geo, M.paint, 4);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.frustumCulled = false;
+      g.add(im);
+      insts.push(im);
+      return im;
+    });
+    // ----- the doves that circle over the rooftops round it -----
+    const doveGeo = (() => {
+      const L2 = [];
+      part(L2, new THREE.BoxGeometry(0.5, 0.5, 1.6), '#f4f2ea', mat(0, 0, 0));
+      part(L2, new THREE.SphereGeometry(0.34, 6, 4), '#ffffff', mat(0, 0.2, 0.9));
+      part(L2, new THREE.ConeGeometry(0.1, 0.3, 4), '#ffb03a', mat(0, 0.18, 1.3, 0, Math.PI / 2));
+      const q = mergeGeometries(L2); for (const e of L2) e.dispose(); q.computeVertexNormals(); geos.push(q); return q;
+    })();
+    const wingGeo = (() => { // a wing, from its root at x = 0 out along +x
+      const L2 = [];
+      part(L2, new THREE.BoxGeometry(1.8, 0.08, 0.8), '#ecebe4', mat(0.9, 0, 0));
+      const q = mergeGeometries(L2); for (const e of L2) e.dispose(); q.computeVertexNormals(); geos.push(q); return q;
+    })();
+    const doves = new THREE.InstancedMesh(doveGeo, M.dove, C.doves), doveWings = new THREE.InstancedMesh(wingGeo, M.dove, C.doves * 2);
+    for (const im of [doves, doveWings]) { im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; g.add(im); insts.push(im); }
+    const flyY = Math.max(C.roof[1] + 6, roof + 22); // over every roof round it
+    const doveList = Array.from({ length: C.doves }, (_, i) => ({ r: 32 + 24 * ghash(i, 1, 91), y: flyY + 34 * ghash(i, 2, 91), a: i * 2.39996, w: (0.25 + 0.15 * ghash(i, 3, 91)) * (i % 3 ? 1 : -1), ph: i * 1.7 }));
+    G.scene.add(g);
+    this.clock = {
+      group: g, geos, insts, mats, pos: g.position, yaw: 0, gy: y, lo, roof, faces, bell, small, figs, doves, doveWings, doveList, beacon, beaconMat, doorMat,
+      ct: C.cycle - 6, hour: Math.floor(ghash(x, z, 5) * 12), bellA: 0, kickT: 0, door: 0, scatter: 0, tickT: 0, gearA: 0, bumpT: 0,
+      seen: false, inArch: false, inBel: false, got: 0, bellGot: 0, unders: 0, rings: 0, hours: 0, strikes: 0, knocks: 0,
+    };
+    this.poseClock(0);
+    return this.clock;
+  }
+
+  // A figure on its way round: where it is on face k's ledge path (s m along it), in the face's frame, and its heading.
+  clockFigure(s, out) {
+    const C = CLOCK, [z0, z1] = C.path, dx = C.door[0], o = z1 - z0, across = 2 * dx;
+    // (facing out as they come, a little turned the way they roll as they cross, turning round to go back in)
+    if (s < o) { out[0] = -dx; out[1] = z0 + s; out[2] = 0.35 * Math.max(0, s - o + 1); } // (turning once it's out)
+    else if (s < o + across) { out[0] = -dx + (s - o); out[1] = z1; out[2] = 0.35; }
+    else { const u = s - o - across; out[0] = dx; out[1] = z1 - u; out[2] = 0.35 + (Math.PI - 0.35) * Math.min(1, u / 1.5); }
+    return out;
+  }
+
+  // The great bell's swing (rad, about x): out on the strike's bongs, and a smaller ring when you fly through.
+  clockBell(h) {
+    const C = CLOCK, t = h.ct, b = C.bongs[0] - 0.75;
+    const e = t > b && t < C.strikeFor ? Math.min(1, (t - b) / 0.75, (C.strikeFor - t) / 1.5) : 0;
+    return C.swing * e * Math.sin(Math.PI * (t - b) / 1.5) + 0.1 * h.kickT * Math.sin(h.kickT * 9);
+  }
+
+  // Everything that moves, posed once a frame while you're within sight of it.
+  poseClock(dt) {
+    const h = this.clock, C = CLOCK, t = this.G.time || 0, ct = h.ct;
+    const striking = ct < C.strikeFor, winding = ct > C.windUp;
+    // The hands: the minute hand once round a cycle (12 at the strike), the hour hand on one hour a cycle.
+    const mA = -Math.PI * 2 * ct / C.cycle, hA = -Math.PI * 2 * (h.hour + ct / C.cycle) / 12;
+    h.gearA = (h.gearA + dt * (0.35 + (striking || winding ? 1.4 : 0))) % (Math.PI * 2 * 60);
+    for (const f of h.faces) {
+      f.min.rotation.z = mA; f.hr.rotation.z = hA;
+      for (const [i, gr] of f.gears.entries()) gr.m.rotation.z = (i ? -1 : 1) * h.gearA * 4.6 / gr.R + (i === 2 ? 0.2 : 0);
+      for (const [i, d] of f.doors.entries()) d.position.x = (i ? 1 : -1) * (C.door[0] + C.door[1] + 2 * C.door[1] * h.door); // slid aside, flat on the facade
+    }
+    h.doorMat.emissiveIntensity = winding ? 0.25 + 0.25 * Math.sin(t * 8) : striking ? 0.15 : 0;
+    // The parade: each figure out along its ledge path in turn, bobbing as it rolls; the dancers twirl.
+    const [p0, v, gap] = C.parade, Sx = 2 * (C.path[1] - C.path[0]) + 2 * C.door[0];
+    const fq = [0, 0, 0];
+    for (let j = 0; j < h.figs.length; j++) {
+      const s = v * (ct - p0) - j * gap, out = s > 0 && s < Sx;
+      for (const f of h.faces) {
+        if (!out) { h.figs[j].setMatrixAt(f.k, _m4.makeScale(0.001, 0.001, 0.001).setPosition(0, C.ledge, 0)); continue; }
+        this.clockFigure(s, fq);
+        const yaw = f.k * Math.PI / 2, cs = Math.cos(yaw), sn = Math.sin(yaw), bob = 0.3 * Math.abs(Math.sin(s * 1.1));
+        _eu.set(0, yaw + (j === 2 && fq[2] < 0.36 ? 0.4 * Math.sin(s * 0.9) : fq[2]), j === 3 ? 0.08 * Math.sin(s * 0.9) : 0.06 * Math.sin(s * 2.2)); // (the dancers face out and sway)
+        _qa.setFromEuler(_eu);
+        h.figs[j].setMatrixAt(f.k, _m4.compose(_pos.set(fq[0] * cs + fq[1] * sn, C.ledge + bob, -fq[0] * sn + fq[1] * cs), _qa, _s3.set(1, 1, 1)));
+      }
+      h.figs[j].instanceMatrix.needsUpdate = true;
+    }
+    // The bells.
+    h.bellA = this.clockBell(h);
+    h.bell.rotation.x = h.bellA;
+    for (const b of h.small) { const a = (striking ? 0.18 * Math.min(1, ct, (C.strikeFor - ct) / 1.5) : 0) * Math.sin(ct * 5 + b.ph) + 0.08 * h.kickT * Math.sin(h.kickT * 12 + b.ph); b.m.rotation.set(b.sz * a, 0, -b.sx * a); }
+    // The beacon blinks, once a second.
+    h.beaconMat.color.set(Math.sin(t * Math.PI * 2) > 0 ? '#ff5a4a' : '#6a2620');
+    // The doves: lazy circles over the roofs, flung wide and fast when the bells ring.
+    for (let i = 0; i < h.doveList.length; i++) {
+      const d = h.doveList[i];
+      d.a += dt * d.w * (1 + 1.6 * h.scatter);
+      const rr = d.r * (1 + 0.9 * h.scatter), yy = d.y + 12 * h.scatter * Math.sin(d.ph) + 2 * Math.sin(t * 0.7 + d.ph);
+      const flap = Math.sin(t * (7 + 6 * h.scatter) + d.ph);
+      _eu.set(0, d.a + (d.w > 0 ? Math.PI : 0), (d.w > 0 ? -0.35 : 0.35)); // (along its circle, banked in)
+      _qa.setFromEuler(_eu);
+      _pos.set(Math.cos(d.a) * rr, yy, -Math.sin(d.a) * rr);
+      h.doves.setMatrixAt(i, _m4.compose(_pos, _qa, _s3.set(1.7, 1.7, 1.7)));
+      for (let w = 0; w < 2; w++) { // each wing beats up and down at its root, on the shoulder
+        const sd = w ? -1 : 1;
+        _qb.setFromEuler(_eu.set(0, w ? Math.PI : 0, 0.15 + 0.6 * flap));
+        _qb.premultiply(_qa);
+        _a.set(sd * 0.25, 0.2, 0).multiplyScalar(1.7).applyQuaternion(_qa).add(_pos);
+        h.doveWings.setMatrixAt(i * 2 + w, _m4.compose(_a, _qb, _s3));
+      }
+    }
+    h.doves.instanceMatrix.needsUpdate = true; h.doveWings.instanceMatrix.needsUpdate = true;
+  }
+
+  updateClock(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = CLOCK;
+    if (this.clock && Math.hypot(this.clock.pos.x - p.pos.x, this.clock.pos.z - p.pos.z) > C.drop) this.dropClock();
+    if (!this.clock && !G.terrain.stale && (this.clockT -= dt) <= 0) { this.clockT = 0.25; this.placeClock(); }
+    const h = this.clock;
+    if (!h) return;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), near = !p.dead && dist < C.collide;
+    const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.kickT = Math.max(0, h.kickT - dt);
+    h.scatter = Math.max(0, h.scatter - dt / 6);
+    if (!h.seen && dist < 600) {
+      h.seen = true;
+      if (!this.clockTip) { this.clockTip = true; G.ui.notify('The Grand Clockworks! Fly under its arches for a chime, and through its belfry on the hour for a big BONG.', 'info', 4, 1); }
+    }
+    // The cycle, and what it sets off: the whirr as it winds up, the doors, the chime and the four bongs on the hour.
+    const was = h.ct, vol = Math.max(0.25, 1 - dist / 1100), heard = dist < 1100;
+    h.ct += dt;
+    if (h.ct >= C.cycle) { h.ct -= C.cycle; h.strikes++; h.hour = (h.hour + 1) % 12; h.scatter = 1; }
+    const ct = h.ct, crossed = (at) => (was < at && ct >= at) || (ct < was && (at > was || ct >= at));
+    if (heard) {
+      if (crossed(C.windUp)) G.audio?.tone?.(160, 3, { type: 'sawtooth', vol: 0.012 * vol, slide: 260 });
+      if (crossed(0.001)) for (let k = 0; k < 4; k++) G.audio?.tone?.(CLOCK_CHIME[k], 0.9, { type: 'triangle', vol: 0.04 * vol, delay: k * 0.32 });
+      for (const b of C.bongs) if (crossed(b)) { G.audio?.tone?.(98, 3.6, { type: 'sine', vol: 0.09 * vol }); G.audio?.tone?.(196, 2.4, { type: 'triangle', vol: 0.03 * vol }); G.audio?.tone?.(294, 1.4, { type: 'sine', vol: 0.012 * vol }); }
+      if (dist < 260 && (h.tickT -= dt) <= 0) { h.tickT = 1; h.tock = !h.tock; G.audio?.tone?.(h.tock ? 1800 : 2400, 0.04, { type: 'square', vol: 0.008 }); }
+    }
+    const [d0, dOpen, d1, dShut] = C.doors;
+    h.door = ct >= d0 ? Math.min(1, (ct - d0) / dOpen) : ct < d1 ? 1 : Math.max(0, 1 - (ct - d1) / dShut);
+    if (near) {
+      const ax = Math.abs(L.x), az = Math.abs(L.z), [l0, l1] = C.leg;
+      // Under it, in by one archway and out by another (or back out the way you came: you still went under): +30 once.
+      if (ax < l0 && az < l0 && L.y < C.arch - 1 && L.y > -10 && !p.landed) h.inArch = true;
+      else if (h.inArch && (ax > l1 + 1 || az > l1 + 1)) {
+        h.inArch = false; h.unders++;
+        G.audio?.sparkle?.();
+        for (let k = 0; k < 3; k++) G.audio?.tone?.(CLOCK_CHIME[k] * 2, 0.7, { type: 'sine', vol: 0.03, delay: k * 0.09 });
+        if (!h.got) { h.got = C.underScore; G.score += C.underScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.underScore} Under the clock!`); }
+        G.fx.emit(p.pos, 24, { colors: [CLOCK_GOLD, '#ffffff', '#ffe08a'], speed: 12, life: 1.1, size: 1.8, drag: 0.6 });
+      } else if (h.inArch && L.y > C.arch + 2) h.inArch = false;
+      // Through the belfry: its bells ring every time. +20, or +40 on the hour (the minute hand on 12): the better, once.
+      const [b0, b1] = C.belfry, P = C.pillar;
+      if (ax < P && az < P && L.y > b0 && L.y < b1) {
+        if (!h.inBel) {
+          h.inBel = true; h.rings++; h.kickT = 2; h.scatter = Math.max(h.scatter, 0.7);
+          const onHour = ct < C.strikeFor + C.grace, want = onHour ? C.hourScore : C.ringScore;
+          if (onHour) h.hours++;
+          G.audio?.tone?.(98, 3.2, { type: 'sine', vol: 0.1 }); G.audio?.tone?.(196, 2, { type: 'triangle', vol: 0.04 });
+          for (let k = 0; k < 4; k++) G.audio?.tone?.(CLOCK_CHIME[3 - k] * 2, 0.6, { type: 'sine', vol: 0.025, delay: 0.15 + k * 0.12 });
+          G.fx.emit(p.pos, 30, { colors: [CLOCK_GOLD, '#d9a441', '#ffffff'], speed: 14, life: 1.3, size: 2, drag: 0.6 });
+          G.ui.flash?.('#ffe8b0', 0.15);
+          const name = onHour ? 'Right on the hour!' : 'Bell ringer!';
+          if (want > h.bellGot) { G.score += want - h.bellGot; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${want - h.bellGot} ${name}`); h.bellGot = want; }
+          else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), onHour ? name : 'BONG!');
+        }
+      } else if (h.inBel && (ax > C.half + 1 || az > C.half + 1 || L.y < b0 - 2 || L.y > b1 + 2)) h.inBel = false;
+      // Solid: its legs, its body, the belfry's pillars and roof, its bells, crown and spire. A knock, a stony thud,
+      // and you're pushed clear.
+      if (Math.max(ax, az) < C.half + 8 && L.y < C.beacon[0] + 6) {
+        let hit = false;
+        const push = (mx, my, mz) => { p.pos.x += mx; p.pos.y += my; p.pos.z += mz; L.x += mx; L.y += my; L.z += mz; hit = true; };
+        const box = (x0, x1, y0, y1, z0, z1, down = true) => { // out of a box, by the shortest way
+          if (L.x <= x0 - r || L.x >= x1 + r || L.y <= y0 - r || L.y >= y1 + r || L.z <= z0 - r || L.z >= z1 + r) return;
+          const c = [[x0 - r - L.x, 0, 0], [x1 + r - L.x, 0, 0], [0, y1 + r - L.y, 0], [0, 0, z0 - r - L.z], [0, 0, z1 + r - L.z]];
+          if (down) c.push([0, y0 - r - L.y, 0]);
+          let best = c[0], bl = Infinity;
+          for (const v2 of c) { const l = Math.abs(v2[0] + v2[1] + v2[2]); if (l < bl) { bl = l; best = v2; } }
+          push(best[0], best[1], best[2]);
+        };
+        const post = (cx, cz, rr, y0, y1) => { // out of an upright post
+          if (L.y < y0 - r || L.y > y1 + r) return;
+          const dx = L.x - cx, dz = L.z - cz, d = Math.hypot(dx, dz), R = rr + r;
+          if (d >= R) return;
+          if (L.y > y1 && L.y - y1 < R - d) { push(0, y1 + r - L.y, 0); return; }
+          const m = (R - d) / (d || 1); push(d > 1e-3 ? dx * m : R, 0, d > 1e-3 ? dz * m : 0);
+        };
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+          box(Math.min(sx * l0, sx * l1), Math.max(sx * l0, sx * l1), -60, C.arch, Math.min(sz * l0, sz * l1), Math.max(sz * l0, sz * l1), false);
+          box(Math.min(sx * C.pillar, sx * C.half), Math.max(sx * C.pillar, sx * C.half), C.belfry[0], C.belfry[1], Math.min(sz * C.pillar, sz * C.half), Math.max(sz * C.pillar, sz * C.half));
+        }
+        box(-C.half - 1, C.half + 1, C.arch, C.cornice[1], -C.half - 1, C.half + 1); // the deck, the dials, the cornice
+        for (const [sx, sz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { // the ledges
+          const w = C.half - 1, o = C.ledgeOut;
+          box(sz ? -w : sx > 0 ? C.half : -o, sz ? w : sx > 0 ? o : -C.half, C.ledge - 1, C.ledge + 1.8, sx ? -w : sz > 0 ? C.half : -o, sx ? w : sz > 0 ? o : -C.half);
+        }
+        box(-C.half - 0.7, C.half + 0.7, C.roof[0] - 1.4, C.roof[1], -C.half - 0.7, C.half + 0.7);
+        for (const s of [-1, 1]) { box(-C.pillar, C.pillar, C.roof[0] - 4, C.roof[0], s > 0 ? C.half - 1 : -C.half + 0.5, s > 0 ? C.half - 0.5 : -C.half + 1); box(s > 0 ? C.half - 1 : -C.half + 0.5, s > 0 ? C.half - 0.5 : -C.half + 1, C.roof[0] - 4, C.roof[0], -C.pillar, C.pillar); } // the openings' heads
+        for (const [w, c0, c1] of C.crown) box(-w - 0.4, w + 0.4, c0, c1, -w - 0.4, w + 0.4);
+        post(0, 0, C.dome[1], C.dome[0], C.dome[0] + C.dome[1]);
+        post(0, 0, C.spire[2], C.dome[0], C.spire[1]);
+        post(0, 0, C.beacon[1], C.beacon[0] - C.beacon[1], C.beacon[0] + C.beacon[1]);
+        // The great bell, as it hangs now: out of the cone round its swung axis.
+        h.bellA = this.clockBell(h);
+        {
+          const top = C.belfry[1] - 1.4, a = h.bellA, ux = 0, uy = -Math.cos(a), uz = -Math.sin(a);
+          const dx = L.x, dy = L.y - top, dz = L.z, s = dx * ux + dy * uy + dz * uz;
+          if (s > -r && s < C.bell[2] + r) {
+            const R = 3.4 + (C.bell[1] - 3.4) * Math.max(0, Math.min(1, s / C.bell[2])) ** 1.6 + r;
+            const qx = dx - ux * s, qy = dy - uy * s, qz = dz - uz * s, d = Math.hypot(qx, qy, qz);
+            if (d < R) {
+              const below = C.bell[2] + r - s; // under its mouth: down and out, whichever's shorter
+              if (s > C.bell[2] - 2 && below < R - d) push(-ux * below, -uy * below, -uz * below);
+              else { const m = (R - d) / (d || 1); if (d > 1e-3) push(qx * m, qy * m, qz * m); else push(R, 0, 0); }
+            }
+          }
+        }
+        for (const b of h.small) post(b.sx * C.bells, b.sz * C.bells, (C.bell[1] * (C.belfry[1] - C.bellsLow) / C.bell[2]) + 0.3, C.bellsLow, C.belfry[1]);
+        if (hit) {
+          h.inArch = false;
+          if (h.bumpT <= 0) {
+            h.bumpT = C.bumpEvery; h.knocks++;
+            p.damage(C.dmg);
+            G.audio?.tone?.(140, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+            G.audio?.tone?.(70, 0.3, { type: 'sine', vol: 0.05 });
+            G.fx.emit(p.pos, 14, { colors: ['#e8d9b8', '#c9b48a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+          }
+        }
+      }
+    } else { h.inArch = false; h.inBel = false; }
+    if (dist < C.drop) this.poseClock(dt);
   }
 }
