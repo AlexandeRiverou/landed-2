@@ -2097,7 +2097,11 @@ try {
           const S = { teleport: 0, hazards: 0, run: 0, maxSpeed: 0, blobs: 0, ring: 0, angles: 0, guards: 0, shell: 0, still: 0, diveVy: 0, joust: 0, roll: -1, shields: '', lead: [Infinity, -Infinity], lateral: 0, puffShrink: 0 };
           const buckets = new Set(), lat = [];
           let stillN = 0, fireAt = -1, puff0 = -1, h0 = M.hazards.length;
-          for (let i = 0; i < 30 * 20; i++) {
+          // (Queen Quartzelle's web waits while she's ahead of you, so it can take two of her rounds: a longer look, ended
+          // as soon as one spins up.)
+          const look = kind === 'crystalSpider' ? 30 * 45 : 30 * 20;
+          for (let i = 0; i < look; i++) {
+            if (i >= 30 * 20 && (e.mv?.webs || e.webTip)) break;
             G.player.grace = 1; G.player.health = G.player.maxHealth;
             e.hp = e.maxHp; // a long look at the move, not a kill (nor rage)
             if (!STRAIGHT.has(kind)) G.player.nudgeToward(new V(e.pos.x, G.player.pos.y, e.pos.z), 2, 1 / 30);
