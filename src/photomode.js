@@ -184,6 +184,7 @@ export class PhotoMode {
     this.idle = 0; this.helpKind = '';
     this.apply();
     this.refresh();
+    this.el.lens.textContent = `${focal(this.fov)} mm`; // before the first frame, not after it
     G.audio.whoosh?.();
     return true;
   }

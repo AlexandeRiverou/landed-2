@@ -6868,6 +6868,7 @@ try {
     const file = await dl;
     photo.file = file.suggestedFilename();
     await fp.waitForFunction(() => window.G.photo.lastShot?.bytes > 0, null, { timeout: 20000 });
+    photo.shot = await fp.evaluate(() => ({ ...window.G.photo.lastShot, shots: window.G.photo.shots, print: document.querySelector('#photo .pm-shot').classList.contains('show'), ratio: window.G.renderer.getPixelRatio(), canvasW: window.G.renderer.domElement.width }));
     // The album keeps it: 🖼️ (or the print) opens it on the new shot, Esc goes to the grid, Esc again back to photo mode.
     await fp.waitForFunction(() => window.G.gallery.count > 0, null, { timeout: 10000 });
     photo.album = await fp.evaluate(async () => {
@@ -6884,7 +6885,6 @@ try {
       out.closed = !el.checkVisibility(); out.stillPhoto = P.active;
       return out;
     });
-    photo.shot = await fp.evaluate(() => ({ ...window.G.photo.lastShot, shots: window.G.photo.shots, print: document.querySelector('#photo .pm-shot').classList.contains('show'), ratio: window.G.renderer.getPixelRatio(), canvasW: window.G.renderer.domElement.width }));
     // The leash: fly far away, the camera stays within 320 m of the plane and above the ground.
     photo.leash = await fp.evaluate(() => {
       const G = window.G, P = G.photo;
