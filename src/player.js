@@ -51,14 +51,16 @@ export const APPROACH_SLOW = 0.6;
 // Within CHAIN_SLOW_RANGE m of a chain's next link (rings, constellation stars, melody notes: objectives with chainSlow),
 // the plane eases down to CHAIN_SLOW × cruise on its own, so it can turn into the link. Boost still overrides it.
 export const CHAIN_SLOW = 0.65, CHAIN_SLOW_RANGE = 220;
-// Softest first: a touchdown gets the first grade whose sink (m/s) and bank (rad) limits it meets.
-const LANDING_GRADES = [
-  { id: 'butter', title: 'BUTTER!', sink: 1.5, bank: 0.09, points: 150, texts: 'landButter' },
+// Softest first: a touchdown gets the first grade whose sink (m/s) and bank (rad) limits it meets. BUTTER is the
+// game's namesake, so it pays well over the next grade and gets its own fanfare (landingFx).
+export const LANDING_GRADES = [
+  { id: 'butter', title: 'BUTTER!', sink: 1.8, bank: 0.09, points: 200, texts: 'landButter' },
   { id: 'nice', title: 'Nice landing!', sink: 3.5, bank: 0.2, points: 80, texts: 'landNice' },
   { id: 'firm', title: 'Firm landing.', sink: 5.5, bank: 0.35, points: 40, texts: 'landFirm' },
   { id: 'technically', title: 'That counts. Technically.', sink: Infinity, bank: Infinity, points: 10, texts: 'landMeh' },
 ];
 const DUST = ['#c8b89a', '#a89878', '#e0d4bc'];
+const BUTTER_SPARKS = ['#ffd84a', '#fff3b0', '#ffb627'];
 // The secret deck landing (HMS Overkill, the carrier boss): a gentle approach this close (m) above its flight deck lands on
 // it (the hull bumps you off any closer). The first landing on each carrier patches your hull to full and pays `points`;
 // catching the angled deck's 3-wire (the one real carrier pilots aim for) pays `wire` more. On the deck you brake `brake`
@@ -463,7 +465,12 @@ export class Player {
     G.fx.emit(_v.copy(this.pos).addScaledVector(this.up, -WHEELS * this.sizeScale), 26, { colors: DUST, speed: 14, life: 1.1, size: 5, gravity: -6, up: 7 });
     G.audio.tone(72, 0.3, { type: 'sine', vol: 0.22, slide: -30 });
     G.audio.noise(0.2, { vol: 0.12, freq: 500 });
-    G.ui.notify(extra || `${grade.title} ${pick(T[grade.texts])}${points ? ` +${points}` : ' (No points for hops: fly a while first.)'}`, 'good', extra ? 5 : 3.5, 2);
+    const butter = grade.id === 'butter' && points > 0; // a perfect landing earns a fanfare: golden sparks and a chime
+    if (butter) {
+      G.fx.emit(_v.copy(this.pos).addScaledVector(this.up, 2 * this.sizeScale), 40, { colors: BUTTER_SPARKS, speed: 18, life: 1.4, size: 4, gravity: -4, up: 12 });
+      [784, 988, 1175, 1568].forEach((f, i) => G.audio.tone(f, 0.22, { type: 'triangle', vol: 0.13, delay: 0.12 + i * 0.07 }));
+    }
+    G.ui.notify(extra || `${butter ? '🧈 ' : ''}${grade.title} ${pick(T[grade.texts])}${points ? ` +${points}` : ' (No points for hops: fly a while first.)'}`, 'good', extra ? 5 : butter ? 4.5 : 3.5, 2);
   }
 
   // The secret: landing on HMS Overkill's flight deck mid-fight. Its deck carries you along as it steams and turns
