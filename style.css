@@ -763,12 +763,13 @@ body.photo #ui, body.photo #trophy-toast, body.photo #postcard-toast, body.photo
 #title .ctl-tip b { display: inline-block; padding: 0 6px; border: 2px solid var(--ink); border-bottom-width: 3px; border-radius: 6px; background: #fff; font-size: 12px; }
 /* Photo Album (gallery.js): a grid of prints, and one shot large with save / delete. */
 .gallery-card { max-width: 900px; }
-.gl-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 6px; }
+.gl-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 8px; scrollbar-gutter: stable; overflow-x: hidden; }
 .gl-grid.hidden { display: none !important; }
-.gl-thumb { margin: 0; padding: 6px 6px 4px; background: #fff; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 0 4px 0 var(--ink); display: flex; flex-direction: column; gap: 4px; transition: transform 0.15s; }
+.gl-thumb { margin: 0; padding: 6px 6px 4px; background: #fff; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 0 4px 0 var(--ink); display: flex; flex-direction: column; gap: 4px; transition: background 0.15s, box-shadow 0.15s; }
 .gl-thumb:nth-child(odd) { transform: rotate(-1.2deg); }
 .gl-thumb:nth-child(even) { transform: rotate(1deg); }
-.gl-thumb:hover, .gl-thumb:focus-visible { transform: rotate(0) scale(1.05); background: #fffbe8; }
+/* Hover only lights the print: a scale or tilt change resized the scrolling grid and made it shake. */
+.gl-thumb:hover, .gl-thumb:focus-visible { background: #fff4c2; box-shadow: 0 4px 0 var(--ink), 0 0 0 3px var(--accent); }
 .gl-thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #ddd; }
 .gl-thumb span { font-size: 11px; font-weight: 700; opacity: 0.7; text-align: center; }
 .gl-view { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
