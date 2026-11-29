@@ -99,6 +99,12 @@ G.shake = (amp, dur) => {
   Object.assign(shake, { amp, dur, t: dur });
 };
 const BASE_FOV = 70, PORTRAIT_FOV = 95, HALF_FOV = THREE.MathUtils.degToRad(37.5);
+// Speed widens the view: degrees of FOV per 1x of speed over cruise (full boost is +0.7x, so about +14 degrees).
+const BOOST_FOV = 20;
+// Boost kick: a small jolt when you press boost, so the speed reads. G.shake already skips it with reduced motion;
+// never in photo mode, and a bigger jolt (a hit, a boss) already running wins.
+const BOOST_KICK = { amp: 0.22, dur: 0.25 };
+G.boostKick = () => { if (!G.photo?.active) G.shake(BOOST_KICK.amp, BOOST_KICK.dur); };
 
 function updateCamera(dt, snap = false) {
   const p = G.player;
@@ -128,7 +134,7 @@ function updateCamera(dt, snap = false) {
   }
   // Portrait screens get a wider view, so as much of the world fits across as on a landscape one (up to 95°).
   const a = camera.aspect, base = a >= 1 ? BASE_FOV : THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(HALF_FOV) / a)), BASE_FOV, PORTRAIT_FOV);
-  const fov = base + Math.max(0, (p.speed - p.baseSpeed) / p.baseSpeed) * 16 * (base === BASE_FOV ? 1 : 0.6);
+  const fov = base + Math.max(0, (p.speed - p.baseSpeed) / p.baseSpeed) * BOOST_FOV * (base === BASE_FOV ? 1 : 0.6);
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
 

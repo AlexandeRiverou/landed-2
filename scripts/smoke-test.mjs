@@ -2648,6 +2648,26 @@ try {
       G.powerups.active.delete('turbo');
       p.freeBoost = fb; p.boost = tank; p.boosting = false;
     }
+    // Boost kick: pressing boost starts a small camera jolt, not again while held, never with reduced motion or in
+    // photo mode. Speed widens the view by 20 degrees per 1x over cruise.
+    {
+      const p = G.player, sh = G.camShake, fb = p.freeBoost, tank = p.boost, rm = G.comfort.reducedMotion;
+      const press = () => { sh.t = 0; p.pressedBoost = false; p.whooshAt = -1e9; p.throttle(1 / 30, { boost: true }); return +sh.t.toFixed(3); };
+      p.freeBoost = 0; p.boost = 1;
+      G.comfort.reducedMotion = false;
+      const kick = press(), kickAmp = sh.amp;
+      sh.t = 0; p.whooshAt = -1e9; p.throttle(1 / 30, { boost: true }); const held = sh.t === 0; // held: no second kick
+      G.comfort.reducedMotion = true;
+      const still = press();
+      G.comfort.reducedMotion = false;
+      const photo = G.photo, wasOn = photo?.active;
+      if (photo) photo.active = true; else G.photo = { active: true };
+      const inPhoto = press();
+      if (photo) photo.active = wasOn; else delete G.photo;
+      sh.t = 0; G.comfort.reducedMotion = rm;
+      p.freeBoost = fb; p.boost = tank; p.boosting = false; p.pressedBoost = false;
+      out.boostKick = { kick, kickAmp, held, still, inPhoto };
+    }
 
     // Mega Ram (Nov 2026): a regular enemy pops on contact for 1.5x its points, a boss rammed loses MEGA.boss of its
     // max hull, is dazed and shoved, and enemy hits on you do half. Tiny Ace: a shot that would have hit a normal plane
@@ -7200,6 +7220,7 @@ try {
     [(({ sizePU: { mega: m, tiny: t, whiff, rate, megaBoss } }) => m.scale > 2 && m.popped && m.pts >= m.want && m.boss >= megaBoss * 0.5 && m.dazed && m.cd && m.bump === 0 && m.armored > 0 && Math.abs(m.armored * 2 - m.plain) < 0.01 && t.scale === 0.5 && t.whiffed && t.pts === whiff && t.hurt === 0 && t.low === rate && t.high === 0)(report), `Mega Ram pops regulars for 1.5x points, rams and dazes bosses, halves hits; Tiny Ace whiffs shots for points and pays daredevil points low down only (${JSON.stringify(report.sizePU)})`],
     [((b) => b && b.phase === 'fly' && b.right > 5 && b.close && b.tracers > 0 && !b.homing && b.every >= 1 && b.scale < 0.8 && b.downed && b.byBuddy && b.pts > 0 && b.cheered >= 1 && b.leaving === 'leave' && b.gone)(report.buddyPU), `Buddy Plane flies off your right wing, smaller than you, shoots an enemy down with its own slower, plain tracers for your points, cheers, then flies off (${JSON.stringify(report.buddyPU)})`],
     [(({ sizePU: { shock: k, shockDmg, shockEvery } }) => k.popped && k.pts > 0 && k.farAlive && k.blimpHit === shockDmg && k.shotGone && k.cd === shockEvery && k.waits && k.holds && k.boss > 0)(report), `Shockwave pops and chips enemies in range, wipes their shots, spares the far ones, recharges, holds its charge with nothing near and chips bosses (${JSON.stringify(report.sizePU?.shock)})`],
+    [(({ boostKick: k }) => k && k.kick > 0 && k.kickAmp > 0 && k.kickAmp <= 0.3 && k.held && k.still === 0 && k.inPhoto === 0)(report), `Boost kick: a small jolt on boost press, none while held, with reduced motion or in photo mode (${JSON.stringify(report.boostKick)})`],
     [(({ turbo: t }) => t && !t.idle && t.held && t.tank >= 0.01 && t.turboMul > t.plainMul)(report), `Turbo only boosts while held, faster than plain boost and free (${JSON.stringify(report.turbo)})`],
     [report.weakPointDamage === report.weakPointExpected, 'weak points multiply damage'],
     [report.gondolaStopsBombs && report.cannonDisarmed, 'breaking a part disables that attack'],

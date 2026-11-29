@@ -395,7 +395,7 @@ export class Player {
     const G = this.G, turbo = G.powerups.has('turbo');
     const pressed = this.freeBoost <= 0 && input.boost && (turbo || this.boost > 0.02);
     const boosting = this.freeBoost > 0 || pressed;
-    if (pressed && !this.pressedBoost && G.time - this.whooshAt >= WHOOSH_GAP) { this.whooshAt = G.time; G.audio.whoosh(); }
+    if (pressed && !this.pressedBoost && G.time - this.whooshAt >= WHOOSH_GAP) { this.whooshAt = G.time; G.audio.whoosh(); G.boostKick?.(); }
     this.pressedBoost = pressed;
     if (this.freeBoost > 0) this.freeBoost -= dt;
     else if (boosting && !turbo) this.boost = Math.max(0, this.boost - dt * BOOST_DRAIN * this.stats.boostDrain);
