@@ -371,9 +371,12 @@ const WRECK_PROF = [[1, 1], [1, 0.78], [0.97, 0.56], [0.9, 0.36], [0.76, 0.19], 
 // slowly in a ring of chasing lights. Its tractor beam pours down onto the circle, where a few purple alien cows graze;
 // every so often one starts to float up the beam, legs paddling, and vanishes into the hatch (it's beamed back down a
 // little later, none the worse). Three little green aliens in the glass dome on top turn to watch you, wave when you
-// come close and shake their fists when you spoil their fun. Fly into the beam and it lifts you up: stay in it a moment
-// for a bonus. Knock a rising cow out of the beam and it floats back down safely. The hull is solid: a knock, and
-// you're shoved clear.
+// come close and shake their fists when you spoil their fun. The mothership drifts slowly round the field, leaning into
+// its turn, its beam sweeping the grass and swirling crop bits up into the hatch, and the cows trot out of its way.
+// Little scout saucers zip round it, swoop low over the crop circle with their own small beams, pop out of the hatch
+// and dock again, and one comes over to fly alongside you for a look. Shoot a scout and it spins away smoking, back
+// to the mothership. Fly into the big beam and it lifts you up: stay in it a moment for a bonus. Knock a rising cow
+// out of the beam and it floats back down safely. The hull is solid: a knock, and you're shoved clear.
 export const SAUCER = {
   near: 1150, far: 1300, drop: 1800, // it appears out in the haze, not in clear view
   R: 70,                 // the rim's radius
@@ -387,7 +390,13 @@ export const SAUCER = {
   cows: 4, cowS: 2.2,    // the cows: how many, how big
   every: [5, 9], rise: 8, away: 6, // s between lifts, s a lift takes, s before a cow is beamed back down
   cowScore: 5, cowR: 7,  // knock a rising cow out of the beam: +5, once per cow
-  lights: 32, spin: 0.12, // the rim's chasing lights; how fast the hull turns (rad/s)
+  lights: 32, spin: 0.2, // the rim's chasing lights; how fast the hull turns (rad/s)
+  drift: 22, driftSpin: 0.1, lean: 0.035, // it drifts round the crop circle this far out, this fast (rad/s), leaning in
+  scouts: 3, scoutR: 7,  // the scout saucers: how many, how big
+  scoutSpeed: 34, scoutHp: 2, scoutHit: 8, scoutScore: 10, // m/s round the mothership; shots to zap one; +10 once per scout
+  scoutBack: 8,          // s before a zapped scout pops out of the hatch again
+  swoop: [3, 7], swoopFor: 12, // s between one swoop ending and the next starting low over the crop circle; how long one takes
+  escortFor: 9, escortNear: 320, escortEvery: 14, // one flies alongside you this long when you're near, this often
   dome: 24,              // the glass dome's radius
   aliens: 3,
   dmg: 6, bumpEvery: 1,  // a knock on the hull: x1.5 enemy damage = 9 hull, at most once a second
@@ -5052,7 +5061,7 @@ export class SetPieces {
 
   dropSaucer() {
     if (!this.saucer) return;
-    this.G.scene.remove(this.saucer.group, this.saucer.farm);
+    this.G.scene.remove(this.saucer.group, this.saucer.farm, ...this.saucer.scouts.map((sc) => sc.group));
     for (const geo of new Set(this.saucer.geos)) geo.dispose();
     this.saucer.lights.dispose(); // its instance buffers
     this.saucer = null;
@@ -5069,15 +5078,15 @@ export class SetPieces {
       const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
       const gc = ground(0, 0);
       let lo = gc, hi = gc, rim = -Infinity;
-      for (let k = 0; k < 16; k++) { // the crop circle: dry and fairly level, no spike in it
+      for (let k = 0; k < 16; k++) { // the crop circle and the beam's sweep: dry and fairly level, no spike in it
         const a = (k / 16) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
-        for (const r of [9, 18, 27, 36]) { const g = ground(c * r, n * r); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+        for (const r of [9, 18, 27, 36, 45]) { const g = ground(c * r, n * r); lo = Math.min(lo, g); hi = Math.max(hi, g); }
       }
       if (hi - lo > U.slope || lo < sea + 2) continue;
       rim = hi;
-      for (let k = 0; k < 24; k++) { // and the ground under the rest of the hull, for the rim to clear
+      for (let k = 0; k < 24; k++) { // and the ground under the rest of the hull as it drifts, for the rim to clear
         const a = (k / 24) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
-        for (const r of [45, 58, U.R]) rim = Math.max(rim, ground(c * r, n * r));
+        for (const r of [45, 58, U.R, U.R + U.drift * 0.5, U.R + U.drift]) rim = Math.max(rim, ground(c * r, n * r));
       }
       const y = Math.max(gc + U.hover + U.belly, rim + U.clear);
       if (y - U.belly - gc > U.hover + 70) continue; // a spike under the rim would leave the beam too long
@@ -5147,6 +5156,29 @@ export class SetPieces {
     return { group, arms, side: [-1, 1] };
   }
 
+  // A little scout saucer (the mothership in miniature): a spinning hull with a ring of blinking lights, a glass bubble
+  // with one alien peering out, a glowing hatch, and a small beam it shines down when it swoops over the field.
+  saucerScout(M, geos, parts) {
+    const group = new THREE.Group(), hull = new THREE.Group();
+    for (const [geo, mat] of parts) hull.add(new THREE.Mesh(geo, mat));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, o = new THREE.Mesh(parts.light, M.slight);
+      o.position.set(Math.cos(a) * (SAUCER.scoutR + 0.2), 0, Math.sin(a) * (SAUCER.scoutR + 0.2));
+      hull.add(o);
+    }
+    group.add(hull);
+    const pilot = this.saucerAlien(M, geos);
+    pilot.group.scale.setScalar(0.17);
+    pilot.group.position.y = 1.2;
+    group.add(pilot.group);
+    const beam = new THREE.Mesh(parts.beam, M.sbeam);
+    beam.visible = false;
+    group.add(beam);
+    group.rotation.order = 'YXZ';
+    return { group, hull, pilot, beam, pos: group.position, vel: new THREE.Vector3(), tp: new THREE.Vector3(), mode: 'dock', t: 0, a: 0, dir: 1,
+      ro: 0, yo: 0, hp: SAUCER.scoutHp, zapped: false, heading: 0, bank: 0, beamK: 0, fresh: true };
+  }
+
   buildSaucer(x, y, z, yaw, gc, ground) {
     const M = (this.saucerMats ||= {
       hull: new THREE.MeshPhongMaterial({ color: '#c4ccd6', specular: '#ffffff', shininess: 70, flatShading: true, side: THREE.DoubleSide }),
@@ -5171,6 +5203,11 @@ export class SetPieces {
       muzzle: new THREE.MeshLambertMaterial({ color: '#ff9ad0', flatShading: true }),
       horn: new THREE.MeshLambertMaterial({ color: '#f0f0ff', flatShading: true }),
       hoof: new THREE.MeshLambertMaterial({ color: '#2a1a3a', flatShading: true }),
+      slight: new THREE.MeshBasicMaterial({ color: '#ffffff' }), // the scouts' rim lights, blinking together
+      // The scouts are lilac, not silver: friendly little runabouts, not the enemy UFOs.
+      shull: new THREE.MeshPhongMaterial({ color: '#c9a6ff', specular: '#ffffff', shininess: 70, flatShading: true, side: THREE.DoubleSide }),
+      sbelly: new THREE.MeshPhongMaterial({ color: '#7a5aa8', specular: '#a0ffd0', shininess: 40, flatShading: true, side: THREE.DoubleSide }),
+      sbeam: new THREE.MeshBasicMaterial({ color: '#b6ffcf', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
     });
     const U = SAUCER, g = new THREE.Group(), geos = [];
     const mesh = (geo, mat, parent) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
@@ -5249,6 +5286,7 @@ export class SetPieces {
     geos.push(ringGeo);
     for (let k = 0; k < 5; k++) { const o = new THREE.Mesh(ringGeo, M.ring); g.add(o); rings.push(o); }
     g.position.set(x, y, z);
+    g.rotation.order = 'YXZ'; // it leans into its drift in its own frame
     g.rotation.y = yaw;
     // On the ground: the crop circle, its rings following the lie of the land, and the cows grazing in it.
     const farm = new THREE.Group(), crop = [];
@@ -5289,21 +5327,51 @@ export class SetPieces {
     }
     farm.position.set(x, gc, z);
     farm.rotation.y = yaw;
+    // The scout saucers, flying free in the world: the mothership's own profile, a tenth the size.
+    const ss = U.scoutR / U.R, sp = (P) => P.map(([r, yy]) => new THREE.Vector2(r * ss, yy * ss));
+    const sparts = [[new THREE.LatheGeometry(sp(SAUCER_BOT), 24), M.sbelly], [new THREE.LatheGeometry(sp(SAUCER_PROF.slice(6)), 24), M.shull],
+      [new THREE.SphereGeometry(U.dome * ss * 1.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 12.6 * ss, 0), M.glass],
+      [new THREE.CircleGeometry(U.hatchR * ss * 1.3, 16).rotateX(Math.PI / 2).translate(0, -16 * ss - 0.05, 0), M.vent]];
+    sparts.light = new THREE.SphereGeometry(0.45, 6, 4);
+    sparts.beam = new THREE.CylinderGeometry(1.1, 7, 18, 20, 1, true).translate(0, -16 * ss - 9, 0);
+    geos.push(...sparts.map(([geo]) => geo), sparts.light, sparts.beam);
+    const scouts = [];
+    for (let k = 0; k < U.scouts; k++) {
+      const sc = this.saucerScout(M, geos, sparts);
+      Object.assign(sc, { a: (k / U.scouts) * Math.PI * 2, dir: k % 2 ? -1 : 1, ro: 105 + k * 22, yo: -10 + k * 14, mode: 'orbit' });
+      sc.pos.set(x + Math.cos(sc.a) * sc.ro, y + sc.yo, z + Math.sin(sc.a) * sc.ro);
+      this.G.scene.add(sc.group);
+      scouts.push(sc);
+    }
     this.G.scene.add(g, farm);
-    this.saucer = { group: g, farm, geos, hull, lights, aliens, beam, rings, cows, ground, pos: g.position, yaw, baseY: y, gc, wt: 0,
+    this.saucer = { group: g, farm, geos, hull, lights, aliens, beam, rings, cows, ground, scouts, pos: g.position, yaw, baseY: y, gc, wt: 0,
+      cx: x, cz: z, da: rand(0, Math.PI * 2), off: { x: 0, z: 0, foot: 0 }, swoopT: rand(3, 6), escortT: 4, zaps: 0,
       liftT: rand(2, 4), bumpT: 0, angryT: 0, angry: 0, humT: 0, beamT: 0, beamed: false, glow: 0, lifted: 0, knocks: 0, saved: 0, seen: false };
+    this.saucerDrift(0);
     this.poseSaucer(0, 0);
     return this.saucer;
   }
 
-  // Where a cow's body is, in the farm's frame (the ground under the saucer's middle).
-  saucerCowAt(h, c, out) { return out.set(c.x, c.y + 3.4 * SAUCER.cowS * (c.state === 'graze' ? 1 : c.shrink), c.z); }
+  // Where a cow's body is, in the hull's frame across (it drifts off the crop circle's middle) and the farm's frame up.
+  saucerCowAt(h, c, out) { return out.set(c.x - h.off.x, c.y + 3.4 * SAUCER.cowS * (c.state === 'graze' ? 1 : c.shrink), c.z - h.off.z); }
+
+  // The mothership's slow drift round the crop circle: where it is off the circle's middle (in the farm's frame), and
+  // the ground under its beam.
+  saucerDrift(dt) {
+    const h = this.saucer, U = SAUCER, cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    h.da += U.driftSpin * dt;
+    const rr = U.drift * (0.75 + 0.25 * Math.sin(h.wt * 0.23));
+    h.off.x = Math.cos(h.da) * rr; h.off.z = Math.sin(h.da) * rr;
+    h.off.foot = h.ground(h.off.x, h.off.z);
+    h.pos.x = h.cx + h.off.x * cs + h.off.z * sn;
+    h.pos.z = h.cz - h.off.x * sn + h.off.z * cs;
+  }
 
   poseSaucer(dt, dist = 0) {
     const h = this.saucer, U = SAUCER, M = this.saucerMats, t = h.wt;
     h.hull.rotation.y += U.spin * dt;
-    h.group.rotation.x = Math.sin(t * 0.37) * 0.02; // a gentle wobble
-    h.group.rotation.z = Math.sin(t * 0.29 + 1) * 0.02;
+    h.group.rotation.x = Math.sin(t * 0.37) * 0.02 - Math.sin(h.da) * U.lean; // a gentle wobble, leaning into its drift
+    h.group.rotation.z = Math.sin(t * 0.29 + 1) * 0.02 + Math.cos(h.da) * U.lean;
     const fog = this.G.scene.fog, far = fog ? fog.far : 1e9, f0 = fog ? fog.near : far;
     const fv = Math.min(1, Math.max(0, (dist - f0) / Math.max(1, far - f0))), fade = 1 - fv * fv * (3 - 2 * fv); // the beam hazes over like the hull
     const near = dist < far + 200; // no animating what's lost in the haze
@@ -5322,7 +5390,7 @@ export class SetPieces {
     M.screen.color.setHSL((0.45 + 0.05 * Math.sin(t * 1.3)) % 1, 1, 0.6);
     M.crop.opacity = 0.42 + 0.1 * Math.sin(t * 1.5);
     // The beam reaches the ground, shimmers, and brightens while you're in it.
-    const len = h.pos.y - U.belly - h.gc;
+    const len = h.pos.y - U.belly - h.gc - h.off.foot;
     for (const b of h.beam) b.scale.y = len;
     M.beam.opacity = (0.12 + 0.03 * Math.sin(t * 3) + 0.08 * h.glow) * fade;
     M.core.opacity = (0.14 + 0.05 * Math.sin(t * 5 + 1) + 0.06 * h.glow) * fade;
@@ -5332,6 +5400,21 @@ export class SetPieces {
       o.position.y = -U.belly - len * (1 - f);
       o.scale.setScalar(rr);
     });
+    // The scouts: their hulls spin, their lights blink together, and the swooping one shines its little beam.
+    M.slight.color.set(SAUCER_LIGHTS[Math.floor(t * 3) % 4]);
+    M.sbeam.opacity = (0.16 + 0.06 * Math.sin(t * 9)) * fade;
+    for (const sc of h.scouts) {
+      sc.group.visible = sc.mode !== 'dock';
+      if (!sc.group.visible || !near) continue;
+      sc.hull.rotation.y += (sc.mode === 'shot' ? 9 : 3) * dt;
+      sc.group.rotation.set(sc.mode === 'shot' ? sc.bank * 0.5 : 0, sc.heading, sc.bank);
+      sc.beam.visible = sc.beamK > 0.05;
+      sc.beam.scale.set(sc.beamK, 0.4 + 0.6 * sc.beamK, sc.beamK);
+      sc.pilot.group.rotation.y = Math.sin(t * 1.7 + sc.a) * 1.2; // the pilot looks about
+      const wave = sc.mode === 'escort'; // and waves at you when it's alongside
+      sc.pilot.arms.forEach((arm, k) => { arm.rotation.z = sc.pilot.side[k] * (wave && k === 1 ? 2.3 + 0.5 * Math.sin(t * 8) : 0.15); });
+      if (wave) sc.pilot.group.rotation.y = Math.atan2(this.G.player.pos.x - sc.pos.x, this.G.player.pos.z - sc.pos.z) - sc.heading;
+    }
     if (!near) return;
     // The aliens turn to watch you, wave when you're close, and hop and shake their fists when you spoil the fun.
     const L = this.archLocal(h, _local), wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
@@ -5375,6 +5458,7 @@ export class SetPieces {
     h.bumpT = Math.max(0, h.bumpT - dt);
     h.angryT = Math.max(0, h.angryT - dt);
     h.pos.y = h.baseY + Math.sin(h.wt * 0.5) * 2.2; // it bobs, gently
+    this.saucerDrift(dt); // and drifts round the field
     const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
     const belly = h.pos.y - U.belly - h.gc; // the hatch, over the crop circle's middle (in the farm's frame)
     if (!h.seen && dist < 650) {
@@ -5386,8 +5470,8 @@ export class SetPieces {
     if ((h.liftT -= dt) <= 0) {
       h.liftT = rand(...U.every);
       const ok = h.cows.filter((c) => c.state === 'graze' && c.pop >= 1);
-      if (ok.length && !h.cows.some((c) => c.state === 'rise')) {
-        const c = ok[Math.min(ok.length - 1, Math.floor(rand(0, ok.length)))];
+      if (ok.length && !h.cows.some((c) => c.state === 'rise')) { // the beam takes the cow nearest it
+        const c = ok.reduce((a, b) => (Math.hypot(a.x - h.off.x, a.z - h.off.z) <= Math.hypot(b.x - h.off.x, b.z - h.off.z) ? a : b));
         Object.assign(c, { state: 'rise', t: 0, x0: c.x, y0: c.y, z0: c.z, walking: false });
       }
     }
@@ -5395,17 +5479,25 @@ export class SetPieces {
       if (c.state === 'graze') {
         c.pop = Math.min(1, c.pop + dt * 1.6);
         if ((c.walkT -= dt) <= 0) { c.walkT = rand(2, 5); c.walking = rand(0, 1) < 0.5; c.turn = rand(-0.8, 0.8); }
-        const rr = Math.hypot(c.x, c.z);
-        if (rr > 29 || rr < 14) { // keep in the circle, out of the beam's middle
+        const rr = Math.hypot(c.x, c.z), bx = c.x - h.off.x, bz = c.z - h.off.z, br = Math.hypot(bx, bz);
+        c.fleeT = Math.max(0, (c.fleeT || 0) - dt);
+        if (!c.flee && br < 13 && rr < 31) { c.flee = true; c.fleeT = 1.2; } // the sweeping beam comes near: trot out of its way
+        else if (c.flee && ((br > 19 && c.fleeT <= 0) || rr >= 33)) c.flee = false;
+        if (c.flee) {
+          const want = Math.atan2(bx, bz);
+          c.yaw += Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw)) * Math.min(1, dt * 4);
+          c.walking = true; c.walkT = Math.max(c.walkT, 1);
+        } else if (rr > 29 || rr < 14) { // keep in the circle, out of its middle
           const want = rr > 29 ? Math.atan2(-c.x, -c.z) : Math.atan2(c.x, c.z);
           c.yaw += Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw)) * Math.min(1, dt * 1.5);
         } else c.yaw += c.turn * dt * 0.4;
-        if (c.walking) { c.x += Math.sin(c.yaw) * 1.4 * dt; c.z += Math.cos(c.yaw) * 1.4 * dt; c.gait += dt * 6; }
+        if (c.walking) { const v = c.flee ? 4.5 : 1.4; c.x += Math.sin(c.yaw) * v * dt; c.z += Math.cos(c.yaw) * v * dt; c.gait += dt * (c.flee ? 13 : 6); }
+        if (rr > 33) { c.x *= 33 / rr; c.z *= 33 / rr; }
         c.y = h.ground(c.x, c.z);
       } else if (c.state === 'rise') {
         c.t += dt;
         const u = Math.min(1, c.t / U.rise), e = u * u * (3 - 2 * u);
-        c.x = c.x0 * (1 - e); c.z = c.z0 * (1 - e); // drawn in to the beam's middle as it narrows
+        c.x = c.x0 + (h.off.x - c.x0) * e; c.z = c.z0 + (h.off.z - c.z0) * e; // drawn in to the beam's middle as it narrows
         c.y = c.y0 + (belly - c.y0) * e;
         c.shrink = u > 0.85 ? (1 - u) / 0.15 : 1; // and swallowed by the hatch
         c.spin += dt * (0.6 + e); c.gait += dt * 12;
@@ -5418,7 +5510,7 @@ export class SetPieces {
           const a = rand(0, Math.PI * 2), rr = rand(16, 28);
           Object.assign(c, { state: 'graze', x: Math.cos(a) * rr, z: Math.sin(a) * rr, pop: 0, shrink: 1, spin: 0, walkT: rand(1, 3) });
           c.y = h.ground(c.x, c.z);
-          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.pos.x, h.gc + c.y + 4, -c.x * sn + c.z * cs + h.pos.z), 16, { colors: ['#7aff9a', '#e8fff0'], speed: 6, life: 1, size: 2, gravity: 4, drag: 1 });
+          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.cx, h.gc + c.y + 4, -c.x * sn + c.z * cs + h.cz), 16, { colors: ['#7aff9a', '#e8fff0'], speed: 6, life: 1, size: 2, gravity: 4, drag: 1 });
         }
       } else if (c.state === 'fall') { // let down softly by the beam
         c.vy = Math.max(-9, c.vy - 12 * dt);
@@ -5427,7 +5519,7 @@ export class SetPieces {
         const gy = h.ground(c.x, c.z);
         if (c.y <= gy) {
           Object.assign(c, { state: 'graze', y: gy, walkT: 0, vx: 0, vy: 0, vz: 0, shrink: 1 });
-          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.pos.x, h.gc + gy + 1, -c.x * sn + c.z * cs + h.pos.z), 10, { colors: ['#c77dff', '#e4ff9c'], speed: 6, life: 0.8, size: 2.2, gravity: -6, drag: 1 });
+          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.cx, h.gc + gy + 1, -c.x * sn + c.z * cs + h.cz), 10, { colors: ['#c77dff', '#e4ff9c'], speed: 6, life: 0.8, size: 2.2, gravity: -6, drag: 1 });
         }
       }
     }
@@ -5435,7 +5527,7 @@ export class SetPieces {
       const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
       let rho = Math.hypot(L.x, L.z);
       // The beam: it lifts you, easing off well under the belly so you hover there; stay in it a moment for +25 once.
-      const lo = h.gc - h.pos.y, topY = -U.belly;
+      const lo = h.gc + h.off.foot - h.pos.y, topY = -U.belly;
       let inBeam = false;
       if (!p.landed && L.y < topY - 2 && L.y > lo) inBeam = rho < U.hatchR + (U.beamR - U.hatchR) * (topY - L.y) / (topY - lo);
       h.glow += ((inBeam ? 1 : 0) - h.glow) * Math.min(1, dt * 3);
@@ -5493,6 +5585,143 @@ export class SetPieces {
         G.fx.emit(p.pos, 14, { colors: ['#c4ccd6', '#7aff9a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
       }
     }
+    // Crop bits and dust swirl up the beam from where it touches the field.
+    if (dist < 700) {
+      const a = rand(0, Math.PI * 2), rr = rand(0, U.beamR * 0.8), fx = h.off.x + Math.cos(a) * rr, fz = h.off.z + Math.sin(a) * rr;
+      _pos.set(fx * cs + fz * sn + h.cx, h.gc + h.ground(fx, fz) + 1, -fx * sn + fz * cs + h.cz);
+      G.fx.emit(_pos, 16 * dt, { colors: ['#e4ff9c', '#b6ffcf', '#c77dff', '#f0ffd8'], speed: 2.5, up: 7, life: 3.5, size: 1.4, gravity: 2.5, drag: 0.4 });
+    }
+    this.updateScouts(dt, dist);
     if (dist < U.drop) this.poseSaucer(dt, dist);
+  }
+
+  // The scout saucers. Each follows a moving point, springing after it (so it banks and swings round smoothly):
+  // round and round the mothership; now and then a figure of eight low over the crop circle, beam on; now and then
+  // alongside you for a look; out of the hatch and back in. Shot (twice), it spins away smoking and docks again.
+  updateScouts(dt, dist) {
+    const G = this.G, p = G.player, h = this.saucer, U = SAUCER, cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    const hatchY = h.pos.y - U.belly;
+    h.swoopT -= dt; h.escortT -= dt;
+    const free = h.scouts.filter((sc) => sc.mode === 'orbit');
+    if (h.swoopT <= 0 && free.length && !h.scouts.some((sc) => sc.mode === 'swoop')) { // one at a time
+      h.swoopT = U.swoopFor + rand(...U.swoop);
+      const sc = free[Math.floor(rand(0, free.length)) % free.length];
+      Object.assign(sc, { mode: 'swoop', t: 0 });
+    }
+    const pd = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z);
+    if (h.escortT <= 0 && !p.dead && !p.landed && pd < U.escortNear && free.length && !h.scouts.some((sc) => sc.mode === 'escort')) {
+      h.escortT = U.escortEvery;
+      const sc = free.reduce((a, b) => (a.pos.distanceToSquared(p.pos) <= b.pos.distanceToSquared(p.pos) ? a : b));
+      Object.assign(sc, { mode: 'escort', t: 0, side: rand(0, 1) < 0.5 ? -1 : 1 });
+      G.audio?.tone?.(880, 0.12, { type: 'sine', vol: 0.05, slide: 500 }); // a friendly chirp
+      if (!this.saucerScoutTip) { this.saucerScoutTip = true; G.ui.notify("A scout saucer's popped over for a look at you. Friendly!", 'info', 3, 1); }
+    }
+    for (const sc of h.scouts) {
+      sc.t += dt;
+      let beamOn = 0;
+      if (sc.mode === 'dock') {
+        if (sc.t < 0) continue;
+        Object.assign(sc, { mode: 'launch', t: 0, hp: U.scoutHp, fresh: true });
+        sc.pos.set(h.pos.x, hatchY - 9, h.pos.z); sc.vel.set(0, -12, 0); // just out of the hatch
+        if (dist < 700) G.fx.emit(sc.pos, 14, { colors: ['#7aff9a', '#e8fff0', '#c77dff'], speed: 8, life: 0.9, size: 2.2, drag: 1 });
+      }
+      if (sc.mode === 'shot') { // spinning down, smoking, then home to the hatch
+        sc.vel.y -= 14 * dt; sc.vel.multiplyScalar(Math.exp(-dt * 0.6));
+        sc.pos.addScaledVector(sc.vel, dt);
+        sc.bank += dt * 2;
+        if (dist < 900) G.fx.emit(sc.pos, 30 * dt, { colors: ['#3a3a44', '#5a5a66', '#7aff9a'], speed: 2, life: 1.4, size: 2.6, gravity: 3, drag: 1 });
+        if (sc.t > 2.2 || sc.pos.y < G.terrain.surfaceHeight(sc.pos.x, sc.pos.z) + 4) {
+          if (dist < 900) G.fx.emit(sc.pos, 22, { colors: ['#ffd23a', '#ff8a1f', '#7aff9a', '#ffffff'], speed: 14, life: 0.8, size: 2.4, drag: 0.8 });
+          Object.assign(sc, { mode: 'dock', t: -U.scoutBack, beamK: 0 }); // the mothership beams it home to mend
+        }
+        continue;
+      }
+      // Where it's heading this frame.
+      _b.copy(sc.tp);
+      if (sc.mode === 'launch') {
+        const u = Math.min(1, sc.t / 2.5);
+        sc.a = Math.atan2(sc.pos.z - h.pos.z, sc.pos.x - h.pos.x);
+        sc.tp.set(h.pos.x + Math.cos(sc.a) * 20 * u, hatchY - 14 - 18 * u, h.pos.z + Math.sin(sc.a) * 20 * u);
+        if (u >= 1) { sc.mode = 'orbit'; sc.a = rand(0, Math.PI * 2); }
+      } else if (sc.mode === 'orbit') {
+        sc.a += sc.dir * U.scoutSpeed / sc.ro * dt;
+        sc.tp.set(h.pos.x + Math.cos(sc.a) * sc.ro, h.pos.y + sc.yo + 9 * Math.sin(sc.a * 1.7), h.pos.z + Math.sin(sc.a) * sc.ro);
+      } else if (sc.mode === 'swoop') { // a figure of eight low over the crop circle, beam on
+        const u = sc.t / U.swoopFor, w = u * Math.PI * 2, fx = Math.sin(w) * 44, fz = Math.sin(w * 2) * 24;
+        const low = Math.sin(Math.min(1, u) * Math.PI); // down, then back up
+        const gy = h.gc + h.ground(fx, fz);
+        sc.tp.set(fx * cs + fz * sn + h.cx, hatchY - 12 + (gy + 24 - hatchY + 12) * low, -fx * sn + fz * cs + h.cz);
+        beamOn = low > 0.75 ? 1 : 0;
+        if (u >= 1) { sc.mode = 'orbit'; sc.a = Math.atan2(sc.pos.z - h.pos.z, sc.pos.x - h.pos.x); }
+      } else if (sc.mode === 'escort') { // alongside you, a little ahead, having a good look; then off home
+        const f = p.forward;
+        _a.set(-f.z, 0, f.x).normalize().multiplyScalar(sc.side * 18);
+        sc.tp.copy(p.pos).add(_a).addScaledVector(f, 6); sc.tp.y += 5;
+        if (sc.t > U.escortFor || p.dead || p.landed) { sc.mode = 'orbit'; sc.a = Math.atan2(sc.pos.z - h.pos.z, sc.pos.x - h.pos.x); }
+      }
+      // Close under (or over) the mothership, it stays under (or over) until it's out past the rim: no climbing through.
+      {
+        const rho = Math.hypot(sc.pos.x - h.pos.x, sc.pos.z - h.pos.z);
+        if (rho < U.R + 12 && sc.mode !== 'launch') {
+          if (sc.pos.y < h.pos.y) sc.tp.y = Math.min(sc.tp.y, hatchY - 14);
+          else sc.tp.y = Math.max(sc.tp.y, h.pos.y + 12.6 + U.dome + 12);
+        }
+      }
+      // Spring after the point, matching its speed.
+      if (sc.fresh || sc.was !== sc.mode) { _b.copy(sc.tp); sc.fresh = false; sc.was = sc.mode; } // a new path: no leap
+      _a.subVectors(sc.tp, _b).divideScalar(Math.max(dt, 1e-4)); // the point's velocity
+      if (_a.lengthSq() > 120 * 120) _a.setLength(120);
+      const w = 1.8;
+      _q.set(w * w * (sc.tp.x - sc.pos.x) + 2 * w * (_a.x - sc.vel.x), w * w * (sc.tp.y - sc.pos.y) + 2 * w * (_a.y - sc.vel.y), w * w * (sc.tp.z - sc.pos.z) + 2 * w * (_a.z - sc.vel.z));
+      if (_q.lengthSq() > 70 * 70) _q.setLength(70); // brisk, never a jolt
+      const ax = _q.x, az = _q.z;
+      sc.vel.addScaledVector(_q, dt);
+      if (sc.vel.lengthSq() > 110 * 110) sc.vel.setLength(110);
+      sc.pos.addScaledVector(sc.vel, dt);
+      const floor = G.terrain.surfaceHeight(sc.pos.x, sc.pos.z) + 10; // never into the ground
+      if (sc.pos.y < floor) { sc.pos.y = floor; sc.vel.y = Math.max(0, sc.vel.y); }
+      // Nor through the mothership: slip under its belly, over its top, or out past its rim, whichever is nearest.
+      const lx = sc.pos.x - h.pos.x, lz = sc.pos.z - h.pos.z, rho = Math.hypot(lx, lz), dy = sc.pos.y - h.pos.y;
+      if (rho < U.R + 8) {
+        const rr = Math.min(rho, U.R), bot = saucerAt(SAUCER_BOT, rr) - 8, top = (rho < U.dome + 8 ? 12.6 + U.dome : saucerAt(SAUCER_TOP, rr)) + 8;
+        if (dy > bot && dy < top) {
+          const down = dy - bot, up = top - dy, out = U.R + 8 - rho;
+          // A soft shove clear (the target already keeps it out; this only catches a scout cutting a corner).
+          const k = Math.min(1, dt * 8);
+          if (out < down && out < up && rho > 1e-3) { sc.pos.x += lx / rho * out * k; sc.pos.z += lz / rho * out * k; sc.vel.x += lx / rho * 40 * dt; sc.vel.z += lz / rho * 40 * dt; }
+          else if (down <= up) { sc.pos.y -= down * k; sc.vel.y -= 40 * dt; }
+          else { sc.pos.y += up * k; sc.vel.y += 40 * dt; }
+        }
+      }
+      // Bank into the turn and face the way it flies.
+      const sp = Math.hypot(sc.vel.x, sc.vel.z);
+      if (sp > 2) sc.heading = Math.atan2(sc.vel.x, sc.vel.z);
+      const lat = sp > 2 ? (ax * sc.vel.z - az * sc.vel.x) / sp : 0;
+      sc.bank += (Math.max(-0.7, Math.min(0.7, -lat * 0.025)) - sc.bank) * Math.min(1, dt * 4);
+      sc.beamK += (beamOn - sc.beamK) * Math.min(1, dt * 3);
+      if (dist < 700) G.fx.emit(sc.pos, 8 * dt, { colors: ['#7aff9a', '#c77dff', '#e8fff0'], speed: 1, life: 0.8, size: 1.2, drag: 1 });
+      // Shot: twice and it's zapped, +10 once per scout, and the aliens are cross.
+      let zap = false;
+      for (let b = p.bullets.length - 1; b >= 0; b--) {
+        if (p.bullets[b].pos.distanceToSquared(sc.pos) >= U.scoutHit * U.scoutHit) continue;
+        sc.hp -= p.bullets[b].dmg || 1;
+        p.removeBullet(b);
+        G.fx.sparkle?.(sc.pos, '#7aff9a');
+        if (sc.hp <= 0) { zap = true; break; }
+      }
+      if (zap) {
+        Object.assign(sc, { mode: 'shot', t: 0, beamK: 0 });
+        sc.vel.y = Math.max(sc.vel.y, 6);
+        h.angryT = 2.5; h.zaps++;
+        G.fx.emit(sc.pos, 26, { colors: ['#7aff9a', '#ffffff', '#c77dff', '#ffd23a'], speed: 16, life: 0.9, size: 2.2, drag: 0.7 });
+        G.audio?.tone?.(900, 0.5, { type: 'square', vol: 0.05, slide: -800 });
+        if (!sc.zapped) {
+          sc.zapped = true;
+          G.score += U.scoutScore;
+          G.fx.popText(sc.pos.clone().setY(sc.pos.y + 5), `+${U.scoutScore} Scout zapped!`);
+        } else G.fx.popText(sc.pos.clone().setY(sc.pos.y + 5), 'Zap!');
+        if (!this.saucerZapTip) { this.saucerZapTip = true; G.ui.notify('Zapped! The scout saucer spins off home to the mothership to be mended.', 'info', 3, 1); }
+      }
+    }
   }
 }
