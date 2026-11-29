@@ -4517,7 +4517,7 @@ export class SetPieces {
       shell: new THREE.MeshLambertMaterial({ color: '#d8d0b8', flatShading: true }),
       sail: new THREE.MeshLambertMaterial({ color: '#d9ceac', transparent: true, opacity: 0.88, side: THREE.DoubleSide, flatShading: true }),
       glow: new THREE.MeshBasicMaterial({ color: '#ffb44d', transparent: true, opacity: 0.8 }),
-      halo: new THREE.MeshBasicMaterial({ color: '#ffc870', transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false }),
+      halo: new THREE.MeshBasicMaterial({ color: '#ffc870', transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false }),
       gold: new THREE.MeshLambertMaterial({ color: '#ffcc33', emissive: '#a06a00', emissiveIntensity: 0.6, flatShading: true }),
       bubble: new THREE.MeshBasicMaterial({ color: '#dff6ff', transparent: true, opacity: 0.28, depthWrite: false }),
       fish: new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }),
@@ -4536,22 +4536,22 @@ export class SetPieces {
       mesh(new THREE.SphereGeometry(1, 14, 6), M.sand).scale.set(W * 1.45, 6, len * 0.6);
       g.children.at(-1).position.set(0, -3, mid);
       // The deck, its planks running out ragged at the break; a hatch and a capstan.
-      const dz0 = hf.broken === 'last' ? hf.z0 + 9 : hf.z0, dz1 = hf.broken === 'last' ? hf.z1 : hf.z1 - 2;
+      const dz0 = hf.broken === 'last' ? hf.z0 + 19 : hf.z0, dz1 = hf.broken === 'last' ? hf.z1 : hf.z1 - 12; // clear of the narrowing bow; the cabin covers the stern
       box(W * 1.9, 0.6, dz1 - dz0 - 4, M.deck, 0, H - 1.6, (dz0 + dz1) / 2 + (hf.broken === 'last' ? -2 : 2));
       const bz = hf.broken === 'last' ? hf.z1 : hf.z0, dir = hf.broken === 'last' ? 1 : -1;
       for (let k = 0; k < 7; k++) { const lx = -W * 0.85 + k * W * 0.28, l = 2 + ((k * 37) % 5) * 1.3; box(W * 0.24, 0.5, l, M.deck, lx, H - 1.3 + (k % 2) * 0.2, bz - dir * (2 + l / 2) + dir * l * 0.6, 0, (k % 3 - 1) * 0.08); }
       box(5, 0.8, 4, M.dark, 0, H - 1.1, mid + dir * -4);
       // Ribs bared at the break, ragged, reaching out of the planking.
       for (let k = 0; k < 4; k++) {
-        const s = this.wreckSt(hf, bz - dir * k * 1.6), top = 0.55 + ((k * 3) % 4) * 0.13, pts = [];
-        for (let side = -1; side <= 1; side += 2) for (const [px, py] of (side < 0 ? WRECK_PROF : WRECK_PROF.slice(0, -1).reverse())) if (py <= top) pts.push(new THREE.Vector3(side * px * (W * s.w - 0.4), s.k + 0.6 + (H + s.s - s.k) * py, bz + dir * (0.8 + k * 1.6)));
+        const s = this.wreckSt(hf, bz - dir * k * 1.0), top = 0.55 + ((k * 3) % 4) * 0.13, pts = [];
+        for (let side = -1; side <= 1; side += 2) for (const [px, py] of (side < 0 ? WRECK_PROF : WRECK_PROF.slice(0, -1).reverse())) if (py <= top) pts.push(new THREE.Vector3(side * px * (W * s.w - 0.4), s.k + 0.6 + (H + s.s - s.k) * py, bz + dir * (0.6 + k * 1.0)));
         if (pts.length > 2) mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.45, 5), M.wood);
       }
       // Gun ports down each side, two cannon still poking out; barnacles and coral on the planks.
       for (let lz = hf.z0 + 8; lz < hf.z1 - 4; lz += 8) for (const sx of [-1, 1]) {
         const s = this.wreckSt(hf, lz), hw = this.wreckHalfW(s, H * 0.6);
         box(0.4, 2.2, 2.6, M.dark, sx * (hw + 0.05), H * 0.6, lz);
-        if ((Math.round(lz) + sx) % 3 === 0) cyl(0.55, 0.7, 3.4, M.iron, sx * (hw + 1.2), H * 0.6, lz, 0, sx * Math.PI / 2 - sx * 0.25);
+        if ((Math.round(lz) + sx) % 3 === 0) cyl(0.55, 0.7, 3.4, M.iron, sx * (hw + 1.2), H * 0.6, lz, 0, -sx * (Math.PI / 2 - 0.25)); // muzzle out
       }
       for (let k = 0; k < 9; k++) {
         const lz = hf.z0 + 5 + ((k * 53) % 100) / 100 * (len - 10), sx = k % 2 ? 1 : -1, s = this.wreckSt(hf, lz), py = 0.15 + ((k * 31) % 50) / 100;
@@ -4573,13 +4573,13 @@ export class SetPieces {
     // lying in the sand by the bow; the bowsprit juts up out over it.
     const mz = g2 + 13, tl = R.tilt, mtop = (h) => new THREE.Vector3(Math.sin(tl) * h, H - 1.5 + Math.cos(tl) * h, mz);
     const mast = cyl(0.9, 1.3, R.mast, M.wood, mtop(R.mast / 2).x, mtop(R.mast / 2).y, mz, 0, -tl);
-    const nest = mtop(R.mast - 9);
+    const nest = mtop(R.mast - 1.5);
     cyl(2.6, 2, 2.2, M.wood, nest.x, nest.y, mz, 0, -tl, 10);
     const yards = [[26, 22], [R.mast - 4, 15]].map(([h, len], k) => { const c = mtop(h); box(len, 0.8, 0.8, M.wood, c.x, c.y, mz, 0.18 - k * 0.3, 0, -tl - 0.06 + k * 0.1); return { c, len, ry: 0.18 - k * 0.3, rz: -tl - 0.06 + k * 0.1 }; });
     const fz = -g2 - 16, stump = 13;
     const fm = cyl(0.9, 1.2, stump, M.wood, 0, H - 1.5 + stump / 2, fz);
     for (let k = 0; k < 5; k++) { const a = k * 1.3; box(0.5, 1.6 + (k % 3) * 0.7, 0.5, M.wood, Math.cos(a) * 0.55, H - 1.5 + stump + 0.4, fz + Math.sin(a) * 0.55, a, 0.2, 0.15); } // its splintered top
-    const fall = { a: new THREE.Vector3(W + 5, ground(W + 5, -g2 - 8) + 1, -g2 - 8), b: new THREE.Vector3(W + 15, ground(W + 15, -g2 - 36) + 1, -g2 - 36) };
+    const fall = { a: new THREE.Vector3(W + 5, ground(W + 5, -g2 - 8) + 0.5, -g2 - 8), b: new THREE.Vector3(W + 15, ground(W + 15, -g2 - 36) + 0.5, -g2 - 36) };
     { const m = fall.a.clone().add(fall.b).multiplyScalar(0.5), d = fall.b.clone().sub(fall.a), o = cyl(0.9, 0.7, d.length(), M.wood, m.x, m.y, m.z); o.quaternion.setFromUnitVectors(_Y, d.normalize()); }
     const bow = { a: new THREE.Vector3(0, H + 3, -g2 - R.bowL + 1), b: new THREE.Vector3(0, H + 11, -g2 - R.bowL - 13) };
     { const m = bow.a.clone().add(bow.b).multiplyScalar(0.5), d = bow.b.clone().sub(bow.a), o = cyl(0.5, 0.8, d.length(), M.wood, m.x, m.y, m.z); o.quaternion.setFromUnitVectors(_Y, d.normalize()); }
@@ -4594,6 +4594,7 @@ export class SetPieces {
     lid.position.set(0, cy + 2.6, -1.5);
     { const o = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 4.4, 10, 1, false, 0, Math.PI), M.wood); geos.push(o.geometry); o.rotation.z = Math.PI / 2; o.position.z = 1.5; lid.add(o); }
     { const o = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.3), M.gold); geos.push(o.geometry); o.position.set(0, 0, 3.05); lid.add(o); }
+    { const o = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, 3), M.dark); geos.push(o.geometry); o.position.set(0, 0.1, 1.5); lid.add(o); } // its underside
     g.add(lid); keep.push(lid);
     // The sails: tattered, hung from the yards, bellied and swaying in the current.
     const sails = yards.map((yd, k) => {
@@ -4657,7 +4658,7 @@ export class SetPieces {
     const h = this.wreck, R = WRECK, t = h.wt, m4 = _m4, q = _qb, sc = _q;
     // The lamps glow softly, now brighter, now dimmer.
     this.wreckMats.glow.opacity = 0.65 + 0.15 * Math.sin(t * 1.3) + 0.05 * Math.sin(t * 3.7);
-    this.wreckMats.halo.opacity = 0.14 + 0.05 * Math.sin(t * 1.3);
+    this.wreckMats.halo.opacity = 0.08 + 0.03 * Math.sin(t * 1.3);
     // The lid swings up while open, and closes with a thump.
     const want = h.lidT < 0 ? 1 : 0;
     h.lidA += (want - h.lidA) * Math.min(1, dt * (want ? 2.5 : 6));
@@ -4716,7 +4717,7 @@ export class SetPieces {
     const t = G.time;
     h.wt += dt;
     h.bumpT = Math.max(0, h.bumpT - dt);
-    if ((h.lidT += dt) >= R.open) this.wreckOpen(h);
+    if ((h.lidT += dt) >= R.open - R.openFor) this.wreckOpen(h); // open for openFor, shut for the rest of each open s
     for (const c of h.coins) if (c.group.visible && (c.age += dt) > c.delay + R.coinLife) c.group.visible = false;
     const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
     if (!h.seen && dist < 320) {
