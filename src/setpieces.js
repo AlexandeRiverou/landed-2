@@ -8066,9 +8066,10 @@ export class SetPieces {
         const [a, hh] = C.spires[k], lx = Math.sin(a) * C.ring, lz = Math.cos(a) * C.ring;
         let lo2 = Infinity, hi2 = -Infinity, top = Infinity;
         grid(lx, lz, C.spireR + 4, C.spireR + 4, (X, Z) => { const gh = G.terrain.surfaceHeight(X, Z); lo2 = Math.min(lo2, gh); hi2 = Math.max(hi2, gh); top = Math.min(top, G.terrain.ceilingHeight(X, Z)); });
-        const base = lo2 - 2;
-        if (!(hi2 - lo2 <= spread) || Math.abs(lo2 - gy) > rough || top < base + hh + r2) ok = false;
-        else spires.push({ k, a, x: lx, z: lz, base: base - y, h: hh, note: C.notes[k] });
+        // Standing in the glowing water, it grows tall enough to stand well out of it (or you couldn't ring it).
+        const base = lo2 - 2, tall = Math.max(hh, sea + 0.75 * hh - base);
+        if (!(hi2 - lo2 <= spread) || Math.abs(lo2 - gy) > rough || tall > hh + 45 || top < base + tall + r2) ok = false;
+        else spires.push({ k, a, x: lx, z: lz, base: base - y, h: tall, note: C.notes[k] });
       }
       // Its canyon clear out in front and behind: no rock rising into the way through, the roof well over it.
       const far = C.R + 130, mid = (C.R + 8 + far) / 2, len = (far - C.R - 8) / 2;

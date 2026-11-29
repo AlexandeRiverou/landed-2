@@ -6976,8 +6976,8 @@ try {
       for (let z = GEODE.R + 200; z >= GEODE.R + 40; z -= 1.5) at(new V(0, 0, z));
       out.geWait = { opens: ge.opens - op0, u: +ge.u.toFixed(3), hits: hits.length };
       // The six spires: skim past each and it rings. All six: it blooms wide, +40 once; again, no more score.
-      // (each from a side where the cave floor is well under you: it's spiky round the spires)
-      const low = (L) => G.terrain.surfaceHeight(world(L).x, world(L).z) - ge.pos.y < L.y - 6;
+      // (each from a side where the cave floor, and its glowing water, are well under you: it's spiky round the spires)
+      const low = (L) => G.terrain.surfaceHeight(world(L).x, world(L).z) - ge.pos.y < L.y - 6 && ge.pos.y + L.y > G.world.seaLevel + 6;
       const by = (sp) => {
         for (const dy of [4, 8]) for (let k = 0; k < 8; k++) {
           const a = k * Math.PI / 4, L = new V(sp.x + Math.cos(a) * (GEODE.spireR + 8), sp.base + sp.h + dy, sp.z + Math.sin(a) * (GEODE.spireR + 8));
