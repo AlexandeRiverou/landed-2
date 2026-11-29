@@ -151,10 +151,8 @@ try {
     // Low Orbit's space station with __smokeStation, the Neon Grid's gate with __smokeNeon and the Stratosphere's balloon
     // with __smokeBalloon, the Gas Giant's jellyfish with __smokeJelly, the Sunken Reef's wreck with __smokeWreck and the Alien
     // World's mothership with __smokeSaucer, Blockland's roller coaster with __smokeCoaster and the Sky Islands' gondola with __smokeGondola.
-    // Frozen Peaks' ice arches (rebuilt big, so a boss fight in Frozen Peaks could fly into one) do the same with
-    // __smokeArches.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster'], ['updateGondola', 'placeGondola', '__smokeGondola'], ['updateArches', 'placeArch', '__smokeArches']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster'], ['updateGondola', 'placeGondola', '__smokeGondola']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -5776,7 +5774,6 @@ try {
     // Frozen Peaks: ice arches ahead. Threading one is +30 once; the ice is solid, a leg knocks once and shoves you off.
     const { ARCH } = await import('./src/setpieces.js');
     out.moonArches = SP.archList.length;
-    window.__smokeArches = true;
     into('Frozen Peaks');
     for (let k = 0; k < 40 && !SP.archList.length; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
     out.arches = SP.archList.length;
@@ -5829,7 +5826,7 @@ try {
         trace.push(loc());
         SP.updateArches = function (dt) { trace.push(loc()); const r = ua.call(this, dt); trace.push(loc()); return r; };
         G.step(1 / 30);
-        SP.updateArches = ua; // back to the (gated, aside) method
+        delete SP.updateArches; // back to the class method
         const L = SP.archLocal(b, p.pos.clone());
         out.leg = { hits: hits.filter((n) => n === ARCH.dmg).length, off: Math.abs(Math.abs(L.x) - b.R) >= ARCH.thick * 1.3 - 0.01, gap: +(Math.abs(L.x) - b.R).toFixed(2), gust0: +gust0.toFixed(1), size: p.sizeScale, dead: p.dead, R: +b.R.toFixed(2), spring: +b.spring.toFixed(2), floor: +low.toFixed(2), trace };
       } else out.leg = { noLegClear: SP.archList.map((c) => +c.spring.toFixed(1)) };
