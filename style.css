@@ -721,6 +721,7 @@ body.photo #ui, body.photo #trophy-toast, body.photo #pullup-glow, body.photo #d
 #photo .pm-help b { display: inline-block; min-width: 18px; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: var(--ink); font-size: 12px; text-align: center; }
 #photo .pm-buttons { display: flex; gap: 10px; }
 #photo .pm-btn { margin: 0; font-size: 15px; padding: 6px 16px; border-width: 2px; box-shadow: 0 3px 0 var(--ink); background: #fff; }
+#photo .pm-btn.pm-orbit { font-size: 20px; line-height: 1; padding: 4px 12px; touch-action: none; user-select: none; }
 #photo .pm-btn.pm-snap { background: var(--accent); font-size: 17px; padding: 6px 22px; }
 #photo.dim .pm-bottom, #photo.dim .pm-top { opacity: 0.22; }
 #photo.no-hints .pm-bottom, #photo.no-hints .pm-top, #photo.no-hints .pm-frame { opacity: 0; pointer-events: none; }

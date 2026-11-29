@@ -1,5 +1,5 @@
 // Photo mode: pause into a free camera with the HUD hidden, frame a shot and save it as a PNG.
-// V (or 📷 PHOTO MODE on the pause card, or Y on a paused pad) enters; V / Esc / P (B / Start on a pad) goes back to
+// V (or 📷 PHOTO MODE on the pause card, or Y on a paused pad) enters; < > (D-pad ←→, ⟲ ⟳, right-drag) circle the plane; V / Esc / P (B / Start on a pad) goes back to
 // the pause card. The world stays frozen, the camera flies on a leash around the plane, and a snapshot is saved at
 // least SHOT_MIN_W pixels wide, so it is ready for the Steam store. Filters and the vignette are baked into the file.
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ const MOVE_EASE = 6;                       // 1/s: how fast the camera glides up
 const LOOK = 1.7, LOOK_EASE = 10;          // rad/s with arrows / right stick, and their smoothing
 const MOUSE = 0.0032;                      // rad per pixel of drag, at 70°; zoomed in, a drag turns less
 const ROLL = 0.9, MAX_ROLL = 0.6;          // rad/s and limit (34°) of the Dutch tilt (Z X, LB RB)
+const ORBIT = 1.1, ORBIT_MOUSE = 0.006;    // rad/s (< > keys, D-pad, ⟲ ⟳) and rad per pixel of right-drag: circle the plane
 const MAX_PITCH = 1.48;                    // about 85°: straight up or down without flipping over
 const FOV_MIN = 18, FOV_MAX = 100, ZOOM = 1.6; // degrees; ZOOM: how many times per second the D-pad / +- keys zoom
 const LEASH = 320;                         // m: the camera stays this close to the plane (the world is built around it)
@@ -17,7 +18,7 @@ const CLEAR = 1.5;                         // m above the ground, water or under
 const SHOT_MIN_W = 1920, SHOT_MAX_W = 3840; // px: snapshot width (Steam wants at least 1920 x 1080)
 const HINT_IDLE = 5;                       // s without input before the hints dim
 const PAD_DEAD = 0.18;
-const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 // Looks: shown on the canvas as a CSS filter and drawn into the file with the same filter.
 export const FILTERS = [
@@ -30,13 +31,13 @@ export const FILTERS = [
 ];
 // Keys photo mode reads while it holds the keyboard (Input tracks only these and runs no other handlers).
 const HELD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'ShiftLeft', 'ShiftRight',
-  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'];
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Comma', 'Period'];
 const ACTION = { Space: 'snap', Enter: 'snap', KeyF: 'filter', KeyB: 'vignette', KeyG: 'grid', KeyH: 'hints',
   KeyR: 'reset', Backspace: 'reset', KeyV: 'exit', Escape: 'exit', KeyP: 'exit' };
 const HELP = {
-  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['B', 'vignette'], ['G', 'grid'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['V / Esc', 'back']],
-  pad: [['L stick', 'move'], ['R stick', 'look'], ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['D-pad ↑↓', 'zoom'], ['D-pad ←→', 'filter'], ['X', 'reset'], ['Y', 'hide hints'], ['A', 'snap'], ['B', 'back']],
-  touch: [['Drag', 'look'], ['Pinch', 'zoom']],
+  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['< > / right-drag', 'orbit'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['B', 'vignette'], ['G', 'grid'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['V / Esc', 'back']],
+  pad: [['L stick', 'move'], ['R stick', 'look'], ['D-pad ←→', 'orbit'], ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['D-pad ↑↓', 'zoom'], ['Y', 'filter'], ['X', 'reset'], ['View', 'hide hints'], ['A', 'snap'], ['B', 'back']],
+  touch: [['Drag', 'look'], ['⟲ ⟳', 'orbit'], ['Pinch', 'zoom']],
 };
 const dead = (x, y) => {
   const m = Math.hypot(x, y);
@@ -44,6 +45,7 @@ const dead = (x, y) => {
   const k = Math.min(1, (m - PAD_DEAD) / (1 - PAD_DEAD)) / m;
   return [x * k, y * k];
 };
+const UP = new THREE.Vector3(0, 1, 0);
 const ease = (dt, rate) => 1 - Math.exp(-dt * rate);
 // 35 mm-equivalent focal length for a vertical field of view (a full frame is 24 mm tall).
 export const focal = (fov) => Math.round(12 / Math.tan(THREE.MathUtils.degToRad(fov) / 2));
@@ -62,6 +64,7 @@ export class PhotoMode {
     this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.roll = 0; this.fov = 70;
     this.look = { yaw: 0, pitch: 0 };   // smoothed look rates
+    this.orbitRate = 0; this.touchOrbit = 0; // smoothed orbit rate around the plane, and a held ⟲ ⟳ button
     this.filter = 0; this.vignette = true; this.grid = false; this.hints = true;
     this.shots = 0; this.lastShot = null;
     this.saved = null;                  // the chase camera to put back
@@ -85,9 +88,11 @@ export class PhotoMode {
       <div class="pm-bottom">
         <div class="pm-help"></div>
         <div class="pm-buttons">
+          <button type="button" data-orbit="-1" class="pm-btn pm-orbit" title="Orbit left (&lt;)" aria-label="Orbit left">⟲</button>
           <button type="button" data-act="filter" class="pm-btn">🎨 FILTER</button>
           <button type="button" data-act="snap" class="pm-btn pm-snap">📸 SNAP</button>
           <button type="button" data-act="exit" class="pm-btn">✕ BACK</button>
+          <button type="button" data-orbit="1" class="pm-btn pm-orbit" title="Orbit right (&gt;)" aria-label="Orbit right">⟳</button>
         </div>
       </div>
       <div class="pm-flash"></div>
@@ -100,10 +105,18 @@ export class PhotoMode {
       b.addEventListener('click', (e) => { e.stopPropagation(); this.act(b.dataset.act); b.blur(); });
       b.addEventListener('pointerdown', (e) => e.stopPropagation()); // a press on a button is not a drag
     }
-    // Drag to look (mouse or one finger), wheel or pinch to zoom.
+    // ⟲ ⟳ circle the plane while held.
+    for (const b of root.querySelectorAll('[data-orbit]')) {
+      const hold = (on) => (e) => { e.stopPropagation(); e.preventDefault(); this.touchOrbit = on ? +b.dataset.orbit : 0; if (on) this.wake(); };
+      b.addEventListener('pointerdown', hold(true));
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, hold(false));
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    // Drag to look (mouse or one finger), right-drag to orbit, wheel or pinch to zoom.
+    root.addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     root.addEventListener('pointerdown', (e) => {
       if (!this.active) return;
-      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, orbit: e.button === 2 });
       root.setPointerCapture?.(e.pointerId);
       this.wake();
     });
@@ -118,6 +131,7 @@ export class PhotoMode {
         this.pinch = d;
         return;
       }
+      if (p.orbit) { this.orbit(-dx * ORBIT_MOUSE); this.wake(); return; }
       const k = MOUSE * (this.fov / 70);
       this.turn(-dx * k, -dy * k);
       this.wake();
@@ -155,6 +169,7 @@ export class PhotoMode {
     this.pos.copy(cam.position);
     this.vel.set(0, 0, 0);
     this.look.yaw = this.look.pitch = 0;
+    this.orbitRate = 0; this.touchOrbit = 0;
     this.start = { pos: this.pos.clone(), yaw: this.yaw, pitch: this.pitch, fov: this.fov };
     G.input.lock = new Set(HELD);
     G.input.keys.clear();
@@ -201,11 +216,10 @@ export class PhotoMode {
     this.wake();
     if (a === 'snap') this.snap();
     else if (a === 'filter') { this.filter = (this.filter + 1) % FILTERS.length; this.apply(); this.G.audio.ding?.(1.2); }
-    else if (a === 'filterBack') { this.filter = (this.filter + FILTERS.length - 1) % FILTERS.length; this.apply(); this.G.audio.ding?.(1.1); }
     else if (a === 'vignette') { this.vignette = !this.vignette; this.apply(); }
     else if (a === 'grid') { this.grid = !this.grid; this.apply(); }
     else if (a === 'hints') { this.hints = !this.hints; this.apply(); }
-    else if (a === 'reset') { Object.assign(this, { yaw: this.start.yaw, pitch: this.start.pitch, roll: 0, fov: this.start.fov }); this.pos.copy(this.start.pos); this.vel.set(0, 0, 0); }
+    else if (a === 'reset') { Object.assign(this, { yaw: this.start.yaw, pitch: this.start.pitch, roll: 0, fov: this.start.fov }); this.pos.copy(this.start.pos); this.vel.set(0, 0, 0); this.orbitRate = 0; }
     else if (a === 'exit') this.exit();
   }
 
@@ -214,6 +228,14 @@ export class PhotoMode {
   turn(dy, dp) {
     this.yaw += dy;
     this.pitch = THREE.MathUtils.clamp(this.pitch + dp, -MAX_PITCH, MAX_PITCH);
+  }
+
+  // Circle the plane: swing the camera around a vertical axis through it and turn with it, so the framing holds.
+  orbit(a) {
+    const off = this.pos.clone().sub(this.G.player.pos).applyAxisAngle(UP, a);
+    this.pos.copy(this.G.player.pos).add(off);
+    this.vel.applyAxisAngle(UP, a);
+    this.yaw += a;
   }
 
   zoomBy(k) { this.fov = THREE.MathUtils.clamp(this.fov * k, FOV_MIN, FOV_MAX); }
@@ -251,9 +273,8 @@ export class PhotoMode {
     if (pressed(PAD.A)) this.act('snap');
     if (pressed(PAD.B) || pressed(PAD.START)) { this.padPrev = b.slice(); this.act('exit'); return; }
     if (pressed(PAD.X)) this.act('reset');
-    if (pressed(PAD.Y)) this.act('hints');
-    if (pressed(PAD.RIGHT)) this.act('filter');
-    if (pressed(PAD.LEFT)) this.act('filterBack');
+    if (pressed(PAD.Y)) this.act('filter');
+    if (pressed(PAD.VIEW)) this.act('hints');
     this.padPrev = b.slice();
 
     // Move: in the camera's heading (flat), plus straight up and down.
@@ -263,6 +284,7 @@ export class PhotoMode {
     let ly = (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
     let lp = (k.has('ArrowUp') ? 1 : 0) - (k.has('ArrowDown') ? 1 : 0);
     let rl = (k.has('KeyX') ? 1 : 0) - (k.has('KeyZ') ? 1 : 0);
+    let orb = (k.has('Period') ? 1 : 0) - (k.has('Comma') ? 1 : 0) + this.touchOrbit;
     let zm = (k.has('Minus') || k.has('NumpadSubtract') ? 1 : 0) - (k.has('Equal') || k.has('NumpadAdd') ? 1 : 0);
     if (pad) {
       const [lx, lyy] = dead(pad.ax[0], pad.ax[1]), [rx, ry] = dead(pad.ax[2], pad.ax[3]);
@@ -271,9 +293,10 @@ export class PhotoMode {
       my += (b[PAD.RT] ? 1 : 0) - (b[PAD.LT] ? 1 : 0);
       rl += (b[PAD.RB] ? 1 : 0) - (b[PAD.LB] ? 1 : 0);
       zm += (b[PAD.DOWN] ? 1 : 0) - (b[PAD.UP] ? 1 : 0);
+      orb += (b[PAD.RIGHT] ? 1 : 0) - (b[PAD.LEFT] ? 1 : 0);
     }
     if (G.input.invert) lp = -lp;
-    if (mx || mz || my || ly || lp || rl || zm) this.wake();
+    if (mx || mz || my || ly || lp || rl || zm || orb) this.wake();
     const fast = k.has('ShiftLeft') || k.has('ShiftRight') || !!b[10] ? FAST : 1; // L3 on a pad
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const want = new THREE.Vector3(cy * mx - sy * mz, 0, -sy * mx - cy * mz).multiplyScalar(MOVE * fast);
@@ -285,6 +308,8 @@ export class PhotoMode {
     const zoomK = this.fov / 70; // zoomed in, the sticks turn slower too
     this.turn(this.look.yaw * dt * zoomK, this.look.pitch * dt * zoomK);
     this.roll = THREE.MathUtils.clamp(this.roll + THREE.MathUtils.clamp(rl, -1, 1) * ROLL * dt, -MAX_ROLL, MAX_ROLL);
+    this.orbitRate += (THREE.MathUtils.clamp(orb, -1, 1) * ORBIT - this.orbitRate) * ease(dt, LOOK_EASE);
+    if (Math.abs(this.orbitRate) > 1e-4) this.orbit(this.orbitRate * dt);
     if (zm) this.zoomBy(Math.pow(ZOOM, THREE.MathUtils.clamp(zm, -1, 1) * dt));
     this.keepIn();
 

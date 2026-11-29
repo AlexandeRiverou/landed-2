@@ -6759,6 +6759,17 @@ try {
     photo.timeAfter = await fp.evaluate(() => window.G.time);
     await fp.keyboard.press('KeyF'); await fp.keyboard.press('KeyF');
     photo.filtered = await look();
+    // Orbit: hold > for 1 s of photo-mode time; the camera circles the plane at the same distance and turns with it.
+    const orbitAt = () => fp.evaluate(() => { const G = window.G, P = G.photo, o = P.pos.clone().sub(G.player.pos);
+      return { ang: Math.atan2(o.x, o.z), d: Math.hypot(o.x, o.z), yaw: P.yaw }; });
+    const o0 = await orbitAt();
+    await fp.keyboard.down('Period');
+    await fp.evaluate(() => { for (let i = 0; i < 30; i++) window.G.photo.update(1 / 30); });
+    await fp.keyboard.up('Period');
+    await fp.evaluate(() => { for (let i = 0; i < 15; i++) window.G.photo.update(1 / 30); }); // let it settle
+    const o1 = await orbitAt();
+    photo.orbit = { turned: +Math.atan2(Math.sin(o1.ang - o0.ang), Math.cos(o1.ang - o0.ang)).toFixed(3), yawTurned: +(o1.yaw - o0.yaw).toFixed(3), d0: +o0.d.toFixed(1), d1: +o1.d.toFixed(1),
+      help: (await look()).help.includes('orbit') };
     const dl = fp.waitForEvent('download', { timeout: 20000 });
     await fp.keyboard.press('Space');
     const file = await dl;
@@ -6792,6 +6803,10 @@ try {
         pad.axes = [0, 0, 0, 0];
         out.stickMoved = G.camera.position.distanceTo(c0) > 2 && P.yaw < yaw0;
         out.help = document.querySelector('#photo .pm-help').textContent.includes('R stick');
+        const yaw1 = P.yaw; pad.buttons[15].pressed = true;
+        for (let i = 0; i < 20; i++) { inp.poll(); P.update(1 / 30); }
+        pad.buttons[15].pressed = false; inp.poll(); P.update(1 / 30);
+        out.dpadOrbit = P.yaw > yaw1 + 0.2;
         press(1); out.outB = !P.active && G.paused;
       } finally { navigator.getGamepads = real; inp.pad = null; inp.padPrev = []; }
       return out;
@@ -7250,10 +7265,11 @@ try {
     [(({ flying: f, in: i, time: t }) => f.ui && !f.active && i.active && i.paused && !i.ui && !i.pause && i.photo && i.lock && i.lens.endsWith('mm') && i.look.includes('Natural') && i.help.includes('snap'))(photo), `photo mode: V pauses into it, hides the HUD and shows the viewfinder (${JSON.stringify({ flying: photo.flying, in: photo.in })})`],
     [(({ in: i, moved: m, time, timeAfter }) => time === timeAfter && Math.hypot(m.cam[0] - i.cam[0], m.cam[2] - i.cam[2]) > 15 && m.cam[1] > i.cam[1] + 10 && m.fov < i.fov - 5)(photo), `photo mode: the world stays frozen, W flies, E climbs, the wheel zooms (${JSON.stringify({ in: photo.in.cam, moved: photo.moved.cam, fov: [photo.in.fov, photo.moved.fov] })})`],
     [photo.filtered.look.includes('Vivid') && photo.filtered.filter.includes('saturate'), `photo mode: F cycles the looks (${JSON.stringify(photo.filtered.look)})`],
+    [(({ turned: t, yawTurned: y, d0, d1, help }) => t > 0.5 && Math.abs(t - y) < 0.01 && Math.abs(d1 - d0) < 1 && help)(photo.orbit), `photo mode: > orbits the plane at the same distance and keeps it framed (${JSON.stringify(photo.orbit)})`],
     [/^landed-\d{8}-\d{6}\.png$/.test(photo.file) && photo.shot.w >= 1920 && photo.shot.h >= 1080 && photo.shot.filter === 'Vivid' && photo.shot.bytes > 10000 && photo.shot.print && photo.shot.canvasW === Math.floor(1024 * photo.shot.ratio), `photo mode: Space saves a Steam-size PNG with the look, shows the print, and puts the canvas back (${JSON.stringify({ file: photo.file, shot: photo.shot })})`],
     [photo.leash.d <= 320.5 && photo.leash.above && !photo.devmenu, `photo mode: the camera stays within 320 m of the plane and above ground, and the dev menu stays shut (${JSON.stringify({ leash: photo.leash, devmenu: photo.devmenu })})`],
     [(({ out: o, camBack }) => !o.active && o.paused && o.pause && !o.photo && !o.lock && o.filter === '' && camBack)(photo), `photo mode: Esc goes back to the pause card with the chase camera and no filter (${JSON.stringify(photo.out)})`],
-    [(({ pad: p, resumed: r }) => p.inY && p.snapA && p.stickMoved && p.help && p.outB && !r.paused && r.ticks && !r.lock)(photo), `photo mode: a pad's Y enters from the pause card, A snaps, the sticks fly, B leaves; Resume flies on (${JSON.stringify({ pad: photo.pad, resumed: photo.resumed })})`],
+    [(({ pad: p, resumed: r }) => p.inY && p.snapA && p.stickMoved && p.help && p.dpadOrbit && p.outB && !r.paused && r.ticks && !r.lock)(photo), `photo mode: a pad's Y enters from the pause card, A snaps, the sticks fly, the D-pad orbits, B leaves; Resume flies on (${JSON.stringify({ pad: photo.pad, resumed: photo.resumed })})`],
   ];
   for (const [ok, label] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`); if (!ok) failed = true; }
 } catch (e) {
