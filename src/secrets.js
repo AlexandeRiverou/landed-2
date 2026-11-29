@@ -7,9 +7,9 @@ import { world, waterLine } from './world.js';
 
 const STORE_KEY = 'landed.secrets';
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
-// Typed letters → secret id. Never use a toggle key (R relax, N music, M mute, P pause, I invert): typing the word would flip it.
+// Typed letters → secret id. Never use a toggle key (R relax, N music, M mute, P pause, I invert, V photo mode): typing the word would flip it.
 export const WORDS = { QUACK: 'quack', BOGEY: 'gary', GOOSE: 'honk' };
-export const TOGGLE_LETTERS = /[RNMPI]/;
+export const TOGGLE_LETTERS = /[RNMPIV]/;
 for (const w in WORDS) if (TOGGLE_LETTERS.test(w)) throw new Error(`secret word ${w} contains a toggle key`);
 const WORD_MAX = 8;              // letters remembered (longest word + a little)
 const RAINBOW_SECS = 30;

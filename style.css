@@ -683,6 +683,105 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 #go-best.daily-best { color: #c0400a; font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .daily-pass::after { transition: none; } }
 
+/* Photo mode (src/photomode.js): the HUD goes, a viewfinder frames the frozen world. Nothing here is in the saved
+   PNG except what photomode.js bakes in itself (the look and the vignette). */
+.photo-btn { margin-top: 12px; font-size: 16px; padding: 7px 20px; border-radius: 12px; background: linear-gradient(135deg, #ffffff, #dff3ff); box-shadow: 0 4px 0 var(--ink); }
+.photo-btn:hover { background: linear-gradient(135deg, #ffffff, #c8eaff); }
+body.photo #ui, body.photo #trophy-toast, body.photo #postcard-toast, body.photo #pullup-glow, body.photo #dev-hint, body.photo #pause { display: none !important; }
+#photo { position: fixed; inset: 0; z-index: 15; touch-action: none; cursor: grab; user-select: none; color: #fff; }
+#photo:active { cursor: grabbing; }
+#photo .pm-vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s;
+  background: radial-gradient(ellipse at center, rgba(12, 8, 24, 0) 55%, rgba(12, 8, 24, 0.5) 100%); }
+#photo .pm-vignette.on { opacity: 1; }
+#photo .pm-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+#photo .pm-grid.on { opacity: 1; }
+#photo .pm-grid i { position: absolute; background: rgba(255, 255, 255, 0.35); box-shadow: 0 0 2px rgba(0, 0, 0, 0.35); }
+#photo .pm-grid i:nth-child(1), #photo .pm-grid i:nth-child(2) { top: 0; bottom: 0; width: 1px; }
+#photo .pm-grid i:nth-child(1) { left: 33.333%; } #photo .pm-grid i:nth-child(2) { left: 66.666%; }
+#photo .pm-grid i:nth-child(3), #photo .pm-grid i:nth-child(4) { left: 0; right: 0; height: 1px; }
+#photo .pm-grid i:nth-child(3) { top: 33.333%; } #photo .pm-grid i:nth-child(4) { top: 66.666%; }
+/* Viewfinder corners, drawn in on entry. */
+#photo .pm-frame { position: absolute; inset: 22px; pointer-events: none; }
+#photo .pm-frame i { position: absolute; width: 46px; height: 46px; border: 0 solid rgba(255, 255, 255, 0.92); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  animation: pm-corner 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+#photo .pm-frame i:nth-child(1) { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 10px; --dx: -18px; --dy: -18px; }
+#photo .pm-frame i:nth-child(2) { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 10px; --dx: 18px; --dy: -18px; }
+#photo .pm-frame i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 10px; --dx: -18px; --dy: 18px; }
+#photo .pm-frame i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 10px; --dx: 18px; --dy: 18px; }
+@keyframes pm-corner { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.25); } }
+#photo .pm-top { position: absolute; top: 34px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; pointer-events: none; transition: opacity 0.5s; }
+#photo .pm-top > span, #photo .pm-help { background: rgba(20, 14, 40, 0.55); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; }
+#photo .pm-top > span { padding: 4px 12px; font-size: 14px; font-weight: 600; letter-spacing: 0.04em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+#photo .pm-badge { display: flex; align-items: center; gap: 7px; }
+#photo .pm-rec { width: 9px; height: 9px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; animation: pm-blink 1.6s ease-in-out infinite; }
+@keyframes pm-blink { 50% { opacity: 0.25; } }
+#photo .pm-lens { font-family: ui-monospace, Menlo, monospace; }
+#photo .pm-bottom { position: absolute; bottom: 30px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px; transition: opacity 0.5s; }
+#photo .pm-help { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; max-width: 920px; padding: 6px 16px; font-size: 13px; pointer-events: none; }
+#photo .pm-help b { display: inline-block; min-width: 18px; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: var(--ink); font-size: 12px; text-align: center; }
+#photo .pm-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+#photo .pm-btn { margin: 0; font-size: 15px; padding: 6px 16px; border-width: 2px; box-shadow: 0 3px 0 var(--ink); background: #fff; }
+#photo .pm-btn.pm-orbit { font-size: 20px; line-height: 1; padding: 4px 12px; touch-action: none; user-select: none; }
+#photo .pm-btn.pm-snap { background: var(--accent); font-size: 17px; padding: 6px 22px; }
+#photo.dim .pm-bottom, #photo.dim .pm-top { opacity: 0.22; }
+#photo.no-hints .pm-bottom, #photo.no-hints .pm-top, #photo.no-hints .pm-frame { opacity: 0; pointer-events: none; }
+#photo.no-hints .pm-buttons { pointer-events: none; }
+/* Shutter: a quick white flash. */
+#photo .pm-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#photo .pm-flash.go { animation: pm-flash 0.45s ease-out; }
+#photo .pm-flash.go.soft { animation-name: pm-flash-soft; }
+@keyframes pm-flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+@keyframes pm-flash-soft { 0% { opacity: 0.35; } 100% { opacity: 0; } }
+/* The shot just taken drops in as a tilted print in the corner. */
+#photo .pm-shot { position: absolute; right: 30px; bottom: 96px; width: min(240px, 38vw); padding: 8px 8px 6px; background: #fff; border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); color: var(--ink); pointer-events: none; cursor: pointer; opacity: 0; transform: translateY(30px) rotate(6deg) scale(0.9); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+#photo .pm-shot.show { opacity: 1; transform: translateY(0) rotate(-3deg) scale(1); pointer-events: auto; }
+#photo .pm-shot.show:hover { transform: translateY(-4px) rotate(-1deg) scale(1.04); }
+#photo .pm-shot img { display: block; width: 100%; border-radius: 3px; background: #ddd; }
+#photo .pm-caption { margin-top: 5px; font-size: 11px; line-height: 1.3; word-break: break-all; opacity: 0.75; }
+@media (pointer: coarse) { #photo .pm-help { display: none; } #photo .pm-frame { inset: 12px; } #photo .pm-top { top: 22px; } }
+@media (prefers-reduced-motion: reduce) { #photo .pm-frame i, #photo .pm-rec { animation: none; } }
+
+/* Controls menu (controls.js): keycaps on the left, what they do on the right, grouped in soft cards. */
+.controls-card { max-width: 640px; }
+.ctl-list { gap: 10px; }
+.ctl-section { background: linear-gradient(170deg, #f7f3ff, #fff8e6); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 12px 10px; }
+.ctl-section h3 { margin: 0 0 6px; }
+.ctl-grid { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 5px 12px; align-items: center; font-size: 14px; }
+.ctl-key { display: flex; flex-wrap: wrap; gap: 4px; }
+.ctl-key b { display: inline-block; padding: 1px 7px; border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 7px; background: #fff; font-size: 13px; line-height: 1.35; white-space: nowrap; }
+.ctl-what { line-height: 1.3; }
+.menu-panel .ctl-section.touch-rows { display: none; }
+@media (pointer: coarse) { .menu-panel .ctl-section.touch-rows { display: block; } }
+@media (max-width: 480px) { .ctl-grid { grid-template-columns: 1fr; gap: 2px; } .ctl-what { margin-bottom: 4px; opacity: 0.8; } }
+.menu-row .controls-btn { background: linear-gradient(180deg, #eaf6ff, #c9e8ff); }
+.menu-row .controls-btn:hover { background: linear-gradient(180deg, #f4fbff, #b5e0ff); }
+.menu-row .photos-btn { background: linear-gradient(180deg, #ffeef6, #ffd0e6); }
+.menu-row .photos-btn:hover { background: linear-gradient(180deg, #fff5fa, #ffbfdc); }
+.photo-btn + .controls-btn { margin-left: 8px; }
+#title .ctl-tip { margin: 2px 0 6px; font-size: 14px; background: #f4f0ff; border-radius: 12px; padding: 6px 10px; line-height: 1.6; }
+#title .ctl-tip b { display: inline-block; padding: 0 6px; border: 2px solid var(--ink); border-bottom-width: 3px; border-radius: 6px; background: #fff; font-size: 12px; }
+/* Photo Album (gallery.js): a grid of prints, and one shot large with save / delete. */
+.gallery-card { max-width: 900px; }
+.gl-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 8px; scrollbar-gutter: stable; overflow-x: hidden; }
+.gl-grid.hidden { display: none !important; }
+.gl-thumb { margin: 0; padding: 6px 6px 4px; background: #fff; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 0 4px 0 var(--ink); display: flex; flex-direction: column; gap: 4px; transition: background 0.15s, box-shadow 0.15s; }
+.gl-thumb:nth-child(odd) { transform: rotate(-1.2deg); }
+.gl-thumb:nth-child(even) { transform: rotate(1deg); }
+/* Hover only lights the print: a scale or tilt change resized the scrolling grid and made it shake. */
+.gl-thumb:hover, .gl-thumb:focus-visible { background: #fff4c2; box-shadow: 0 4px 0 var(--ink), 0 0 0 3px var(--accent); }
+.gl-thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #ddd; }
+.gl-thumb span { font-size: 11px; font-weight: 700; opacity: 0.7; text-align: center; }
+.gl-view { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
+.gl-frame { position: relative; max-width: 100%; background: #fff; padding: 8px; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 0 6px 0 var(--ink); }
+.gl-frame img { display: block; max-width: 100%; max-height: 58vh; border-radius: 4px; }
+.gl-nav { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 28px; line-height: 1; background: rgba(255, 255, 255, 0.9); }
+.gl-prev { left: 14px; } .gl-next { right: 14px; }
+.gl-meta { font-size: 13px; font-weight: 700; opacity: 0.75; text-align: center; }
+.gl-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.gl-btn { margin: 0; font-size: 15px; padding: 6px 16px; min-height: 40px; background: #f4f0ff; }
+.gl-btn.gl-del.sure { background: #ff8a8a; }
+@media (prefers-reduced-motion: reduce) { .gl-thumb, .gl-thumb:nth-child(n) { transform: none; transition: none; } }
 /* Zone postcards (postcards.js): the card that slides in on a land's first visit, the Postcards button and the Album. */
 #postcard-toast {
   position: fixed; right: 18px; bottom: 18px; z-index: 44; width: 240px; pointer-events: none; opacity: 0;
