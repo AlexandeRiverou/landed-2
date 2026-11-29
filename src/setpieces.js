@@ -61,20 +61,33 @@ export const METEOR = {
   dmg: 8,                // x1.5 enemy damage = 12 hull (impact blast or ramming one)
 };
 
-// Ice arches (Frozen Peaks): a couple of great natural arches of blue ice stand in the valleys ahead, icicles hanging
-// from their spans. Threading one is a "+30 Ice threader!", once per arch. The ice is solid: like the castle, a bump
-// knocks a little hull and shoves you clear, never a wreck.
+// Ice arches (Frozen Peaks): a couple of great natural arches of blue ice stand in the valleys ahead. Each is a
+// showpiece: a deep-blue core inside a pale shell, frost crags along the span, glowing crystal spires on the crown and
+// at the feet, a snow cap, long icicles, an aurora rippling over the top, snow swirling round it, a glint of light
+// sweeping along the ice, and a yeti sitting on the crown who watches you (waves, cheers when you thread, covers its
+// eyes when you hit the ice). In the middle of the opening a spinning snowflake ring, the frost heart, hovers:
+// threading the arch is a "+30 Ice threader!", right through the heart a "+75 Frost heart!" instead, once per arch.
+// The heart is light, not ice: harmless. The ice is solid: like the castle, a bump knocks a little hull and shoves you
+// clear, never a wreck.
 export const ARCH = {
   count: 2,              // arches around at once
   near: 450, far: 900,   // a new one appears this far ahead
   drop: 1300,
   apart: 400,            // arches keep at least this far from each other
-  span: [70, 100],       // inner width of the opening
-  rise: [28, 40],        // how high the arch's legs stand before the curve starts
-  thick: 6,              // half the thickness of the ice
+  span: [110, 150],      // inner width of the opening
+  rise: [42, 56],        // how high the arch's legs stand before the curve starts
+  thick: 9,              // half the thickness of the ice
   score: 30,
+  heart: 75,             // through the frost heart instead
+  heartR: 14,            // the heart ring's radius (a hit inside it, less half the plane)
+  heartBob: 2.5,         // how far it bobs up and down
+  animate: 1100,         // the aurora, the yeti and the glints only move within this
   dmg: 6, bumpEvery: 1,  // x1.5 enemy damage = 9 hull, at most once a second
 };
+// A small seeded generator, for set pieces that roll their own dice.
+const ARCH_WORLD_ROLLS = 135; // what the old arch's build rolled: ids of its 27 meshes, geometries and group (4 each) and 27 icicle rolls
+const mulberry32 = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const AURORA = ['#3affb0', '#4ae8ff', '#b07aff'].map((c) => new THREE.Color(c)); // bottom, middle, top hues (the top fades out)
 
 // Breaching whales (Tropical Archipelago): every so often the sea ahead froths white, then a great whale bursts out,
 // arcs through the air with a lazy twist and crashes back in a big splash. Skimming close past one while it's in the
@@ -550,9 +563,7 @@ export class SetPieces {
     this.meteors = [];
     this.arches = [];
     this.archT = 0;
-    this.ice = new THREE.MeshLambertMaterial({ color: '#cbeaff', flatShading: true, transparent: true, opacity: 0.88 });
-    this.ice2 = new THREE.MeshLambertMaterial({ color: '#9fd4f4', flatShading: true });
-    this.iceGlow = new THREE.MeshBasicMaterial({ color: '#e8f8ff', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.iceMats = null; // the ice arches' materials, made with the first arch
     this.whales = [];
     this.whaleT = 0;
     this.whaleSkin = new THREE.MeshLambertMaterial({ color: '#3f5f80', flatShading: true });
@@ -1125,41 +1136,177 @@ export class SetPieces {
     }
   }
 
+  // The arches' shared materials, made with the first arch.
+  get archMats() {
+    if (this.iceMats) return this.iceMats;
+    const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, flatShading: true, ...o });
+    const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.iceMats = {
+      shell: lam('#cbeaff', { transparent: true, opacity: 0.72, emissive: '#1a3048' }),
+      core: lam('#3a7ad0', { emissive: '#12305a' }),
+      frost: lam('#e4f6ff', { emissive: '#203448' }),
+      icicle: lam('#9fd4f4', { emissive: '#18405a' }),
+      snow: lam('#ffffff', { emissive: '#3a4250' }),
+      crystal: lam('#bff4ff', { emissive: '#2a90c8' }),
+      fur: lam('#f4f8ff', { emissive: '#2a3040' }),
+      face: lam('#7a9ec8'),
+      dark: new THREE.MeshBasicMaterial({ color: '#16202e' }),
+      white: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      glint: glow('#ffffff', 0),
+      glow,
+    };
+    return this.iceMats;
+  }
+
   // An arch centred on (x, z), its opening facing along yaw: legs at local x = +-(R + t), the curve's centre at local
-  // height `spring` (above the higher leg's ground), radius R + t through the middle of the ice.
+  // height `spring` (above the higher leg's ground), radius R + t through the middle of the ice. Most of the ice is
+  // merged into one mesh per material; the halo, the aurora, the frost heart, the glint and the yeti move.
   buildArch(x, z, yaw, span, rise) {
     const G = this.G, t = ARCH.thick, R = span / 2 + t, cs = Math.cos(yaw), sn = Math.sin(yaw);
     const legGround = [-1, 1].map((k) => G.terrain.surfaceHeight(x + k * R * cs, z - k * R * sn));
     const base = Math.min(...legGround), spring = Math.max(...legGround) + rise - base; // local heights from `base`
     if (G.terrain.surfaceHeight(x, z) - base > spring - 15) return null; // a hill in the way: the opening would be buried
-    const g = new THREE.Group(), geos = [];
-    const mesh = (geo, m) => { geos.push(geo); const o = new THREE.Mesh(geo, m); g.add(o); return o; };
-    for (const k of [-1, 1]) { // the legs, flaring out at the foot
+    // The arch rolls its own dice: its ice, its snow, its yeti, and the ids Three.js gives every new mesh and material.
+    // It takes from the world only the rolls the old nine-icicle arch took (ARCH_WORLD_ROLLS), and seeds its own dice
+    // from them, so the rest of the world (a Daily Flight's sky, every later spawn) rolls just as it did before.
+    let seed = 0;
+    for (let k = 0; k < ARCH_WORLD_ROLLS; k++) seed = (Math.imul(seed, 31) + Math.floor(Math.random() * 2 ** 31)) >>> 0;
+    const world = Math.random, rng = mulberry32(seed);
+    Math.random = rng;
+    try { return this.makeArch(x, z, yaw, R, spring, base, legGround, rng); } finally { Math.random = world; }
+  }
+
+  makeArch(x, z, yaw, R, spring, base, legGround, rng) {
+    const G = this.G, t = ARCH.thick, M = this.archMats, rand = (a, b) => a + rng() * (b - a);
+    const g = new THREE.Group(), geos = [], mats = [];
+    const mesh = (geo, m, parent = g) => { geos.push(geo); const o = new THREE.Mesh(geo, m); parent.add(o); return o; };
+    // Static ice, gathered per material and merged.
+    const parts = { shell: [], core: [], frost: [], icicle: [], snow: [], crystal: [] };
+    const _e = new THREE.Euler(), _qq = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+    const part = (key, geo, px, py, pz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+      const gg = geo.index ? geo.toNonIndexed() : geo;
+      if (gg !== geo) geo.dispose();
+      gg.deleteAttribute('uv');
+      gg.applyMatrix4(_m4.compose(_p.set(px, py, pz), _qq.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz)));
+      parts[key].push(gg);
+    };
+    const arcAt = (a, r) => [Math.cos(a) * r, spring + Math.sin(a) * r]; // a point on the curve, a from +x
+    const lift = [-1, 1].map((k, i) => legGround[i] - base); // each foot's ground above `base`
+    for (const [i, k] of [-1, 1].entries()) { // the legs, flaring out at the foot, a blue core inside
       const h = spring + 20;
-      const leg = mesh(new THREE.CylinderGeometry(t, t * 1.6, h, 7), this.ice);
-      leg.position.set(k * R, spring - h / 2, 0);
+      part('shell', new THREE.CylinderGeometry(t, t * 1.6, h, 8), k * R, spring - h / 2, 0);
+      part('core', new THREE.CylinderGeometry(t * 0.55, t * 0.9, h, 6), k * R, spring - h / 2, 0);
+      part('snow', new THREE.SphereGeometry(t * 2.2, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), k * R, lift[i] - 1, 0, 0, 0, 0, 1, 0.35, 1); // a drift round the foot
+      for (let c = 0; c < 5; c++) { // a crystal cluster at the foot, leaning out
+        const h2 = rand(10, 24), out = k * (R + t * rand(1.4, 2.4)), lean = k * rand(0.2, 0.6);
+        part('crystal', new THREE.ConeGeometry(rand(1.6, 3.2), h2, 6), out, lift[i] + h2 * 0.4 - 2, rand(-t * 1.6, t * 1.6), rand(-0.3, 0.3), 0, -lean);
+      }
     }
-    const span3 = mesh(new THREE.TorusGeometry(R, t, 6, 24, Math.PI), this.ice); // the curve
-    span3.position.y = spring;
-    const glow = mesh(new THREE.TorusGeometry(R, t * 1.5, 6, 24, Math.PI), this.iceGlow); // a faint frosty halo
-    glow.position.y = spring;
-    for (let k = 0; k < 9; k++) { // icicles under the span
-      const a = 0.25 + (k / 8) * (Math.PI - 0.5), len = rand(4, 10);
-      const ic = mesh(new THREE.ConeGeometry(rand(0.8, 1.4), len, 5), this.ice2);
-      ic.rotation.x = Math.PI; // point down
-      ic.position.set(Math.cos(a) * (R - t), spring + Math.sin(a) * (R - t) - len / 2, rand(-t * 0.5, t * 0.5));
+    part('shell', new THREE.TorusGeometry(R, t, 8, 36, Math.PI), 0, spring, 0); // the curve
+    part('core', new THREE.TorusGeometry(R, t * 0.55, 6, 36, Math.PI), 0, spring, 0);
+    // A snow cap on the crown.
+    part('snow', new THREE.TorusGeometry(R + t * 0.3, t * 0.8, 6, 24, Math.PI * 0.64), 0, spring + t * 0.3, 0, 0, 0, Math.PI * 0.18, 1, 1, 1.15);
+    for (let k = 0; k < 18; k++) { // frost crags along the outside of the span
+      const a = rand(0.08, Math.PI - 0.08), [cx, cy] = arcAt(a, R + t * rand(0.5, 0.9)), s = rand(0.55, 1.1) * t;
+      part('frost', new THREE.DodecahedronGeometry(1, 0), cx, cy, rand(-t * 0.7, t * 0.7), rand(0, 3), rand(0, 3), rand(0, 3), s, s * rand(0.6, 1), s * rand(0.6, 1));
     }
+    for (const a0 of [0.3, 0.62, 0.98, Math.PI - 0.98, Math.PI - 0.62, Math.PI - 0.3]) { // glowing crystal spires on the crown (the yeti has the top)
+      const a = a0 + rand(-0.06, 0.06), h2 = rand(14, 30), [cx, cy] = arcAt(a, R + t * 0.6 + h2 * 0.4);
+      part('crystal', new THREE.ConeGeometry(rand(2, 3.6), h2, 6), cx, cy, rand(-t * 0.5, t * 0.5), rand(-0.25, 0.25), 0, a - Math.PI / 2 + rand(-0.2, 0.2));
+    }
+    for (let k = 0; k < 26; k++) { // icicles under the span
+      const a = 0.18 + (k / 25) * (Math.PI - 0.36), len = rand(5, 16), [cx, cy] = arcAt(a, R - t * 0.9);
+      part('icicle', new THREE.ConeGeometry(rand(0.9, 1.6), len, 5), cx, cy - len / 2, rand(-t * 0.6, t * 0.6), Math.PI);
+    }
+    for (const key in parts) { const geo = mergeGeometries(parts[key]); for (const b of parts[key]) b.dispose(); mesh(geo, M[key]); }
+    // The halo: a faint frosty glow round the curve, pulsing.
+    const haloMat = M.glow('#e8f8ff', 0.2); mats.push(haloMat);
+    mesh(new THREE.TorusGeometry(R, t * 1.5, 6, 32, Math.PI), haloMat).position.y = spring;
+    // The aurora: a ribbon over the crown, rippling and shimmering (vertex colours, additive: black = see-through).
+    const AW = R * 2.6, AH = 30, cols = 40;
+    const auroraGeo = new THREE.PlaneGeometry(AW, AH, cols, 2);
+    auroraGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(auroraGeo.attributes.position.count * 3), 3));
+    const auroraMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    mats.push(auroraMat);
+    const aurora = mesh(auroraGeo, auroraMat);
+    aurora.position.y = spring + R + t + 46;
+    aurora.frustumCulled = false; // its vertices move every frame
+    // The frost heart: a spinning snowflake ring of light in the middle of the opening. Harmless.
+    const heartY = (spring + R - t) / 2, HR = ARCH.heartR, heartMat = M.glow('#9ff0ff', 0.85), heartSoft = M.glow('#6ad8ff', 0.1);
+    mats.push(heartMat, heartSoft);
+    const heart = new THREE.Group();
+    heart.position.y = heartY;
+    g.add(heart);
+    const bits = [];
+    const bit = (geo, px, py, rz) => { geo.applyMatrix4(_m4.compose(_p.set(px, py, 0), _qq.setFromEuler(_e.set(0, 0, rz)), _s.set(1, 1, 1))); bits.push(geo.index ? geo.toNonIndexed() : geo); if (bits.at(-1) !== geo) geo.dispose(); bits.at(-1).deleteAttribute('uv'); };
+    bit(new THREE.TorusGeometry(HR, 1.8, 4, 6), 0, 0, 0);
+    bit(new THREE.TorusGeometry(HR * 0.62, 1, 4, 6), 0, 0, Math.PI / 6);
+    for (let k = 0; k < 6; k++) { // six crystal points round the ring, and a spoke into the middle
+      const a = (k / 6) * Math.PI * 2, b = a + Math.PI / 6;
+      bit(new THREE.ConeGeometry(2, 8, 4), Math.cos(a) * (HR + 4.5), Math.sin(a) * (HR + 4.5), a - Math.PI / 2);
+      bit(new THREE.BoxGeometry(0.6, HR * 0.62, 0.6), Math.cos(b) * HR * 0.31, Math.sin(b) * HR * 0.31, b - Math.PI / 2);
+    }
+    mesh(mergeGeometries(bits), heartMat, heart); // one mesh for the whole snowflake
+    for (const b of bits) b.dispose();
+    mesh(new THREE.CircleGeometry(HR, 6), heartSoft, heart);
+    // A glint that sweeps along the outside of the ice now and then.
+    const glintMat = M.glint.clone(); mats.push(glintMat);
+    const glint = mesh(new THREE.SphereGeometry(t * 1.15, 8, 6), glintMat);
+    // The yeti on the crown.
+    const yeti = this.makeYeti(g, geos, M, rand);
+    yeti.root.position.set(0, spring + R + t * 0.75, 0);
     g.position.set(x, base, z);
     g.rotation.y = yaw;
     G.scene.add(g);
-    this.arches.push({ group: g, geos, pos: g.position, yaw, R, spring, threaded: false, bumpT: 0, prevZ: null });
+    this.arches.push({
+      group: g, geos, mats, pos: g.position, yaw, R, spring, threaded: false, bumpT: 0, prevZ: null,
+      rng, rand, heart, heartY, aurora, auroraW: AW, auroraH: AH, cols, halo: haloMat, auroraMat, heartMat, glint, glintMat, yeti,
+      seed: rand(0, 100), flare: 0, glintT: rand(1, 4),
+    });
     return this.arches.at(-1);
+  }
+
+  // A sitting yeti, about 13 m tall: white fur, a blue face, two black eyes, little horns, arms that wave.
+  makeYeti(g, geos, M, rand) {
+    const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
+    const mesh = (geo, m, parent, px = 0, py = 0, pz = 0, sx = 1, sy = 1, sz = 1) => {
+      geos.push(geo); const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.scale.set(sx, sy, sz); parent.add(o); return o;
+    };
+    g.add(root); root.add(body);
+    const ball = new THREE.SphereGeometry(1, 10, 7);
+    geos.push(ball);
+    const fur = (parent, px, py, pz, sx, sy, sz) => { const o = new THREE.Mesh(ball, M.fur); o.position.set(px, py, pz); o.scale.set(sx, sy, sz); parent.add(o); return o; };
+    fur(body, 0, 4, 0, 4.2, 4.8, 3.8);   // body
+    fur(body, -2.2, 0.8, 2.4, 1.8, 1.4, 2.6); fur(body, 2.2, 0.8, 2.4, 1.8, 1.4, 2.6); // legs, sitting
+    fur(body, 0, 2.4, 3.2, 2.6, 2.4, 1); // tummy tuft
+    head.position.set(0, 9.2, 0.4);
+    body.add(head);
+    fur(head, 0, 0, 0, 2.9, 2.7, 2.7);
+    mesh(new THREE.SphereGeometry(1, 10, 6), M.face, head, 0, -0.3, 1.9, 2, 1.8, 1);
+    for (const sd of [-1, 1]) {
+      mesh(new THREE.SphereGeometry(0.42, 8, 6), M.white, head, sd * 0.8, 0.2, 2.75);
+      mesh(new THREE.SphereGeometry(0.24, 6, 4), M.dark, head, sd * 0.8, 0.2, 3.1);
+      const horn = mesh(new THREE.ConeGeometry(0.5, 1.8, 5), M.icicle, head, sd * 1.8, 2.3, 0);
+      horn.rotation.z = -sd * 0.5;
+    }
+    mesh(new THREE.BoxGeometry(1.2, 0.22, 0.3), M.dark, head, 0, -1.1, 2.75); // a little grin
+    const arms = [-1, 1].map((sd) => {
+      const arm = new THREE.Group();
+      arm.position.set(sd * 3.8, 6.2, 0.4);
+      body.add(arm);
+      fur(arm, 0, -2.6, 0, 1.3, 3, 1.3);
+      fur(arm, 0, -5.4, 0.3, 1.4, 1.2, 1.4); // the paw
+      arm.rotation.z = sd * 0.25;
+      return arm;
+    });
+    return { root, body, head, arms, state: 'idle', stateT: 0, waveT: rand(3, 6) };
   }
 
   dropArch(i) {
     const a = this.arches[i];
     this.G.scene.remove(a.group);
     for (const geo of a.geos) geo.dispose();
+    for (const m of a.mats) m.dispose();
     this.arches.splice(i, 1);
   }
 
@@ -1169,12 +1316,98 @@ export class SetPieces {
     return out.set(dx * cs + dz * sn, p.y - a.pos.y, -dx * sn + dz * cs);
   }
 
+  // A point in an arch's frame, back in the world.
+  archWorld(a, lx, ly, lz, out) {
+    const cs = Math.cos(a.yaw), sn = Math.sin(a.yaw);
+    return out.set(a.pos.x + lx * cs + lz * sn, a.pos.y + ly, a.pos.z - lx * sn + lz * cs);
+  }
+
+  // The moving parts: halo, aurora, heart, glint, yeti, swirling snow. Only near enough to see.
+  animateArch(a, L, dt) {
+    const G = this.G, T = G.time + a.seed, still = G.comfort?.reducedMotion, t = ARCH.thick;
+    a.flare = Math.max(0, a.flare - dt * 0.5);
+    a.halo.opacity = 0.16 + Math.sin(T * 1.6) * 0.06 + a.flare * 0.5;
+    // The heart spins and bobs; it swells and brightens when threaded.
+    a.heart.rotation.z += dt * (0.6 + a.flare * 4) * (still ? 0.3 : 1);
+    a.heart.position.y = a.heartY + (still ? 0 : Math.sin(T * 0.9) * ARCH.heartBob);
+    a.heart.scale.setScalar(1 + a.flare * 0.35 + Math.sin(T * 2.2) * 0.03);
+    a.heartMat.opacity = 0.7 + Math.sin(T * 3) * 0.15 + a.flare * 0.3;
+    // The aurora ripples: each column sways in and out and up and down, its colours drifting along the ribbon.
+    const pos = a.aurora.geometry.attributes.position, col = a.aurora.geometry.attributes.color, n = a.cols + 1;
+    const sway = still ? 0.15 : 1, bright = 0.75 + a.flare * 0.9;
+    for (let i = 0; i < n; i++) {
+      const u = i / a.cols, x = (u - 0.5) * a.auroraW;
+      const zz = (Math.sin(x * 0.03 + T * 0.7) * 16 + Math.sin(x * 0.011 - T * 0.45) * 10) * sway;
+      const y0 = (Math.sin(x * 0.05 + T * 1.1) * 4) * sway - a.auroraH / 2, hgt = a.auroraH * (0.85 + 0.35 * Math.sin(x * 0.04 - T * 0.8 * sway));
+      const shimmer = (0.55 + 0.45 * Math.sin(x * 0.09 + T * 2.3)) * bright * Math.sin(Math.PI * u) ** 0.6; // fades at the ends
+      for (let r = 0; r < 3; r++) {
+        const k = r * n + i; // rows: top (0), middle (1), bottom (2)
+        pos.setXYZ(k, x, y0 + hgt * (1 - r / 2), zz + (2 - r) * 3);
+        _col.copy(AURORA[2 - r]).lerp(AURORA[r === 2 ? 1 : 0], 0.3 * (0.5 + 0.5 * Math.sin(x * 0.02 + T * 0.3 * sway))); // hues drift slowly along it
+        const fade = r === 0 ? 0 : r === 1 ? shimmer : shimmer * 0.8;
+        col.setXYZ(k, _col.r * fade, _col.g * fade, _col.b * fade);
+      }
+    }
+    pos.needsUpdate = true; col.needsUpdate = true;
+    a.auroraMat.opacity = 0.5 + a.flare * 0.4;
+    // The glint: a gleam of light running over the curve from one foot to the other every few seconds.
+    a.glintT -= dt;
+    const run = 2.2, gk = -a.glintT / run;
+    if (a.glintT <= -run) a.glintT = a.rand(2.5, 6);
+    if (gk >= 0 && gk <= 1 && !still) {
+      const ang = Math.PI * (1 - gk);
+      a.glint.position.set(Math.cos(ang) * (a.R + t * 0.35), a.spring + Math.sin(ang) * (a.R + t * 0.35), t * 0.5);
+      a.glintMat.opacity = Math.sin(Math.PI * gk) * 0.7;
+    } else a.glintMat.opacity = 0;
+    a.glint.visible = a.glintMat.opacity > 0.01;
+    this.animateYeti(a, L, dt, still);
+    // Snow swirling round the arch (when you're close enough to see the flakes).
+    if (!still && L.lengthSq() < 700 * 700 && (a.snowAcc = (a.snowAcc || 0) + dt) > 0.07) {
+      a.snowAcc = 0;
+      const ang = a.rand(-0.2, Math.PI + 0.2), r = a.R + t + a.rand(4, 22);
+      this.archWorld(a, Math.cos(ang) * r, Math.max(2, a.spring + Math.sin(ang) * r), a.rand(-16, 16), _q);
+      G.fx.emit(_q, 1, { colors: ['#ffffff', '#e8f6ff', '#cbeaff'], speed: 6, life: 3, size: 2.6, gravity: -3, drag: 0.4, vx: Math.cos(a.yaw) * 4, vz: -Math.sin(a.yaw) * 4, rng: a.rng });
+    }
+  }
+
+  // The yeti turns to watch you, waves now and then, cheers when you thread the arch and covers its eyes if you hit it.
+  animateYeti(a, L, dt, still) {
+    const y = a.yeti, G = this.G, T = G.time + a.seed;
+    const dx = L.x - y.root.position.x, dz = L.z - y.root.position.z, dy = L.y - y.root.position.y - 9;
+    const want = Math.atan2(dx, dz);
+    let turn = want - y.body.rotation.y;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    y.body.rotation.y += turn * Math.min(1, dt * 1.5);
+    y.head.rotation.y = Math.max(-0.6, Math.min(0.6, turn)); // the head leads the body round
+    y.head.rotation.x = -Math.max(-0.5, Math.min(0.5, Math.atan2(dy, Math.hypot(dx, dz)) * 0.6));
+    y.stateT -= dt;
+    if (y.state !== 'idle' && y.stateT <= 0) y.state = 'idle';
+    if (y.state === 'idle' && (y.waveT -= dt) <= 0) { y.waveT = a.rand(6, 10); y.state = 'wave'; y.stateT = 2.2; }
+    const [lA, rA] = y.arms;
+    let hop = 0, lz = -0.25, rz = 0.25, lx = 0, rx = 0;
+    if (y.state === 'wave') { rz = 2.6 + Math.sin(T * 9) * 0.4; }
+    else if (y.state === 'cheer') { hop = still ? 0 : Math.abs(Math.sin(T * 7)) * 3.5; lz = -2.8 - Math.sin(T * 14) * 0.2; rz = 2.8 + Math.sin(T * 14) * 0.2; }
+    else if (y.state === 'peek') { lx = rx = -2.5; lz = 0.55; rz = -0.55; }
+    else { lz = -0.25 - Math.sin(T * 1.3) * 0.05; rz = 0.25 + Math.sin(T * 1.3) * 0.05; } // breathing
+    const k = Math.min(1, dt * 8);
+    lA.rotation.z += (lz - lA.rotation.z) * k; rA.rotation.z += (rz - rA.rotation.z) * k;
+    lA.rotation.x += (lx - lA.rotation.x) * k; rA.rotation.x += (rx - rA.rotation.x) * k;
+    y.body.position.y += (hop - y.body.position.y) * Math.min(1, dt * 12);
+  }
+
+  yetiDoes(a, state, dur) { a.yeti.state = state; a.yeti.stateT = dur; }
+
   updateArches(dt) {
     const G = this.G, p = G.player;
     for (let i = this.arches.length - 1; i >= 0; i--) {
       if (Math.hypot(this.arches[i].pos.x - p.pos.x, this.arches[i].pos.z - p.pos.z) > ARCH.drop) this.dropArch(i);
     }
     if (this.arches.length < ARCH.count && !G.terrain.stale && (this.archT -= dt) <= 0) { this.archT = 0.5; this.placeArch(); }
+    for (const a of this.arches) {
+      const L = this.archLocal(a, _local);
+      if (Math.hypot(L.x, L.z) < ARCH.animate) this.animateArch(a, L, dt);
+      if (!this.archSeen && Math.hypot(L.x, L.z) < 500 && p.forward.x * (a.pos.x - p.pos.x) + p.forward.z * (a.pos.z - p.pos.z) > 0) { this.archSeen = true; G.ui.notify('Ice arch ahead! Thread it. The frost heart pays more.', 'info', 4, 1); }
+    }
     if (p.dead) { for (const a of this.arches) a.prevZ = null; return; }
     const r = 2.5 * (p.sizeScale || 1), t = ARCH.thick;
     for (const a of this.arches) {
@@ -1185,9 +1418,21 @@ export class SetPieces {
       const inside = Math.abs(L.x) < inner && (h < 0 ? L.y > 0 : Math.hypot(L.x, h) < inner);
       if (a.prevZ !== null && Math.sign(a.prevZ) !== Math.sign(L.z) && inside && !a.threaded) {
         a.threaded = true;
-        G.score += ARCH.score;
-        G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${ARCH.score} Ice threader!`);
-        G.fx.emit(p.pos, 40, { colors: ['#ffffff', '#cbeaff', '#9fd4f4'], speed: 20, life: 1.2, size: 4, gravity: -6 });
+        const heart = Math.hypot(L.x, L.y - a.heart.position.y) < ARCH.heartR * a.heart.scale.x - r * 0.5;
+        const pts = heart ? ARCH.heart : ARCH.score;
+        a.heartHit = heart;
+        G.score += pts;
+        G.fx.popText(p.pos.clone().setY(p.pos.y + 6), heart ? `+${pts} Frost heart!` : `+${pts} Ice threader!`);
+        G.fx.emit(p.pos, 40, { colors: ['#ffffff', '#cbeaff', '#9fd4f4'], speed: 20, life: 1.4, size: 4, gravity: -6 }); // the old arch's burst, rolled as it was
+        if (heart) { // the heart's extra sparkle rolls the arch's own dice
+          G.fx.emit(p.pos, 50, { colors: ['#ffffff', '#3affb0', '#9fd4f4'], speed: 32, life: 1.4, size: 4, gravity: -6, rng: a.rng });
+          G.fx.emit(this.archWorld(a, 0, a.heart.position.y, 0, _q), 60, { colors: ['#9ff0ff', '#ffffff', '#b07aff'], speed: 26, life: 1.6, size: 5, ring: true, rng: a.rng });
+          G.audio.sparkle();
+        }
+        else G.audio.ding(1.2);
+        a.flare = heart ? 1 : 0.6;
+        this.yetiDoes(a, 'cheer', 2.6);
+        G.fx.emit(this.archWorld(a, a.yeti.root.position.x, a.yeti.root.position.y + 14, 0, _q), 40, { colors: ['#ffffff', '#e8f6ff'], speed: 24, life: 2, size: 5, gravity: -16, up: 18, rng: a.rng }); // snowball confetti
       }
       a.prevZ = L.z;
       if (Math.abs(L.z) > t + r) continue; // nowhere near the ice
@@ -1209,6 +1454,7 @@ export class SetPieces {
       a.bumpT = ARCH.bumpEvery;
       p.damage(ARCH.dmg);
       G.fx.emit(p.pos, 18, { colors: ['#ffffff', '#cbeaff'], speed: 18, life: 0.8, size: 4 });
+      this.yetiDoes(a, 'peek', 2);
       if (!this.archTip) { this.archTip = true; G.ui.notify('Ice is hard! Thread the arch through the middle for points.', 'warn', 4, 1); }
     }
   }
