@@ -329,12 +329,12 @@ export const BALLOON = {
 export const JELLY = {
   near: 1150, far: 1300, drop: 1700,
   R: 42, H: 26,          // the bell: its radius at the rim, how tall its dome is
-  tent: 10, tentR: 34, tentL: 70, tentN: 14, tentW: 0.9, // the tentacles: how many, round what radius, how long, segments each, how thick at the top
-  arms: 4, armL: 38, armN: 8, // the frilly arms in the middle: how many, how long, segments each
+  tent: 10, tentR: 40, tentL: 70, tentN: 14, tentW: 0.9, // the tentacles: how many, round what radius, how long, segments each, how thick at the top
+  arms: 4, armL: 20, armN: 8, // the frilly arms in the middle: how many, how long, segments each
   pulse: 3.6, swim: 4,   // the bell beats every this many s and swims up about this far, then sinks back
   score: 30,             // in under the bell and out again without a sting: +30 once per jelly
   babies: 3, babyR: 6, boop: 5, // the baby jellies: how many, how close is a boop, +5 each, once
-  sting: 3, stingEvery: 1, // a tentacle or arm stings for this much, at most once a second
+  sting: 3, stingEvery: 1, // a tentacle or arm gives a small sting (this, scaled like any enemy hit), at most once a second
   wave: 5,               // how far the tentacle tips sway
   brush: 1.5,            // a sting needs you this much closer than your plane's size: they're thin, a near pass is fine
 };
@@ -4132,19 +4132,19 @@ export class SetPieces {
   // Where joint k of tentacle i is (k = 0 at the rim), in the jelly's frame, at wave time w.
   jellyJoint(h, i, k, out) {
     const J = JELLY, a = (i / J.tent) * Math.PI * 2 + 0.13, A = J.wave * Math.pow(k / J.tentN, 1.4), rr = J.tentR * h.sx;
-    return out.set(Math.cos(a) * rr + A * Math.sin(h.wt * 0.9 + i * 1.7 - k * 0.35), -2 - k * J.tentL / J.tentN, Math.sin(a) * rr + A * Math.cos(h.wt * 0.7 + i * 2.3 - k * 0.3));
+    return out.set(Math.cos(a) * rr + A * Math.sin(h.wt * 0.9 + i * 1.7 - k * 0.35), -2 - k * J.tentL / J.tentN - (k / J.tentN) * h.lift * 0.5, Math.sin(a) * rr + A * Math.cos(h.wt * 0.7 + i * 2.3 - k * 0.3)); // the tips trail the swim
   }
 
   // Where joint k of arm i is.
   jellyArmJoint(h, i, k, out) {
     const J = JELLY, a = (i / J.arms) * Math.PI * 2 + Math.PI / 4, A = 3 * Math.pow(k / J.armN, 1.2);
-    return out.set(Math.cos(a) * 3 + A * Math.sin(h.wt * 1.1 + i * 2 - k * 0.5), -1 - k * J.armL / J.armN, Math.sin(a) * 3 + A * Math.cos(h.wt * 0.8 + i * 1.3 - k * 0.45));
+    return out.set(Math.cos(a) * 3 + A * Math.sin(h.wt * 1.1 + i * 2 - k * 0.5), -4 - k * J.armL / J.armN, Math.sin(a) * 3 + A * Math.cos(h.wt * 0.8 + i * 1.3 - k * 0.45));
   }
 
   // Where baby k bobs, circling its mother.
   jellyBaby(h, k, out) {
     const J = JELLY, a = h.wt * 0.12 + (k / J.babies) * Math.PI * 2;
-    const rr = J.R + 30 + 6 * Math.sin(h.wt * 0.3 + k);
+    const rr = J.R + 30 + 6 * Math.sin(h.wt * 0.3 + k) + (h.babies?.[k]?.drift || 0); // a booped one drifts off
     return out.set(Math.cos(a) * rr, -8 + 8 * Math.sin(h.wt * 0.5 + k * 2), Math.sin(a) * rr);
   }
 
@@ -4152,7 +4152,8 @@ export class SetPieces {
     const M = (this.jellyMats ||= {
       bell: new THREE.MeshLambertMaterial({ color: '#ffb88a', emissive: '#ff6a3a', emissiveIntensity: 0.35, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, flatShading: true }),
       core: new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }),
-      canal: new THREE.MeshBasicMaterial({ color: '#ff8ac0', transparent: true, opacity: 0.8 }),
+      canal: new THREE.MeshBasicMaterial({ color: '#ff8ac0', transparent: true, opacity: 0.8, depthWrite: false }),
+      sub: new THREE.MeshLambertMaterial({ color: '#ffa0b8', emissive: '#c04a70', emissiveIntensity: 0.3, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
       rim: new THREE.MeshBasicMaterial({ color: '#ffe0a0', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
       tent: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false }),
       bead: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }),
@@ -4177,6 +4178,10 @@ export class SetPieces {
     }
     const rim = mesh(new THREE.TorusGeometry(J.R * 1.04, 0.9, 6, 48), M.rim, bell);
     rim.rotation.x = Math.PI / 2; rim.position.y = -1.6;
+    // Its underside: a soft pink skin closing the bell, and the short stalk in the middle the arms hang from.
+    const sub = mesh(new THREE.CircleGeometry(J.R * 1.02, 32), M.sub, bell);
+    sub.rotation.x = -Math.PI / 2; sub.position.y = -1.5;
+    mesh(new THREE.CylinderGeometry(2.2, 4.5, 4, 10, 1, true), M.sub, bell).position.y = -3.5;
     this.mergeStatic(bell, [], geos);
     g.add(bell);
     // The tentacles and arms: instanced segments, posed every frame; light runs down them after each beat.
@@ -4201,13 +4206,13 @@ export class SetPieces {
       }
       this.mergeStatic(body, [], geos);
       g.add(b);
-      babies.push({ group: b, body, booped: false, spinT: 0, phase: k * 1.3 });
+      babies.push({ group: b, body, booped: false, spinT: 0, drift: 0, phase: k * 1.3 });
     }
     g.position.set(x, y, z);
     g.rotation.y = yaw;
     this.G.scene.add(g);
     this.jelly = { group: g, geos, bell, tents, beads, frills, babies, pos: g.position, yaw, baseY: y, wt: 0, pt: rand(0, J.pulse),
-      sx: 1, sy: 1, glow: 0, inside: false, stungIn: false, stungAt: -9, through: false, boings: 0, stings: 0, boops: 0,
+      sx: 1, sy: 1, lift: 0, glow: 0, inside: false, stungIn: false, stungAt: -9, through: false, boings: 0, stings: 0, boops: 0,
       kick: new THREE.Vector3(), kickT: 0, stingT: 0, boingT: 0, wobT: 0, seen: false };
     this.poseJelly(0);
     return this.jelly;
@@ -4217,8 +4222,8 @@ export class SetPieces {
     const h = this.jelly, J = JELLY, m4 = _m4, q = _qb, sc = _q;
     const beat = this.jellyBeat(h.pt), wob = h.wobT > 0 ? Math.sin((1.2 - h.wobT) * Math.PI * 2 * 1.4) * 0.04 * (h.wobT / 1.2) : 0;
     h.bell.scale.set(h.sx + wob, h.sy - wob, h.sx + wob);
-    this.jellyMats.rim.opacity = 0.35 + 0.5 * beat.squeeze + 0.15 * h.glow;
-    this.jellyMats.bell.emissiveIntensity = 0.3 + 0.25 * beat.squeeze + 0.25 * h.glow; // it brightens as you come close
+    this.jellyMats.rim.opacity = 0.3 + 0.3 * beat.squeeze + 0.1 * h.glow;
+    this.jellyMats.bell.emissiveIntensity = 0.25 + 0.15 * beat.squeeze + 0.15 * h.glow; // it brightens as you come close
     const wave = (h.pt % J.pulse) / J.pulse * 1.6; // how far down the light has run since the beat
     // Tentacles: each segment from joint k to k+1, tapering; a bead of light at each joint.
     let n = 0;
@@ -4273,14 +4278,14 @@ export class SetPieces {
     const t = G.time;
     h.wt += dt; h.pt += dt;
     const beat = this.jellyBeat(h.pt);
-    h.sx = beat.sx; h.sy = beat.sy;
+    h.sx = beat.sx; h.sy = beat.sy; h.lift = beat.lift;
     h.pos.y = h.baseY + beat.lift;
     const wind = G.sky?.clouds?.wind; // it drifts with the haze
     if (wind) { h.pos.x += wind.x * 0.6 * dt; h.pos.z += wind.z * 0.6 * dt; }
     h.stingT = Math.max(0, h.stingT - dt);
     h.boingT = Math.max(0, h.boingT - dt);
     h.wobT = Math.max(0, h.wobT - dt);
-    for (const b of h.babies) b.spinT = Math.max(0, b.spinT - dt);
+    for (const b of h.babies) { b.spinT = Math.max(0, b.spinT - dt); if (b.booped) b.drift = Math.min(15, b.drift + dt * 10); }
     const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
     h.glow += ((dist < 160 ? 1 : 0) - h.glow) * Math.min(1, dt * 1.5);
     if (!h.seen && dist < 380) {
