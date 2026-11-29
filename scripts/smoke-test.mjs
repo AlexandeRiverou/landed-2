@@ -3467,7 +3467,7 @@ try {
   await page.keyboard.down('Space');
   report.devmenu.opened = await menu();
   // A flight the dev menu touched unlocks nothing (so Steam never gets a dev-menu unlock).
-  report.achDev = await page.evaluate(() => { const A = window.G.achievements; return { dev: A.run.dev, refused: !A.unlock('long_haul') && !A.has('long_haul') }; });
+  report.achDev = await page.evaluate(() => { const A = window.G.achievements, id = ['every_boss', 'globe', 'bookworm', 'dairy', 'ace'].find((x) => !A.has(x)); return { dev: A.run.dev, id, refused: !!id && !A.unlock(id) && !A.has(id) }; });
   await page.keyboard.up('Space');
   await page.click('#devmenu [data-zone="3"]');
   report.devmenu.zone = await menu();
