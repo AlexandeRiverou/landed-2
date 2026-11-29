@@ -179,7 +179,9 @@ try {
     };
   };
   // The Controls menu: 🎮 CONTROLS on the title card opens it with every section, Escape closes it without taking off.
-  const ctlMenu = await page.evaluate(() => {
+  // It rolls no dice, so it runs as a plain expression: a function would take the next seed (see page.evaluate above)
+  // and move every later check on this page onto new rolls.
+  const ctlMenu = await page.evaluate(`(${() => {
     const G = window.G, btn = [...document.querySelectorAll('#title .menu-btn')].find((b) => b.textContent.includes('CONTROLS'));
     btn?.click();
     const P = document.getElementById('controls-panel'), open = !!P && P.checkVisibility();
@@ -187,7 +189,7 @@ try {
     document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
     return { btn: !!btn, open, heads: heads.length, photo: heads.some((h) => h.includes('Photo Mode')), closed: !P.checkVisibility(), started: G.started,
       pauseBtn: !!document.querySelector('#pause .controls-btn'), oldRows: document.querySelectorAll('#title .controls').length };
-  });
+  }})()`);
   const desktopTitleRows = await page.evaluate(titleRows);
   // Secrets, part 1 (the rest is at the end): click the title 7 times before take-off. Six isn't enough.
   const secretsReport = {};
