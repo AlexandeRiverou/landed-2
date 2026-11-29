@@ -7,7 +7,7 @@
 // Dragonlings elsewhere.
 // Regular enemies spawn in a cone in front of the player (Hold The Line also sends them from the flanks and above).
 import * as THREE from 'three';
-import { makeDrone, makeMine, makeGull, makeUfo, makeStorm, makePigeon, makeGoose, makeCrown, makeBlimp, makeBee, makeJelly, makeCannon, makeRivalJet, makeOctopus, makeCrab, makePuffer, makeUmbrella, makeGrudgeRock, makePebble, makeGrumbling, makeOwl, makeKite, makeMoth, makeCarrier, makeFort, makeDeckFighter, makeEmberBat, makeMagmaSpitter, makeCometCharger, makeFlyingSquirrel, makeCrystalBat, makeHailSprite, makeGlitchBug, makeSporePopper, makeSandNoodle, makeGumdropPopper, makeIcicleLancer, makeSwordfish, makeDragonling, makeLavaSerpent, makeAuroraRay, makeSunBeetle, makeHarvestOwl, makeToadBaron, makeCastleDragon, makeIslandTurtle, makeCrystalSpider, makeBoomboxMech, makeHermitKing, makeCloudRam, CARRIER_HULL, CARRIER_DECK, FORT_HULL, deckSpot, disposeTree } from './models.js';
+import { makeDrone, makeMine, makeGull, makeUfo, makeStorm, makePigeon, makeGoose, makeCrown, makeBlimp, makeBee, makeJelly, makeCannon, makeRivalJet, makeOctopus, makeCrab, makePuffer, makeUmbrella, makeGrudgeRock, makePebble, makeGrumbling, makeOwl, makeKite, makeMoth, makeCarrier, makeFort, makeDeckFighter, makeEmberBat, makeMagmaSpitter, makeCometCharger, makeFlyingSquirrel, makeCrystalBat, makeHailSprite, makeGlitchBug, makeSporePopper, makeSandNoodle, makeGumdropPopper, makeIcicleLancer, makeSwordfish, makeDragonling, makeLavaSerpent, makeAuroraRay, makeSunBeetle, makeHarvestOwl, makeToadBaron, makeCastleDragon, makeIslandTurtle, makeCrystalSpider, makeBoomboxMech, makeHermitKing, makeCloudRam, makeMoonWalrus, CARRIER_HULL, CARRIER_DECK, FORT_HULL, deckSpot, disposeTree } from './models.js';
 import { pick, rand, T } from './texts.js';
 import { waterLine } from './world.js';
 import { MEGA, TINY } from './powerups.js';
@@ -459,6 +459,19 @@ export const BOSSES = {
     taunts: ['Lord Thundermutton: "Mind the gap. It is about to stop being a gap."', 'Lord Thundermutton: "Baa? I do not baa. I PROCLAIM."', 'Lord Thundermutton: "Physics filed for leave. I signed the form."', 'Lord Thundermutton: "I butted this island off a mountain. Gravity never came back for it."'],
     rage: ['Lord Thundermutton has lost his cool. And some wool.', 'His horns are crackling. So is his patience.'],
   },
+  // Land boss for the space lands: a walrus astronaut golfer on his own rocket-powered asteroid. He holds a slot ahead of
+  // you and to one side, facing you, swooping across now and then, and chips glowing moon pebbles; every 3rd attack (2nd
+  // enraged), while in front of you, he tees up a Moon Shot down a dotted line on your path (see DRIVE). His boosters are
+  // breakable (smaller Moon Shots), the panel on his chest is soft.
+  moonWalrus: {
+    make: makeMoonWalrus, scale: 4, crownY: 0.7, crownZ: 0, crownS: 0.35, radius: 22, hp: 95, speed: 30, lead: 150, sway: 0, dmg: 20, face: 'none', // his move turns him
+    lands: ['Low Orbit', 'Meteor Belt', 'Gas Giant', 'The Moon'],
+    name: 'Commodore Tuskworth, the Moon Walrus', short: 'Commodore Tuskworth', noun: 'Commodore Tuskworth',
+    move: 'drive',
+    desc: 'A dignified walrus in a patched spacesuit, playing the solar system\'s longest golf course from his own rocket-powered asteroid. He drifts ahead of you chipping glowing moon pebbles. When he tees up and a dotted line lands on your path, turn off it (or roll) before he drives a flaming Moon Shot down it, or hold steady and shoot it apart. Bust his boosters for smaller shots; the panel on his chest is soft.',
+    taunts: ['Commodore Tuskworth: "Fore! That is golf for: you are about to have a very bad day."', 'Commodore Tuskworth: "My handicap is zero. Yours is being a propeller plane in space."', 'Commodore Tuskworth: "I planted that flag myself. Then three more. I am very proud of flags."', 'Commodore Tuskworth: "Mind my swing. It has a range of four hundred thousand kilometres."'],
+    rage: ['Commodore Tuskworth has fogged up his helmet.', 'He is taking a mulligan. On you.'],
+  },
   octopus: {
     make: makeOctopus, scale: 3.5, crownY: 8.2, crownS: 1.1, radius: 24, hp: 95, speed: 30, lead: 170, sway: 60, dmg: 20, face: 'player',
     name: 'Admiral Inkworth, the Sky Octopus', short: 'Admiral Inkworth', noun: 'Admiral Inkworth',
@@ -550,6 +563,7 @@ const BOSS_BREAK_TEXT = {
   speaker: 'Speaker busted! DJ Gigawatt\'s Bass Drop is lower now.',
   pincer: 'Claw snapped off! Baron Barnacle\'s geyser rows have wider gaps now.',
   ramHorn: 'Horn snapped off! Lord Thundermutton\'s islands are smaller now.',
+  booster: 'Booster busted! Commodore Tuskworth\'s Moon Shots are smaller now.',
 };
 // Breakaway news ({short} = the boss): when it loses you, and when it comes back.
 const SHOOK_OFF = ['{short} lost you! Hull mending fast.', 'Clean getaway! {short} is sulking.', '{short} lost sight of you. Hull mending!'];
@@ -1020,6 +1034,10 @@ export class Enemies {
       case 'hermitKing':
         cd = 2.4; // bubble volleys; every 3rd attack (2nd enraged), in front of you, a drum and a Geyser Row instead (see the geyser move)
         BOSS_MOVES.geyser.attack(this, e, n);
+        break;
+      case 'moonWalrus':
+        cd = 2.4; // Pebble Chips; every 3rd attack (2nd enraged), in front of you, a tee-up and a Moon Shot instead (see the drive move)
+        BOSS_MOVES.drive.attack(this, e, n);
         break;
       case 'cloudRam':
         cd = 2.4; // Static Puff volleys; every 3rd attack (2nd enraged), in front of you, a rear-up and an Island Clonk instead (see the bound move)
@@ -1550,6 +1568,7 @@ export class Enemies {
       case 'speaker': if (e.boss) e.hp -= e.maxHp * 0.04; break;
       case 'pincer': if (e.boss) e.hp -= e.maxHp * 0.04; break;
       case 'ramHorn': if (e.boss) e.hp -= e.maxHp * 0.04; break;
+      case 'booster': if (e.boss) e.hp -= e.maxHp * 0.04; break;
     }
     // Every boss break is news; regular enemies only mention the dramatic ones, quietly.
     const text = (e.elite && part.name === 'prop' && GARY.propText) || (e.boss && BOSS_BREAK_TEXT[part.name]) || BREAK_TEXT[part.name];
@@ -2147,6 +2166,7 @@ export class Enemies {
     if (u.toad) BOSS_MOVES.leap.pose(this, e, dt); // Count Ribbiton's facing, sac, tongue and shadow
     if (u.owl) BOSS_MOVES.gust.pose(this, e, dt); // Lady Hootrude's rear-up, her gust and its leaves
     if (u.mech) BOSS_MOVES.beat.pose(this, e, dt); // DJ Gigawatt's stomp, skate, crouch, speakers and his Bass Drop wall
+    if (u.walrus) BOSS_MOVES.drive.pose(this, e, dt); // Commodore Tuskworth's facing, asteroid, boosters, swing and his Moon Shot
     if (u.ram) BOSS_MOVES.bound.pose(this, e, dt); // Lord Thundermutton's facing, raft, fleece, horns, bell, leaps and his Island Clonk
     if (u.hermit) BOSS_MOVES.geyser.pose(this, e, dt); // Baron Barnacle's scuttle, claws, eyestalks, garden and his Geyser Row
     if (u.spider) BOSS_MOVES.web.pose(this, e, dt); // Queen Quartzelle's walk, turning over onto the roof, rear-up and her Web Wall

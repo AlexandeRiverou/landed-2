@@ -194,6 +194,26 @@ export const BOUND = {
   dmg: 12, slow: 10, near: 40, gone: 1.5, ringMax: 320, ring: [10, 60], ringT: 0.4, shake: 80,
   puffs: 4, puffSpeed: 72, puffDmg: 9, spread: 0.09, colors: ['#ffffff', '#7af0ff'],
 };
+// Commodore Tuskworth's Drive (lead move): on his asteroid he holds a slot `lead` m ahead and `side` m to one side,
+// standing up top facing you; every `swap` s (×1.3 per booster lost) his boosters flare and he swoops across in `swoop` s.
+// To tee up he steps in onto your fairway, `teeSide` m aside and level with you, so a Moon Shot comes at you nearly head
+// on, in front of your guns.
+// Behind you for `behind` s: a big `burn` brings him round in front. Over ground he keeps `floor` m up. Pebble Chip: an
+// iron flick (`flick` s), then `pebbles` (`pebblesRage` enraged) glowing moon pebbles at `pebbleSpeed` m/s, `pebbleDmg`
+// each. Every 3rd attack (2nd enraged), only while he's in front of you, a Moon Shot: a `tell` s waggle and backswing
+// (first `firstTell`, enraged `tellRage`) while a dotted line from his tee follows where you'll be, locking `lock` s
+// before the swing; then he drives a flaming ball (radius r[k], k = boosters lost) straight down it at `speed` m/s
+// (`speedRage` enraged). Within r + `hitPad` m of it: `dmg` (×1.5 hull) and `slow` m/s. Rolled through, or passed
+// within r + `near` m: a dodge. Shot `hp` times in flight (not on the tee): it shatters (+`bonus`, he's dazed `daze` s).
+const DRIVE_FROM = new THREE.Vector3(), DRIVE_V = new THREE.Vector3();
+export const DRIVE = {
+  lead: 150, side: 55, teeSide: 14, teeUp: 5, up: 10, swap: 8, swoop: 1.2, behind: 2, burn: 1.5, floor: 60, dust: 100,
+  flick: 0.35, pebbles: 5, pebblesRage: 6, pebbleSpeed: 72, pebbleDmg: 7, spread: 0.11,
+  tell: 1.6, firstTell: 2.2, tellRage: 1.4, lock: 0.3, backAt: 0.7, ringMax: 320, speed: 55, speedRage: 62,
+  r: [10, 8, 6.5], hp: 4, hitPad: 3, dmg: 14, slow: 8, near: 40, past: 1, life: 6, bonus: 40, daze: 1.5, dots: 16,
+};
+const PEB_CORE = new THREE.OctahedronGeometry(1.75, 0), PEB_ROCK = new THREE.DodecahedronGeometry(1.4, 0), PEB_MAT = new THREE.MeshLambertMaterial({ color: '#8a8498', flatShading: true });
+const CLUB_COLD = new THREE.Color('#000000'), CLUB_HOT = new THREE.Color('#ff6a1a'), AIM = new THREE.Color('#ffb03a'), AIM_LOCK = new THREE.Color('#ffffff');
 const CLONK_ROCK = ['#b8b0d8', '#a098c8', '#e8e0ff', '#ffd8f0'], RUNE_A = new THREE.Color('#7af0ff'), RUNE_B = new THREE.Color('#f2c23a'), GOLD = new THREE.Color('#3a2a08'), STATIC = new THREE.Color('#7af0ff');
 // An island for the Clonk, 1 m across and its grass face at y = 0 (scaled per slab): a grass disc with flowers and tufts,
 // a rim of rock, and a rocky cone underneath like the floating islands round it, jittered so it looks hewn.
@@ -511,6 +531,7 @@ export function endMoves(en, e) {
   if (e.mesh.userData.mech) MOVES.beat.hide(e);
   if (e.mesh.userData.hermit) MOVES.geyser.hide(e);
   if (e.mesh.userData.ram) MOVES.bound.hide(e);
+  if (e.mesh.userData.walrus) MOVES.drive.hide(e);
   e.mv = null;
 }
 // The boss is gone (death, relax mode): its hazards, stingers and extras go too; guards pop on their next update.
@@ -531,6 +552,7 @@ export function dropBoss(en, e) {
   if (u.rowFx) { const f = u.rowFx; en.G.scene.remove(f.group); for (const x of f.all) { x.geometry.dispose(); x.dispose(); } for (const mt of f.mats) mt.dispose(); u.rowFx = null; } // Baron Barnacle's Geyser Row
   if (u.clonkFx) { en.G.scene.remove(u.clonkFx.group); disposeTree(u.clonkFx.group); u.clonkFx = null; } // Lord Thundermutton's Island Clonk
   if (u.drops) { for (const d of u.drops) en.G.scene.remove(d); u.drops = null; } // and his falling old islands (they share his raft's geometry)
+  if (u.driveFx) { en.G.scene.remove(u.driveFx.group); disposeTree(u.driveFx.group); u.driveFx = null; } // Commodore Tuskworth's dotted line and Moon Shot
   if (u.whirlFx) { en.G.scene.remove(u.whirlFx); disposeTree(u.whirlFx); u.whirlFx = null; } // Grandma Atolla's whirlpool
   if (u.tree) { en.G.scene.remove(u.tree); disposeTree(u.tree); u.tree = null; } // Lady Hootrude's oak, Count Ribbiton's toadstool, Duchess Brûlée's tower
   if (u.groundShadow) { en.G.scene.remove(u.groundShadow); disposeTree(u.groundShadow); u.groundShadow = null; } // a boss's shadow (shade)
@@ -3404,6 +3426,298 @@ export const MOVES = {
       return (u.clonkFx = { group, up, down, water, waterMat, foam, ring, ringMat, runeA, runeB, chunks });
     },
     hide(e) { const f = e.mesh.userData.clonkFx; if (f) f.group.visible = false; },
+  },
+
+  // Commodore Tuskworth (lead, on his own asteroid): holds a slot ahead of you and to one side, facing you, and swoops
+  // across now and then; chips glowing moon pebbles and, every 3rd attack (2nd enraged) while in front of you, tees up a
+  // Moon Shot down a dotted line on your path (see DRIVE).
+  drive: {
+    fresh: () => ({ t: 0, sideK: Math.random() < 0.5 ? 1 : -1, swapT: 0, swoopT: 0, swoops: 0, burn: 0, burns: 0, behindT: 0, flare: 0, tell: 0, tell0: 1, chipT: 0, ball: null, due: false, tees: 0, drives: 0, hits: 0, dodges: 0, smashed: 0, volleys: 0, follow: 0 }),
+    step(en, e, c) {
+      const m = (e.mv ||= MOVES.drive.fresh()), dt = c.dt, G = en.G, p = c.p, D = DRIVE, k = Math.min(2, e.broken?.booster || 0);
+      m.t += dt;
+      m.behindT = e.behind ? m.behindT + dt : 0;
+      if (m.behindT > D.behind && m.burn <= 0) { m.burn = D.burn; m.burns++; m.flare = 1; G.audio.noise(0.5, { vol: 0.08, freq: 500 }); }
+      m.burn = Math.max(0, m.burn - dt);
+      m.swoopT = Math.max(0, m.swoopT - dt);
+      if (m.tell <= 0 && !m.ball && (m.swapT += dt) > D.swap * 1.3 ** k) { m.swapT = 0; m.sideK *= -1; m.swoopT = D.swoop; m.swoops++; m.flare = 1; G.audio.whoosh(); }
+      if (m.tell > 0) m.tell -= dt;
+      if (m.chipT > 0 && (m.chipT -= dt) <= 0) MOVES.drive.chip(en, e);
+      m.flare = Math.max(0, m.flare - dt / 0.8);
+      m.follow = Math.max(0, m.follow - dt);
+      MOVES.drive.shot(en, e, c);
+      MOVES.drive.pebbles(en, e, dt);
+      m.lead = D.lead;
+      const teeing = m.tell > 0 || m.ball?.state === 'tee';
+      m.side = (teeing ? D.teeSide : D.side) * m.sideK;
+      m.gain = m.burn > 0 || m.swoopT > 0 || teeing ? 3 : 1.6;
+      m.speedK = m.burn > 0 ? 2.4 : m.swoopT > 0 ? 1.6 : 1;
+      m.near = 80;
+      // (the slot sits 10 + 10 sin(0.8 t) m over you plus this lift: Enemies.behave) To tee up he drops level with you,
+      // his tee `teeUp` m over your height, so the ball comes at you along your guns' line.
+      const floor = floorAt(G, e.pos) + D.floor;
+      m.lift = teeing ? Math.max(p.pos.y + D.teeUp, floor) - (p.pos.y + 10 + Math.sin(e.t * 0.8) * 10) : Math.max(0, floor - (p.pos.y + D.up));
+      return false;
+    },
+    hold: (e) => e.mv?.tell > 0 || e.mv?.chipT > 0,
+    attack(en, e, n) {
+      const m = e.mv, G = en.G, p = G.player, D = DRIVE;
+      if (!m || m.tell > 0 || m.chipT > 0) return;
+      const from = MOVES.drive.tee(e, new THREE.Vector3()), dist = from.distanceTo(p.pos);
+      // A Moon Shot only comes while he's in front of you (you can see him tee up): a due one waits.
+      const due = n % (e.enraged ? 2 : 3) === 0 || m.due;
+      const fx = p.forward.x, fz = p.forward.z, fl = Math.hypot(fx, fz) || 1, tx = e.pos.x - p.pos.x, tz = e.pos.z - p.pos.z;
+      const front = (fx * tx + fz * tz) / (fl * (Math.hypot(tx, tz) || 1)) > 0.3;
+      if (due && (!front || m.ball)) m.due = true;
+      else if (due && dist < D.ringMax && !p.landed && !p.dead) {
+        m.due = false;
+        m.tell = m.tell0 = !e.driveTip ? D.firstTell : e.enraged ? D.tellRage : D.tell;
+        if (!e.driveTip) { e.driveTip = true; G.ui.notify('Moon Shot! When he tees up, a dotted line lands on your path. Turn off it (or roll) before he swings, or hold steady and shoot the ball apart.', 'warn', 4.5, 1); }
+        m.ball = { state: 'tee', r: D.r[Math.min(2, e.broken?.booster || 0)], hp: D.hp, from: from.clone(), at: p.pos.clone(), dir: new THREE.Vector3(), pos: new THREE.Vector3(), locked: false, flash: 0, t: 0, el: 0, passed: false, done: false, pastT: 0 };
+        m.tees++;
+        MOVES.drive.aim(en, e);
+        dodgeStart(en, e);
+        G.audio.tone(520, m.tell0 * 0.9, { type: 'sine', vol: 0.04, slide: 700 }); // the tee-up whistle, rising
+        return;
+      }
+      m.chipT = D.flick;
+      G.audio.tone(700, 0.06, { type: 'square', vol: 0.03 }); // tok
+    },
+    // The world point of his tee (the ball sits there in his tell).
+    tee(e, out) { const b = e.mesh.userData.teeBall; b.updateWorldMatrix(true, false); return b.getWorldPosition(out); },
+    // The dotted line follows where you'll be when the ball gets there: flying on as you are, the ball (straight from the
+    // tee at its speed) meets you there.
+    aim(en, e, P = en.G.player.pos, V = _b.copy(en.G.player.forward).multiplyScalar(en.G.player.speed), wait = Math.max(0, e.mv.tell), teeWait = wait) {
+      const B = e.mv.ball, s = e.enraged ? DRIVE.speedRage : DRIVE.speed;
+      MOVES.drive.tee(e, B.from);
+      // Where you'll be when he swings (the rest of his tell), and where his tee will be then; the ball meets you from there.
+      const v = _b.copy(V), at0 = _c.copy(P).addScaledVector(v, wait), from = DRIVE_FROM.copy(B.from).addScaledVector(e.vel, teeWait);
+      const q = _a.subVectors(at0, from);
+      const A = v.lengthSq() - s * s, Bq = 2 * q.dot(v), C = q.lengthSq(), dsc = Bq * Bq - 4 * A * C;
+      let t = q.length() / (s + v.length()); // (head on)
+      if (Math.abs(A) < 1e-6) { if (Bq < 0) t = -C / Bq; }
+      else if (dsc >= 0) { const r = [(-Bq - Math.sqrt(dsc)) / (2 * A), (-Bq + Math.sqrt(dsc)) / (2 * A)].filter((x) => x > 0); if (r.length) t = Math.min(...r); }
+      B.at.copy(at0).addScaledVector(v, Math.min(t, DRIVE.life));
+    },
+    // The Pebble Chip: tumbling grey pebbles with glowing cores, from his club head, at where you'll be.
+    chip(en, e) {
+      const m = e.mv, G = en.G, p = G.player, D = DRIVE, u = e.mesh.userData;
+      u.clubHead.updateWorldMatrix(true, false);
+      const from = u.clubHead.getWorldPosition(new THREE.Vector3()), dist = from.distanceTo(p.pos);
+      const aim = _b.copy(p.pos).addScaledVector(p.forward, p.speed * (dist / D.pebbleSpeed) * 0.6);
+      const n = e.enraged ? D.pebblesRage : D.pebbles;
+      for (let j = 0; j < n; j++) {
+        const d = _c.copy(aim).sub(from).normalize().add(_a.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(D.spread));
+        const s = en.fireOrb(from, d, D.pebbleSpeed, D.pebbleDmg, j % 2 ? '#7af0ff' : '#bff8ff', 1);
+        s.src = e; s.peb = true;
+        s.mesh.geometry = PEB_CORE; // the glow pokes out between the rock's faces
+        s.mesh.add(new THREE.Mesh(PEB_ROCK, PEB_MAT));
+        s.mesh.rotation.set(rand(0, 6), rand(0, 6), 0);
+      }
+      m.volleys++;
+      m.follow = 0.4;
+      G.audio.tone(380, 0.12, { type: 'triangle', vol: 0.05, slide: 200 });
+      G.fx.emit(from, 6, { colors: ['#c8c0d8', '#7af0ff'], speed: 14, life: 0.5, size: 2, up: 2 });
+    },
+    // His pebbles tumble and shed a little moon dust.
+    pebbles(en, e, dt) {
+      for (const s of en.shots) {
+        if (!s.peb || s.src !== e) continue;
+        s.mesh.rotation.x += dt * 5; s.mesh.rotation.y += dt * 3.5;
+        if (Math.random() < dt * 8) en.G.fx.emit(s.pos, 1, { colors: ['#b4adc4', '#7af0ff'], speed: 2, life: 0.5, size: 1.6, up: 0 });
+      }
+    },
+    // The Moon Shot: on the tee through the tell (the line follows you, then locks), then in flight down the locked line.
+    shot(en, e, c) {
+      const m = e.mv, B = m.ball;
+      if (!B) return;
+      const G = en.G, p = c.p, dt = c.dt, D = DRIVE;
+      B.flash = Math.max(0, B.flash - dt);
+      if (B.state === 'tee') {
+        B.el += dt;
+        if (m.tell > D.lock) MOVES.drive.aim(en, e);
+        else {
+          MOVES.drive.tee(e, B.from);
+          if (!B.locked) { B.locked = true; B.flash = 0.3; B.lockP = c.p.pos.clone(); B.lockV = c.p.forward.clone().multiplyScalar(c.p.speed); B.lockT = B.el; G.audio.tone(1900, 0.06, { type: 'square', vol: 0.05 }); G.audio.tone(1300, 0.08, { type: 'square', vol: 0.04, delay: 0.06 }); } // the click
+        }
+        if (m.tell <= 0) {
+          B.state = 'fly'; B.t = 0;
+          // The swing: from his tee now, at where you'd be flying on as you were when the line locked (turning off still works).
+          if (B.lockP) MOVES.drive.aim(en, e, B.lockP, DRIVE_V.copy(B.lockV), B.el - B.lockT, 0);
+          B.pos.copy(B.from);
+          B.dir.subVectors(B.at, B.from).normalize();
+          m.drives++;
+          m.follow = 0.6;
+          G.audio.tone(140, 0.25, { type: 'square', vol: 0.12, slide: -60 }); // THWACK
+          G.audio.tone(900, 0.1, { type: 'triangle', vol: 0.06 });
+          if (B.from.distanceTo(p.pos) < 220) G.shake?.(0.25, 0.2);
+          G.fx.emit(B.from, 16, { colors: ['#ffffff', '#ffd23a', '#ff6a1a'], speed: 40, life: 0.6, size: 3, up: 0, ring: true });
+        }
+        return;
+      }
+      if (B.state === 'gone') { if ((B.t += dt) > 0.3) { m.ball = null; m.dodge = null; } return; }
+      // In flight: straight on, spinning, trailing fire.
+      B.t += dt;
+      B.pos.addScaledVector(B.dir, (e.enraged ? D.speedRage : D.speed) * dt);
+      if (Math.random() < dt * 30) G.fx.emit(_c.copy(B.pos).addScaledVector(B.dir, -B.r * 0.8), 2, { colors: ['#ffd23a', '#ff6a1a', '#ff3a1a'], speed: 6, life: 0.6, size: B.r * 0.35, up: 0 });
+      // Shot apart: bullets that pass within its radius chip it (on the tee it can't be shot).
+      for (let i = p.bullets.length - 1; i >= 0; i--) {
+        const b = p.bullets[i], seg = _a.copy(b.vel).multiplyScalar(dt), to = _b.subVectors(B.pos, b.pos);
+        const k = THREE.MathUtils.clamp(-to.dot(seg) / Math.max(seg.lengthSq(), 1e-6), 0, 1); // the bullet's path this frame, back from where it is
+        if (to.addScaledVector(seg, k).lengthSq() > (B.r + 2) ** 2) continue;
+        p.removeBullet(i);
+        B.hp -= b.dmg || 1;
+        G.fx.sparkle(B.pos.clone().addScaledVector(B.dir, B.r * 0.5), '#ffb03a');
+        if (B.hp <= 0) {
+          B.state = 'gone'; B.end = 'smashed'; B.t = 0; m.smashed++; m.dodge = null;
+          G.score += D.bonus;
+          G.fx.popText(_c.copy(B.pos).add(_a.set(0, 8, 0)), `+${D.bonus} FORE-GIVEN!`);
+          G.fx.emit(B.pos, 30, { colors: ['#8a8498', '#b4adc4', '#ffd23a', '#ff6a1a'], speed: 45, life: 1, size: 3, up: 2 });
+          G.audio.pop(); G.audio.tone(1500, 0.12, { type: 'triangle', vol: 0.05 });
+          if (!e.smashTip) { e.smashTip = true; G.ui.notify('FORE-GIVEN! You shot his Moon Shot apart. He\'s dazed.', 'good', 3, 1); }
+          daze(e, D.daze);
+          return;
+        }
+      }
+      if (!p.dead && !p.landed && !B.done) {
+        const rel = _a.subVectors(p.pos, B.pos), d = rel.length(), along = rel.dot(B.dir);
+        B.minD = Math.min(B.minD ?? Infinity, d); // its closest pass so far
+        if (d < B.r + D.hitPad) {
+          B.done = true;
+          if (p.dodging || p.invuln > 0) { if (p.dodging) { m.dodges++; dodgeEnd(en, e); } }
+          else {
+            m.hits++; m.dodge = null;
+            p.damage(D.dmg);
+            p.speed = Math.max(p.baseSpeed * 0.5, p.speed - D.slow);
+            G.shake?.(0.5, 0.3);
+            G.fx.popText(p.pos.clone().addScaledVector(p.forward, 20).add(_b.set(0, 6, 0)), 'FORE!');
+            G.fx.emit(B.pos, 30, { colors: ['#ffd23a', '#ff6a1a', '#8a8498'], speed: 50, life: 0.8, size: 4, up: 0, ring: true });
+            G.audio.tone(70, 0.4, { type: 'sawtooth', vol: 0.1, slide: -30 });
+            B.state = 'gone'; B.end = 'hit'; B.t = 0;
+            return;
+          }
+        } else if (along < 0 && !B.passed) {
+          B.passed = true; B.done = true;
+          if (B.minD < B.r + D.near) { m.dodges++; dodgeEnd(en, e); }
+        }
+      }
+      if (_a.subVectors(p.pos, B.pos).dot(B.dir) < 0) B.pastT += dt;
+      if (B.pastT > D.past || B.t > D.life) {
+        G.fx.emit(B.pos, 18, { colors: ['#ffd23a', '#ff6a1a', '#8a8498'], speed: 30, life: 0.7, size: 3, up: 0 });
+        B.state = 'gone'; B.end = B.pastT > D.past ? 'past' : 'life'; B.t = 0;
+      }
+    },
+    // Every frame (animate): his facing, the rock's bob and list, boosters, flag, antenna, helmet fog, his swing, the
+    // ball on the tee, the dotted line and the ball in flight.
+    pose(en, e, dt) {
+      const u = e.mesh.userData, m = e.mv, G = en.G, p = G.player, t = e.t, ease = (r) => 1 - Math.exp(-dt * r), D = DRIVE;
+      if (e.dead) return MOVES.drive.hide(e);
+      const B = m?.ball, tell = m?.tell > 0, tk = tell ? 1 - m.tell / m.tell0 : 0;
+      // He always faces you (his panel and his swing your way); he banks into a swoop.
+      const want = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+      const y0 = e.yaw ?? want, dy = Math.atan2(Math.sin(want - y0), Math.cos(want - y0)), turn = THREE.MathUtils.clamp(dy, -3 * dt, 3 * dt);
+      e.yaw = y0 + turn;
+      e.mesh.rotation.order = 'YXZ';
+      const sx = Math.cos(e.yaw), sz = -Math.sin(e.yaw), lat = e.vel.x * sx + e.vel.z * sz; // his own sideways speed
+      const bank = THREE.MathUtils.clamp(lat * 0.004, -0.3, 0.3);
+      e.mesh.rotation.set(e.mesh.rotation.x * (1 - ease(4)), e.yaw, e.mesh.rotation.z + (bank - e.mesh.rotation.z) * ease(4));
+      // The rock bobs and rolls a little, and lists toward a busted booster.
+      const list = u.boosters.reduce((s, b, k) => s + (b.visible ? 0 : (k ? 0.12 : -0.12)), 0);
+      u.ride.position.y = Math.sin(t * 1.4) * 0.3;
+      u.ride.rotation.z = Math.sin(t * 0.5) * 0.06 + list;
+      u.ride.rotation.x = Math.sin(t * 0.37) * 0.04;
+      u.chunks.rotation.y = t * 0.45;
+      u.flag.rotation.y = Math.sin(t * 3) * 0.3 + Math.sin(t * 7.3) * 0.08; // (flapping in a vacuum, out of pride)
+      u.antennaTip.visible = t % 1.2 < 0.6;
+      // Boosters: a flicker, a flare on a swoop, a roar on a burn; sparkles off the nozzles.
+      const roar = 1 + 0.9 * (m?.flare || 0) + (m?.burn > 0 ? 1.2 : 0);
+      u.flames.forEach((f, k) => { const fl = (1 + 0.15 * Math.sin(t * 31 + k * 2) + 0.1 * Math.sin(t * 53 + k)) * roar; f.scale.set(1, fl, 1); });
+      u.flameMat.opacity = 0.65 + 0.15 * Math.sin(t * 40);
+      if (Math.random() < dt * 6 * roar) { const f = u.flames[Math.random() < 0.5 ? 0 : 1]; if (f.parent.visible) { f.updateWorldMatrix(true, false); G.fx.emit(f.localToWorld(_c.set(0, -2.5, 0)), 1, { colors: ['#ffd23a', '#ffffff', '#ff9a3a'], speed: 6, life: 0.7, size: 2, up: 0 }); } }
+      // Over the Moon's dust, low down: a plume under the rock.
+      const ground = G.terrain.surfaceHeight(e.pos.x, e.pos.z, e.pos.y);
+      if (e.pos.y - ground < D.dust && Math.random() < dt * 10) G.fx.emit(_c.set(e.pos.x + rand(-10, 10), ground + 1, e.pos.z + rand(-10, 10)), 2, { colors: ['#c8c4d0', '#a8a4b4'], speed: 12, life: 1.2, size: 4, up: 4 });
+      // His breath fogs the bubble every few seconds; the head tilts to follow you.
+      const ph = (t % 4) / 4;
+      u.fogMat.opacity = ph < 0.25 ? 0.35 * Math.sin((ph / 0.25) * Math.PI) : 0;
+      u.head.rotation.x = Math.sin(t * 0.9) * 0.05 - (tell && tk < D.backAt ? 0.15 : 0); // eyeing the ball as he waggles
+      u.tusks.forEach((tu, k) => { tu.rotation.z = Math.sin(t * 2 + k) * 0.03; });
+      // The swing: an idle twirl; the chip's flick; the Moon Shot's waggle, backswing and drive; the follow-through.
+      let sxr = Math.sin(t * 1.2) * 0.08, szr = 0, twirl = Math.sin(t * 0.8) * 0.6;
+      if (m?.chipT > 0) { const k = 1 - m.chipT / D.flick; sxr = k < 0.6 ? -0.8 * (k / 0.6) : -0.8 + 1.2 * ((k - 0.6) / 0.4); twirl = 0; }
+      else if (tell) {
+        twirl = 0;
+        if (tk < D.backAt) { szr = Math.sin((tk / D.backAt) * Math.PI * 4) * 0.18; sxr = -0.1; } // two waggles
+        else { const k = (tk - D.backAt) / (1 - D.backAt); sxr = -2.5 * Math.sin(Math.min(1, k * 1.3) * Math.PI / 2); szr = 0.35 * k; } // the backswing
+      } else if (m?.follow > 0) { sxr = 0.9 * Math.min(1, m.follow / 0.4); twirl = 0; } // the follow-through
+      u.swing.rotation.x += (sxr - u.swing.rotation.x) * ease(m?.follow > 0 && !tell ? 40 : 14);
+      u.swing.rotation.z += (szr - u.swing.rotation.z) * ease(14);
+      u.club.rotation.y += (twirl - u.club.rotation.y) * ease(6);
+      // The club head heats up through the tell; the ball glows on the tee.
+      u.clubHeadMat.emissive.copy(CLUB_COLD).lerp(CLUB_HOT, tell ? Math.min(1, tk * 1.2) : 0);
+      u.teeBall.visible = !!(tell && B?.state === 'tee');
+      if (u.teeBall.visible) { const hot = Math.min(1, tk * 1.2); u.teeBall.scale.setScalar(1 + (0.1 + 0.2 * hot) * Math.sin(t * (8 + 10 * hot))); }
+      MOVES.drive.shotPose(en, e, dt);
+    },
+    // The dotted line (dark outlined dots marching toward you; white and steady once locked) and the ball in flight.
+    shotPose(en, e, dt) {
+      const u = e.mesh.userData, B = e.mv?.ball, fx = B ? MOVES.drive.shotMesh(en, e) : u.driveFx;
+      if (!fx) return;
+      fx.group.visible = !!B && B.state !== 'gone';
+      if (!fx.group.visible) return;
+      const t = e.t, tee = B.state === 'tee';
+      fx.line.visible = tee;
+      if (tee) {
+        const n = fx.dots.length, len = B.from.distanceTo(B.at) + 60, dir = _a.subVectors(B.at, B.from).normalize();
+        fx.dotMat.color.copy(B.locked ? AIM_LOCK : AIM);
+        const march = B.locked ? 0 : (t * 1.5) % 1;
+        fx.dots.forEach((d, k) => {
+          const f = (k + march) / n;
+          d.position.copy(B.from).addScaledVector(dir, len * f);
+          d.scale.setScalar((B.locked ? 3.2 : 2.6) * (0.7 + 0.6 * f) * (B.flash > 0 ? 1.6 : 1));
+        });
+        fx.ring.position.copy(B.at);
+        fx.ring.lookAt(_b.copy(B.at).sub(dir));
+        fx.ring.scale.setScalar(B.r * (B.locked ? 1 : 1.3 + 0.2 * Math.sin(t * 10)));
+        fx.ringMat.opacity = B.flash > 0 ? 0.95 : B.locked ? 0.7 : 0.45;
+      }
+      fx.ball.visible = B.state === 'fly';
+      if (fx.ball.visible) {
+        fx.ball.position.copy(B.pos);
+        fx.ball.scale.setScalar(B.r * Math.max(0.15, Math.min(1, B.t / 0.25))); // it ignites off the tee and swells to full size
+        fx.spin.rotation.x += dt * 4; fx.spin.rotation.z += dt * 2.5;
+        fx.tail.lookAt(_b.copy(B.pos).addScaledVector(B.dir, -10));
+        fx.tail.scale.set(1, 1, 1 + 0.2 * Math.sin(t * 30));
+        fx.core.scale.setScalar(1 + 0.08 * Math.sin(t * 20));
+      }
+    },
+    shotMesh(en, e) {
+      const u = e.mesh.userData;
+      if (u.driveFx) return u.driveFx;
+      const group = new THREE.Group(), line = new THREE.Group(), dots = [];
+      const dotGeo = new THREE.SphereGeometry(1, 8, 6), dotMat = new THREE.MeshBasicMaterial({ color: AIM.clone(), depthWrite: false, transparent: true, opacity: 0.95 });
+      const edgeMat = new THREE.MeshBasicMaterial({ color: '#1a1030', side: THREE.BackSide, depthWrite: false, transparent: true, opacity: 0.8 });
+      for (let k = 0; k < DRIVE.dots; k++) { const d = new THREE.Mesh(dotGeo, dotMat), edge = new THREE.Mesh(dotGeo, edgeMat); edge.scale.setScalar(1.35); d.add(edge); line.add(d); dots.push(d); }
+      const ringMat = new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.06, 6, 32), ringMat);
+      line.add(ring);
+      // the ball: a dark rock with glowing cracks, a hot core and a fiery tail (1 m radius, scaled by its r)
+      const ball = new THREE.Group(), spin = new THREE.Group();
+      ball.add(spin);
+      spin.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), new THREE.MeshLambertMaterial({ color: '#5a4a48', emissive: '#3a1000', flatShading: true })));
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(1.0, 0), new THREE.MeshBasicMaterial({ color: '#ffb03a' }));
+      spin.add(core);
+      const tail = new THREE.Group();
+      ball.add(tail);
+      const tailMat = new THREE.MeshBasicMaterial({ color: '#ff6a1a', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4, 10, 1, true), tailMat);
+      cone.rotation.x = Math.PI / 2; cone.position.z = 2; // (lookAt points the tail's +z back along the flight)
+      tail.add(cone);
+      group.add(line, ball);
+      en.G.scene.add(group);
+      return (u.driveFx = { group, line, dots, dotMat, ring, ringMat, ball, spin, core, tail });
+    },
+    hide(e) { const u = e.mesh.userData; if (u.driveFx) u.driveFx.group.visible = false; if (u.teeBall) u.teeBall.visible = false; },
   },
 
   // Admiral Inkworth (lead): drifts in to 110 m, squeezes, then jets back to 280 m behind an ink cloud.

@@ -485,6 +485,25 @@ doesn't by itself, but flying on from where it put you does.
   their edge), or rolling through: a dodge (+25,
   and he's dazed). Each horn you snap off (2 hp, 4% of his hp) shrinks the islands (radius 26 m, then 21 m, then 16 m).
   His bell is the weak spot (x2.5). 95 hp.
+- Commodore Tuskworth, the Moon Walrus (the space lands' land boss: Low Orbit, Meteor Belt, Gas Giant and The Moon;
+  the deck brings him only there, and first there once the two openers are done): a walrus in a white spacesuit with
+  orange trim and three patches, a backpack with a blinking antenna, magnetic boots, a bubble helmet that fogs with his
+  breath, a tiny commodore cap and ivory tusks poking out through taped gaskets. He plays golf off his own asteroid: a
+  lumpy cratered rock with a tee box, a flag, a golf bag, orbiting rubble and two striped boosters on its back, their
+  flames flickering. A lead boss: he holds a slot 150 m ahead of you and 55 m aside, standing up top facing you; every
+  8 s his boosters flare and he swoops to the other side (as soon as he's been behind you 2 s, a big burn brings him
+  round in front). Over the Moon he keeps 60 m up and kicks up dust. Most attacks are a Pebble Chip: an iron flick, then
+  5 glowing moon pebbles (6 enraged, 7 each, rocks with cyan cores that tumble and shed dust) from his club head. Every
+  3rd attack (2nd enraged), while he's in front of you and within 320 m, the Moon Shot: he steps in onto your fairway
+  (14 m aside, his tee level with you, so the shot comes at you nearly head on, in front of your guns), sets a glowing ball on the
+  tee and waggles twice while his club head heats orange and a whistle rises, then backswings (1.6 s in all; 2.2 s the
+  first time, with a tip; 1.4 s enraged). A dotted line (dark outlined dots marching toward you) runs from the tee to
+  where the ball will meet you if you fly on; it follows you until 0.3 s before the swing, then locks (a flash and a
+  click). THWACK: a flaming ball ignites off the tee, swells to radius 10 m and flies straight down the line at 55 m/s (62 enraged). Within 3 m of it:
+  21 hull and 8 m/s (FORE!). Turned off the line, or rolling through, or passed within 40 m: a dodge (+25, he's dazed).
+  Shot 4 times in flight (it can't be shot on the tee): it shatters, +40, FORE-GIVEN!, and he's dazed 1.5 s. Each
+  booster you bust (2 hp, 4% of his hp) shrinks the ball (10 m, 8 m, 6.5 m), lists his rock toward that side and slows
+  his swoops. The control panel on his chest is the weak spot (x2.5). 95 hp.
 - Weak spots (on bosses and enemies alike) wear a faint warm halo in their own colour that breathes slowly: there when
   you look for it, never loud. A hit flashes it white for a moment.
 - Admiral Inkworth the Sky Octopus (a lead boss): jets away and back behind ink clouds, lobbing ink and orb spirals.

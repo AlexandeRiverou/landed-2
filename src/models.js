@@ -3622,3 +3622,151 @@ export function makeCloudRam(hat) {
   if (hat) partyHat(head, 1.2);
   return g;
 }
+
+// Commodore Tuskworth, the Moon Walrus (space land boss): a walrus in a patched spacesuit and a bubble helmet, playing
+// golf off his own rocket-powered asteroid. g → ride (the rock's bob and list) → rock (the asteroid, its tee box, flag,
+// golf bag, boosters and orbiting rubble) + rig (the walrus; his magnetic boots stand WALRUS_FEET below its origin, on
+// the tee box). rig → swing (his arms and the driver: the waggle, backswing and drive). The boosters are breakable
+// (smaller Moon Shots); the control panel on his chest is soft.
+export const WALRUS_FEET = 2.0;
+export function makeMoonWalrus(hat) {
+  const g = new THREE.Group(), ride = new THREE.Group(), rock = new THREE.Group(), rig = new THREE.Group();
+  g.add(ride);
+  ride.add(rock, rig);
+  const T = {
+    suit: '#f4f4f8', suit2: '#c8ccd8', trim: '#ff8a2a', glove: '#e8e8ee', boot: '#5a5f70', boot2: '#3a3e4a', hide: '#8a5a3e', hide2: '#6a4230', pad: '#b8866a',
+    tusk: '#fff8e0', navy: '#1f2a5a', gold: '#f2c23a', rock: '#b4adc4', rock2: '#958ea8', rock3: '#7a7490', pit: '#5e5872', turf: '#5ad06a', turf2: '#3fae52',
+    red: '#e8453a', white: '#fafafa', metal: '#a8b0c0', bag: '#d8b07a', bag2: '#a8804a',
+  };
+  const skin = lam('#ffffff', { vertexColors: true });
+  const mesh = (parent, parts, mat, t = {}) => add(parent, M(parts), mat, t);
+  const top = -WALRUS_FEET;
+  // ---- the asteroid: a lumpy rock, jittered (the same every time), flat on top, with craters and a tee box ----
+  const rockGeo = Ico(4.6, 2); // (non-indexed already: each face keeps its own flat colour)
+  {
+    const p = rockGeo.attributes.position, key = (x, y, z) => `${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`, bump = new Map();
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = key(x, y, z);
+      if (!bump.has(k)) bump.set(k, 0.86 + 0.28 * Math.abs(Math.sin(x * 3.1 + y * 1.7) * Math.cos(z * 2.3 - x)));
+      const b = bump.get(k);
+      let ny = y * b * 0.72 + top - 0.2 - 3.2 * 0.72 + 0.4; // squashed a little, its middle a few m under the tee
+      p.setXYZ(i, x * b, Math.min(ny, top - 0.2), z * b * 0.95);
+    }
+    rockGeo.computeVertexNormals();
+  }
+  const rockCol = new Float32Array(rockGeo.attributes.position.count * 3);
+  { const p = rockGeo.attributes.position, A = new THREE.Color(T.rock), B = new THREE.Color(T.rock3), c = new THREE.Color();
+    for (let i = 0; i < p.count; i += 3) { c.copy(A).lerp(B, 0.5 + 0.5 * Math.sin(i * 0.37)); for (let j = 0; j < 3; j++) rockCol.set([c.r, c.g, c.b], (i + j) * 3); } }
+  rockGeo.setAttribute('color', new THREE.BufferAttribute(rockCol, 3));
+  add(rock, rockGeo, skin);
+  const R = [];
+  // craters: dark dents with pale rims on its flanks and underside
+  for (const [a, y, r] of [[0.4, -3.6, 1.1], [2.1, -4.6, 0.8], [3.4, -3.9, 1.3], [4.6, -5.2, 0.7], [5.6, -3.7, 0.9]]) {
+    const x = Math.cos(a) * 3.95, z = Math.sin(a) * 3.95;
+    R.push(P(Cyl(r, r * 0.8, 0.3, 9), T.pit, { x, y: top + y + 1.6, z, rz: Math.cos(a) * -1.1, rx: Math.sin(a) * 1.1 }));
+    R.push(P(Tor(r, 0.18, 4, 10), T.rock, { x: x * 1.02, y: top + y + 1.6, z: z * 1.02, rz: Math.cos(a) * -1.1, rx: Math.sin(a) * 1.1 + PI / 2 }));
+  }
+  R.push(P(Cyl(3.9, 4.2, 0.4, 12), T.rock2, { y: top - 0.25 })); // the flat top's lip
+  R.push(P(Box(3.4, 0.16, 3.4), T.turf, { y: top - 0.02, z: 0.6 }), P(Box(3.0, 0.02, 3.0), T.turf2, { y: top + 0.07, z: 0.6 })); // the tee box
+  R.push(P(Sph(0.18, 6, 4), T.white, { x: 1.4, y: top + 0.15, z: 2.1 }), P(Sph(0.18, 6, 4), T.white, { x: -1.4, y: top + 0.15, z: 2.1 })); // tee markers
+  R.push(P(Cyl(0.04, 0.03, 0.35, 5), T.white, { y: top + 0.25, z: 1.9 })); // the tee
+  // the golf bag: tan with straps, three clubs with knitted pom-pom head covers
+  R.push(P(Cyl(0.42, 0.38, 1.7, 8), T.bag, { x: -2.3, y: top + 0.85, z: -0.9, rz: 0.15 }), P(Tor(0.43, 0.06, 4, 10), T.bag2, { x: -2.25, y: top + 1.4, z: -0.9, rx: PI / 2 }), P(Tor(0.4, 0.06, 4, 10), T.bag2, { x: -2.35, y: top + 0.35, z: -0.9, rx: PI / 2 }));
+  [['#ff5a7a', -0.15, 0.1], ['#5ac8ff', 0.15, 0.05], ['#ffd23a', 0, -0.2]].forEach(([c, dx, dz]) => R.push(P(Cyl(0.04, 0.04, 0.9, 4), T.metal, { x: -2.4 + dx, y: top + 2.0, z: -0.9 + dz }), P(Ico(0.2, 1), c, { x: -2.45 + dx, y: top + 2.5, z: -0.9 + dz })));
+  R.push(P(Cyl(0.05, 0.05, 2.6, 5), T.metal, { x: 2.6, y: top + 1.3, z: -1.5 }), P(Sph(0.1, 6, 4), T.gold, { x: 2.6, y: top + 2.62, z: -1.5 })); // the flagpole
+  mesh(rock, R, skin);
+  const flag = new THREE.Group();
+  flag.position.set(2.6, top + 2.3, -1.5);
+  rock.add(flag);
+  mesh(flag, [P(Box(1.2, 0.7, 0.04), T.navy, { x: 0.6 }), P(Cone(0.12, 0.4, 5), T.gold, { x: 0.45, rz: PI }), P(Cone(0.12, 0.4, 5), T.gold, { x: 0.75, rz: PI }), P(Box(1.2, 0.08, 0.05), T.gold, { x: 0.6, y: 0.33 })], lam('#ffffff', { vertexColors: true, side: THREE.DoubleSide }));
+  // ---- two striped boosters strapped to the back (breakable), their flames flicker ----
+  const boosters = [], flames = [];
+  const flameMat = basic('#ffb03a', { transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+  const flameMat2 = basic('#fff0a0', { transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const sx of [-1, 1]) {
+    const b = new THREE.Group();
+    b.position.set(sx * 1.7, top - 1.4, -3.9);
+    b.rotation.x = PI / 2; // pointing back, along -z
+    rock.add(b);
+    const S = [];
+    for (let k = 0; k < 4; k++) S.push(P(Cyl(0.6, 0.6, 0.55, 10), k % 2 ? T.white : T.red, { y: 0.8 - k * 0.55 }));
+    S.push(P(Cone(0.6, 1.0, 10), T.red, { y: 1.55 }), P(Cyl(0.45, 0.7, 0.5, 10), T.boot2, { y: -1.6 }), P(Tor(0.63, 0.08, 4, 12), T.metal, { y: 0.3, rx: PI / 2 }), P(Tor(0.63, 0.08, 4, 12), T.metal, { y: -0.8, rx: PI / 2 }));
+    S.push(P(Box(0.15, 0.9, 0.9), T.boot2, { y: -1.2, x: sx * 0.65 })); // a fin
+    mesh(b, S, skin);
+    const fl = new THREE.Group();
+    fl.position.y = -1.85;
+    b.add(fl);
+    add(fl, Cone(0.55, 2.4, 8), flameMat, { y: -1.2, rx: PI });
+    add(fl, Cone(0.3, 1.5, 6), flameMat2, { y: -0.75, rx: PI });
+    flames.push(fl);
+    breakable(g, b, 1.3, 'booster', 2);
+    boosters.push(b);
+  }
+  // ---- rubble orbiting the rock ----
+  const chunks = new THREE.Group();
+  chunks.position.y = top - 3;
+  rock.add(chunks);
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * PI * 2; add(chunks, Dod(0.45 + 0.2 * k), lam(k % 2 ? T.rock2 : T.rock3), { x: Math.cos(a) * 6.2, y: Math.sin(a * 2) * 0.8, z: Math.sin(a) * 6.2, rx: k, ry: k * 2 }); }
+  // ---- the walrus: stocky white suit with orange trim and patches, a backpack with a blinking antenna ----
+  rig.position.y = 0;
+  mesh(rig, [
+    P(Sph(1.25, 12, 10), T.suit, { y: -0.1, sx: 1.05, sy: 1.1, sz: 0.95 }), // the body
+    P(Tor(1.2, 0.12, 5, 16), T.trim, { y: -0.35, rx: PI / 2, sz: 0.95 }), // the belt
+    P(Tor(0.72, 0.1, 5, 14), T.trim, { y: 0.95, rx: PI / 2 }), // the neck ring
+    P(Cyl(0.95, 1.0, 0.3, 12), T.suit2, { y: 1.0 }),
+    P(Cyl(0.3, 0.26, 1.0, 8), T.suit, { x: 0.5, y: -1.35 }), P(Cyl(0.3, 0.26, 1.0, 8), T.suit, { x: -0.5, y: -1.35 }), // legs
+    P(Box(0.6, 0.4, 0.95), T.boot, { x: 0.5, y: -1.82, z: 0.15 }), P(Box(0.6, 0.4, 0.95), T.boot, { x: -0.5, y: -1.82, z: 0.15 }), // magnetic boots
+    P(Box(0.65, 0.12, 1.0), T.boot2, { x: 0.5, y: -1.97, z: 0.15 }), P(Box(0.65, 0.12, 1.0), T.boot2, { x: -0.5, y: -1.97, z: 0.15 }),
+    P(Box(1.6, 1.7, 0.8), T.suit2, { y: 0.1, z: -1.25 }), P(Box(1.3, 0.25, 0.85), T.trim, { y: 0.65, z: -1.27 }), // the backpack
+    P(Cyl(0.04, 0.04, 1.4, 4), T.metal, { x: 0.55, y: 1.5, z: -1.4 }),
+    // patches: a star, a moon and an 18-holes badge
+    P(Oct(0.28), T.gold, { x: 0.95, y: 0.35, z: 0.55, sz: 0.3, ry: 1.0 }), P(Cyl(0.26, 0.26, 0.06, 10), '#7a9aff', { x: -0.95, y: 0.35, z: 0.55, rx: PI / 2, rz: -1.0 }),
+    P(Cyl(0.2, 0.2, 0.07, 10), '#f4f4f8', { x: -0.9, y: 0.35, z: 0.66, rx: PI / 2, rz: -1.0 }), P(Box(0.55, 0.35, 0.06), T.navy, { x: 0.6, y: -0.7, z: 1.05, rx: -0.3 }), P(Box(0.4, 0.07, 0.07), T.gold, { x: 0.6, y: -0.7, z: 1.09, rx: -0.3 }),
+  ], skin);
+  const antennaTip = add(rig, Sph(0.12, 6, 4), basic('#ff3a3a'), { x: 0.55, y: 2.25, z: -1.4 });
+  // the control panel on his chest (the weak spot): three little buttons
+  const panel = add(rig, M([P(Box(0.75, 0.5, 0.2), '#4a5a7a'), P(Sph(0.08, 6, 4), '#ff4a4a', { x: -0.2, y: 0.05, z: 0.11 }), P(Sph(0.08, 6, 4), '#4aff7a', { x: 0, y: 0.05, z: 0.11 }), P(Sph(0.08, 6, 4), '#ffd23a', { x: 0.2, y: 0.05, z: 0.11 }), P(Box(0.5, 0.06, 0.05), '#7af0ff', { y: -0.13, z: 0.11 })]), lam('#ffffff', { vertexColors: true, emissive: '#0a1a2a' }), { y: 0.3, z: 1.12, rx: -0.25 });
+  weak(g, panel, 0.5, 2.5);
+  // ---- the head in its bubble helmet: brown face, whisker pads, brows, a tiny commodore cap; the tusks poke out ----
+  const head = new THREE.Group();
+  head.position.set(0, 1.95, 0.15);
+  rig.add(head);
+  mesh(head, [
+    P(Sph(0.72, 12, 10), T.hide, { sx: 1.0, sy: 0.92, sz: 1.0 }),
+    P(Sph(0.36, 10, 8), T.pad, { x: 0.25, y: -0.25, z: 0.55 }), P(Sph(0.36, 10, 8), T.pad, { x: -0.25, y: -0.25, z: 0.55 }), // whisker pads
+    P(Sph(0.15, 8, 6), '#2a1a14', { y: -0.05, z: 0.78, sx: 1.4 }), // nose
+    ...[-1, 1].flatMap((sx) => [0, 1, 2].map((k) => P(Box(0.02, 0.02, 0.45), '#f0e8d0', { x: sx * (0.35 + 0.05 * k), y: -0.22 - 0.06 * k, z: 0.75, ry: sx * 0.9 }))), // whiskers
+    P(Box(0.32, 0.09, 0.1), T.hide2, { x: 0.26, y: 0.28, z: 0.6, rz: -0.25 }), P(Box(0.32, 0.09, 0.1), T.hide2, { x: -0.26, y: 0.28, z: 0.6, rz: 0.25 }), // bushy brows
+    P(Cyl(0.32, 0.38, 0.22, 10), T.navy, { y: 0.66, z: -0.05 }), P(Box(0.45, 0.04, 0.25), T.navy, { y: 0.56, z: 0.28 }), P(Tor(0.35, 0.04, 4, 12), T.gold, { y: 0.6, z: -0.05, rx: PI / 2 }), P(Oct(0.07), T.gold, { y: 0.72, z: 0.3 }), // the cap
+  ], skin);
+  const eyes = [];
+  for (const sx of [-1, 1]) { const eye = add(head, Sph(0.1, 8, 6), basic('#141018'), { x: sx * 0.26, y: 0.14, z: 0.62 }); add(eye, Sph(0.035, 4, 3), basic('#ffffff'), { x: 0.03, y: 0.04, z: 0.08 }); eyes.push(eye); }
+  const tusks = [];
+  for (const sx of [-1, 1]) {
+    const tk = add(head, M([P(Cone(0.11, 1.35, 6), T.tusk, { y: -0.67, rx: PI }), P(Tor(0.12, 0.04, 4, 8), '#5a5f70', { y: -0.48, rx: PI / 2 })]), skin, { x: sx * 0.2, y: -0.38, z: 0.72, rx: 0.12 });
+    tusks.push(tk);
+  }
+  const helmetMat = basic('#cfefff', { transparent: true, opacity: 0.22, depthWrite: false });
+  const helmet = add(head, Sph(1.12, 16, 12), helmetMat, { y: 0.05 });
+  add(head, Sph(0.22, 6, 4), basic('#ffffff', { transparent: true, opacity: 0.5, depthWrite: false }), { x: -0.5, y: 0.55, z: 0.75, s: [1, 0.6, 0.4] }); // the glint
+  const fogMat = basic('#ffffff', { transparent: true, opacity: 0, depthWrite: false });
+  const fog = add(head, Sph(0.5, 8, 6), fogMat, { y: -0.3, z: 0.8, s: [1.4, 0.8, 0.4] }); // his breath fogging the bubble
+  // ---- the swing: his arms and the driver, pivoting at his shoulders ----
+  const swing = new THREE.Group();
+  swing.position.set(0, 0.55, 0.2);
+  rig.add(swing);
+  const arm = (sx) => P(Cyl(0.24, 0.2, 1.5, 7), T.suit, { x: sx * 0.75, y: -0.55, z: 0.45, rx: 0.65, rz: -sx * 0.25 });
+  mesh(swing, [arm(1), arm(-1), P(Sph(0.3, 8, 6), T.glove, { x: 0.18, y: -1.05, z: 1.05 }), P(Sph(0.3, 8, 6), T.glove, { x: -0.18, y: -1.05, z: 1.05 }), P(Tor(0.24, 0.07, 4, 10), T.trim, { x: 0.25, y: -0.95, z: 0.95, rx: 0.6 })], skin);
+  const club = new THREE.Group();
+  club.position.set(0, -1.1, 1.1);
+  swing.add(club);
+  mesh(club, [P(Cyl(0.05, 0.04, 1.35, 5), T.metal, { y: -0.68 }), P(Cyl(0.08, 0.08, 0.45, 6), '#2a2a32', { y: -0.12 })], skin);
+  const clubHeadMat = lam('#3a3e4a', { emissive: '#000000' });
+  const clubHead = add(club, Box(0.35, 0.3, 0.55), clubHeadMat, { y: -1.4, z: 0.15 });
+  // the Moon Shot ball, set on the tee in his tell
+  const teeBall = add(rock, Ico(0.5, 1), basic('#ffb03a'), { y: top + 0.75, z: 2.0 });
+  teeBall.visible = false;
+  Object.assign(g.userData, { walrus: true, ride, rock, rig, head, eyes, tusks, helmet, helmetMat, fog, fogMat, antennaTip, panel, swing, club, clubHead, clubHeadMat, teeBall, boosters, flames, flameMat, chunks, flag, crownOn: head });
+  if (hat) partyHat(head, 1.2);
+  return g;
+}
