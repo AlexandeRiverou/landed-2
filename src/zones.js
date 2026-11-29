@@ -142,7 +142,7 @@ export const ZONES = [
   {
     name: 'Gas Giant', blurb: 'No ground. Just warm, stripy clouds all the way down. Do not look for a landing strip.',
     world: { palette: 'jovian', floor: -900, seaLevel: -1000, amp: 0.3, roughness: 1.6, terrace: 0, mesa: 0, canyon: 0, spikes: 0, snowLine: 9999, floatingIslands: 0, balloons: 0, propTheme: 'bare', propDensity: 0 },
-    sky: 'jovian', weather: 'dust', clouds: ['#fff6ea', 60, -120], fog: 0.9, mood: 'space', decor: 'gasGiant', noGround: true, lock: [...SPACE_LOCK, 'decor'],
+    sky: 'jovian', weather: 'dust', clouds: ['#fff6ea', 60, -120], fog: 0.9, mood: 'space', decor: 'gasGiant', setPiece: 'jelly', noGround: true, lock: [...SPACE_LOCK, 'decor'],
   },
   {
     // siege: the zone's first objective is this world boss (planetboss.js), whatever the boss pacing says.
@@ -184,7 +184,7 @@ export class Zones {
     this.lap = 1;
     this.sinceZone = 0;
     this.asteroids = new Asteroids(G);
-    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon)
+    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish)
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })

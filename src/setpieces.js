@@ -2,7 +2,7 @@
 // meteors falling onto the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales and
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
-// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate and the Stratosphere's research balloon.
+// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon and the Gas Giant's sky jellyfish.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -322,9 +322,26 @@ export const BALLOON = {
   dmg: 6, bumpEvery: 1,
 };
 
+// Gas Giant: a giant sky jellyfish drifting in the warm haze. Its glassy bell pulses as it swims, light runs down its
+// long tentacles after every beat, frilly arms hang in the middle and three baby jellies bob around it. Slip in between
+// the tentacles, under the bell, and out the other side without a sting for a bonus; boop a baby for a few points. The
+// bell is soft and bounces you off; a tentacle or an arm gives a small sting.
+export const JELLY = {
+  near: 1150, far: 1300, drop: 1700,
+  R: 42, H: 26,          // the bell: its radius at the rim, how tall its dome is
+  tent: 10, tentR: 40, tentL: 70, tentN: 14, tentW: 0.9, // the tentacles: how many, round what radius, how long, segments each, how thick at the top
+  arms: 4, armL: 20, armN: 8, // the frilly arms in the middle: how many, how long, segments each
+  pulse: 3.6, swim: 4,   // the bell beats every this many s and swims up about this far, then sinks back
+  score: 30,             // in under the bell and out again without a sting: +30 once per jelly
+  babies: 3, babyR: 6, boop: 5, // the baby jellies: how many, how close is a boop, +5 each, once
+  sting: 3, stingEvery: 1, // a tentacle or arm gives a small sting (this, scaled like any enemy hit), at most once a second
+  wave: 5,               // how far the tentacle tips sway
+  brush: 1.5,            // a sting needs you this much closer than your plane's size: they're thin, a near pass is fine
+};
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
-const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion();
+const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
 const CAPS = ['#ff4dc4', '#7aff5a', '#4de8ff', '#b07aff'];
 
 const _local = new THREE.Vector3(), _col = new THREE.Color(), _white = new THREE.Color('#ffffff');
@@ -400,6 +417,8 @@ export class SetPieces {
     this.neonMats = null; // made with the first gate, like the mill's
     this.balloon = null; this.balloonT = 0; this.balloonTip = false; this.balloonBumpTip = false; this.balloonBoingTip = false;
     this.balloonMats = null; // made with the first balloon
+    this.jelly = null; this.jellyT = 0; this.jellyTip = false; this.jellyBoingTip = false; this.jellyStingTip = false;
+    this.jellyMats = null; // made with the first jelly
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -470,6 +489,8 @@ export class SetPieces {
     this.neonT = 0;
     this.dropBalloon();
     this.balloonT = 0;
+    this.dropJelly();
+    this.jellyT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -564,6 +585,7 @@ export class SetPieces {
     if (this.kind === 'station') { this.updateStation(dt); return; }
     if (this.kind === 'neon') { this.updateNeon(dt); return; }
     if (this.kind === 'balloon') { this.updateBalloon(dt); return; }
+    if (this.kind === 'jelly') { this.updateJelly(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -4072,5 +4094,292 @@ export class SetPieces {
       }
     }
     if (dist < 1800) this.poseBalloon(t);
+  }
+
+  // Gas Giant: the sky jellyfish.
+  get jellyInfo() { return this.jelly; }
+
+  dropJelly() {
+    if (!this.jelly) return;
+    this.G.scene.remove(this.jelly.group);
+    for (const geo of new Set(this.jelly.geos)) geo.dispose();
+    this.jelly.tents.dispose(); this.jelly.beads.dispose(); this.jelly.frills.dispose(); // their instance buffers
+    this.jelly = null;
+  }
+
+  // Ahead of you, its bell a little above you so you meet it under the bell, among the tentacles.
+  placeJelly() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), J = JELLY;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 24; tries++) {
+      const dd = rand(J.near, J.far), s = rand(-0.3, 0.3) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const y = p.pos.y + 22 + rand(-6, 6);
+      if (G.terrain.surfaceHeight(x, z) > y - J.tentL - 20) continue;
+      return this.buildJelly(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
+    }
+    return null;
+  }
+
+  // The bell's beat at time u into it: how far it has swum up, and how squeezed it is (0 relaxed, 1 fully squeezed).
+  jellyBeat(u) {
+    const J = JELLY, k = (u % J.pulse) / J.pulse, sm = (v) => v * v * (3 - 2 * v);
+    const squeeze = k < 0.25 ? sm(k / 0.25) : 1 - sm(Math.min(1, (k - 0.25) / 0.45));
+    const lift = k < 0.3 ? sm(k / 0.3) : 1 - sm((k - 0.3) / 0.7);
+    return { squeeze, lift: lift * J.swim, sx: 1 - 0.16 * squeeze, sy: 1 + 0.12 * squeeze };
+  }
+
+  // Where joint k of tentacle i is (k = 0 at the rim), in the jelly's frame, at wave time w.
+  jellyJoint(h, i, k, out) {
+    const J = JELLY, a = (i / J.tent) * Math.PI * 2 + 0.13, A = J.wave * Math.pow(k / J.tentN, 1.4), rr = J.tentR * h.sx;
+    return out.set(Math.cos(a) * rr + A * Math.sin(h.wt * 0.9 + i * 1.7 - k * 0.35), -2 - k * J.tentL / J.tentN - (k / J.tentN) * h.lift * 0.5, Math.sin(a) * rr + A * Math.cos(h.wt * 0.7 + i * 2.3 - k * 0.3)); // the tips trail the swim
+  }
+
+  // Where joint k of arm i is.
+  jellyArmJoint(h, i, k, out) {
+    const J = JELLY, a = (i / J.arms) * Math.PI * 2 + Math.PI / 4, A = 3 * Math.pow(k / J.armN, 1.2);
+    return out.set(Math.cos(a) * 3 + A * Math.sin(h.wt * 1.1 + i * 2 - k * 0.5), -4 - k * J.armL / J.armN, Math.sin(a) * 3 + A * Math.cos(h.wt * 0.8 + i * 1.3 - k * 0.45));
+  }
+
+  // Where baby k bobs, circling its mother.
+  jellyBaby(h, k, out) {
+    const J = JELLY, a = h.wt * 0.12 + (k / J.babies) * Math.PI * 2;
+    const rr = J.R + 30 + 6 * Math.sin(h.wt * 0.3 + k) + (h.babies?.[k]?.drift || 0); // a booped one drifts off
+    return out.set(Math.cos(a) * rr, -8 + 8 * Math.sin(h.wt * 0.5 + k * 2), Math.sin(a) * rr);
+  }
+
+  buildJelly(x, y, z, yaw) {
+    const M = (this.jellyMats ||= {
+      bell: new THREE.MeshLambertMaterial({ color: '#ffb88a', emissive: '#ff6a3a', emissiveIntensity: 0.35, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, flatShading: true }),
+      core: new THREE.MeshBasicMaterial({ color: '#ffd9a0', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }),
+      canal: new THREE.MeshBasicMaterial({ color: '#ff8ac0', transparent: true, opacity: 0.8, depthWrite: false }),
+      sub: new THREE.MeshLambertMaterial({ color: '#ffa0b8', emissive: '#c04a70', emissiveIntensity: 0.3, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
+      rim: new THREE.MeshBasicMaterial({ color: '#ffe0a0', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }),
+      tent: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false }),
+      bead: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }),
+      frill: new THREE.MeshLambertMaterial({ color: '#ff9ad0', emissive: '#a02a60', emissiveIntensity: 0.5, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }),
+    });
+    const J = JELLY, g = new THREE.Group(), geos = [];
+    const mesh = (geo, mat, parent) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
+    // The bell: a glassy dome with a flared rim, a glowing core, pink canals running down it and a ring of light round
+    // the rim. Built at the origin and merged there, then placed; it squeezes as it beats.
+    const bellProf = (s) => {
+      const pts = [new THREE.Vector2(J.R * 1.06 * s, -2.5 * s), new THREE.Vector2(J.R * 1.02 * s, -0.8 * s)];
+      for (let i = 0; i <= 16; i++) { const v = i / 16; pts.push(new THREE.Vector2(Math.max(0.01, J.R * Math.sqrt(1 - v * v) * s), J.H * v * s)); }
+      return pts;
+    };
+    const bell = new THREE.Group();
+    mesh(new THREE.LatheGeometry(bellProf(1), 32), M.bell, bell);
+    mesh(new THREE.LatheGeometry(bellProf(0.6), 20), M.core, bell).position.y = 3;
+    for (let k = 0; k < 8; k++) { // the radial canals
+      const a = (k / 8) * Math.PI * 2, pts = [];
+      for (let i = 0; i <= 12; i++) { const v = i / 12, rr = J.R * Math.sqrt(1 - v * v) * 0.98; pts.push(new THREE.Vector3(Math.cos(a) * rr, J.H * v * 0.98, Math.sin(a) * rr)); }
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.45, 4), M.canal, bell);
+    }
+    const rim = mesh(new THREE.TorusGeometry(J.R * 1.04, 0.9, 6, 48), M.rim, bell);
+    rim.rotation.x = Math.PI / 2; rim.position.y = -1.6;
+    // Its underside: a soft pink skin closing the bell, and the short stalk in the middle the arms hang from.
+    const sub = mesh(new THREE.CircleGeometry(J.R * 1.02, 32), M.sub, bell);
+    sub.rotation.x = -Math.PI / 2; sub.position.y = -1.5;
+    mesh(new THREE.CylinderGeometry(2.2, 4.5, 4, 10, 1, true), M.sub, bell).position.y = -3.5;
+    this.mergeStatic(bell, [], geos);
+    g.add(bell);
+    // The tentacles and arms: instanced segments, posed every frame; light runs down them after each beat.
+    const segGeo = new THREE.CylinderGeometry(1, 1, 1, 6), beadGeo = new THREE.SphereGeometry(1, 6, 4), frillGeo = new THREE.BoxGeometry(1, 1, 1);
+    geos.push(segGeo, beadGeo, frillGeo);
+    const tents = new THREE.InstancedMesh(segGeo, M.tent, J.tent * J.tentN), beads = new THREE.InstancedMesh(beadGeo, M.bead, J.tent * J.tentN);
+    const frills = new THREE.InstancedMesh(frillGeo, M.frill, J.arms * J.armN);
+    for (const im of [tents, beads, frills]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); }
+    for (let i = 0; i < J.tent * J.tentN; i++) { tents.setColorAt(i, _col.set('#ff9a5a')); beads.setColorAt(i, _col); }
+    // The babies: little bells with short tentacles, sharing the big bell's shape.
+    const babies = [];
+    for (let k = 0; k < J.babies; k++) {
+      const b = new THREE.Group(), body = new THREE.Group();
+      b.add(body);
+      const bg = new THREE.LatheGeometry(bellProf(0.13), 16), o = new THREE.Mesh(bg, M.bell); geos.push(bg); body.add(o);
+      const c = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.core); geos.push(c.geometry); body.add(c);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2, tg = new THREE.CylinderGeometry(0.15, 0.06, 7, 4), tt = new THREE.Mesh(tg, M.canal);
+        geos.push(tg);
+        tt.position.set(Math.cos(a) * 4, -3.8, Math.sin(a) * 4);
+        body.add(tt);
+      }
+      this.mergeStatic(body, [], geos);
+      g.add(b);
+      babies.push({ group: b, body, booped: false, spinT: 0, drift: 0, phase: k * 1.3 });
+    }
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    this.G.scene.add(g);
+    this.jelly = { group: g, geos, bell, tents, beads, frills, babies, pos: g.position, yaw, baseY: y, wt: 0, pt: rand(0, J.pulse),
+      sx: 1, sy: 1, lift: 0, glow: 0, inside: false, stungIn: false, stungAt: -9, through: false, boings: 0, stings: 0, boops: 0,
+      kick: new THREE.Vector3(), kickT: 0, stingT: 0, boingT: 0, wobT: 0, seen: false };
+    this.poseJelly(0);
+    return this.jelly;
+  }
+
+  poseJelly(t) {
+    const h = this.jelly, J = JELLY, m4 = _m4, q = _qb, sc = _q;
+    const beat = this.jellyBeat(h.pt), wob = h.wobT > 0 ? Math.sin((1.2 - h.wobT) * Math.PI * 2 * 1.4) * 0.04 * (h.wobT / 1.2) : 0;
+    h.bell.scale.set(h.sx + wob, h.sy - wob, h.sx + wob);
+    this.jellyMats.rim.opacity = 0.3 + 0.3 * beat.squeeze + 0.1 * h.glow;
+    this.jellyMats.bell.emissiveIntensity = 0.25 + 0.15 * beat.squeeze + 0.15 * h.glow; // it brightens as you come close
+    const wave = (h.pt % J.pulse) / J.pulse * 1.6; // how far down the light has run since the beat
+    // Tentacles: each segment from joint k to k+1, tapering; a bead of light at each joint.
+    let n = 0;
+    for (let i = 0; i < J.tent; i++) {
+      this.jellyJoint(h, i, 0, _a);
+      for (let k = 0; k < J.tentN; k++, n++) {
+        this.jellyJoint(h, i, k + 1, _b);
+        const d = _dir.subVectors(_b, _a), len = d.length(), w = J.tentW * (1 - 0.7 * k / J.tentN);
+        q.setFromUnitVectors(_Y, d.multiplyScalar(1 / (len || 1)));
+        m4.compose(_pos.addVectors(_a, _b).multiplyScalar(0.5), q, sc.set(w, len, w));
+        h.tents.setMatrixAt(n, m4);
+        m4.compose(_a, q, sc.setScalar(w * 1.3));
+        h.beads.setMatrixAt(n, m4);
+        const u = k / J.tentN, lit = Math.max(0, 1 - Math.abs(u - wave) * 6);
+        _col.setRGB(1, 0.6 - 0.35 * u, 0.35 + 0.5 * u).lerp(_white, lit * 0.6);
+        h.tents.setColorAt(n, _col); h.beads.setColorAt(n, _col);
+        _a.copy(_b);
+      }
+    }
+    for (const im of [h.tents, h.beads]) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+    // Arms: frilly ribbons, twisting as they wave.
+    n = 0;
+    for (let i = 0; i < J.arms; i++) {
+      this.jellyArmJoint(h, i, 0, _a);
+      for (let k = 0; k < J.armN; k++, n++) {
+        this.jellyArmJoint(h, i, k + 1, _b);
+        const d = _dir.subVectors(_b, _a), len = d.length();
+        q.setFromUnitVectors(_Y, d.multiplyScalar(1 / (len || 1)));
+        _qa.setFromAxisAngle(_Y, i + k * 0.9 + Math.sin(h.wt * 1.3 + k) * 0.4);
+        q.multiply(_qa);
+        m4.compose(_pos.addVectors(_a, _b).multiplyScalar(0.5), q, sc.set(4.2 - k * 0.35, len * 1.05, 0.35));
+        h.frills.setMatrixAt(n, m4);
+        _a.copy(_b);
+      }
+    }
+    h.frills.instanceMatrix.needsUpdate = true;
+    // Babies: bobbing round, beating fast; a booped one spins.
+    h.babies.forEach((b, k) => {
+      this.jellyBaby(h, k, b.group.position);
+      const bb = this.jellyBeat(h.pt * 1.7 + b.phase);
+      b.body.scale.set(bb.sx, bb.sy, bb.sx);
+      b.body.rotation.y = b.spinT > 0 ? (1.5 - b.spinT) * Math.PI * 4 : 0;
+    });
+  }
+
+  updateJelly(dt) {
+    const G = this.G, p = G.player, J = JELLY;
+    if (this.jelly && Math.hypot(this.jelly.pos.x - p.pos.x, this.jelly.pos.z - p.pos.z) > J.drop) this.dropJelly();
+    if (!this.jelly && !G.terrain.stale && (this.jellyT -= dt) <= 0) { this.jellyT = 0.5; this.placeJelly(); }
+    const h = this.jelly;
+    if (!h) return;
+    const t = G.time;
+    h.wt += dt; h.pt += dt;
+    const beat = this.jellyBeat(h.pt);
+    h.sx = beat.sx; h.sy = beat.sy; h.lift = beat.lift;
+    h.pos.y = h.baseY + beat.lift;
+    const wind = G.sky?.clouds?.wind; // it drifts with the haze
+    if (wind) { h.pos.x += wind.x * 0.6 * dt; h.pos.z += wind.z * 0.6 * dt; }
+    h.stingT = Math.max(0, h.stingT - dt);
+    h.boingT = Math.max(0, h.boingT - dt);
+    h.wobT = Math.max(0, h.wobT - dt);
+    for (const b of h.babies) { b.spinT = Math.max(0, b.spinT - dt); if (b.booped) b.drift = Math.min(15, b.drift + dt * 10); }
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    h.glow += ((dist < 160 ? 1 : 0) - h.glow) * Math.min(1, dt * 1.5);
+    if (!h.seen && dist < 380) {
+      h.seen = true;
+      if (!this.jellyTip) { this.jellyTip = true; G.ui.notify('A sky jellyfish! Slip in under its bell, between the tentacles, and out the other side.', 'info', 4, 1); }
+    }
+    if (!p.dead) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1), rho = Math.hypot(L.x, L.z);
+      const move = (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); };
+      if (h.kickT > 0) { // the bounce off the bell, fading out
+        const v = 25 * (h.kickT / 0.5) * dt;
+        move(h.kick.x * v, h.kick.y * v, h.kick.z * v);
+        h.kickT = Math.max(0, h.kickT - dt);
+      }
+      // The bell is soft: a boing, a wobble and a bounce, no harm done.
+      {
+        const top = J.H * h.sy, Rr = J.R * h.sx, v = L.y / top, rr = Math.hypot(L.x, L.z);
+        const bellR = v >= 1 ? 0 : Rr * Math.sqrt(1 - Math.max(0, v) * Math.max(0, v));
+        if (L.y > -2.5 && L.y < top + r && rr < bellR + r) {
+          const upPen = top + r - L.y, sidePen = bellR + r - rr, up = L.y > 0 && upPen < sidePen;
+          if (up) move(0, upPen + 0.5, 0);
+          else if (rr > 1e-3 && L.y >= 0) move(L.x / rr * (sidePen + 0.5), 0, L.z / rr * (sidePen + 0.5));
+          else move(0, -(L.y + 2.5 + r + 0.5), 0); // from below, into the hollow: bounced back down
+          if (h.boingT <= 0) {
+            const rn = Math.hypot(L.x, L.z) || 1, below = L.y < 0;
+            h.kick.set(up || below ? 0 : L.x / rn, up ? 1 : below ? -1 : 0, up || below ? 0 : L.z / rn);
+            h.kickT = 0.5; h.boingT = 0.6; h.wobT = 1.2; h.boings++;
+            G.audio?.tone?.(170, 0.4, { type: 'sine', vol: 0.14, slide: 200 });
+            G.fx.emit(p.pos, 14, { colors: ['#ffd9a0', '#ff9ad0', '#ffffff'], speed: 8, life: 0.8, size: 3, gravity: 0, drag: 0.8 });
+            if (!this.jellyBoingTip) { this.jellyBoingTip = true; G.ui.notify('Boing! The bell is soft. It bounces you off.', 'info', 3, 1); }
+          }
+        }
+      }
+      // Tentacles and arms sting a little (no push: they're soft).
+      let stung = false;
+      if (rho < J.tentR + 12 && L.y < 2 && L.y > -J.tentL - 8) {
+        const near = (ax, ay, az, bx, by, bz, rad) => {
+          const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz || 1;
+          const k = Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu));
+          return Math.hypot(L.x - ax - ux * k, L.y - ay - uy * k, L.z - az - uz * k) < rad + r - J.brush;
+        };
+        for (let i = 0; i < J.tent && !stung; i++) {
+          this.jellyJoint(h, i, 0, _a);
+          for (let k = 0; k < J.tentN && !stung; k++) {
+            this.jellyJoint(h, i, k + 1, _b);
+            if (near(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, J.tentW * (1 - 0.7 * k / J.tentN))) stung = true;
+            _a.copy(_b);
+          }
+        }
+        for (let i = 0; i < J.arms && !stung; i++) {
+          this.jellyArmJoint(h, i, 0, _a);
+          for (let k = 0; k < J.armN && !stung; k++) {
+            this.jellyArmJoint(h, i, k + 1, _b);
+            if (near(_a.x, _a.y, _a.z, _b.x, _b.y, _b.z, 1.4)) stung = true;
+            _a.copy(_b);
+          }
+        }
+      }
+      if (stung) {
+        h.stungAt = h.wt;
+        if (h.inside) h.stungIn = true;
+        if (h.stingT <= 0) {
+          h.stingT = J.stingEvery; h.stings++;
+          p.damage(J.sting);
+          G.fx.emit(p.pos, 16, { colors: ['#ff8ac0', '#ffe0a0', '#ffffff'], speed: 14, life: 0.6, size: 2, gravity: 0, drag: 0.8 });
+          G.audio?.tone?.(520, 0.18, { type: 'sawtooth', vol: 0.05, slide: -300 });
+          if (!this.jellyStingTip) { this.jellyStingTip = true; G.ui.notify('Ouch! The tentacles sting a little. Slip between them.', 'warn', 4, 1); }
+        }
+      }
+      // Under the bell, inside the ring of tentacles, and out again with no sting: +30 once.
+      const under = rho < J.tentR * 0.8 && L.y < -3 && L.y > -J.tentL * 0.8;
+      if (under && !h.inside) { h.inside = true; h.stungIn = h.wt - h.stungAt < 2; } // a sting on the way in counts too
+      else if (h.inside && (rho > J.tentR + 4 || L.y > 2 || L.y < -J.tentL - 4)) {
+        h.inside = false;
+        if (!h.stungIn && !h.through && rho > J.tentR + 4) {
+          h.through = true;
+          G.score += J.score;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${J.score} Through the jelly!`);
+          G.fx.emit(p.pos, 28, { colors: ['#ffd9a0', '#ff9ad0', '#ff8ac0', '#ffffff'], speed: 12, life: 1.2, size: 2.2, gravity: 0, drag: 0.6 });
+          G.audio?.sparkle?.();
+        }
+      }
+      // Boop a baby: +5 each, once, and it spins away happily.
+      h.babies.forEach((b, k) => {
+        if (b.booped) return;
+        this.jellyBaby(h, k, _b);
+        if (Math.hypot(L.x - _b.x, L.y - _b.y, L.z - _b.z) < J.babyR + r) {
+          b.booped = true; b.spinT = 1.5; h.boops++;
+          G.score += J.boop;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${J.boop} Boop!`);
+          G.audio?.tone?.(880, 0.15, { type: 'sine', vol: 0.1, slide: 440 });
+        }
+      });
+    }
+    if (dist < 1800) this.poseJelly(t);
   }
 }
