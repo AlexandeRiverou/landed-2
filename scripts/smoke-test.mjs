@@ -385,10 +385,19 @@ try {
       let obj = start('hoop');
       G.step(1 / 30);
       res.par = { card: document.getElementById('obj-par').textContent, hoop: obj.par };
+      // Counts down in whole seconds, rounded up; red (hurry) only in the last 3 s.
+      const parEl = document.getElementById('obj-par');
+      res.par.hurryEarly = parEl.classList.contains('hurry');
+      obj.t = 10.5; G.step(1 / 30);
+      res.par.late = { card: parEl.textContent, hurry: parEl.classList.contains('hurry') };
       obj.t = 12.5; G.step(1 / 30);
-      res.par.cardAfter = document.getElementById('obj-par').textContent;
+      res.par.cardAfter = parEl.textContent;
+      // Beating par: "UNDER PAR!" on a gold-framed banner; missing it, the usual banner with no frame.
+      const gold = () => document.getElementById('banner').classList.contains('gold');
       res.par.at10 = finish(obj, { t: 10 });
+      res.par.at10.gold = gold();
       res.par.at14 = finish(start('hoop'), { t: 14 });
+      res.par.at14.gold = gold();
       res.par.timed = start('timed').par;
       // Hold The Line runs on its wave clocks: no par line on its card, and no speed bonus however it ends.
       obj = start('survive');
@@ -7408,7 +7417,7 @@ try {
     [F.portraitMarker >= 19, `guidance: the first hoop's marker is on screen at the start on a portrait phone too (${F.portraitMarker}/20, 390×844)`],
     [(({ arrow: [a0, a1, a2] }) => a0.shown && a0.faint && !a0.big && a0.label === '' && a1.shown && !a1.faint && !a1.big && a2.shown && !a2.faint && a2.big)(report.guide), 'guidance: an off-screen objective gets a faint unlabelled arrow before persuasion; its arrow steps make it normal, then big'],
     [(({ feeFree: a, feeFree2: b, feePaid: c }) => [a, b].every((r) => r.gain === 100 && r.lines[1] === 'Hints on the house' && !/fee/i.test(r.lines.join())) && c.gain === 76 && c.lines[1] === 'Hint fee -24')(report.guide), 'hint fee: none for the first 3 objectives ("Hints on the house"), charged from the 4th'],
-    [(({ par: p }) => p.hoop === 12 && p.card === '⏱ Par 12 s · beat it for +60' && p.cardAfter === '' && p.at10.gain === 160 && p.at10.lines[1].includes('Speed bonus +60 (under par!)') && p.at14.gain === 100 && !/Speed bonus/.test(p.at14.lines.join()) && p.timed === 17)(report.guide), 'par: the hoop card shows "Par 12 s"; done in 10 s earns the speed bonus, in 14 s not; timed objectives get 60% of their clock'],
+    [(({ par: p }) => p.hoop === 12 && p.card === '⏱ Par 12 s · 12 s left for +60' && !p.hurryEarly && p.late.card === '⏱ Par 12 s · 2 s left for +60' && p.late.hurry && p.cardAfter === '' && p.at10.gain === 160 && p.at10.lines[1].includes('Speed bonus +60') && p.at10.title === 'UNDER PAR!' && p.at10.gold && p.at14.gain === 100 && !/Speed bonus/.test(p.at14.lines.join()) && p.at14.title !== 'UNDER PAR!' && !p.at14.gold && p.timed === 17)(report.guide), `par: the hoop card counts down "Par 12 s · 12 s left", red in the last 3 s; done in 10 s earns the bonus and a gold "UNDER PAR!" banner, in 14 s neither; timed objectives get 60% of their clock (${JSON.stringify(report.guide.par)})`],
     [((g) => g && g.aimErr < 0.01 && g.burst === 3 && g.bump.includes(10) && !g.bump.includes(22) && g.bumpPlain.includes(22))(report.garyCut), `Gary Prime's cut aims 140 m ahead and 25 m up, fires 3, and a bump mid-cut costs 10 (22 otherwise) (${JSON.stringify(report.garyCut)})`],
     [(({ par: { survive: s } }) => s.par === Infinity && s.card === '' && !/Speed bonus/.test(s.done))(report.guide), `par: Hold The Line shows no par and never pays a speed bonus (${JSON.stringify(report.guide.par.survive)})`],
     [(({ four: f }) => f.lines.length === 4 && /^\+3 more world changes/.test(f.lines[3]) && f.lines[2] === 'The trees are blue now.' && f.showAt3s && !f.showAt36s)(report.guide) && report.bannerMaxLines >= 2 && report.bannerMaxLines <= 4, 'banner: at most 4 lines (4 world changes show one and "+3 more"), gone within 3.6 s'],
@@ -7723,7 +7732,7 @@ try {
     [(({ relax: r }) => r.stays && r.dozing && r.before > 0 && r.afterPop === 0 && r.grumblings === 0 && r.spawned === 0 && r.still && r.shots === 0 && r.fans === 0 && r.bar && r.back)(GLOBE), `Grumbleglobe: in Relax Mode it dozes (moons still, no orbs, its Grumblings pop, none come); back from it the same planet resumes (${JSON.stringify(GLOBE.relax)})`],
     [(({ end: d }) => d.eyeBroke && d.dying && d.xEye && d.grumbs0 > 0 && d.grumbsAfter === 0 && d.frozen && d.monotonic && d.minK <= 0.4 && d.lowAt != null && d.lowAt <= 2.3 && d.dead && d.allGone && d.rubble === 8 && d.sizes && d.rubbleAt.length === 8 && d.rubbleAt.every((r) => r <= 160 * 0.4 * 0.5 + 1) && d.rubbleShot && d.completed === 1 && d.banner === 'BOSS DEFEATED!' && d.lives === 3 && d.reward === d.expected && d.gained >= d.reward && !d.inList && d.bar && d.toast)(GLOBE), `Grumbleglobe: the eye breaks, its face goes "x", its Grumblings pop; it freezes 0.5 s, then deflates (scale falling to 0.4 within 2.3 s), its last gadgets popping, and bursts into 8 shootable rubble chunks; BOSS DEFEATED, 1.5× reward, a spare plane (${JSON.stringify(GLOBE.end)})`],
     [GLOBE.next.type && GLOBE.next.type !== 'boss' && !GLOBE.next.siege && GLOBE.next.zone === 'Grumbleglobe', `Grumbleglobe: the zone's next objective comes as usual among the rubble (${JSON.stringify(GLOBE.next)})`],
-    [(({ par: q }) => q.obj === 100 && q.card === '⏱ Par 100 s · beat it for +60' && q.flatten === false && /Pop its 3 moons/.test(q.desc) && q.hints === 5)(GLOBE), `Grumbleglobe: its own par, 100 s, on the card; no "flatten" persuasion in space (${JSON.stringify(GLOBE.par)})`],
+    [(({ par: q }) => q.obj === 100 && /^⏱ Par 100 s · \d+ s left for \+60$/.test(q.card) && q.flatten === false && /Pop its 3 moons/.test(q.desc) && q.hints === 5)(GLOBE), `Grumbleglobe: its own par, 100 s, on the card; no "flatten" persuasion in space (${JSON.stringify(GLOBE.par)})`],
     [(({ par: { hp: h } }) => h.moon === 10 && h.pore === 3 && h.eye === 18)(GLOBE), `Grumbleglobe: gadget hp moon 10, pore 3, eye 18 (${JSON.stringify(GLOBE.par.hp)})`],
     [(({ eyeKill: k }) => k && k.hpBefore > 20 && k.broke && k.dying && k.dead && k.allGone)(GLOBE), `Grumbleglobe: breaking the eye ends the fight, whatever is left of the bar (${JSON.stringify(GLOBE.eyeKill)})`],
     [(({ fresh: f }) => f && f.other && f.intact && f.moonHp === 14 && f.eyeHp === 25.2 && f.hp === 100 && f.w >= 0.149 && f.w <= 0.151 && f.burst && f.easier.cap[0] === 8 && f.easier.cap[1] === 6 && f.easier.eyeHp === 17.64 && f.shieldPores.pores === 0 && f.shieldPores.moons === 0 && f.shieldPores.shieldDown && f.shieldPores.phase === 2)(GLOBE), `Grumbleglobe: a fresh run continued from its zone gets a fresh planet; lap 2 gadgets have 1.4× hp, its moons orbit 1.25× faster with two-shot bursts, 8 Grumblings at once (6 after "easier"); with every pore plugged first the last moon still drops the shield into phase 2 (${JSON.stringify(GLOBE.fresh)})`],
