@@ -151,6 +151,8 @@ export class DevMenu {
     button(cheats, 'Level up', () => this.levelUp(), 'Same as a real promotion: a perk and +50 hull');
     button(cheats, 'Lose a life', () => this.loseLife(), 'Crash on the spot (costs a life even in god mode)');
     button(cheats, 'Clear enemies', () => this.clearEnemies());
+    button(cheats, "📮 Show this land's postcard", () => { this.close(); G.postcards.preview(); }, 'Slides the card in; saves nothing');
+    button(cheats, 'Forget postcards', () => { G.postcards.reset(); G.ui.notify('Postcards forgotten. Go collect them again.', 'info', 3, 2); });
 
     // Each secret's effect, recorded as found like the real trigger would.
     const secrets = section('Secrets');

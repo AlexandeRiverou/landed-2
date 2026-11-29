@@ -119,6 +119,7 @@ export class Hangar {
 
   open(which) {
     this.close();
+    this.G.postcards?.close?.();
     this.opener = document.activeElement;
     this.refresh();
     this.panels[which].el.classList.remove('hidden');

@@ -150,9 +150,9 @@ try {
     // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock, the Cloud Kingdom's harp with __smokeHarp,
     // Low Orbit's space station with __smokeStation, the Neon Grid's gate with __smokeNeon and the Stratosphere's balloon
     // with __smokeBalloon, the Gas Giant's jellyfish with __smokeJelly, the Sunken Reef's wreck with __smokeWreck and the Alien
-    // World's mothership with __smokeSaucer.
+    // World's mothership with __smokeSaucer and Blockland's roller coaster with __smokeCoaster.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -6484,9 +6484,86 @@ try {
       while (p.bullets.length) p.removeBullet(0);
       p.speed = v0; p.wind.copy(w0);
     }
-    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo;
+    // Blockland: a giant block roller coaster stands over the blocky ground on block towers. Its train runs the whole
+    // ride by itself (out of the station, up the lift hill, a beat at the top, down the drop, round the loop, braking back
+    // in); flying through the loop is +20 once, and through it with the train in it +30 more, once; the track, its
+    // supports, the station and the carts are solid: one knock, shoved clear.
+    const { COASTER } = await import('./src/setpieces.js');
+    const V = p.pos.constructor;
+    out.wreckCoaster = !!SP.coasterInfo;
+    window.__smokeCoaster = true;
+    into('Blockland');
+    for (let k = 0; k < 40 && !SP.coasterInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const co = SP.coasterInfo;
+    out.coaster = !!co;
+    if (co) {
+      const K = SP.coasterPath(), r = 2.5 * (p.sizeScale || 1), cs = Math.cos(co.yaw), sn = Math.sin(co.yaw);
+      const world = (v) => new V(co.pos.x + v.x * cs + v.z * sn, co.pos.y + v.y, co.pos.z - v.x * sn + v.z * cs);
+      // The track clears the ground all the way round (and stands on towers wherever it's up off it).
+      let low = Infinity;
+      for (let i = 0; i < K.n; i += 4) { const w = world(K.P[i]); low = Math.min(low, w.y - G.terrain.surfaceHeight(w.x, w.z)); }
+      out.coGround = { low: +low.toFixed(1), need: COASTER.rise, cols: co.cols.length };
+      // One lap with nobody about: every stage in order, back to the station, fast down the drop and over the loop.
+      const saved = { s: co.s, v: co.v, phase: co.phase, t: co.t, laps: co.laps };
+      Object.assign(co, { s: K.sStation, v: 0, phase: 'dwell', t: 0.1, laps: 0 });
+      const ph = [], len = COASTER.cars * (COASTER.carLen + COASTER.carGap);
+      let vmax = 0, vtop = 0, raised = false;
+      for (let k = 0; k < 30 * 120 && co.laps < 1; k++) {
+        SP.coasterRun(1 / 30);
+        if (ph.at(-1) !== co.phase) ph.push(co.phase);
+        vmax = Math.max(vmax, co.v);
+        const q = SP.coasterAt(co.s - len / 2, new V());
+        if (q.y > K.loopY + COASTER.loopR - 2 && Math.abs(q.z - K.loopZ) < 4) vtop = co.v;
+        if (co.phase === 'ride' && co.s > K.sCrest + 20 && co.s < K.sLoop0 && !raised) { for (let n = 0; n < 20; n++) SP.poseCoaster(1 / 30, 100); raised = co.carts.every((c) => c.riders.every((rd) => rd.arms.every((a) => a.rotation.x < -2.5))); }
+      }
+      out.coLap = { phases: ph.join(' '), laps: co.laps, vmax: +vmax.toFixed(1), vtop: +vtop.toFixed(1), raised, home: co.phase === 'dwell' && Math.abs(co.s - K.sStation) < 0.5 };
+      Object.assign(co, saved);
+      const put = (L) => { p.pos.copy(world(L)); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const still = () => { p.speed = 0.001; p.gust.set(0, 0, 0); clear(); };
+      const at = (L) => { put(L); still(); G.step(1 / 30); };
+      const away = () => { for (let k = 0; k < 4; k++) at(new V(COASTER.mid[0], 300, COASTER.mid[1])); };
+      // Straight through the loop with the train in the station: +20, no knock. Through it with the train in the loop: +30. Again: nothing.
+      const pass = () => { at(new V(7, K.loopY, K.loopZ)); at(new V(-7, K.loopY, K.loopZ)); };
+      Object.assign(co, { s: K.sStation, v: 0, phase: 'dwell', t: 1e9 });
+      away(); hits.length = 0;
+      let s0 = G.score;
+      for (let x = -60; x <= 60; x += 2) at(new V(x, K.loopY, K.loopZ)); // straight through its middle: nothing in the way
+      out.coLoop = { score: G.score - s0, need: COASTER.loopScore, hits: hits.length };
+      Object.assign(co, { s: K.sLoop0 + 40, v: 15, phase: 'ride' });
+      s0 = G.score;
+      pass();
+      out.coLoop.buddy = G.score - s0; out.coLoop.needBuddy = COASTER.buddyScore; out.coLoop.hits2 = hits.length;
+      s0 = G.score;
+      pass(); pass();
+      out.coLoop.again = G.score - s0;
+      // Knocks: into the track, a support tower, the station platform and the front cart. One each, shoved clear.
+      Object.assign(co, { s: K.sStation, v: 0, phase: 'dwell', t: 1e9 });
+      const knock = (L, clear0) => {
+        away(); hits.length = 0; co.bumpT = 0;
+        at(L);
+        const now = SP.archLocal(co, new V());
+        return { hits: hits.filter((n) => n === COASTER.dmg).length, off: clear0(now) };
+      };
+      const ti = Math.floor((K.sBrake - 60) / K.ds), tp = K.P[ti].clone();
+      out.coTrack = knock(tp, (L) => L.distanceTo(tp) >= COASTER.hit + r - 0.6);
+      const col = co.cols.find((c) => c.support && c.y1 - c.y0 > 12);
+      out.coCol = col ? knock(new V(col.x + 0.5, (col.y0 + col.y1) / 2, col.z), (L) => Math.abs(L.x - col.x) >= col.hw + r - 0.05 || Math.abs(L.z - col.z) >= col.hw + r - 0.05) : null;
+      const st = co.boxes[0];
+      out.coStation = knock(new V((st.x0 + st.x1) / 2, st.y1 - 1, (st.z0 + st.z1) / 2), (L) => L.y >= st.y1 + r - 0.05);
+      Object.assign(co, { s: K.sBrake - 30, phase: 'crest', v: 0, t: 1e9 }); // held still on the track
+      SP.poseCoaster(1 / 30, 100);
+      const cart = co.carts[0].group.position.clone();
+      out.coCart = knock(cart.clone().add(new V(0.4, 0.3, 0)), (L) => L.distanceTo(cart) >= COASTER.cartR + r - 0.6);
+      Object.assign(co, saved);
+      out.coParts = { carts: co.carts.length, riders: co.carts.reduce((n, c) => n + c.riders.length, 0), queue: co.queue.length, chain: co.chain.count };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo; out.beltCoaster = !!SP.coasterInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     window.__smokeSaucer = false; // nor a mothership in theirs, should one fly the Alien World
+    window.__smokeCoaster = false; // nor a roller coaster, should one fly Blockland
     p.damage = damage;
     p.god = god;
     E.spawnTimer = timer;
@@ -6777,6 +6854,7 @@ try {
     // Orbit: hold > for 1 s of photo-mode time; the camera circles the plane at the same distance and turns with it.
     const orbitAt = () => fp.evaluate(() => { const G = window.G, P = G.photo, o = P.pos.clone().sub(G.player.pos);
       return { ang: Math.atan2(o.x, o.z), d: Math.hypot(o.x, o.z), yaw: P.yaw }; });
+    await fp.evaluate(() => { const P = window.G.photo; P.vel.set(0, 0, 0); }); // the W glide has settled
     const o0 = await orbitAt();
     await fp.keyboard.down('Period');
     await fp.evaluate(() => { for (let i = 0; i < 30; i++) window.G.photo.update(1 / 30); });
@@ -6847,6 +6925,75 @@ try {
     await ctx.close();
   }
   report.photo = photo;
+  // Zone postcards (postcards.js): a fresh context whose old trophy save already lists 2 lands. Both are in the Album
+  // quietly at boot (no popup, "found on an earlier trip"). Flying in Meadowlands (had) brings no card; flying on into a
+  // new land does, once its name card has gone, and holds a trophy toast back while it's up. A dev-menu flight collects
+  // nothing and the dev preview saves nothing. The Album shows 30 cards in journey order, flips a found one, hides the
+  // names of missing ones, closes on Escape, and it all survives a reload. All 30 cards paint, and no two look the same.
+  const pc = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem('landed.achievements') === null) {
+        localStorage.setItem('landed.achievements', JSON.stringify({ v: 1, won: {}, seen: [], n: { butter: 0, kills: 0, par: 0 }, set: { stunts: [], powerups: [], bosses: [], lands: ['Meadowlands', 'Dune Sea', 'Nowhere'] } }));
+      }
+    });
+    const cp = await guard(await ctx.newPage());
+    await cp.goto(origin + '/');
+    await cp.waitForFunction(() => window.G && window.G.step && window.G.postcards, null, { timeout: 30000 });
+    await cp.evaluate(() => { window.G.finds.off = true; });
+    const titleBtn = () => cp.evaluate(() => { const b = document.querySelector('#title .postcard-btn'); return { text: b.querySelector('.pc-long').textContent, isNew: b.classList.contains('has-new'), over: document.querySelectorAll('#gameover .postcard-btn').length }; });
+    pc.boot = await cp.evaluate(() => { const P = window.G.postcards; return { count: P.count, total: P.total, got: Object.keys(P.state.got).join(), at: P.state.got['Dune Sea'], toast: document.getElementById('postcard-toast').classList.contains('show') }; });
+    pc.title = await titleBtn();
+    await cp.evaluate(() => document.getElementById('start').click());
+    pc.fly = await cp.evaluate(() => {
+      const G = window.G, P = G.postcards, p = G.player, A = G.achievements, toast = document.getElementById('postcard-toast');
+      p.lives = 1e6; p.god = true; G.enemies.spawnTimer = 1e9;
+      const fly = (s) => { for (let i = 0; i < s * 30; i++) { p.invuln = 99; G.step(1 / 30); } };
+      const out = {};
+      fly(4);
+      out.home = { count: P.count, show: toast.classList.contains('show'), pending: !!P.pending };
+      G.zones.enter(2); // Canyon Country, never had
+      fly(2);
+      out.early = { count: P.count, card: document.getElementById('zone-card').classList.contains('show') };
+      fly(5);
+      out.arrived = { count: P.count, has: P.has('Canyon Country'), show: toast.classList.contains('show'), kicker: toast.textContent, img: toast.querySelector('img').src.startsWith('data:image/png') };
+      A.queue.push({ id: 'x', tier: 'bronze', icon: '🧪', name: 'Test', desc: 'test' });
+      A.tick(0.016);
+      out.trophyWaits = !document.getElementById('trophy-toast').classList.contains('show');
+      A.queue.length = 0;
+      fly(6);
+      out.gone = !toast.classList.contains('show');
+      G.zones.enter(3); // Dune Sea, a land you have: no new card.
+      fly(8);
+      out.dev = { count: P.count, has: P.has('Dune Sea'), show: toast.classList.contains('show') };
+      G.zones.enter(4); // Frozen Peaks, new: the dev preview straight away shows its card but saves nothing.
+      P.preview();
+      out.preview = { count: P.count, show: toast.classList.contains('show'), kicker: toast.querySelector('.pt-kicker').textContent, has: P.has('Frozen Peaks') };
+      G.endRun();
+      return out;
+    });
+    pc.over = await cp.evaluate(() => [...document.querySelectorAll('#gameover .postcard-btn .pc-long')].map((b) => b.textContent).join());
+    await cp.evaluate(() => window.G.postcards.open());
+    await cp.waitForTimeout(400); // the art paints a few cards a frame
+    pc.album = await cp.evaluate(() => {
+      const el = document.getElementById('postcards'), tiles = [...el.querySelectorAll('.pc-tile')];
+      const got = tiles.filter((t) => t.classList.contains('got'));
+      got[0].click();
+      return { open: !el.classList.contains('hidden'), tiles: tiles.length, got: got.map((t) => t.dataset.index).join(), fresh: tiles.filter((t) => t.classList.contains('new')).map((t) => t.dataset.index).join(),
+        painted: got.every((t) => t.querySelector('img').src.startsWith('data:image/png')), flipped: got[0].classList.contains('flipped'),
+        back: got[0].querySelector('.pc-back').textContent, missing: tiles[1].textContent, sub: el.querySelector('.panel-sub').textContent, gameOverOpen: !document.getElementById('gameover').classList.contains('hidden') };
+    });
+    await cp.keyboard.press('Escape');
+    pc.closed = !(await cp.isVisible('#postcards'));
+    pc.titleAfter = await cp.evaluate(() => document.querySelector('#gameover .postcard-btn').classList.contains('has-new'));
+    pc.art = await cp.evaluate(() => { const P = window.G.postcards, urls = Array.from({ length: P.total }, (_, i) => P.image(i)); return { ok: urls.every((u) => u.startsWith('data:image/png') && u.length > 20000), distinct: new Set(urls).size }; });
+    await cp.reload();
+    await cp.waitForFunction(() => window.G && window.G.step && window.G.postcards, null, { timeout: 30000 });
+    pc.reloaded = await cp.evaluate(() => { const P = window.G.postcards; return { count: P.count, got: Object.keys(P.state.got).join(), dated: P.state.got['Canyon Country'] > 0 }; });
+    await ctx.close();
+  }
+  report.pc = pc;
 
   // Gamepad: a fake standard pad flies, shoots, boosts, does a stunt, presses menu buttons and rumbles on a hit.
   report.pad = await page.evaluate(() => {
@@ -7258,6 +7405,7 @@ try {
     [(({ setPieces: q }) => q.jelly && !q.balloonJelly && !q.beltJelly && q.jellyAhead && q.jlStung?.stings === 1 && !q.jlStung.through && q.jlStung.score === 0 && q.jlThrough?.through && q.jlThrough.score === q.jlThrough.need && q.jlThrough.hits === 0 && q.jlThrough.again === 0 && q.jlTentacle === 1 && q.jlBell?.boings === 1 && q.jlBell.hits === 0 && q.jlBell.up && q.jlBaby?.score === q.jlBaby.need && q.jlBaby.boops === 1)(report), `set pieces: the Gas Giant has its sky jellyfish (no other land does), its bell a little above you; a sting on the way spoils the pass; in under the bell between the tentacles and out again is +30 once; a tentacle stings a little; the bell bounces you off harmlessly; a baby jelly is +5 once (${JSON.stringify(report.setPieces && { jelly: report.setPieces.jelly, balloon: report.setPieces.balloonJelly, belt: report.setPieces.beltJelly, ahead: report.setPieces.jellyAhead, stung: report.setPieces.jlStung, through: report.setPieces.jlThrough, tentacle: report.setPieces.jlTentacle, bell: report.setPieces.jlBell, baby: report.setPieces.jlBaby })})`],
     [(({ setPieces: q }) => q.wreck && !q.jellyWreck && !q.beltWreck && q.wrGround && q.wrThrough?.through && q.wrThrough.score === q.wrThrough.need && q.wrThrough.hits === 0 && q.wrThrough.again === 0 && q.wrHull?.hits === 1 && q.wrHull.off && q.wrMast === 1 && q.wrOcto?.hits === 1 && q.wrOcto.flush > 0.5 && q.wrCoin?.caught === 1 && q.wrCoin.score === q.wrCoin.need)(report), `set pieces: the Sunken Reef has its shipwreck (no other land does), resting on the seabed under the surface; through the gap between its halves is +30 once; the hull is solid: one knock and you're shoved clear; the mast is solid too, and so is the octopus, which flushes; a coin floating up from the chest is +3 (${JSON.stringify(report.setPieces && { wreck: report.setPieces.wreck, jelly: report.setPieces.jellyWreck, belt: report.setPieces.beltWreck, ground: report.setPieces.wrGround, through: report.setPieces.wrThrough, hull: report.setPieces.wrHull, mast: report.setPieces.wrMast, octo: report.setPieces.wrOcto, coin: report.setPieces.wrCoin })})`],
     [(({ setPieces: q }) => q.saucer && !q.wreckSaucer && !q.beltSaucer && q.scGround && q.scBeam?.beamed && q.scBeam.score === q.scBeam.need && q.scBeam.lift > 0 && q.scBeam.hits === 0 && q.scBeam.again === 0 && q.scHull?.hits === 1 && q.scHull.off && q.scDome === 1 && q.scCow?.score === q.scCow.need && q.scCow.saved === 1 && q.scCow.state === 'fall' && q.scCow.angry && q.scCow.again === 0 && q.scDrift && q.scScout?.n === 3 && q.scScout.mode === 'shot' && q.scScout.score === q.scScout.need && q.scScout.back === 'orbit' && q.scScout.again === 0 && q.scScout.again2 === 'shot')(report), `set pieces: the Alien World has its mothership (no other land does), hanging high over its crop circle and drifting round it; its tractor beam lifts you, and staying in it a moment is +25 once; the hull and the dome are solid: one knock and you're shoved clear; knocking a rising cow out of the beam is +5, once per cow; zapping a scout saucer is +10, once per scout (${JSON.stringify(report.setPieces && { saucer: report.setPieces.saucer, wreck: report.setPieces.wreckSaucer, belt: report.setPieces.beltSaucer, ground: report.setPieces.scGround, beam: report.setPieces.scBeam, hull: report.setPieces.scHull, dome: report.setPieces.scDome, cow: report.setPieces.scCow, drift: report.setPieces.scDrift, scout: report.setPieces.scScout })})`],
+    [(({ setPieces: q }) => q.coaster && !q.wreckCoaster && !q.beltCoaster && q.coGround?.low >= q.coGround.need && q.coGround.cols > 10 && q.coLap?.laps === 1 && q.coLap.phases === 'dwell depart lift crest ride brake dwell' && q.coLap.home && q.coLap.vmax > 25 && q.coLap.vtop > 10 && q.coLap.raised && q.coLoop?.score === q.coLoop.need && q.coLoop.buddy === q.coLoop.needBuddy && q.coLoop.again === 0 && q.coLoop.hits === 0 && q.coLoop.hits2 === 0 && q.coTrack?.hits === 1 && q.coTrack.off && q.coCol?.hits === 1 && q.coCol.off && q.coStation?.hits === 1 && q.coStation.off && q.coCart?.hits === 1 && q.coCart.off && q.coParts?.carts === 4 && q.coParts.riders === 8 && q.coParts.queue > 0 && q.coParts.chain > 20)(report), `set pieces: Blockland has its block roller coaster (no other land does), its track well clear of the ground on block towers; its train runs a whole lap by itself (out of the station, up the lift hill, a beat at the top, down the drop fast, over the loop, braking home), its riders' arms up on the drop; through the loop is +20 once, and with the train in it +30 more, once; the track, its towers, the station and the carts are solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { coaster: report.setPieces.coaster, wreck: report.setPieces.wreckCoaster, belt: report.setPieces.beltCoaster, ground: report.setPieces.coGround, lap: report.setPieces.coLap, loop: report.setPieces.coLoop, track: report.setPieces.coTrack, col: report.setPieces.coCol, station: report.setPieces.coStation, cart: report.setPieces.coCart, parts: report.setPieces.coParts })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],
@@ -7270,7 +7418,7 @@ try {
     [browserDesktop.count === 2 && browserDesktop.shown === 0, 'desktop: in a browser (no bridge) the Quit and Fullscreen buttons stay hidden'],
     [desk.titleShown && desk.titleCalls === 'fs,quit' && desk.blurred, 'desktop: with the bridge, the title card shows Fullscreen and Quit, and they call it'],
     [desk.pauseShown && desk.pauseCalls === 'fs,quit,quit', 'desktop: with the bridge, the pause card has Quit too'],
-    [shop.title[0] === '🛩️ HANGAR · 🪙 5' && shop.title[1] === '📜 LORE · 1/12' && shop.overButtons === 3, `hangar: the title card shows HANGAR with the coin wallet and LORE with notes read, and Game Over has both (and TROPHIES) (${JSON.stringify({ title: shop.title, over: shop.overButtons })})`],
+    [shop.title[0] === '🛩️ HANGAR · 🪙 5' && shop.title[1] === '📜 LORE · 1/12' && shop.overButtons === 4, `hangar: the title card shows HANGAR with the coin wallet and LORE with notes read, and Game Over has both (and TROPHIES and POSTCARDS) (${JSON.stringify({ title: shop.title, over: shop.overButtons })})`],
     [shop.before.open && shop.before.rows.pup.text === 'FLYING' && shop.before.rows.dart.text === 'BUY' && !shop.before.rows.dart.off && shop.before.rows.hornet.text === 'NEED 7 MORE' && shop.before.rows.hornet.off, `hangar: Sky Pup flying, Dart (3) for sale, Twin Hornet (12) out of reach with 5 coins (${JSON.stringify(shop.before)})`],
     [shop.after.wallet === 2 && shop.after.kind === 'dart' && Math.abs(shop.after.speed - 44 * 1.08) < 0.01 && shop.after.hull === 90 && Math.abs(shop.after.regen - 1.15) < 1e-9 && shop.after.rows.dart.text === 'FLYING' && shop.after.rows.pup.text === 'FLY THIS' && shop.after.sub.startsWith('🪙 2 coins'), `hangar: buying the Dart takes 3 coins and flies it at once (+8% speed, 90 hull, boost refills 15% faster) (${JSON.stringify(shop.after)})`],
     [!shop.enterStarted && shop.closed && shop.titleAfter[0] === '🛩️ HANGAR · 🪙 2', `hangar: Enter in a panel doesn't take off, Escape closes it, the title button shows the new wallet (${JSON.stringify({ enter: shop.enterStarted, closed: shop.closed, title: shop.titleAfter })})`],
@@ -7290,6 +7438,11 @@ try {
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
     [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/25', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
+    [pc.boot.count === 2 && pc.boot.total === 30 && pc.boot.got === 'Meadowlands,Dune Sea' && pc.boot.at === 0 && !pc.boot.toast && pc.title.text === '📮 POSTCARDS · 2/30' && pc.title.isNew && pc.title.over === 1, `postcards: lands from the old trophy save are in the Album quietly at boot (an unknown one dropped), and the title and Game Over cards get a POSTCARDS 2/30 button (${JSON.stringify({ boot: pc.boot, title: pc.title })})`],
+    [(({ home: h, early: e, arrived: a }) => h.count === 2 && !h.show && !h.pending && e.count === 2 && e.card && a.count === 3 && a.has && a.show && a.kicker.includes('NEW POSTCARD') && a.kicker.includes('3/30 lands found') && a.img)(pc.fly), `postcards: no card in a land you have; a new land's card waits for its name card, then slides in with 3/30 (${JSON.stringify(pc.fly)})`],
+    [pc.fly.trophyWaits && pc.fly.gone && pc.fly.dev.count === 3 && pc.fly.dev.has && !pc.fly.dev.show && pc.fly.preview.show && pc.fly.preview.count === 3 && !pc.fly.preview.has && pc.fly.preview.kicker.includes('PREVIEW'), `postcards: a trophy toast waits for the card, which leaves on its own; flying back into a land you have gives no new card, and the dev preview saves nothing (${JSON.stringify(pc.fly)})`],
+    [pc.over === '📮 POSTCARDS · 3/30' && pc.album.open && pc.album.tiles === 30 && pc.album.got === '0,2,3' && pc.album.fresh === '0,2,3' && pc.album.painted && pc.album.flipped && pc.album.back.includes('Where it all began') && pc.album.back.includes('Found on an earlier trip') && pc.album.missing === '?Zone 2' && pc.album.sub.startsWith('3/30 lands found') && pc.closed && !pc.titleAfter, `postcards: the Album shows 30 cards in journey order, flips a found one to its note, hides missing names, closes on Escape and clears NEW (${JSON.stringify({ over: pc.over, album: pc.album, closed: pc.closed })})`],
+    [pc.art.ok && pc.art.distinct === 30 && pc.reloaded.count === 3 && pc.reloaded.got === 'Meadowlands,Dune Sea,Canyon Country' && pc.reloaded.dated, `postcards: all 30 cards paint and differ, and the Album survives a reload (${JSON.stringify({ art: pc.art, reloaded: pc.reloaded })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 5 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],

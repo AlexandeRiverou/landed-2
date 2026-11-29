@@ -297,6 +297,16 @@ count with the developer menu in use too.
 Saved in `localStorage` (`landed.achievements`). Each has a Steamworks API name, ready for the desktop build to hook in
 (see `docs/steam.md`). Nothing here changes gameplay.
 
+**Zone postcards** (`src/postcards.js`): every land has its own painted "Greetings from" postcard (canvas art from a
+small per-land recipe in `RECIPES`: sky, silhouettes, a motif, a stamp and a postmark; the same every time). The first
+time you fly in a land you've never had, 1.5 s after its name card has gone, the card is yours and a small tilted copy
+slides in (bottom-right; top-centre on touch) with "7/30 lands found", holds 5 s and slides away. It never pauses or
+takes clicks, and it waits while a lore card, a trophy toast or a boss is up (trophy toasts wait for it too). The
+**📮 POSTCARDS** button (title and Game Over cards) opens the Album: all 30 in journey order, found ones flip to a note on
+the back with the day found, missing ones are a blank "?". Lands visited before postcards existed (the Globetrotter
+list) are added quietly. Like trophies, postcards count with the developer menu in use; its *Show this land's postcard* previews one
+without saving it. Saved in `localStorage` (`landed.postcards`). Tuning: `POSTCARD` (timings, paint size).
+
 **Power-ups** (`src/powerups.js`): a spinning gift floats into view ahead of you about once a minute (the first after
 25 s; never more than one waiting), and every boss drops one. Most last close to a minute (Time Freeze 22 s, Ghost Mode 35 s, Double
 Points 70 s), shown with a countdown in the bottom-left: Bubble Shield, Rapid Fire, Triple Shot, Homing Bullets, Turbo (while you

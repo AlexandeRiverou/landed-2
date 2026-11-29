@@ -139,6 +139,7 @@ export class Gallery {
   // at: a shot to open straight onto (the print just taken), or the grid.
   async open(at = -1) {
     this.G.hangar?.close?.();
+    this.G.postcards?.close?.();
     if (this.G.achievements?.isOpen?.()) this.G.achievements.close();
     if (this.G.controls?.isOpen?.()) this.G.controls.close();
     this.opener = document.activeElement;

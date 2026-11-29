@@ -17,7 +17,7 @@ export const SECTIONS = [
   ['📷 Photo Mode', 'keys', [
     ['WASD', 'move'], ['Q E', 'down / up'], ['Mouse drag / arrows', 'look'], ['< > / right-drag', 'orbit the plane'],
     ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'next look'], ['B', 'vignette'],
-    ['G', 'thirds grid'], ['L', '🖼️ photo album'], ['H', 'hide hints'], ['R', 'reset camera'], ['Space', 'snap'], ['V / Esc', 'back'],
+    ['G', 'thirds grid'], ['L', '🖼️ your photos'], ['H', 'hide hints'], ['R', 'reset camera'], ['Space', 'snap'], ['V / Esc', 'back'],
   ]],
   ['🎮 Controller', 'all', [
     ['Left stick', 'fly'], ['RT / A', 'shoot'], ['LT / X', 'boost'], ['LB RB', 'rudder'], ['Right stick', 'stunts'],
@@ -26,7 +26,7 @@ export const SECTIONS = [
   ['🎮 Controller in Photo Mode', 'all', [
     ['Left stick', 'move'], ['Right stick', 'look'], ['D-pad ← →', 'orbit the plane'], ['D-pad ↑ ↓', 'zoom'],
     ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['Y', 'next look'], ['A', 'snap'], ['X', 'reset camera'],
-    ['View', '🖼️ photo album'], ['R3', 'hide hints'], ['B', 'back'],
+    ['View', '🖼️ your photos'], ['R3', 'hide hints'], ['B', 'back'],
   ]],
   ['📱 Touch', 'touch', [
     ['Drag', 'steer, anywhere on the screen'], ['BOOST · FIRE', 'buttons on the right'],
@@ -117,6 +117,7 @@ export class ControlsMenu {
 
   open() {
     this.G.hangar?.close?.();
+    this.G.postcards?.close?.();
     if (this.G.achievements?.isOpen?.()) this.G.achievements.close();
     this.opener = document.activeElement;
     this.panel.classList.remove('hidden');

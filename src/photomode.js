@@ -35,8 +35,8 @@ const HELD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'S
 const ACTION = { Space: 'snap', Enter: 'snap', KeyF: 'filter', KeyB: 'vignette', KeyG: 'grid', KeyH: 'hints',
   KeyR: 'reset', Backspace: 'reset', KeyL: 'album', KeyV: 'exit', Escape: 'exit', KeyP: 'exit' };
 const HELP = {
-  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['< > / right-drag', 'orbit'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['B', 'vignette'], ['G', 'grid'], ['L', 'album'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['V / Esc', 'back']],
-  pad: [['L stick', 'move'], ['R stick', 'look'], ['D-pad ←→', 'orbit'], ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['D-pad ↑↓', 'zoom'], ['Y', 'filter'], ['X', 'reset'], ['View', 'album'], ['R3', 'hide hints'], ['A', 'snap'], ['B', 'back']],
+  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['< > / right-drag', 'orbit'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['B', 'vignette'], ['G', 'grid'], ['L', 'photos'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['V / Esc', 'back']],
+  pad: [['L stick', 'move'], ['R stick', 'look'], ['D-pad ←→', 'orbit'], ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['D-pad ↑↓', 'zoom'], ['Y', 'filter'], ['X', 'reset'], ['View', 'photos'], ['R3', 'hide hints'], ['A', 'snap'], ['B', 'back']],
   touch: [['Drag', 'look'], ['⟲ ⟳', 'orbit'], ['Pinch', 'zoom']],
 };
 const dead = (x, y) => {
@@ -91,7 +91,7 @@ export class PhotoMode {
           <button type="button" data-orbit="-1" class="pm-btn pm-orbit" title="Orbit left (&lt;)" aria-label="Orbit left">⟲</button>
           <button type="button" data-act="filter" class="pm-btn">🎨 FILTER</button>
           <button type="button" data-act="snap" class="pm-btn pm-snap">📸 SNAP</button>
-          <button type="button" data-act="album" class="pm-btn">🖼️ ALBUM</button>
+          <button type="button" data-act="album" class="pm-btn">🖼️ PHOTOS</button>
           <button type="button" data-act="exit" class="pm-btn">✕ BACK</button>
           <button type="button" data-orbit="1" class="pm-btn pm-orbit" title="Orbit right (&gt;)" aria-label="Orbit right">⟳</button>
         </div>
