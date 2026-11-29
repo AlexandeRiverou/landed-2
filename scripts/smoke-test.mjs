@@ -1052,8 +1052,8 @@ try {
     // time), then beats a band of leaves. A band that reaches you shoves you flat along its travel (up to 45 m/s, fading
     // within a second) and costs some speed, once a gust, and leaves the tailwind vector alone; low over the ground it
     // doesn't shove at all. With both ear tufts shot off a gust is 42 m wide, shoves 22 m/s and costs no speed.
-    // Her turn can come in Frozen Peaks, whose ice arches stand up to 150 m tall: an arch still stands there and rolls
-    // its dice as usual, but can't shove the plane off the heights her gust checks put it at.
+    // Her turn can come in Frozen Peaks, whose ice arches stand up to 150 m tall: on the step her gust is measured, an arch
+    // still stands there and rolls its dice as usual, but can't shove the plane off the height the check put it at.
     const archesStill = (f) => {
       const SPa = G.zones.setPieces, own = Object.hasOwn(SPa, 'updateArches'), ua = SPa.updateArches, p = G.player;
       SPa.updateArches = function (dt) { const at = p.pos.clone(), r = ua.call(this, dt); p.pos.copy(at); return r; };
@@ -1093,7 +1093,7 @@ try {
         g.pre = b.hit; b.hit = false; b.prev = Infinity; // a fresh band (it may have brushed the plane as it came out)
         put();
         const speed0 = p.speed;
-        p.grace = 1; G.step(1 / 30); // not step(): it makes the plane invulnerable, and a gust leaves an invulnerable plane alone
+        p.grace = 1; archesStill(() => G.step(1 / 30)); // not step(): it makes the plane invulnerable, and a gust leaves an invulnerable plane alone
         g.hit = e.mv.hits - hits;
         g.clear = +(p.pos.y - under(p.pos.y)).toFixed(1);
         g.dead = p.dead;
@@ -1930,7 +1930,7 @@ try {
       if (swim && e.kind === kind) out.serpent = serpentChecks(e);
       if (kind === 'auroraRay' && e.kind === kind) out.ray = rayChecks(e);
       if (kind === 'sunBeetle' && e.kind === kind) out.beetle = beetleChecks(e);
-      if (kind === 'harvestOwl' && e.kind === kind) out.owl = archesStill(() => owlChecks(e));
+      if (kind === 'harvestOwl' && e.kind === kind) out.owl = owlChecks(e);
       if (kind === 'toadBaron' && e.kind === kind) out.toad = toadChecks(e);
       if (kind === 'castleDragon' && e.kind === kind) out.dragon = dragonChecks(e);
       if (kind === 'islandTurtle' && e.kind === kind) out.turtle = turtleChecks(e, turtleNap);
@@ -6349,13 +6349,18 @@ try {
     out.balloonJelly = !!SP.jellyInfo;
     window.__smokeJelly = true;
     into('Gas Giant');
+    // (The bell is placed a little above where you are when it appears: measured then, not after the plane flew on.)
+    const pj = SP.placeJelly;
+    let jellyY0 = null;
+    SP.placeJelly = function (...args) { const y = p.pos.y, r = pj.apply(this, args); if (this.jellyInfo && jellyY0 === null) jellyY0 = y; return r; };
     for (let k = 0; k < 40 && !SP.jellyInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    SP.placeJelly = pj;
     const jl = SP.jellyInfo;
     out.jelly = !!jl;
     if (jl) {
       const r = 2.5 * (p.sizeScale || 1);
-      out.jellyAhead = Math.abs(jl.baseY - p.pos.y - 22) <= 20;
-      out.jellyDy = +(jl.baseY - p.pos.y).toFixed(1);
+      out.jellyAhead = jellyY0 !== null && Math.abs(jl.baseY - jellyY0 - 22) <= 20;
+      out.jellyDy = jellyY0 === null ? null : +(jl.baseY - jellyY0).toFixed(1);
       const put = (lx, ly, lz) => { const cs = Math.cos(jl.yaw), sn = Math.sin(jl.yaw); p.pos.set(jl.pos.x + lx * cs + lz * sn, jl.pos.y + ly, jl.pos.z - lx * sn + lz * cs); p.prevPos?.copy(p.pos); };
       const pol = (th, rho, y) => put(Math.cos(th) * rho, y, Math.sin(th) * rho);
       const v0 = p.speed, w0 = p.wind.clone();
