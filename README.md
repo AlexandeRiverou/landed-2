@@ -103,6 +103,7 @@ setup, the SteamPipe templates in `electron/steam/` and the release checklist ar
 | Continue | on the Game Over card, once you got past the first zone: the CONTINUE FROM *ZONE* button, or `C` (same 1 s lock) |
 | Stunts | quick double-tap (two short taps, not a hold) `↑`/`W`: **Immelmann** (half loop + roll, you turn back and climb) · `↓`/`S`: **Split-S** (roll + pull through, you turn back and dive; needs 45 m below you) · `←`/`A` or `→`/`D`: **barrel roll** that slides you sideways, and nothing can hit you mid-roll. Holding a key to steer and pressing it again won't trigger a stunt |
 | Touch | drag a finger anywhere to steer; BOOST / FIRE buttons on the right; flick twice the same way for the same stunts (a flick is a quick push: 80 px within 220 ms, so a slow wide steer never triggers one); on the ground the stick steers, and pushing it up takes off |
+| Gamepad | any standard controller or a Steam Deck: left stick flies (up climbs, like the touch stick; `I` or View inverts), `LB` `RB` rudder, `RT` or `A` shoot, `LT` or `X` boost, a push of the right stick is the stunt that way, the D-pad steers and double-taps like the arrow keys. On the cards, `A` starts the run, flies again or resumes, `Start` pauses, `B` resumes, `Y` continues; on the ground, pull the stick up to take off. A hit gives a short rumble (harder for bigger hits), a crash a long one. Unplug it mid-flight and the game pauses. Mapping and deadzones: `PAD_*` in `src/input.js` |
 
 ## What's in it
 

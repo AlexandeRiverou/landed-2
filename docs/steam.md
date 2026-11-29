@@ -11,7 +11,7 @@ What the desktop build does today:
   (`P` / `Esc`). In a browser they stay hidden.
 - Applies the GPU switches the Steam overlay needs, but only when Steam launches the game.
 
-What it doesn't do yet: Steamworks (achievements, cloud saves, the Steamworks API), gamepad support, an app icon,
+What it doesn't do yet: Steamworks (achievements, cloud saves, the Steamworks API), an app icon,
 or a signed and notarized macOS app. See [Follow-ups](#follow-ups).
 
 ## Where things live
@@ -212,9 +212,14 @@ wired up before it shows in-game (see [Follow-ups](#follow-ups)).
 - **`--no-sandbox` is a last resort.** It turns off Chromium's OS sandbox for every player who uses that launch
   option. Never make it the default launch option. If testing shows the game can't start any other way, add it only
   after you've tested it, and document why.
-- **Controls.** The game has keyboard, mouse and touch controls, but no gamepad support yet. On the Deck, the touch
-  screen works, and players can map the controls to keys with Steam Input. Setting up a recommended Steam Input
-  layout (or adding gamepad support) is worth doing before you apply for Deck Verified.
+- **Controls.** The game reads gamepads directly (the browser Gamepad API, "standard" mapping), so the Deck's own
+  controls and any Xbox-style controller work with no setup: left stick flies, `LB` / `RB` rudder, `RT` or `A`
+  shoot, `LT` or `X` boost, a push of the right stick is a stunt, the D-pad steers, `A` starts and confirms, `Start` pauses.
+  Hits and crashes rumble. The full mapping is in the README's Controls table and `PAD_*` in `src/input.js`.
+  Keyboard, mouse and the touch screen still work. Before you apply for Deck Verified: in Steamworks, set the
+  game's Steam Input default to **Gamepad** (so Steam passes the controller through instead of mapping it to keys),
+  test on a Deck that every card can be used with the controller alone, and check the on-screen text is readable
+  at 1280x800. Glyphs on the title card are Xbox names; they match the Deck's A/B/X/Y and L1/R1, L2/R2 layout.
 
 ## macOS
 
@@ -256,4 +261,5 @@ Not done yet, in rough priority order:
   `STEAMWORKS HOOK` comment in `electron/main.js`: a pinned native module kept out of `app.asar`, initialised in the
   main process, and exposed to the page only through narrow, fixed IPC channels in `preload.js`. Before adding them,
   make the IPC sender check in `main.js` also verify the message comes from the main frame.
-- **Gamepad support** for the Steam Deck and controllers.
+- **Gamepad polish:** a button glyph set that follows the connected controller (PlayStation, Switch), remappable
+  buttons, and Steam Input action sets once Steamworks is in.

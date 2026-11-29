@@ -728,6 +728,7 @@ export class Player {
     G.ui.flash('#ff3a3a', 0.35);
     G.audio.hit();
     G.shake?.(0.6, 0.15);
+    G.input?.rumble?.(0.35 + Math.min(0.5, n / 60), 140); // a bigger hit rumbles harder
     if (Math.random() < 0.2) G.ui.notify(pick(T.hurt), 'bad', 2, 0);
     if (this.health <= 0) this.crash('enemy');
   }
@@ -743,6 +744,7 @@ export class Player {
     this.wind.set(0, 0, 0);
     this.gust.set(0, 0, 0);
     G.stats.crashes++;
+    G.input?.rumble?.(1, 450);
     const free = G.relax || this.god; // Relax Mode is no-pressure, and god mode is for testing: no life lost
     if (!free) this.lives = Math.max(0, this.lives - 1);
     if (reason === 'water') G.fx.splash(this.pos);
