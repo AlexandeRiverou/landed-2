@@ -20,6 +20,7 @@ import { Secrets } from './secrets.js';
 import { Finds } from './finds.js';
 import { Hangar } from './hangar.js';
 import { Achievements } from './achievements.js';
+import { Postcards } from './postcards.js';
 import { Daily } from './daily.js';
 import { PullUp } from './pullup.js';
 import { pick, T } from './texts.js';
@@ -68,6 +69,7 @@ G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
+G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.zones = new Zones(G);
 G.input = new Input(canvas);
 G.input.invert = settings.invert;
@@ -147,7 +149,7 @@ fetch('VERSION.json')
   .catch(() => {});
 
 function start(daily = false) {
-  G.hangar.close(); G.achievements.close(); // a pad's A or Start can take off with a panel open
+  G.hangar.close(); G.achievements.close(); G.postcards.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
@@ -219,6 +221,7 @@ function endRun() {
   $('continue').textContent = `CONTINUE FROM ${G.zones.current.name.toUpperCase()}`;
   G.hangar.refresh(); // coins and notes found this flight
   G.achievements.refresh();
+  G.postcards.refresh();
   $('gameover').classList.remove('hidden');
   G.audio.setEngine(0, false);
   G.audio.music?.duck(true);
@@ -227,7 +230,7 @@ function endRun() {
 // A fresh run in place, no reload: lives, score, level and perks, power-ups, enemies, the objective and the journey
 // all start over, in zone `zone`. With `keepZone` ("Continue") the journey stays on the lap it reached.
 function resetRun(zone, keepZone = false) {
-  G.hangar.close(); G.achievements.close();
+  G.hangar.close(); G.achievements.close(); G.postcards.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
   G.stats.crashes = G.stats.kills = 0;
@@ -380,6 +383,7 @@ function step(dt) {
   G.zones.update(dt);
   G.secrets.update(dt);
   G.achievements.update(dt); // reads this frame's player events, so before they're cleared
+  G.postcards.update(dt); // after achievements: a dev-menu flight collects nothing
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.
   if (G.powerups.has('double') && G.score > scoreBefore) G.score += G.score - scoreBefore;

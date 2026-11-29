@@ -6613,6 +6613,77 @@ try {
   }
   report.ach = ach;
 
+  // Zone postcards (postcards.js): a fresh context whose old trophy save already lists 2 lands. Both are in the Album
+  // quietly at boot (no popup, "found on an earlier trip"). Flying in Meadowlands (had) brings no card; flying on into a
+  // new land does, once its name card has gone, and holds a trophy toast back while it's up. A dev-menu flight collects
+  // nothing and the dev preview saves nothing. The Album shows 30 cards in journey order, flips a found one, hides the
+  // names of missing ones, closes on Escape, and it all survives a reload. All 30 cards paint, and no two look the same.
+  const pc = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem('landed.achievements') === null) {
+        localStorage.setItem('landed.achievements', JSON.stringify({ v: 1, won: {}, seen: [], n: { butter: 0, kills: 0, par: 0 }, set: { stunts: [], powerups: [], bosses: [], lands: ['Meadowlands', 'Dune Sea', 'Nowhere'] } }));
+      }
+    });
+    const cp = await guard(await ctx.newPage());
+    await cp.goto(origin + '/');
+    await cp.waitForFunction(() => window.G && window.G.step && window.G.postcards, null, { timeout: 30000 });
+    await cp.evaluate(() => { window.G.finds.off = true; });
+    const titleBtn = () => cp.evaluate(() => { const b = document.querySelector('#title .postcard-btn'); return { text: b.querySelector('.pc-long').textContent, isNew: b.classList.contains('has-new'), over: document.querySelectorAll('#gameover .postcard-btn').length }; });
+    pc.boot = await cp.evaluate(() => { const P = window.G.postcards; return { count: P.count, total: P.total, got: Object.keys(P.state.got).join(), at: P.state.got['Dune Sea'], toast: document.getElementById('postcard-toast').classList.contains('show') }; });
+    pc.title = await titleBtn();
+    await cp.evaluate(() => document.getElementById('start').click());
+    pc.fly = await cp.evaluate(() => {
+      const G = window.G, P = G.postcards, p = G.player, A = G.achievements, toast = document.getElementById('postcard-toast');
+      p.lives = 1e6; p.god = true; G.enemies.spawnTimer = 1e9;
+      const fly = (s) => { for (let i = 0; i < s * 30; i++) { p.invuln = 99; G.step(1 / 30); } };
+      const out = {};
+      fly(4);
+      out.home = { count: P.count, show: toast.classList.contains('show'), pending: !!P.pending };
+      G.zones.enter(2); // Canyon Country, never had
+      fly(2);
+      out.early = { count: P.count, card: document.getElementById('zone-card').classList.contains('show') };
+      fly(5);
+      out.arrived = { count: P.count, has: P.has('Canyon Country'), show: toast.classList.contains('show'), kicker: toast.textContent, img: toast.querySelector('img').src.startsWith('data:image/png') };
+      A.queue.push({ id: 'x', tier: 'bronze', icon: '🧪', name: 'Test', desc: 'test' });
+      A.tick(0.016);
+      out.trophyWaits = !document.getElementById('trophy-toast').classList.contains('show');
+      A.queue.length = 0;
+      fly(6);
+      out.gone = !toast.classList.contains('show');
+      A.devUsed();
+      G.zones.enter(3); // Dune Sea: had. Then Frozen Peaks: new, but a dev-menu flight.
+      G.zones.enter(4);
+      fly(8);
+      out.dev = { count: P.count, has: P.has('Frozen Peaks'), show: toast.classList.contains('show') };
+      P.preview();
+      out.preview = { count: P.count, show: toast.classList.contains('show'), kicker: toast.querySelector('.pt-kicker').textContent, has: P.has('Frozen Peaks') };
+      G.endRun();
+      return out;
+    });
+    pc.over = await cp.evaluate(() => [...document.querySelectorAll('#gameover .postcard-btn .pc-long')].map((b) => b.textContent).join());
+    await cp.evaluate(() => window.G.postcards.open());
+    await cp.waitForTimeout(400); // the art paints a few cards a frame
+    pc.album = await cp.evaluate(() => {
+      const el = document.getElementById('postcards'), tiles = [...el.querySelectorAll('.pc-tile')];
+      const got = tiles.filter((t) => t.classList.contains('got'));
+      got[0].click();
+      return { open: !el.classList.contains('hidden'), tiles: tiles.length, got: got.map((t) => t.dataset.index).join(), fresh: tiles.filter((t) => t.classList.contains('new')).map((t) => t.dataset.index).join(),
+        painted: got.every((t) => t.querySelector('img').src.startsWith('data:image/png')), flipped: got[0].classList.contains('flipped'),
+        back: got[0].querySelector('.pc-back').textContent, missing: tiles[1].textContent, sub: el.querySelector('.panel-sub').textContent, gameOverOpen: !document.getElementById('gameover').classList.contains('hidden') };
+    });
+    await cp.keyboard.press('Escape');
+    pc.closed = !(await cp.isVisible('#postcards'));
+    pc.titleAfter = await cp.evaluate(() => document.querySelector('#gameover .postcard-btn').classList.contains('has-new'));
+    pc.art = await cp.evaluate(() => { const P = window.G.postcards, urls = Array.from({ length: P.total }, (_, i) => P.image(i)); return { ok: urls.every((u) => u.startsWith('data:image/png') && u.length > 20000), distinct: new Set(urls).size }; });
+    await cp.reload();
+    await cp.waitForFunction(() => window.G && window.G.step && window.G.postcards, null, { timeout: 30000 });
+    pc.reloaded = await cp.evaluate(() => { const P = window.G.postcards; return { count: P.count, got: Object.keys(P.state.got).join(), dated: P.state.got['Canyon Country'] > 0 }; });
+    await ctx.close();
+  }
+  report.pc = pc;
+
   // Gamepad: a fake standard pad flies, shoots, boosts, does a stunt, presses menu buttons and rumbles on a hit.
   report.pad = await page.evaluate(() => {
     const G = window.G, inp = G.input;
@@ -7049,6 +7120,11 @@ try {
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
     [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/25', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
+    [pc.boot.count === 2 && pc.boot.total === 30 && pc.boot.got === 'Meadowlands,Dune Sea' && pc.boot.at === 0 && !pc.boot.toast && pc.title.text === '📮 POSTCARDS · 2/30' && pc.title.isNew && pc.title.over === 1, `postcards: lands from the old trophy save are in the Album quietly at boot (an unknown one dropped), and the title and Game Over cards get a POSTCARDS 2/30 button (${JSON.stringify({ boot: pc.boot, title: pc.title })})`],
+    [(({ home: h, early: e, arrived: a }) => h.count === 2 && !h.show && !h.pending && e.count === 2 && e.card && a.count === 3 && a.has && a.show && a.kicker.includes('NEW POSTCARD') && a.kicker.includes('3/30 lands found') && a.img)(pc.fly), `postcards: no card in a land you have; a new land's card waits for its name card, then slides in with 3/30 (${JSON.stringify(pc.fly)})`],
+    [pc.fly.trophyWaits && pc.fly.gone && pc.fly.dev.count === 3 && !pc.fly.dev.has && !pc.fly.dev.show && pc.fly.preview.show && pc.fly.preview.count === 3 && !pc.fly.preview.has && pc.fly.preview.kicker.includes('PREVIEW'), `postcards: a trophy toast waits for the card, which leaves on its own; a dev-menu flight collects nothing and the dev preview saves nothing (${JSON.stringify(pc.fly)})`],
+    [pc.over === '📮 POSTCARDS · 3/30' && pc.album.open && pc.album.tiles === 30 && pc.album.got === '0,2,3' && pc.album.fresh === '0,2,3' && pc.album.painted && pc.album.flipped && pc.album.back.includes('Where it all began') && pc.album.back.includes('Found on an earlier trip') && pc.album.missing === '?Zone 2' && pc.album.sub.startsWith('3/30 lands found') && pc.closed && !pc.titleAfter, `postcards: the Album shows 30 cards in journey order, flips a found one to its note, hides missing names, closes on Escape and clears NEW (${JSON.stringify({ over: pc.over, album: pc.album, closed: pc.closed })})`],
+    [pc.art.ok && pc.art.distinct === 30 && pc.reloaded.count === 3 && pc.reloaded.got === 'Meadowlands,Dune Sea,Canyon Country' && pc.reloaded.dated, `postcards: all 30 cards paint and differ, and the Album survives a reload (${JSON.stringify({ art: pc.art, reloaded: pc.reloaded })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 2 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
