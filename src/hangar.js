@@ -233,7 +233,7 @@ export class Hangar {
       row.append(info, b);
       return row;
     }));
-    if (had) (P.el.querySelector(`[data-paint="${had}"]:not(:disabled), .plane-row[data-plane="${had}"] button:not(:disabled)`)
+    if (had) (P.el.querySelector(`[data-paint="${had}"], .plane-row[data-plane="${had}"] button:not(:disabled)`)
       || P.el.querySelector('.panel-list button:not(:disabled)'))?.focus({ preventScroll: true });
   }
 
@@ -254,18 +254,19 @@ export class Hangar {
       b.classList.toggle('on', on);
       b.classList.toggle('locked', !open);
       b.classList.toggle('glows', open && !!l.glow);
-      b.disabled = !open;
+      if (!open) b.setAttribute('aria-disabled', 'true'); // still focusable, so a keyboard can hear what unlocks it
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       const name = document.createElement('b');
       name.textContent = open ? l.name : `🔒 ${l.name}`;
       const sub = document.createElement('span');
-      sub.textContent = on ? '✓ ON' : `Lv ${l.level}${open ? '' : ` · ${ranks[l.level - 1] || ''}`}`;
+      sub.textContent = on ? '✓ ON' : `Lv ${l.level}`; // the caption names the rank
       b.setAttribute('aria-label', open ? `${l.name}${on ? ', on your plane' : ''}` : `${l.name}, locked: reach Level ${l.level}`);
       b.append(swatch(kind, open ? this.colours(l) : null), name, sub);
-      // The caption under the grid says the livery's line for whatever you point at (a locked tile can't take
-      // focus, so a pointer or a tap on it says what unlocks it).
+      // The caption under the grid says the livery's line for whatever you point at, tap or focus; on a locked
+      // tile, what unlocks it (paint() refuses a locked livery).
       for (const ev of ['pointerenter', 'focus', 'pointerdown']) b.addEventListener(ev, () => say(l));
-      b.addEventListener('pointerleave', () => say(paintById(this.livery) || LIVERIES[0]));
+      // A finger lifting also "leaves": keep a tapped tile's line up until the next tap.
+      b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') say(paintById(this.livery) || LIVERIES[0]); });
       return b;
     }));
     say(paintById(this.livery) || LIVERIES[0]);

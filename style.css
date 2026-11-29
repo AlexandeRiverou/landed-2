@@ -455,18 +455,20 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
   border-radius: 12px; background: #ffffff; box-shadow: 0 3px 0 var(--ink); font-size: 12px; line-height: 1.15;
   position: relative; overflow: hidden; text-align: center; overflow-wrap: anywhere;
 }
-.paint-tile:hover:not(:disabled) { background: #fff3c4; }
+.paint-tile:hover:not(.locked) { background: #fff3c4; }
 .paint-tile:focus-visible { outline: 3px solid #3a6ad8; outline-offset: 2px; }
 .paint-tile b { font-size: 12.5px; }
 .paint-tile span { font-size: 11px; font-weight: 700; color: #7a6a9a; }
 .paint-tile .paint-plane { width: 60px; height: 52px; flex: none; }
-.paint-tile.on { background: #e6ffe9; box-shadow: 0 0 0 3px var(--accent), 0 3px 0 var(--ink); }
+.paint-tile.on { background: #e6ffe9; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 3px var(--accent), 0 0 0 5px var(--ink), 0 3px 0 var(--ink); }
 .paint-tile.on span { color: #1a8a3a; }
-.paint-tile.locked, .paint-tile:disabled { cursor: default; opacity: 1; background: #ece8f4; transform: none; box-shadow: 0 3px 0 var(--ink); }
+.paint-tile.locked, .paint-tile.locked:active { cursor: default; opacity: 1; background: #ece8f4; transform: none; box-shadow: 0 3px 0 var(--ink); }
 .paint-tile.locked b, .paint-tile.locked span { color: #6a6478; }
 /* Glowing liveries: the trim lights up on the tile as it does on the plane, with a slow shine across the tile. */
 .paint-tile.glows .paint-plane { filter: drop-shadow(0 0 4px var(--glow)) drop-shadow(0 0 1px var(--glow)); }
 .paint-tile.glows { background: radial-gradient(circle at 50% 35%, #2e2650 0 40%, #1a1630 100%); }
+.paint-tile.glows:hover:not(.locked) { background: radial-gradient(circle at 50% 35%, #3a3166 0 40%, #221c3e 100%); }
+.paint-tile.glows .paint-plane * { stroke: #e8e0ff; } /* dark liveries stay readable on the night tile */
 .paint-tile.glows b { color: #fff6d0; }
 .paint-tile.glows span { color: #c8bfff; }
 .paint-tile.glows.on span { color: #7aff9a; }

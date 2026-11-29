@@ -6365,7 +6365,7 @@ try {
     // Paint Shop: a fresh save has only Factory Paint (on, showing the plane's own paint); a career best of Level 5
     // unlocks five; a locked livery can't be picked; Storm Chaser paints the Dart at once with no glow; at Level 11
     // Phoenix glows, and Paper Plane after it leaves no glow behind. The best run is saved for the reload below.
-    const tiles = () => hp.evaluate(() => Object.fromEntries([...document.querySelectorAll('#hangar .paint-tile')].map((t) => [t.dataset.paint, { on: t.classList.contains('on'), off: t.disabled, text: t.textContent }])));
+    const tiles = () => hp.evaluate(() => Object.fromEntries([...document.querySelectorAll('#hangar .paint-tile')].map((t) => [t.dataset.paint, { on: t.classList.contains('on'), off: t.getAttribute('aria-disabled') === 'true' && t.classList.contains('locked'), text: t.textContent }])));
     const coat = () => hp.evaluate(() => { const m = window.G.player.model.group, acc = [], seen = new Set(); m.traverse((o) => { if (o.material?.emissive && !seen.has(o.material)) { seen.add(o.material); acc.push(o.material.emissive.getHexString()); } }); return { name: window.G.player.skin.name, glow: acc.some((h) => h !== '000000'), head: document.querySelector('#hangar .paint-shop h3').textContent, caption: document.querySelector('#hangar .paint-caption').textContent }; });
     shop.paint = { fresh: await tiles(), freshCoat: await coat() };
     shop.paint.lockedPick = await hp.evaluate(() => window.G.hangar.paint('phoenix'));
