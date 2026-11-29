@@ -612,7 +612,8 @@ export function makePlane(kind = 'pup') {
   group.add(prop);
   return {
     group, prop, kind,
-    setSkin(s) { body.color.set(s.body); wing.color.set(s.wing); accent.color.set(s.accent); },
+    // A paint job: three colours, and for the top Hangar liveries a `glow` that lights the accent trim from within.
+    setSkin(s) { body.color.set(s.body); wing.color.set(s.wing); accent.color.set(s.accent); accent.emissive.set(s.glow || '#000000'); accent.emissiveIntensity = 0.6; },
   };
 }
 

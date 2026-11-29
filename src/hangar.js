@@ -2,12 +2,15 @@
 // Hangar: hidden coins (finds.js, a lifetime tally) buy planes. Your wallet is the coins you ever found minus the price
 // of every plane you own, so it can never go wrong when a price changes. Planes are sidegrades: each trades a little
 // of one thing for a little of another. The plane you pick flies from the next fresh run (at once on the title card)
-// and is remembered. The panel has a slot (`paint`) for the paint shop that comes later (rank-unlocked colours).
+// and is remembered.
+// Paint Shop (top of the Hangar): liveries unlocked by your career-best rank (progression.js best.level), one per
+// rank. A livery paints whichever plane you fly, at once, and is remembered; Factory Paint keeps each plane's own.
 // Lore: every note you've read, in order; the ones still out there show as "???", the last one stays sealed until
 // the other eleven are found. All in-game coins only: nothing here costs money.
 import { LORE } from './finds.js';
+import { PLANE_KINDS, PLANE_SKINS } from './models.js';
 
-const OWN_KEY = 'landed.hangar', PLANE_KEY = 'landed.plane';
+const OWN_KEY = 'landed.hangar', PLANE_KEY = 'landed.plane', PAINT_KEY = 'landed.paint';
 
 // mods multiply BASE_STATS (player.js); `speed` multiplies BASE_SPEED (the speed mutation still stacks on top),
 // `hull` replaces BASE_HEALTH (perks still add to it).
@@ -19,12 +22,32 @@ export const PLANES = [
 ];
 const byId = (id) => PLANES.find((p) => p.id === id);
 
+// One livery per rank (progression.js RANKS): `level` is the career-best level that unlocks it. Colours paint the
+// plane's three materials (models.js makePlane); `glow` lights the accent trim from within (top tiers only).
+export const LIVERIES = [
+  { id: 'factory', level: 1, name: 'Factory Paint', line: 'Exactly as the brochure promised.' },
+  { id: 'paper', level: 2, name: 'Paper Plane', body: '#f4f1e8', wing: '#ffffff', accent: '#3a6ad8', line: 'Folded from homework. Still not handed in.' },
+  { id: 'mint', level: 3, name: 'Mint Choc Chip', body: '#8fe3c0', wing: '#f2fff8', accent: '#4a2a1a', line: 'Smells faintly of ice cream. No complaints.' },
+  { id: 'storm', level: 4, name: 'Storm Chaser', body: '#3a4a6a', wing: '#a8b8d0', accent: '#ffe23a', line: 'Grey on purpose. Clouds find it intimidating.' },
+  { id: 'sorbet', level: 5, name: 'Sunset Sorbet', body: '#ff7a4a', wing: '#ffc2a0', accent: '#7a2a8a', line: "Painted at golden hour by someone who wouldn't stop." },
+  { id: 'cola', level: 6, name: 'Cherry Cola', body: '#8a1a2a', wing: '#f5e6c8', accent: '#ffd23a', line: 'Tastes like victory. Do not lick the plane.' },
+  { id: 'tiger', level: 7, name: 'Tiger Stripe', body: '#ff8a1a', wing: '#2b2b2b', accent: '#fff3e0', line: 'Adds zero speed. Feels like ten.' },
+  { id: 'brass', level: 8, name: "Captain's Brass", body: '#0f3a5a', wing: '#f5f2ea', accent: '#d4a72c', line: 'Polished daily by a very tired seagull.' },
+  { id: 'punch', level: 9, name: 'Tropical Punch', body: '#ff3a8a', wing: '#3ae0d0', accent: '#ffd23a', line: 'Legally counts as a fruit salad.' },
+  { id: 'neon', level: 10, name: 'Neon Night', body: '#2a1a5a', wing: '#3a2a7a', accent: '#3affe0', glow: '#3affe0', line: 'Visible from space. And from next door.' },
+  { id: 'phoenix', level: 11, name: 'Phoenix', body: '#e8401a', wing: '#ffb21a', accent: '#fff06a', glow: '#ff7a1a', line: 'Rises from the ashes. Please stop testing this.' },
+  { id: 'starlight', level: 12, name: 'Starlight Gold', body: '#1a1440', wing: '#e8c25a', accent: '#ffe680', glow: '#ffd84a', line: 'Woven from real stars. The stars have complained.' },
+];
+const paintById = (id) => LIVERIES.find((l) => l.id === id);
+
 export class Hangar {
   constructor(G) {
     this.G = G;
     this.owned = loadOwned();
     const sel = load(PLANE_KEY);
     this.selected = this.owned.has(sel) ? sel : 'pup';
+    const paint = paintById(load(PAINT_KEY));
+    this.livery = paint && this.unlocked(paint) ? paint.id : 'factory'; // a save from a wiped best run falls back
     this.panels = {};
     this.buildButtons();
     this.buildHangar();
@@ -36,6 +59,7 @@ export class Hangar {
       e.stopPropagation(); // the game's keys sleep while a panel is open: Enter never takes off, Space never flies again
     }, true);
     if (this.selected !== 'pup') G.player.usePlane(byId(this.selected));
+    this.wear(this.livery);
     this.refresh();
   }
 
@@ -44,6 +68,8 @@ export class Hangar {
   get coins() { return this.G.finds?.coins || 0; }
   get spent() { return [...this.owned].reduce((a, id) => a + (byId(id)?.price || 0), 0); }
   get wallet() { return Math.max(0, this.coins - this.spent); }
+  get bestLevel() { return this.G.progress?.best?.level || 1; }
+  unlocked(l) { return !!l && l.level <= this.bestLevel; }
   openPanel() { return Object.keys(this.panels).find((k) => !this.panels[k].el.classList.contains('hidden')) || null; }
 
   buy(id) {
@@ -65,6 +91,30 @@ export class Hangar {
     if (this.G.started) this.toast(`${byId(id).name} is fuelled up for your next flight.`);
     this.refresh();
     return true;
+  }
+
+  // Paint the plane you fly (and every plane you switch to) with an unlocked livery, at once, and remember it.
+  paint(id) {
+    const l = paintById(id);
+    if (!this.unlocked(l)) return false;
+    this.livery = id;
+    save(PAINT_KEY, id);
+    this.wear(id);
+    this.toast(l.id === 'factory' ? 'Factory paint back on. Classic.' : `Fresh coat of ${l.name}. ${l.line}`);
+    this.refresh();
+    return true;
+  }
+
+  wear(id) {
+    const l = paintById(id), p = this.G.player;
+    p.livery = l && l.id !== 'factory' ? l : null;
+    p.setSkin(p.homeSkin());
+  }
+
+  // A promotion beat your career-best rank (progression.js levelUp): say so if it unlocks a livery.
+  rankedUp(level) {
+    const l = LIVERIES.find((x) => x.level === level);
+    if (l) this.G.ui?.notify?.(`🎨 New paint in the Hangar: ${l.name}!`, 'good', 4);
   }
 
   open(which) {
@@ -134,18 +184,33 @@ export class Hangar {
 
   buildHangar() {
     this.panels.hangar = this.panel('hangar', '🛩️ Hangar');
-    // Paint shop slot (rank-unlocked colours, a later task) goes here, above the planes.
-    this.panels.hangar.paint = document.createElement('div');
-    this.panels.hangar.paint.className = 'paint-slot';
-    this.panels.hangar.list.before(this.panels.hangar.paint);
+    // The Paint Shop sits above the planes, inside the scrolling list so a phone can reach both.
+    const P = this.panels.hangar;
+    P.paint = document.createElement('section');
+    P.paint.className = 'paint-shop';
+    P.paintHead = document.createElement('h3');
+    P.paintGrid = document.createElement('div');
+    P.paintGrid.className = 'paint-grid';
+    P.planesHead = document.createElement('h3');
+    P.planesHead.textContent = '✈️ Planes';
+    P.paintCaption = document.createElement('p');
+    P.paintCaption.className = 'paint-caption';
+    P.paintCaption.setAttribute('aria-live', 'polite');
+    P.paint.append(P.paintHead, P.paintGrid, P.paintCaption);
+    P.planes = document.createElement('div');
+    P.planes.className = 'plane-list';
+    P.list.append(P.paint, P.planesHead, P.planes);
   }
 
   buildLore() { this.panels.lore = this.panel('lore-book', '📜 Lore'); }
 
   fillHangar() {
-    const P = this.panels.hangar;
+    const P = this.panels.hangar, a = document.activeElement;
+    // The rows are rebuilt: keep keyboard focus on the same tile or plane button (or the next one that can take it).
+    const had = P.el.contains(a) && (a.dataset.paint || a.closest('.plane-row')?.dataset.plane);
     P.sub.textContent = `🪙 ${this.wallet} coin${this.wallet === 1 ? '' : 's'} to spend · hidden coins hide low, behind peaks and up high`;
-    P.list.replaceChildren(...PLANES.map((p) => {
+    this.fillPaint();
+    P.planes.replaceChildren(...PLANES.map((p) => {
       const row = document.createElement('div');
       row.className = 'plane-row';
       row.dataset.plane = p.id;
@@ -168,7 +233,47 @@ export class Hangar {
       row.append(info, b);
       return row;
     }));
+    if (had) (P.el.querySelector(`[data-paint="${had}"], .plane-row[data-plane="${had}"] button:not(:disabled)`)
+      || P.el.querySelector('.panel-list button:not(:disabled)'))?.focus({ preventScroll: true });
   }
+
+  fillPaint() {
+    const P = this.panels.hangar, best = this.bestLevel;
+    const n = LIVERIES.filter((l) => l.level <= best).length;
+    P.paintHead.textContent = `🎨 Paint Shop · ${n}/${LIVERIES.length} unlocked · fits every plane`;
+    const ranks = this.G.progress?.ranks || [];
+    const kind = this.selected;
+    const say = (l) => {
+      P.paintCaption.textContent = l.level <= this.bestLevel ? `${l.name}: ${l.line}`
+        : `🔒 ${l.name}: reach Level ${l.level} (${ranks[l.level - 1] || 'a new rank'}) to unlock.`;
+    };
+    P.paintGrid.replaceChildren(...LIVERIES.map((l) => {
+      const open = l.level <= best, on = this.livery === l.id;
+      const b = button('paint-tile', () => this.paint(l.id));
+      b.dataset.paint = l.id;
+      b.classList.toggle('on', on);
+      b.classList.toggle('locked', !open);
+      b.classList.toggle('glows', open && !!l.glow);
+      if (!open) b.setAttribute('aria-disabled', 'true'); // still focusable, so a keyboard can hear what unlocks it
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      const name = document.createElement('b');
+      name.textContent = open ? l.name : `🔒 ${l.name}`;
+      const sub = document.createElement('span');
+      sub.textContent = on ? '✓ ON' : `Lv ${l.level}`; // the caption names the rank
+      b.setAttribute('aria-label', open ? `${l.name}${on ? ', on your plane' : ''}` : `${l.name}, locked: reach Level ${l.level}`);
+      b.append(swatch(kind, open ? this.colours(l) : null), name, sub);
+      // The caption under the grid says the livery's line for whatever you point at, tap or focus; on a locked
+      // tile, what unlocks it (paint() refuses a locked livery).
+      for (const ev of ['pointerenter', 'focus', 'pointerdown']) b.addEventListener(ev, () => say(l));
+      // A finger lifting also "leaves": keep a tapped tile's line up until the next tap.
+      b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') say(paintById(this.livery) || LIVERIES[0]); });
+      return b;
+    }));
+    say(paintById(this.livery) || LIVERIES[0]);
+  }
+
+  // The three colours a tile shows: Factory Paint previews the plane you fly in its own paint.
+  colours(l) { return l.id === 'factory' ? { ...(PLANE_KINDS[this.selected]?.skin || PLANE_SKINS[0]) } : l; }
 
   fillLore() {
     const P = this.panels.lore, read = this.G.finds?.lore || new Set();
@@ -190,6 +295,74 @@ export class Hangar {
   }
 
   toast(text) { this.G.ui?.notify?.(text, 'good', 3); }
+}
+
+// A little top-down plane (nose up) of the kind you fly, in a livery's colours: wings and tailplane in `wing`,
+// fuselage, fins and booms in `body`, wingtips, prop and stripes in `accent` (class `trim`, which glows on the top
+// tiers). Locked tiles get a grey silhouette. Built with DOM calls, never innerHTML.
+const SVG = 'http://www.w3.org/2000/svg';
+const LOCKED = { body: '#b8b4c4', wing: '#cdc9d8', accent: '#a29db2' };
+function swatch(kind, c) {
+  const k = c || LOCKED;
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', '0 0 64 56');
+  svg.setAttribute('class', 'paint-plane');
+  svg.setAttribute('aria-hidden', 'true');
+  const ink = { stroke: '#1d1d22', 'stroke-width': 1.6, 'stroke-linejoin': 'round' };
+  const el = (tag, attrs, part) => {
+    const e = document.createElementNS(SVG, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    if (part) { e.setAttribute('fill', k[part]); for (const a in ink) e.setAttribute(a, ink[a]); }
+    if (part === 'accent') e.setAttribute('class', 'trim');
+    svg.append(e);
+    return e;
+  };
+  const glass = (cy, ry) => {
+    el('ellipse', { cx: 32, cy, rx: 3.2, ry, fill: c ? '#3a6aa8' : '#8f8a9e', stroke: '#1d1d22', 'stroke-width': 1.2 });
+    el('ellipse', { cx: 30.9, cy: cy - 1.5, rx: 1, ry: 2, fill: '#ffffff', opacity: c ? 0.75 : 0.3 }); // glint
+  };
+  if (kind === 'dart') { // swept delta, needle nose, one fin, no tailplane
+    el('path', { d: 'M32 15 L59 45 L36 42 L28 42 L5 45 Z' }, 'wing');
+    el('path', { d: 'M52 37 L59 45 L54 44.4 Z' }, 'accent');
+    el('path', { d: 'M12 37 L5 45 L10 44.4 Z' }, 'accent');
+    el('ellipse', { cx: 32, cy: 30, rx: 4.2, ry: 23 }, 'body');
+    el('path', { d: 'M30.8 40 L33.2 40 L33 54 L31 54 Z' }, 'accent');
+    glass(22, 5);
+    el('rect', { x: 23, y: 3, width: 18, height: 3, rx: 1.5 }, 'accent');
+  } else if (kind === 'bee') { // chunky biplane: the lower wing peeks out behind the upper one, a striped round body
+    el('rect', { x: 5, y: 27, width: 54, height: 7, rx: 2 }, 'wing');
+    el('rect', { x: 4, y: 19, width: 56, height: 8, rx: 2 }, 'wing');
+    el('rect', { x: 18, y: 45, width: 28, height: 5, rx: 2 }, 'wing');
+    el('ellipse', { cx: 32, cy: 29, rx: 8, ry: 21 }, 'body');
+    el('rect', { x: 24.4, y: 30, width: 15.2, height: 3.4, rx: 1.4 }, 'accent');
+    el('rect', { x: 25.2, y: 38, width: 13.6, height: 3.4, rx: 1.4 }, 'accent');
+    el('path', { d: 'M29.5 49 L34.5 49 L32 55 Z' }, 'accent'); // stinger
+    glass(23, 4);
+    el('rect', { x: 20, y: 3, width: 24, height: 3.2, rx: 1.6 }, 'accent');
+  } else if (kind === 'hornet') { // twin booms off a short pod, one tailplane between them
+    el('path', { d: 'M2 24 L62 24 L60 31 L4 31 Z' }, 'wing');
+    el('path', { d: 'M2 24 L7 24 L7 31 L4 31 Z' }, 'accent');
+    el('path', { d: 'M57 24 L62 24 L60 31 L57 31 Z' }, 'accent');
+    for (const x of [19, 45]) {
+      el('rect', { x: x - 2.4, y: 17, width: 4.8, height: 33, rx: 2.4 }, 'body');
+      el('path', { d: `M${x - 2.6} 18 L${x} 12 L${x + 2.6} 18 Z` }, 'accent'); // intake cone
+    }
+    el('rect', { x: 17, y: 45, width: 30, height: 5, rx: 2 }, 'wing');
+    el('ellipse', { cx: 32, cy: 22, rx: 5.6, ry: 14 }, 'body');
+    glass(18, 4.5);
+    el('rect', { x: 23, y: 3, width: 18, height: 3, rx: 1.5 }, 'accent');
+  } else { // Sky Pup: straight wing, round nose, classic tail
+    el('path', { d: 'M4 24 L60 24 L58 31 L6 31 Z' }, 'wing');
+    el('path', { d: 'M4 24 L10 24 L10 31 L6 31 Z' }, 'accent');
+    el('path', { d: 'M54 24 L60 24 L58 31 L54 31 Z' }, 'accent');
+    el('path', { d: 'M20 45 L44 45 L42 50 L22 50 Z' }, 'wing');
+    el('ellipse', { cx: 32, cy: 29, rx: 6, ry: 23 }, 'body');
+    el('rect', { x: 30.6, y: 34, width: 2.8, height: 16, rx: 1.4 }, 'accent'); // spine stripe
+    glass(20, 5);
+    el('rect', { x: 22, y: 3, width: 20, height: 3.2, rx: 1.6 }, 'accent');
+  }
+  if (c?.glow) svg.style.setProperty('--glow', c.glow);
+  return svg;
 }
 
 function button(cls, onClick) {

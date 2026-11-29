@@ -264,8 +264,13 @@ spends hidden coins on planes, each a sidegrade with its own low-poly shape and 
 balanced), Dart (3 coins: +8% speed, boost refills 15% faster, 90 hull), Bumblebee (7: 125 hull, mends 25% faster, 6%
 slower, boost drains 10% faster) and Twin Hornet (12: +12% fire rate, boost lasts 10% longer, 90 hull). Your wallet is
 the coins you've ever found minus the price of the planes you own. The plane you pick is remembered and flies from the
-next fresh run (at once on the title card). The **Lore** shelf shows every note you've read; the rest are "???" and the
-last page stays sealed until the other 11 are found. Saved in `localStorage` (`landed.hangar`, `landed.plane`).
+next fresh run (at once on the title card). Above the planes, the **Paint Shop** has 12 liveries (`LIVERIES`), one per
+rank: Factory Paint (each plane's own) at Level 1, then a new one each time your career-best level reaches 2 to 12
+(Paper Plane, Mint Choc Chip, ... Neon Night, Phoenix and Starlight Gold, whose trim glows). A promotion past your best
+says "🎨 New paint in the Hangar". The livery you pick paints every plane, at once, and comes back each fresh run (the
+skin mutation and rainbow mode still repaint for a while). The **Lore** shelf shows every note you've read; the rest
+are "???" and the last page stays sealed until the other 11 are found. Saved in `localStorage` (`landed.hangar`,
+`landed.plane`, `landed.paint`).
 
 **Achievements and the Trophy Room** (`src/achievements.js`): 25 achievements on four shelves (Flying, Dogfights,
 Bosses, Explorer), each Bronze, Silver, Gold or Platinum: a first objective, a butter landing (and 10 of them), a loop,
