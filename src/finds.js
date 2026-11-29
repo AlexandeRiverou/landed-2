@@ -84,7 +84,9 @@ export class Finds {
     this.glint.material.color.set(kind === 'note' ? '#dff4ff' : '#fff0a0');
     this.glint.position.copy(pos);
     this.glint.visible = true;
-    this.pip.classList.toggle('note', kind === 'note');
+    // Not 'note': that's the HUD message bubble's class (.note), and it boxed the marker in a gray rectangle.
+    this.pip.classList.toggle('lore', kind === 'note');
+    this.pipDist = -1;
     this.G.scene.add(mesh, this.glint);
     this.find = { kind, spot, note, mesh, pos: mesh.position, base: pos.y, life: FINDS.life, t: Math.random() * 6, ping: 0, mote: 0, near: false };
     if (!this.hinted) {
@@ -254,6 +256,15 @@ export class Finds {
       const ang = Math.atan2(camY, camX);
       el.style.left = `${w / 2 + Math.cos(ang) * (w / 2 - 40)}px`;
       el.style.top = `${h / 2 - Math.sin(ang) * (h / 2 - 50)}px`;
+      el.style.setProperty('--ang', `${(-ang).toFixed(3)}rad`); // the lore chevron points at it
+    }
+    // Lore: the brackets draw in from wide to snug as you close in, and the tag counts the distance down in 10 m steps
+    // (it fades out in the last 40 m, so the note itself is all you see as you pick it up).
+    if (this.find?.kind === 'note') {
+      el.style.setProperty('--s', `${Math.round(40 + 30 * clamp01(d / FINDS.hint))}px`);
+      const m = Math.max(10, Math.round(d / 10) * 10);
+      if (m !== this.pipDist) { this.pipDist = m; this.pipTag.textContent = `📜 ${m} m`; }
+      el.classList.toggle('close', d < 40);
     }
   }
 
@@ -341,16 +352,31 @@ export class Finds {
   }
 
   buildPip() {
+    // Coins: a dashed ring on it, a sparkle at the screen edge. Lore notes: four soft parchment corner brackets that
+    // frame the paper plane (the middle stays clear) with a small "📜 120 m" tag under them, and at the screen edge a
+    // little scroll with a chevron pointing its way. No box, no background: it sits over the sky, not in front of it.
     const pip = document.createElement('div');
     pip.id = 'find-pip';
     const ring = document.createElement('div');
     ring.className = 'ring';
+    const frame = document.createElement('div');
+    frame.className = 'frame';
+    for (const c of ['tl', 'tr', 'bl', 'br']) { const k = document.createElement('i'); k.className = c; frame.append(k); }
     const spark = document.createElement('div');
     spark.className = 'spark';
     spark.textContent = '✨';
-    pip.append(ring, spark);
+    const arrow = document.createElement('div');
+    arrow.className = 'arrow';
+    const scroll = document.createElement('span');
+    scroll.textContent = '📜';
+    const chev = document.createElement('i');
+    arrow.append(chev, scroll);
+    this.pipTag = document.createElement('div');
+    this.pipTag.className = 'tag';
+    pip.append(ring, frame, spark, arrow, this.pipTag);
     (document.getElementById('ui') || document.body).append(pip); // under the pause and game over overlays
     this.pip = pip;
+    this.pipDist = -1;
   }
 
   // ---------- the lore card (no pause: tap or click it to put it away, or it folds away by itself) ----------
@@ -365,7 +391,7 @@ export class Finds {
     this.cardText = document.createElement('p');
     const hint = document.createElement('div');
     hint.className = 'lore-hint';
-    hint.textContent = 'tap to fold away';
+    hint.textContent = 'Kept on your Lore shelf · tap to fold away';
     card.append(this.cardCount, this.cardTitle, this.cardText, hint);
     card.addEventListener('click', () => this.hideNote());
     document.body.append(card);
