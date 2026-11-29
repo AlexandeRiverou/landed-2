@@ -162,7 +162,8 @@ export const COMET = { hold: 170, side: 80, every: [3.5, 5.5], wind: 1.1, speed:
 export const PACE = 0.85;
 // Near miss: an enemy shot, or a diving or charging enemy, comes within `pad` m of hitting you and goes by. Pays
 // `points` once per shot and once per enemy, and at most once every `cooldown` s, so it rewards dodging, not hovering.
-export const NEAR = { pad: 4, points: 15, cooldown: 4 };
+// Barrel-rolling through a shot counts too. Nothing pays within `hurt` s of being hit.
+export const NEAR = { pad: 4, points: 15, cooldown: 6, hurt: 1.5 };
 // Spiky Balloon proximity fuse: inside arm m it stops, blinks red and beeps for fuse s (enemy time), then pops.
 // Everything inside blast m takes dmgMax at the centre down to dmgMin at the edge (before ENEMY_DMG). Shoot it while
 // it blinks to pop it safely, or veer or boost away: flying straight past close still gets you nicked.
@@ -1443,6 +1444,7 @@ export class Enemies {
         }
       }
       // A diver or charger that came close and went by without touching you: a near miss (see NEAR).
+      if (touching) e.nearBy = false; // it got you (or bounced off you): no near miss
       if (!e.boss && !e.nearPaid && !touching && (e.def.kamikaze || e.def.act === 'charge') && e.type !== 'mine') {
         const r = e.radius + 4 * p.sizeScale;
         if (dist < r + NEAR.pad && !calm) e.nearBy = true;
@@ -2229,6 +2231,8 @@ export class Enemies {
         // A mirage's orb: it shimmers away on you, harmless.
         this.G.fx.emit(s.pos, 10, { colors: ['#ffe8a0', '#bfefff'], speed: 20, life: 0.5, size: 4 });
         if (!(this.mirageNews > this.G.time)) { this.mirageNews = this.G.time + 6; this.G.ui.notify('Just a mirage! That orb was fake.', 'good', 2); }
+      } else if (hit && p.dodging && !s.nearPaid) {
+        s.nearPaid = this.nearMiss(); // rolled right through it: the best dodge there is
       } else if (hit) {
         const h0 = p.health;
         p.damage(s.dmg);
@@ -2265,7 +2269,7 @@ export class Enemies {
   // could have been hurt. True when it paid (that shot or enemy won't pay again).
   nearMiss() {
     const G = this.G, p = G.player;
-    if (p.dead || p.landed || p.god || p.invuln > 0 || G.time - this.nearAt < NEAR.cooldown) return false;
+    if (p.dead || p.landed || p.god || p.invuln > 0 || p.sinceHit < NEAR.hurt || G.time - this.nearAt < NEAR.cooldown) return false;
     this.nearAt = G.time;
     this.nearMisses++;
     G.audio.nearMiss();

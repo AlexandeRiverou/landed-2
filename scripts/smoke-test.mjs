@@ -4044,10 +4044,11 @@ try {
     const rng = Math.random;
     let roll = 7;
     Math.random = () => ((roll = (roll * 16807) % 2147483647) - 1) / 2147483646;
-    {
+    try {
       const E = G.enemies, side = p.right.clone(), hold = p.pos.clone(), h0 = p.health;
       p.invuln = 0;
       p.health = 1e6;
+      p.sinceHit = 99;
       E.nearAt = -Infinity;
       const pass = (off) => {
         const s0 = G.score, n0 = notes.length, m0 = E.nearMisses;
@@ -4074,12 +4075,20 @@ try {
       E.nearAt = -Infinity;
       dive(11); dive(25);
       out.near.droneAgain = G.score - s0 - out.near.drone.points;
+      // Rolling right through an orb is a near miss too; just after a hit, nothing pays.
+      E.nearAt = -Infinity;
+      p.dodging = true;
+      out.near.roll = pass(0);
+      p.dodging = false;
+      E.nearAt = -Infinity;
+      p.sinceHit = 0;
+      out.near.hurt = pass(8);
+      p.sinceHit = 99;
       E.list.slice().forEach((e) => E.removeEnemy(e));
       G.powerups.active.clear();
       p.health = h0;
       p.pos.copy(hold);
-    }
-    Math.random = rng;
+    } finally { Math.random = rng; }
     for (const name of Object.keys(calls)) delete G.audio[name];
     G.ui.notify = notify;
     G.ui.flash = flash;
@@ -7466,6 +7475,7 @@ try {
     [F.seaGlide.dead &&F.seaGlide.reason?.startsWith('water') && F.seaGlide.lead >= 1.0, `pull up: a gentle glide onto the sea warns at least 1 s before the splash (${JSON.stringify(F.seaGlide)})`],
     [!F.seaLevel.shown && !F.seaLevel.dead, `pull up: level flight 6 m over the sea for 8 s never warns (${JSON.stringify(F.seaLevel)})`],
     [(({ close: c, again: a, far: f, relax: r }) => c.points === 15 && c.paid === 1 && c.notes.length === 1 && / \+15$/.test(c.notes[0]) && a.points === 0 && a.paid === 0 && f.points === 0 && f.paid === 0 && r.points === 0 && r.paid === 1 && r.notes.length === 1)(F.near), `near miss: an orb that just misses you is +15 with a "Near miss!" note; a second one inside the cooldown, one 20 m off and one in Relax Mode pay nothing (${JSON.stringify(F.near)})`],
+    [(({ roll: r, hurt: h }) => r.points === 15 && r.paid === 1 && h.points === 0 && h.paid === 0)(F.near), `near miss: barrel-rolling through an orb is +15; just after being hit nothing pays (${JSON.stringify(F.near && { roll: F.near.roll, hurt: F.near.hurt })})`],
     [(({ drone: d, droneAgain: a }) => d.points === 15 && d.alive && a === 0)(F.near), `near miss: a drone that dives close and goes by is +15, once per drone (${JSON.stringify(F.near && { drone: F.near.drone, again: F.near.droneAgain })})`],
     [(({ shave1: a }) => a.shown && !a.dead && a.off && a.min >= 3 && a.min < 7 && a.points === 25 && a.notes.length === 1 && / \+25$/.test(a.notes[0]))(F), `pull up: pulling out 3-7 m above the ground pays a close shave, +25 (${JSON.stringify(F.shave1)})`],
     [(({ shave2: b }) => b.shown && !b.dead && b.points === 0 && b.notes.length === 0)(F), 'pull up: a second close shave inside 15 s pays nothing'],
