@@ -168,10 +168,25 @@ try {
   // In a browser (no desktop bridge) the desktop-only Quit / Fullscreen buttons stay hidden.
   const desktopShown = () => [...document.querySelectorAll('.desktop-row, .desktop-quit, .desktop-fs')].filter((el) => el.getClientRects().length).length;
   const browserDesktop = { count: await page.evaluate(() => document.querySelectorAll('.desktop-quit').length), shown: await page.evaluate(desktopShown) };
-  // Title card rows: keyboard rows with a mouse, touch rows on a phone (the phone side is in the phone HUD context below).
-  const titleRows = () => ({
-    touch: document.querySelector('#title .touch-rows').getClientRects().length > 0,
-    keys: [...document.querySelectorAll('#title .controls > div')].some((d) => d.textContent.includes('W / ↑') && d.getClientRects().length > 0),
+  // Controls: keyboard rows with a mouse, touch rows on a phone (the phone side is in the phone HUD context below), in the
+  // Controls menu and in the title card's one-line tip. Read from the styles, since the menu itself starts closed.
+  const titleRows = () => {
+    const shown = (el) => !!el && getComputedStyle(el).display !== 'none';
+    const secs = [...document.querySelectorAll('#controls-panel .ctl-section')];
+    return {
+      touch: shown(secs.find((d) => d.classList.contains('touch-rows'))) && shown(document.querySelector('#title .ctl-tip.touch-rows')),
+      keys: secs.some((d) => d.classList.contains('key-rows') && d.textContent.includes('climb') && shown(d)) && shown(document.querySelector('#title .ctl-tip.key-rows')),
+    };
+  };
+  // The Controls menu: 🎮 CONTROLS on the title card opens it with every section, Escape closes it without taking off.
+  const ctlMenu = await page.evaluate(() => {
+    const G = window.G, btn = [...document.querySelectorAll('#title .menu-btn')].find((b) => b.textContent.includes('CONTROLS'));
+    btn?.click();
+    const P = document.getElementById('controls-panel'), open = !!P && P.checkVisibility();
+    const heads = [...P.querySelectorAll('h3')].map((h) => h.textContent);
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+    return { btn: !!btn, open, heads: heads.length, photo: heads.some((h) => h.includes('Photo Mode')), closed: !P.checkVisibility(), started: G.started,
+      pauseBtn: !!document.querySelector('#pause .controls-btn'), oldRows: document.querySelectorAll('#title .controls').length };
   });
   const desktopTitleRows = await page.evaluate(titleRows);
   // Secrets, part 1 (the rest is at the end): click the title 7 times before take-off. Six isn't enough.
@@ -6775,6 +6790,22 @@ try {
     const file = await dl;
     photo.file = file.suggestedFilename();
     await fp.waitForFunction(() => window.G.photo.lastShot?.bytes > 0, null, { timeout: 20000 });
+    // The album keeps it: 🖼️ (or the print) opens it on the new shot, Esc goes to the grid, Esc again back to photo mode.
+    await fp.waitForFunction(() => window.G.gallery.count > 0, null, { timeout: 10000 });
+    photo.album = await fp.evaluate(async () => {
+      const G = window.G, A = G.gallery, P = G.photo, el = document.getElementById('gallery');
+      document.querySelector('#photo [data-act="album"]').click();
+      await A.ready; await new Promise((r) => setTimeout(r, 50));
+      const big = el.querySelector('.gl-view img');
+      await new Promise((r) => (big.complete && big.naturalWidth ? r() : (big.onload = r, setTimeout(r, 3000))));
+      const out = { count: A.count, open: el.checkVisibility(), view: A.view, bigW: big.naturalWidth, meta: el.querySelector('.gl-meta').textContent,
+        btn: document.querySelector('#title .photos-btn')?.textContent || '' };
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+      out.grid = el.querySelectorAll('.gl-thumb').length; out.gridShown = A.view === -1 && el.checkVisibility();
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+      out.closed = !el.checkVisibility(); out.stillPhoto = P.active;
+      return out;
+    });
     photo.shot = await fp.evaluate(() => ({ ...window.G.photo.lastShot, shots: window.G.photo.shots, print: document.querySelector('#photo .pm-shot').classList.contains('show'), ratio: window.G.renderer.getPixelRatio(), canvasW: window.G.renderer.domElement.width }));
     // The leash: fly far away, the camera stays within 320 m of the plane and above the ground.
     photo.leash = await fp.evaluate(() => {
@@ -7118,7 +7149,8 @@ try {
     [(({ right: s }) => s.name === 'Barrel roll' && s.back > 0.95 && s.upright > 0.9 && s.side > 18 && s.dodgedMidway === true)(report.stunts), 'double-tap right: barrel roll slides right, dodging hits'],
     [(({ touchLeft: s, touchUp: u }) => s.name === 'Barrel roll' && s.side < -18 && u.name === 'Immelmann')(report.stunts), 'two touch flicks trigger stunts'],
     [report.flicks.quick90 === 1 && report.flicks.steer75 === 0 && report.flicks.push70 === 0 && report.flicks.slow90 === 0, `touch flicks: two quick 90 px pushes are a stunt; steering to 75 px and back, two 70 px pushes, or two slow 90 px pushes are not (${JSON.stringify(report.flicks)})`],
-    [Object.values(report.phone).every((p) => p.rows.touch && !p.rows.keys) && desktopTitleRows.keys && !desktopTitleRows.touch, 'title card: a touch phone shows the touch rows (not the keyboard rows); a desktop the keyboard rows'],
+    [Object.values(report.phone).every((p) => p.rows.touch && !p.rows.keys) && desktopTitleRows.keys && !desktopTitleRows.touch, `controls: a touch phone shows the touch rows (not the keyboard rows); a desktop the keyboard rows (${JSON.stringify({ desktop: desktopTitleRows, phone: Object.values(report.phone).map((p) => p.rows) })})`],
+    [ctlMenu.btn && ctlMenu.open && ctlMenu.heads >= 6 && ctlMenu.photo && ctlMenu.closed && !ctlMenu.started && ctlMenu.pauseBtn && ctlMenu.oldRows === 0, `controls menu: 🎮 CONTROLS on the title card opens every section, Escape closes it without taking off, the pause card has it too, and the title card no longer lists them (${JSON.stringify(ctlMenu)})`],
     [Object.values(report.phone).every((p) => p.sized && p.enraged && p.notes >= 2 && p.pu >= 1 && p.banner && p.overlaps.length === 0), `phone HUD (390×844, 360×640): score, objective, boss bar, hull bars and touch buttons don't overlap; nor does the success card (${JSON.stringify(Object.values(report.phone).map((p) => p.overlaps))})`],
     [!report.stunts.lowSplitS.name && !report.stunts.slowTaps.name, 'no Split-S near the ground, and slow taps are not a double tap'],
     [!report.stunts.heldThenTap.name && !report.stunts.otherKeyBetween.name, 'a held key then a tap, or W D W, is not a double tap'],
@@ -7267,6 +7299,7 @@ try {
     [photo.filtered.look.includes('Vivid') && photo.filtered.filter.includes('saturate'), `photo mode: F cycles the looks (${JSON.stringify(photo.filtered.look)})`],
     [(({ turned: t, yawTurned: y, d0, d1, help }) => t > 0.5 && Math.abs(t - y) < 0.01 && Math.abs(d1 - d0) < 1 && help)(photo.orbit), `photo mode: > orbits the plane at the same distance and keeps it framed (${JSON.stringify(photo.orbit)})`],
     [/^landed-\d{8}-\d{6}\.png$/.test(photo.file) && photo.shot.w >= 1920 && photo.shot.h >= 1080 && photo.shot.filter === 'Vivid' && photo.shot.bytes > 10000 && photo.shot.print && photo.shot.canvasW === Math.floor(1024 * photo.shot.ratio), `photo mode: Space saves a Steam-size PNG with the look, shows the print, and puts the canvas back (${JSON.stringify({ file: photo.file, shot: photo.shot })})`],
+    [(({ count, open, view, bigW, meta, btn, grid, gridShown, closed, stillPhoto }) => count === 1 && open && view === 0 && bigW >= 1920 && meta.includes('Vivid') && btn === '🖼️ PHOTOS · 1' && grid === 1 && gridShown && closed && stillPhoto)(photo.album), `photo album: the shot is kept, the album opens on it full size, Esc steps back to the grid and out to photo mode (${JSON.stringify(photo.album)})`],
     [photo.leash.d <= 320.5 && photo.leash.above && !photo.devmenu, `photo mode: the camera stays within 320 m of the plane and above ground, and the dev menu stays shut (${JSON.stringify({ leash: photo.leash, devmenu: photo.devmenu })})`],
     [(({ out: o, camBack }) => !o.active && o.paused && o.pause && !o.photo && !o.lock && o.filter === '' && camBack)(photo), `photo mode: Esc goes back to the pause card with the chase camera and no filter (${JSON.stringify(photo.out)})`],
     [(({ pad: p, resumed: r }) => p.inY && p.snapA && p.stickMoved && p.help && p.dpadOrbit && p.outB && !r.paused && r.ticks && !r.lock)(photo), `photo mode: a pad's Y enters from the pause card, A snaps, the sticks fly, the D-pad orbits, B leaves; Resume flies on (${JSON.stringify({ pad: photo.pad, resumed: photo.resumed })})`],

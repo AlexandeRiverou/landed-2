@@ -719,7 +719,7 @@ body.photo #ui, body.photo #trophy-toast, body.photo #pullup-glow, body.photo #d
 #photo .pm-bottom { position: absolute; bottom: 30px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px; transition: opacity 0.5s; }
 #photo .pm-help { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; max-width: 920px; padding: 6px 16px; font-size: 13px; pointer-events: none; }
 #photo .pm-help b { display: inline-block; min-width: 18px; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: var(--ink); font-size: 12px; text-align: center; }
-#photo .pm-buttons { display: flex; gap: 10px; }
+#photo .pm-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
 #photo .pm-btn { margin: 0; font-size: 15px; padding: 6px 16px; border-width: 2px; box-shadow: 0 3px 0 var(--ink); background: #fff; }
 #photo .pm-btn.pm-orbit { font-size: 20px; line-height: 1; padding: 4px 12px; touch-action: none; user-select: none; }
 #photo .pm-btn.pm-snap { background: var(--accent); font-size: 17px; padding: 6px 22px; }
@@ -734,9 +734,50 @@ body.photo #ui, body.photo #trophy-toast, body.photo #pullup-glow, body.photo #d
 @keyframes pm-flash-soft { 0% { opacity: 0.35; } 100% { opacity: 0; } }
 /* The shot just taken drops in as a tilted print in the corner. */
 #photo .pm-shot { position: absolute; right: 30px; bottom: 96px; width: min(240px, 38vw); padding: 8px 8px 6px; background: #fff; border-radius: 6px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); color: var(--ink); pointer-events: none; opacity: 0; transform: translateY(30px) rotate(6deg) scale(0.9); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
-#photo .pm-shot.show { opacity: 1; transform: translateY(0) rotate(-3deg) scale(1); }
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); color: var(--ink); pointer-events: none; cursor: pointer; opacity: 0; transform: translateY(30px) rotate(6deg) scale(0.9); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+#photo .pm-shot.show { opacity: 1; transform: translateY(0) rotate(-3deg) scale(1); pointer-events: auto; }
+#photo .pm-shot.show:hover { transform: translateY(-4px) rotate(-1deg) scale(1.04); }
 #photo .pm-shot img { display: block; width: 100%; border-radius: 3px; background: #ddd; }
 #photo .pm-caption { margin-top: 5px; font-size: 11px; line-height: 1.3; word-break: break-all; opacity: 0.75; }
 @media (pointer: coarse) { #photo .pm-help { display: none; } #photo .pm-frame { inset: 12px; } #photo .pm-top { top: 22px; } }
 @media (prefers-reduced-motion: reduce) { #photo .pm-frame i, #photo .pm-rec { animation: none; } }
+
+/* Controls menu (controls.js): keycaps on the left, what they do on the right, grouped in soft cards. */
+.controls-card { max-width: 640px; }
+.ctl-list { gap: 10px; }
+.ctl-section { background: linear-gradient(170deg, #f7f3ff, #fff8e6); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 12px 10px; }
+.ctl-section h3 { margin: 0 0 6px; }
+.ctl-grid { display: grid; grid-template-columns: minmax(110px, max-content) 1fr; gap: 5px 12px; align-items: center; font-size: 14px; }
+.ctl-key { display: flex; flex-wrap: wrap; gap: 4px; }
+.ctl-key b { display: inline-block; padding: 1px 7px; border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: 7px; background: #fff; font-size: 13px; line-height: 1.35; white-space: nowrap; }
+.ctl-what { line-height: 1.3; }
+.menu-panel .ctl-section.touch-rows { display: none; }
+@media (pointer: coarse) { .menu-panel .ctl-section.touch-rows { display: block; } }
+@media (max-width: 480px) { .ctl-grid { grid-template-columns: 1fr; gap: 2px; } .ctl-what { margin-bottom: 4px; opacity: 0.8; } }
+.menu-row .controls-btn { background: linear-gradient(180deg, #eaf6ff, #c9e8ff); }
+.menu-row .controls-btn:hover { background: linear-gradient(180deg, #f4fbff, #b5e0ff); }
+.menu-row .photos-btn { background: linear-gradient(180deg, #ffeef6, #ffd0e6); }
+.menu-row .photos-btn:hover { background: linear-gradient(180deg, #fff5fa, #ffbfdc); }
+.photo-btn + .controls-btn { margin-left: 8px; }
+#title .ctl-tip { margin: 2px 0 6px; font-size: 14px; background: #f4f0ff; border-radius: 12px; padding: 6px 10px; line-height: 1.6; }
+#title .ctl-tip b { display: inline-block; padding: 0 6px; border: 2px solid var(--ink); border-bottom-width: 3px; border-radius: 6px; background: #fff; font-size: 12px; }
+/* Photo Album (gallery.js): a grid of prints, and one shot large with save / delete. */
+.gallery-card { max-width: 900px; }
+.gl-grid { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 6px; }
+.gl-grid.hidden { display: none !important; }
+.gl-thumb { margin: 0; padding: 6px 6px 4px; background: #fff; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 0 4px 0 var(--ink); display: flex; flex-direction: column; gap: 4px; transition: transform 0.15s; }
+.gl-thumb:nth-child(odd) { transform: rotate(-1.2deg); }
+.gl-thumb:nth-child(even) { transform: rotate(1deg); }
+.gl-thumb:hover, .gl-thumb:focus-visible { transform: rotate(0) scale(1.05); background: #fffbe8; }
+.gl-thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #ddd; }
+.gl-thumb span { font-size: 11px; font-weight: 700; opacity: 0.7; text-align: center; }
+.gl-view { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
+.gl-frame { position: relative; max-width: 100%; background: #fff; padding: 8px; border: 2px solid var(--ink); border-radius: 8px; box-shadow: 0 6px 0 var(--ink); }
+.gl-frame img { display: block; max-width: 100%; max-height: 58vh; border-radius: 4px; }
+.gl-nav { position: absolute; top: 50%; margin: 0; transform: translateY(-50%); width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 28px; line-height: 1; background: rgba(255, 255, 255, 0.9); }
+.gl-prev { left: 14px; } .gl-next { right: 14px; }
+.gl-meta { font-size: 13px; font-weight: 700; opacity: 0.75; text-align: center; }
+.gl-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.gl-btn { margin: 0; font-size: 15px; padding: 6px 16px; min-height: 40px; background: #f4f0ff; }
+.gl-btn.gl-del.sure { background: #ff8a8a; }
+@media (prefers-reduced-motion: reduce) { .gl-thumb, .gl-thumb:nth-child(n) { transform: none; transition: none; } }

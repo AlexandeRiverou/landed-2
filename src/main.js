@@ -23,6 +23,8 @@ import { Achievements } from './achievements.js';
 import { Daily } from './daily.js';
 import { PullUp } from './pullup.js';
 import { PhotoMode } from './photomode.js';
+import { ControlsMenu } from './controls.js';
+import { Gallery } from './gallery.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
@@ -69,6 +71,8 @@ G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
+G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
+G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.zones = new Zones(G);
 G.input = new Input(canvas);
 G.input.invert = settings.invert;

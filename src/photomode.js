@@ -1,5 +1,5 @@
 // Photo mode: pause into a free camera with the HUD hidden, frame a shot and save it as a PNG.
-// V (or 📷 PHOTO MODE on the pause card, or Y on a paused pad) enters; < > (D-pad ←→, ⟲ ⟳, right-drag) circle the plane; V / Esc / P (B / Start on a pad) goes back to
+// V (or 📷 PHOTO MODE on the pause card, or Y on a paused pad) enters; L (View on a pad, or the print) opens the album; < > (D-pad ←→, ⟲ ⟳, right-drag) circle the plane; V / Esc / P (B / Start on a pad) goes back to
 // the pause card. The world stays frozen, the camera flies on a leash around the plane, and a snapshot is saved at
 // least SHOT_MIN_W pixels wide, so it is ready for the Steam store. Filters and the vignette are baked into the file.
 import * as THREE from 'three';
@@ -18,7 +18,7 @@ const CLEAR = 1.5;                         // m above the ground, water or under
 const SHOT_MIN_W = 1920, SHOT_MAX_W = 3840; // px: snapshot width (Steam wants at least 1920 x 1080)
 const HINT_IDLE = 5;                       // s without input before the hints dim
 const PAD_DEAD = 0.18;
-const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, START: 9, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 // Looks: shown on the canvas as a CSS filter and drawn into the file with the same filter.
 export const FILTERS = [
@@ -33,10 +33,10 @@ export const FILTERS = [
 const HELD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'ShiftLeft', 'ShiftRight',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract', 'Comma', 'Period'];
 const ACTION = { Space: 'snap', Enter: 'snap', KeyF: 'filter', KeyB: 'vignette', KeyG: 'grid', KeyH: 'hints',
-  KeyR: 'reset', Backspace: 'reset', KeyV: 'exit', Escape: 'exit', KeyP: 'exit' };
+  KeyR: 'reset', Backspace: 'reset', KeyL: 'album', KeyV: 'exit', Escape: 'exit', KeyP: 'exit' };
 const HELP = {
-  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['< > / right-drag', 'orbit'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['B', 'vignette'], ['G', 'grid'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['V / Esc', 'back']],
-  pad: [['L stick', 'move'], ['R stick', 'look'], ['D-pad ←→', 'orbit'], ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['D-pad ↑↓', 'zoom'], ['Y', 'filter'], ['X', 'reset'], ['View', 'hide hints'], ['A', 'snap'], ['B', 'back']],
+  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['< > / right-drag', 'orbit'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['B', 'vignette'], ['G', 'grid'], ['L', 'album'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['V / Esc', 'back']],
+  pad: [['L stick', 'move'], ['R stick', 'look'], ['D-pad ←→', 'orbit'], ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['D-pad ↑↓', 'zoom'], ['Y', 'filter'], ['X', 'reset'], ['View', 'album'], ['R3', 'hide hints'], ['A', 'snap'], ['B', 'back']],
   touch: [['Drag', 'look'], ['⟲ ⟳', 'orbit'], ['Pinch', 'zoom']],
 };
 const dead = (x, y) => {
@@ -91,6 +91,7 @@ export class PhotoMode {
           <button type="button" data-orbit="-1" class="pm-btn pm-orbit" title="Orbit left (&lt;)" aria-label="Orbit left">⟲</button>
           <button type="button" data-act="filter" class="pm-btn">🎨 FILTER</button>
           <button type="button" data-act="snap" class="pm-btn pm-snap">📸 SNAP</button>
+          <button type="button" data-act="album" class="pm-btn">🖼️ ALBUM</button>
           <button type="button" data-act="exit" class="pm-btn">✕ BACK</button>
           <button type="button" data-orbit="1" class="pm-btn pm-orbit" title="Orbit right (&gt;)" aria-label="Orbit right">⟳</button>
         </div>
@@ -105,6 +106,9 @@ export class PhotoMode {
       b.addEventListener('click', (e) => { e.stopPropagation(); this.act(b.dataset.act); b.blur(); });
       b.addEventListener('pointerdown', (e) => e.stopPropagation()); // a press on a button is not a drag
     }
+    // The print that slides in after a snap opens the album on it.
+    this.el.shot.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.el.shot.addEventListener('click', (e) => { e.stopPropagation(); this.act('album'); });
     // ⟲ ⟳ circle the plane while held.
     for (const b of root.querySelectorAll('[data-orbit]')) {
       const hold = (on) => (e) => { e.stopPropagation(); e.preventDefault(); this.touchOrbit = on ? +b.dataset.orbit : 0; if (on) this.wake(); };
@@ -204,7 +208,7 @@ export class PhotoMode {
 
   // Keyboard actions (held keys are read from Input in update).
   key(e) {
-    if (!this.active || !this.armed) return;
+    if (!this.active || !this.armed || this.G.gallery?.isOpen()) return;
     const a = ACTION[e.code];
     if (a || HELD.includes(e.code)) e.preventDefault();
     if (!a || e.repeat) return;
@@ -220,6 +224,7 @@ export class PhotoMode {
     else if (a === 'grid') { this.grid = !this.grid; this.apply(); }
     else if (a === 'hints') { this.hints = !this.hints; this.apply(); }
     else if (a === 'reset') { Object.assign(this, { yaw: this.start.yaw, pitch: this.start.pitch, roll: 0, fov: this.start.fov }); this.pos.copy(this.start.pos); this.vel.set(0, 0, 0); this.orbitRate = 0; }
+    else if (a === 'album') { this.touchOrbit = 0; this.el.shot.classList.remove('show'); this.G.gallery?.open(0); }
     else if (a === 'exit') this.exit();
   }
 
@@ -270,11 +275,22 @@ export class PhotoMode {
     G.input.poll();
     const pad = G.input.pad, b = pad?.btn || [], prev = this.padPrev;
     const pressed = (i) => b[i] && !prev[i];
+    const album = this.G.gallery;
+    if (album?.isOpen()) { // the album is over photo mode: the pad leafs through it, and the camera waits
+      if (pressed(PAD.B) || pressed(PAD.START) || pressed(PAD.VIEW)) album.back();
+      if (pressed(PAD.RIGHT) || pressed(PAD.RB)) album.step(1);
+      if (pressed(PAD.LEFT) || pressed(PAD.LB)) album.step(-1);
+      if (pressed(PAD.A) && album.view < 0 && album.count) album.show(0);
+      this.padPrev = b.slice();
+      this.vel.set(0, 0, 0); this.orbitRate = 0; this.look.yaw = this.look.pitch = 0;
+      return;
+    }
     if (pressed(PAD.A)) this.act('snap');
     if (pressed(PAD.B) || pressed(PAD.START)) { this.padPrev = b.slice(); this.act('exit'); return; }
     if (pressed(PAD.X)) this.act('reset');
     if (pressed(PAD.Y)) this.act('filter');
-    if (pressed(PAD.VIEW)) this.act('hints');
+    if (pressed(PAD.VIEW)) { this.padPrev = b.slice(); this.act('album'); return; }
+    if (pressed(PAD.R3)) this.act('hints');
     this.padPrev = b.slice();
 
     // Move: in the camera's heading (flat), plus straight up and down.
@@ -367,12 +383,13 @@ export class PhotoMode {
     out.toBlob((blob) => {
       if (!blob) return;
       this.lastShot.bytes = blob.size;
+      this.G.gallery?.add(blob, { name, w: out.width, h: out.height, filter: FILTERS[this.filter].name, zone: this.G.zones?.current?.name || '' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = name;
       document.body.append(a); a.click(); a.remove();
       this.el.img.src = url;
-      this.el.caption.textContent = `Saved ${name} · ${out.width}×${out.height}`;
+      this.el.caption.textContent = `Saved ${name} · ${out.width}×${out.height} · tap to open the album`;
       this.el.shot.classList.remove('show'); void this.el.shot.offsetWidth; // restart the slide-in
       this.el.shot.classList.add('show');
       clearTimeout(this.shotTimer);
