@@ -2,7 +2,7 @@
 // meteors falling onto the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales and
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
-// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp and the Low Orbit space station.
+// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station and the Neon Grid's neon gate.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -289,6 +289,21 @@ export const STATION = {
   dmg: 6, bumpEvery: 1,
 };
 
+// Neon Grid: a giant neon gate, a hollow triangle of glowing tubes on two chrome legs, a laser sweeping up and down
+// inside it and a chrome palm tree either side. Fly through while the laser is out of your way for a bonus; meet the
+// laser and it only zaps you (no bonus that time). The tubes and legs are solid.
+export const NEON = {
+  near: 550, far: 900, drop: 1500,
+  W: 45, H: 80, tube: 1.6, // the triangle: half its base, its height, its tubes' radius
+  lift: 6, legMax: 34,   // the base stands this far over the highest ground under it, on legs no longer than this
+  seg: 12,               // glowing segments per side (the colour runs along them)
+  sweep: 3.2, low: 7.6, high: 0.8, // the laser: one sweep up and down in this many s, from this height to this part of H
+  zap: 1.5,              // the laser's own half-thickness, for zapping
+  score: 30,             // a clean run through: +30 once per gate
+  palm: 68, palmH: 30,   // the palm trees: how far out to either side, how tall
+  dmg: 6, bumpEvery: 1,
+};
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion();
@@ -360,6 +375,11 @@ export class SetPieces {
     this.stationTip = false;
     this.stationBumpTip = false;
     this.stationMats = null; // made with the first station, like the mill's
+    this.neon = null;
+    this.neonT = 0;
+    this.neonTip = false;
+    this.neonBumpTip = false;
+    this.neonMats = null; // made with the first gate, like the mill's
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -426,6 +446,8 @@ export class SetPieces {
     this.harpT = 0;
     this.dropStation();
     this.stationT = 0;
+    this.dropNeon();
+    this.neonT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -518,6 +540,7 @@ export class SetPieces {
     if (this.kind === 'flock') { this.updateFlock(dt); return; }
     if (this.kind === 'harp') { this.updateHarp(dt); return; }
     if (this.kind === 'station') { this.updateStation(dt); return; }
+    if (this.kind === 'neon') { this.updateNeon(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -3422,7 +3445,7 @@ export class SetPieces {
         }
       }
       // Threading the wheel: crossing its plane between the hub and the rim.
-      if (!hit && h.prevZ !== null && Math.sign(L.z) !== Math.sign(h.prevZ) && Math.abs(L.z - h.prevZ) < 40 && Math.hypot(L.x, L.y) > S.hubR + r && Math.hypot(L.x, L.y) < S.R - S.tube - 1.4 - r) {
+      if (!hit && h.prevZ !== null && (L.z > 0) !== (h.prevZ > 0) && Math.abs(L.z - h.prevZ) < 40 && Math.hypot(L.x, L.y) > S.hubR + r && Math.hypot(L.x, L.y) < S.R - S.tube - 1.4 - r) {
         if (h.threads < S.most && t - h.threadT >= S.every) {
           h.threads++; h.threadT = t;
           G.score += S.score;
@@ -3441,5 +3464,222 @@ export class SetPieces {
       }
     }
     if (dist < 1400) this.poseStation(t);
+  }
+
+  // Neon Grid: the neon gate.
+  get neonInfo() { return this.neon; }
+
+  dropNeon() {
+    if (!this.neon) return;
+    this.G.scene.remove(this.neon.group);
+    for (const geo of new Set(this.neon.geos)) geo.dispose();
+    this.neon.tubes.dispose(); this.neon.glow.dispose(); // their instance buffers
+    this.neon = null;
+  }
+
+  // Ahead of you, facing you, its base over the highest ground under it and its legs not too long.
+  placeNeon() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), N = NEON;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 24 * 3; tries++) {
+      const k = Math.floor(tries / 3);
+      if (tries % 3 === 0) this._neonSpot = [rand(N.near, N.far), rand(-0.35, 0.35)];
+      const [dd, ss] = this._neonSpot, s = ss * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z) + (tries % 3) * 0.3 * (k % 2 ? 1 : -1);
+      const hs = [];
+      for (let i = -6; i <= 6; i++) for (const lz of [-3, 3]) hs.push(this.barnGround(x, z, yaw, i * N.W / 6, lz));
+      const legs = [-1, 1].map((sx) => Math.min(...[-3, 0, 3].map((lz) => this.barnGround(x, z, yaw, sx * N.W, lz))));
+      const y = Math.max(...hs) + N.lift;
+      if (y - Math.min(...legs) > N.legMax || Math.min(...hs) < G.world.seaLevel + 1) continue;
+      return this.buildNeon(x, y, z, yaw, legs);
+    }
+    return null;
+  }
+
+  // The laser's height over the base at sweep time u (s).
+  neonLaserY(u) {
+    const N = NEON, top = N.H * N.high;
+    return N.low + (top - N.low) * (0.5 - 0.5 * Math.cos(u / N.sweep * Math.PI * 2));
+  }
+
+  // Half the opening's width at height y over the base (to the tubes' middles).
+  neonHalf(y) { return NEON.W * (1 - y / NEON.H); }
+
+  buildNeon(x, y, z, yaw, legs) {
+    const M = (this.neonMats ||= {
+      tube: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      glow: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
+      chrome: new THREE.MeshLambertMaterial({ color: '#c9cfe0', emissive: '#2a1840', emissiveIntensity: 0.5, flatShading: true }),
+      dark: new THREE.MeshLambertMaterial({ color: '#2a2440', flatShading: true }),
+      pink: new THREE.MeshBasicMaterial({ color: '#ff3fa4' }),
+      cyan: new THREE.MeshBasicMaterial({ color: '#3ff2ff' }),
+      frond: new THREE.MeshBasicMaterial({ color: '#3ff2ff', side: THREE.DoubleSide }),
+      frond2: new THREE.MeshBasicMaterial({ color: '#b04cff', side: THREE.DoubleSide }),
+      laser: new THREE.MeshBasicMaterial({ color: '#ff2a5a' }),
+      laserGlow: new THREE.MeshBasicMaterial({ color: '#ff2a5a', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }),
+    });
+    const N = NEON, g = new THREE.Group(), geos = [], W = N.W, H = N.H, T = N.tube;
+    const mesh = (geo, mat, parent = g) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
+    // The glowing tubes: one instanced mesh of segments (and a soft halo round them), the colour running along them.
+    const corners = [[-W, 0], [W, 0], [0, H]], sides = [[0, 1], [1, 2], [2, 0]], n = sides.length * N.seg;
+    const unit = new THREE.CylinderGeometry(1, 1, 1, 10);
+    geos.push(unit);
+    const tubes = new THREE.InstancedMesh(unit, M.tube, n), glow = new THREE.InstancedMesh(unit, M.glow, n);
+    let i = 0;
+    for (const [a, b] of sides) {
+      const [ax, ay] = corners[a], [bx, by] = corners[b];
+      for (let k = 0; k < N.seg; k++, i++) {
+        const u0 = k / N.seg, u1 = (k + 1) / N.seg, len = Math.hypot(bx - ax, by - ay) / N.seg;
+        _a.set(ax + (bx - ax) * u0, ay + (by - ay) * u0, 0); _b.set(ax + (bx - ax) * u1, ay + (by - ay) * u1, 0);
+        _qb.setFromUnitVectors(_Y, _dir.copy(_b).sub(_a).normalize());
+        _pos.copy(_a).add(_b).multiplyScalar(0.5);
+        tubes.setMatrixAt(i, _m4.compose(_pos, _qb, _q.set(T, len * 1.02, T)));
+        glow.setMatrixAt(i, _m4.compose(_pos, _qb, _q.set(T * 2.4, len * 1.02, T * 2.4)));
+        tubes.setColorAt(i, _col.set('#ff3fa4')); glow.setColorAt(i, _col);
+      }
+    }
+    g.add(tubes, glow);
+    for (const [cx, cy] of corners) { mesh(new THREE.SphereGeometry(T * 1.5, 12, 8), M.pink).position.set(cx, cy, 0); mesh(new THREE.TorusGeometry(T * 2.2, 0.4, 6, 16), M.chrome).position.set(cx, cy, 0); }
+    // A neon star on the apex, turning.
+    const star = new THREE.Group();
+    star.position.set(0, H + 6, 0);
+    g.add(star);
+    for (let k = 0; k < 4; k++) { const sp = mesh(new THREE.ConeGeometry(0.9, 6, 4), M.cyan, star); sp.rotation.z = k * Math.PI / 2; sp.position.set(-Math.sin(k * Math.PI / 2) * 3, Math.cos(k * Math.PI / 2) * 3, 0); }
+    mesh(new THREE.OctahedronGeometry(1.6), M.pink, star);
+    // The legs: chrome pylons down to the grid, with glowing rings and a dark foot.
+    legs.forEach((gy, li) => {
+      const sx = li ? 1 : -1, bot = gy - y - 2, len = -bot;
+      mesh(new THREE.BoxGeometry(4.6, len, 4.6), M.chrome).position.set(sx * W, bot / 2 - T, 0);
+      mesh(new THREE.BoxGeometry(8, 3, 8), M.dark).position.set(sx * W, bot + 1.5, 0);
+      for (let k = 1; -T - k * 7 > bot + 5; k++) mesh(new THREE.BoxGeometry(5.2, 0.6, 5.2), k % 2 ? M.pink : M.cyan).position.set(sx * W, -T - k * 7, 0); // rings above the foot
+    });
+    // The laser: a beam between two emitters that ride the slanted sides.
+    const beam = mesh(new THREE.BoxGeometry(1, 0.5, 0.5), M.laser), beamGlow = mesh(new THREE.BoxGeometry(1, 2.4, 2.4), M.laserGlow);
+    const emit = [-1, 1].map(() => mesh(new THREE.BoxGeometry(3, 3, 3.4), M.dark));
+    const emitLit = [-1, 1].map(() => mesh(new THREE.BoxGeometry(1.2, 1.2, 3.6), M.cyan));
+    // The palm trees: chrome trunks ringed with pink, neon fronds that sway, standing on the grid either side.
+    const crowns = [];
+    for (const sx of [-1, 1]) {
+      // Each tree and crown is built detached at the origin and merged there, then placed (mergeStatic bakes world matrices).
+      const px = sx * N.palm, pz = 6, gy = this.barnGround(x, z, yaw, px, pz) - y, tree = new THREE.Group();
+      let tx = 0, ty = 0;
+      const segs = 8, sh = N.palmH / segs;
+      for (let k = 0; k < segs; k++) {
+        const lean = sx * 0.06 * k, nx = tx + Math.sin(lean) * sh, ny = ty + Math.cos(lean) * sh;
+        const tr = mesh(new THREE.CylinderGeometry(1.1 - k * 0.06, 1.25 - k * 0.06, sh * 1.04, 8), M.chrome, tree);
+        tr.position.set((tx + nx) / 2, (ty + ny) / 2, 0); tr.rotation.z = -lean;
+        if (k % 2) { const rg = mesh(new THREE.TorusGeometry(1.3 - k * 0.06, 0.25, 6, 12), M.pink, tree); rg.position.set(nx, ny, 0); rg.quaternion.copy(tr.quaternion); rg.rotateX(Math.PI / 2); }
+        tx = nx; ty = ny;
+      }
+      this.mergeStatic(tree, [], geos);
+      const crown = new THREE.Group();
+      for (let k = 0; k < 9; k++) {
+        const a = k / 9 * Math.PI * 2, arm = new THREE.Group();
+        arm.rotation.y = a;
+        crown.add(arm);
+        const fr = mesh(new THREE.ConeGeometry(1.6, 13, 4), k % 3 === 1 ? M.frond2 : M.frond, arm);
+        fr.scale.z = 0.22; fr.rotation.z = -Math.PI / 2 - 0.3 - (k % 2) * 0.25; fr.position.set(6, -2 - (k % 2), 0); // drooping fronds
+      }
+      mesh(new THREE.SphereGeometry(1.2, 8, 6), M.pink, crown).position.y = -0.4; // coconuts, glowing
+      this.mergeStatic(crown, [], geos);
+      crown.position.set(tx, ty, 0);
+      tree.add(crown);
+      tree.position.set(px, gy, pz);
+      g.add(tree);
+      crowns.push(crown);
+    }
+    this.mergeStatic(g, [tubes, glow, star, beam, beamGlow, ...emit, ...emitLit, ...crowns, ...g.children.filter((o) => o.isGroup && o !== star)], geos);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    this.G.scene.add(g);
+    this.neon = { group: g, geos, tubes, glow, star, beam, beamGlow, emit, emitLit, crowns, pos: g.position, yaw, legs: legs.map((gy) => gy - y), palmY: crowns.map((c) => c.parent.position.y),
+      lt: rand(0, N.sweep), prevZ: null, clean: false, zaps: 0, passes: 0, bumpT: 0, zapT: 0, seen: false };
+    this.poseNeon(0);
+    return this.neon;
+  }
+
+  poseNeon(t) {
+    const h = this.neon, N = NEON, ly = this.neonLaserY(h.lt), hw = this.neonHalf(ly) - N.tube * 1.2;
+    // The colour runs along the tubes, pink to violet to cyan; a zap flashes it all white.
+    const n = h.tubes.count;
+    for (let i = 0; i < n; i++) {
+      const u = 0.5 + 0.5 * Math.sin(t * 2.4 - i * 0.45);
+      _col.setRGB(1 - 0.75 * u, 0.25 + 0.7 * u, 0.64 + 0.36 * u);
+      if (h.zapT > 0) _col.lerp(_white, Math.min(1, h.zapT * 3));
+      h.tubes.setColorAt(i, _col); h.glow.setColorAt(i, _col);
+    }
+    h.tubes.instanceColor.needsUpdate = true; h.glow.instanceColor.needsUpdate = true;
+    h.beam.position.set(0, ly, 0); h.beam.scale.x = hw * 2;
+    h.beamGlow.position.set(0, ly, 0); h.beamGlow.scale.x = hw * 2;
+    this.neonMats.laserGlow.opacity = 0.3 + 0.06 * Math.sin(t * 8); // a slow, gentle shimmer
+    h.emit.forEach((e, k) => { const sx = k ? 1 : -1; e.position.set(sx * (hw + 0.6), ly, 0); h.emitLit[k].position.copy(e.position); });
+    h.star.rotation.y = t * 1.2;
+    h.crowns.forEach((c, k) => { c.rotation.z = 0.06 * Math.sin(t * 0.9 + k * 2); c.rotation.x = 0.05 * Math.sin(t * 0.7 + k); });
+  }
+
+  updateNeon(dt) {
+    const G = this.G, p = G.player, N = NEON;
+    if (this.neon && Math.hypot(this.neon.pos.x - p.pos.x, this.neon.pos.z - p.pos.z) > N.drop) this.dropNeon();
+    if (!this.neon && !G.terrain.stale && (this.neonT -= dt) <= 0) { this.neonT = 0.5; this.placeNeon(); }
+    const h = this.neon;
+    if (!h) return;
+    const t = G.time;
+    h.lt = (h.lt + dt) % N.sweep;
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.zapT = Math.max(0, h.zapT - dt);
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z);
+    if (!h.seen && dist < 350) {
+      h.seen = true;
+      if (!this.neonTip) { this.neonTip = true; G.ui.notify('A neon gate! Fly through it while the laser is out of your way.', 'info', 4, 1); }
+    }
+    if (!p.dead) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      // The tubes, legs and palm trunks are solid.
+      let hit = false;
+      const push = (mx, my, mz) => {
+        const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+        p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my;
+        this.archLocal(h, L);
+        hit = true;
+      };
+      const seg = (ax, ay, az, bx, by, bz, rad) => { // a round bar from a to b in the gate's frame
+        const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz || 1;
+        const k = Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu));
+        const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz);
+        if (d < rad + r) { const m = d > 1e-3 ? (rad + r - d) / d : 0; push(dx * m, d > 1e-3 ? dy * m : rad + r, dz * m); }
+      };
+      seg(-N.W, 0, 0, N.W, 0, 0, N.tube);
+      seg(-N.W, 0, 0, 0, N.H, 0, N.tube);
+      seg(N.W, 0, 0, 0, N.H, 0, N.tube);
+      seg(0, N.H + 2, 0, 0, N.H + 10, 0, 3); // the star
+      h.legs.forEach((gy, k) => seg((k ? 1 : -1) * N.W, gy, 0, (k ? 1 : -1) * N.W, -N.tube, 0, 2.8));
+      h.palmY.forEach((gy, k) => { const sx = k ? 1 : -1; seg(sx * N.palm, gy, 6, sx * (N.palm + N.palmH * 0.2), gy + N.palmH, 6, 1.4); });
+      // Through the gate: a clean run is +30 (once); meet the laser and it zaps you instead (harmless).
+      if (!hit && h.prevZ !== null && (L.z > 0) !== (h.prevZ > 0) && Math.abs(L.z - h.prevZ) < 40
+        && L.y > N.tube + r && (this.neonHalf(L.y) - Math.abs(L.x)) * (N.H / Math.hypot(N.W, N.H)) > N.tube + r) {
+        h.passes++;
+        if (Math.abs(L.y - this.neonLaserY(h.lt)) < N.zap + r) {
+          h.zaps++; h.zapT = 0.6;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Zapped!');
+          G.fx.emit(p.pos, 24, { colors: ['#ff2a5a', '#ffffff', '#ff3fa4'], speed: 16, life: 0.6, size: 2, gravity: 0, drag: 0.8 });
+          G.audio?.tone?.(90, 0.3, { type: 'sawtooth', vol: 0.08 });
+        } else if (!h.clean) {
+          h.clean = true;
+          G.score += N.score;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${N.score} Clean run!`);
+          G.fx.emit(p.pos, 30, { colors: ['#ff3fa4', '#3ff2ff', '#b04cff', '#ffffff'], speed: 12, life: 1.2, size: 2.4, gravity: 0, drag: 0.6 });
+          G.audio?.sparkle?.();
+        }
+      }
+      h.prevZ = L.z;
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = N.bumpEvery;
+        p.damage(N.dmg);
+        G.fx.emit(p.pos, 18, { colors: ['#ff3fa4', '#3ff2ff', '#ffffff'], speed: 18, life: 0.8, size: 4 });
+        if (!this.neonBumpTip) { this.neonBumpTip = true; G.ui.notify('The neon tubes are solid! Fly through the middle of the gate.', 'warn', 4, 1); }
+      }
+    }
+    if (dist < 1400) this.poseNeon(t);
   }
 }

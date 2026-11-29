@@ -147,10 +147,10 @@ try {
     // Canyon Country's trestle (land 3) does the same with __smokeTrestle, and the Candy Kingdom's gumball machine with
     // __smokeGumball (its gumballs' colours and the chute's aim roll aside too), the Dune Sea's caravan with
     // __smokeCaravan, the Meadowlands' barn (land 0, flown by nearly every check) with __smokeBarn, and the Giant's
-    // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock, the Cloud Kingdom's harp with __smokeHarp and
-    // Low Orbit's space station with __smokeStation.
+    // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock, the Cloud Kingdom's harp with __smokeHarp,
+    // Low Orbit's space station with __smokeStation and the Neon Grid's gate with __smokeNeon.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -5996,7 +5996,52 @@ try {
       out.stSpoke = { hits: hits.filter((n) => n === STATION.dmg).length, off: Math.hypot(L.x - Math.cos(a2) * along, L.y - Math.sin(a2) * along, L.z) >= STATION.spokeR + r - 0.1 };
       p.speed = v0; p.wind.copy(w0);
     }
-    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo;
+    // Neon Grid: a neon gate on two legs, a laser sweeping inside it. A clean run through is +30 once; meeting the laser
+    // only zaps you (no bonus, no knock); the tubes are solid: one knock, and you're shoved clear.
+    const { NEON } = await import('./src/setpieces.js');
+    out.orbitNeon = !!SP.neonInfo;
+    window.__smokeNeon = true;
+    into('Neon Grid');
+    for (let k = 0; k < 40 && !SP.neonInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const ng = SP.neonInfo;
+    out.neon = !!ng;
+    if (ng) {
+      const cs = Math.cos(ng.yaw), sn = Math.sin(ng.yaw), r = 2.5 * (p.sizeScale || 1);
+      const put = (lx, ly, lz) => { p.pos.set(ng.pos.x + lx * cs + lz * sn, ng.pos.y + ly, ng.pos.z - lx * sn + lz * cs); p.prevPos?.copy(p.pos); };
+      const ground = (lx, lz) => G.terrain.surfaceHeight(ng.pos.x + lx * cs + lz * sn, ng.pos.z - lx * sn + lz * cs);
+      // The base clears the grid all along; each leg reaches down to it.
+      out.neonGrounded = [-6, -3, 0, 3, 6].every((i) => ground(i * NEON.W / 6, 0) <= ng.pos.y - NEON.lift + 0.01)
+        && ng.legs.every((gy, k) => gy <= ground((k ? 1 : -1) * NEON.W, 0) - ng.pos.y + 0.01);
+      // Each palm tree stands where it's solid (±palm out), its trunk's foot on the grid.
+      out.neonPalms = ng.crowns.map((c, k) => {
+        const tree = c.parent; let low = Infinity; // the trunk is merged in the tree's own frame
+        for (const m of tree.children) if (m.isMesh) { m.geometry.computeBoundingBox(); low = Math.min(low, m.position.y + m.geometry.boundingBox.min.y); }
+        return { x: +tree.position.x.toFixed(1), want: (k ? 1 : -1) * NEON.palm, foot: +(tree.position.y + low - ng.palmY[k]).toFixed(1) };
+      });
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const still = () => { p.speed = 0.001; p.gust.set(0, 0, 0); clear(); };
+      const run = (ly) => { for (let k = 0; k <= 40; k++) { ng.lt = 0; put(0, ly, 41 - k * 2); still(); G.step(1 / 30); } };
+      const away = () => { for (let k = 0; k < 60; k++) { put(0, NEON.H * 3, 300); still(); G.step(1 / 30); } };
+      // Laser held low: through at its height, zapped (no bonus, no knock); then high above it, a clean run (+30).
+      hits.length = 0;
+      const s21 = G.score;
+      run(SP.neonLaserY(0));
+      out.zap = { zaps: ng.zaps, clean: ng.clean, score: G.score - s21, hits: hits.length };
+      away(); run(40);
+      out.cleanRun = { clean: ng.clean, zaps: ng.zaps, score: G.score - s21, need: NEON.score, hits: hits.length };
+      away(); run(40);
+      out.cleanRun.again = G.score - s21 - out.cleanRun.score;
+      // Into the left tube: one knock, and you're shoved clear of it.
+      hits.length = 0;
+      ng.bumpT = 0; ng.prevZ = null;
+      put(-NEON.W / 2, NEON.H / 2, 0.5); still(); G.step(1 / 30);
+      const L = SP.archLocal(ng, p.pos.clone()), len = Math.hypot(NEON.W, NEON.H);
+      const along = ((L.x + NEON.W) * NEON.W + L.y * NEON.H) / (len * len);
+      out.tube = { hits: hits.filter((n) => n === NEON.dmg).length, off: Math.hypot(L.x - (-NEON.W + NEON.W * along), L.y - NEON.H * along, L.z) >= NEON.tube + r - 0.1 };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     p.damage = damage;
     p.god = god;
@@ -6451,6 +6496,7 @@ try {
     [(({ setPieces: q }) => q.flock && !q.gardenFlock && !q.beltFlock && q.flockWading && q.flight?.calm && q.flight.up && q.flight.score >= q.flight.need && q.flight.score < q.flight.need + 15 && q.flight.alt > q.flight.needAlt * 0.8 && q.flight.home && q.join?.up && q.join.joined && q.join.score >= q.join.need && q.join.score < q.join.need + 15 && q.join.puff && q.join.hits === 0)(report), `set pieces: the Salt Mirror has its flamingo flock (no other land does), every bird wading on its own spot; buzzing it sends it up (+10 once), it flies its loop and lands back on its spots; flying along with the leader is +40 once; brushing a bird never knocks you (${JSON.stringify(report.setPieces && { flock: report.setPieces.flock, garden: report.setPieces.gardenFlock, belt: report.setPieces.beltFlock, wading: report.setPieces.flockWading, flight: report.setPieces.flight, join: report.setPieces.join })})`],
     [(({ setPieces: q }) => q.harp && !q.saltHarp && !q.beltHarp && q.harpGrounded && q.strum?.plucked >= 1 && !q.strum.gliss && q.strum.score === 0 && q.strum.hits === 0 && q.gliss?.gliss && q.gliss.plucked >= 6 && q.gliss.score >= q.gliss.need && q.gliss.score < q.gliss.need + 15 && q.gliss.again < q.gliss.need && q.gliss.hits === 0 && q.pillar?.hits === 1 && q.pillar.off)(report), `set pieces: the Cloud Kingdom has its golden harp (no other land does), its pedestal on the cloud; flying through the strings plucks them and never knocks you; skimming along them is +40 once ("Glissando!"); the gold pillar is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { harp: report.setPieces.harp, salt: report.setPieces.saltHarp, belt: report.setPieces.beltHarp, grounded: report.setPieces.harpGrounded, strum: report.setPieces.strum, gliss: report.setPieces.gliss, pillar: report.setPieces.pillar })})`],
     [(({ setPieces: q }) => q.station && !q.cloudStation && !q.beltStation && q.stationAhead && q.stThread?.threads === 1 && q.stThread.score === q.stThread.need && q.stThread.hits === 0 && q.stThread.most === 3 && q.stThread.total === 3 * q.stThread.need && q.stThread.hits2 === 0 && q.stWave?.waved && q.stWave.score === q.stWave.need && q.stWave.hits === 0 && q.stSpoke?.hits === 1 && q.stSpoke.off)(report), `set pieces: Low Orbit has its space station (no other land does), ahead at about your height; threading the wheel between its spokes is +25, up to three times, and never knocks you; the astronaut waves back (+10 once); a spoke is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { station: report.setPieces.station, cloud: report.setPieces.cloudStation, belt: report.setPieces.beltStation, ahead: report.setPieces.stationAhead, thread: report.setPieces.stThread, wave: report.setPieces.stWave, spoke: report.setPieces.stSpoke })})`],
+    [(({ setPieces: q }) => q.neon && !q.orbitNeon && !q.beltNeon && q.neonGrounded && q.neonPalms?.length === 2 && q.neonPalms.every((t) => Math.abs(t.x - t.want) < 0.5 && Math.abs(t.foot) < 1.5) && q.zap?.zaps === 1 && !q.zap.clean && q.zap.score === 0 && q.zap.hits === 0 && q.cleanRun?.clean && q.cleanRun.zaps === 1 && q.cleanRun.score === q.cleanRun.need && q.cleanRun.hits === 0 && q.cleanRun.again === 0 && q.tube?.hits === 1 && q.tube.off)(report), `set pieces: the Neon Grid has its neon gate (no other land does), its base clear of the grid, its legs and palm trees on it; meeting the laser zaps you (no bonus, no knock); a clean run through is +30 once; a tube is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { neon: report.setPieces.neon, orbit: report.setPieces.orbitNeon, belt: report.setPieces.beltNeon, grounded: report.setPieces.neonGrounded, palms: report.setPieces.neonPalms, zap: report.setPieces.zap, clean: report.setPieces.cleanRun, tube: report.setPieces.tube })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],

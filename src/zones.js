@@ -92,7 +92,7 @@ export const ZONES = [
   {
     name: 'Neon Grid', blurb: 'Synthwave country. The mountains are pointy, the sun is striped, the year is 1986.',
     world: { palette: 'neon', grid: 64, amp: 1.8, roughness: 0.7, terrace: 0, mesa: 0, canyon: 0.6, spikes: 0.9, seaLevel: 0, propTheme: 'neon', propDensity: 0.35, floatingIslands: 0, balloons: 0 },
-    sky: 'synthwave', weather: 'clear', clouds: ['#ff7ad8', 6], fog: 0.9, mood: 'retro', decor: 'retroSun', sunAzimuth: Math.PI, lock: [...LOCK, 'weather', 'islands', 'decor'],
+    sky: 'synthwave', weather: 'clear', clouds: ['#ff7ad8', 6], fog: 0.9, mood: 'retro', decor: 'retroSun', sunAzimuth: Math.PI, setPiece: 'neon', lock: [...LOCK, 'weather', 'islands', 'decor'],
   },
   {
     name: 'Princess Kingdom', blurb: 'Pink castles, heart-shaped trees and unicorns. Curtsy while flying.',
@@ -184,7 +184,7 @@ export class Zones {
     this.lap = 1;
     this.sinceZone = 0;
     this.asteroids = new Asteroids(G);
-    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station)
+    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate)
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })
