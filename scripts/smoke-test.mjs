@@ -2699,6 +2699,33 @@ try {
       P.active.clear(); P.update(0); P.shockT = 0;
       E.spawnTimer = st; E.calmTimer = calm;
       out.sizePU = { mega, tiny, shock, whiff: TINY.whiff, rate: TINY.rate, megaBoss: MEGA.boss, shockDmg: SHOCK.dmg, shockEvery: SHOCK.every };
+      // Buddy Plane (Nov 2026): the wingman swoops into formation off your right wing, shoots a (frozen) drone down with
+      // its own homing tracers (the kill and points are yours, and it cheers), then flies off when the power-up ends.
+      const { BUDDY } = await import('./src/buddy.js');
+      E.spawnTimer = 1e9; E.calmTimer = 0;
+      P.buddy.remove(); P.activate('buddy'); P.active.set('freeze', 10);
+      step(30 * (BUDDY.arrive + 0.3));
+      const B = P.buddy, rel = B.pos.clone().sub(p.pos);
+      const buddy = { phase: B.phase, right: +rel.dot(p.right).toFixed(1), close: rel.length() < 40 };
+      for (const e of [...E.list]) if (!e.boss) E.removeEnemy(e); // nothing nearer for it to pick instead
+      // It isn't a sure shot (plain tracers, a wobble, a wide volley now and then), so the drone is held 150 m ahead and it
+      // gets a while to bring it down.
+      const bd = E.spawn('drone', ahead(150)), s5 = G.score;
+      let tracers = 0, homing = false;
+      for (let i = 0; i < 30 * 15 && !bd.dead; i++) {
+        bd.pos.copy(ahead(150));
+        step(1);
+        const mine = p.bullets.filter((b) => b.buddy);
+        tracers = Math.max(tracers, mine.length); homing ||= mine.some((b) => b.homing);
+      }
+      Object.assign(buddy, { tracers, homing, downed: bd.dead, byBuddy: !!bd.byBuddy, pts: G.score - s5, cheered: B.kills, scale: +B.model?.group.scale.x.toFixed(2), every: BUDDY.every });
+      if (!bd.dead) E.removeEnemy(bd);
+      P.active.delete('buddy'); P.active.delete('freeze'); step(1);
+      buddy.leaving = B.phase;
+      step(30 * (BUDDY.leave + 0.5));
+      buddy.gone = !B.here;
+      E.spawnTimer = st; E.calmTimer = calm;
+      out.buddyPU = buddy;
     }
 
     // Hit-stop (Nov 2026): shooting down a regular freezes frame() for HIT_STOP; small fry (a bee) and kills not by
@@ -6786,6 +6813,7 @@ try {
     [report.powerupDurShort?.length === 0, `every timed power-up lasts at least 1.5x its old duration (short: ${JSON.stringify(report.powerupDurShort)})`],
     [(({ hitStop: h }) => h.want >= 0.04 && h.want <= 0.06 && h.drone === h.want && h.bee === 0 && h.crash === 0 && h.reduced === 0)(report), `A kill you make freezes the frame for a beat, except small fry, crashes and with reduced motion (${JSON.stringify(report.hitStop)})`],
     [(({ sizePU: { mega: m, tiny: t, whiff, rate, megaBoss } }) => m.scale > 2 && m.popped && m.pts >= m.want && m.boss >= megaBoss * 0.5 && m.dazed && m.cd && m.bump === 0 && m.armored > 0 && Math.abs(m.armored * 2 - m.plain) < 0.01 && t.scale === 0.5 && t.whiffed && t.pts === whiff && t.hurt === 0 && t.low === rate && t.high === 0)(report), `Mega Ram pops regulars for 1.5x points, rams and dazes bosses, halves hits; Tiny Ace whiffs shots for points and pays daredevil points low down only (${JSON.stringify(report.sizePU)})`],
+    [((b) => b && b.phase === 'fly' && b.right > 5 && b.close && b.tracers > 0 && !b.homing && b.every >= 1 && b.scale < 0.8 && b.downed && b.byBuddy && b.pts > 0 && b.cheered >= 1 && b.leaving === 'leave' && b.gone)(report.buddyPU), `Buddy Plane flies off your right wing, smaller than you, shoots an enemy down with its own slower, plain tracers for your points, cheers, then flies off (${JSON.stringify(report.buddyPU)})`],
     [(({ sizePU: { shock: k, shockDmg, shockEvery } }) => k.popped && k.pts > 0 && k.farAlive && k.blimpHit === shockDmg && k.shotGone && k.cd === shockEvery && k.waits && k.holds && k.boss > 0)(report), `Shockwave pops and chips enemies in range, wipes their shots, spares the far ones, recharges, holds its charge with nothing near and chips bosses (${JSON.stringify(report.sizePU?.shock)})`],
     [(({ turbo: t }) => t && !t.idle && t.held && t.tank >= 0.01 && t.turboMul > t.plainMul)(report), `Turbo only boosts while held, faster than plain boost and free (${JSON.stringify(report.turbo)})`],
     [report.weakPointDamage === report.weakPointExpected, 'weak points multiply damage'],
@@ -7019,7 +7047,7 @@ try {
     [(({ over2: o, free: f }) => o.saved?.best === 900 && o.saved.runs === 2 && o.best === '🏆 New best today!' && !f.on && f.zone === 0 && !f.over && f.badge && f.seed !== daily.first.seed)(daily), `daily flight: a better second try is a new best today; FREE FLIGHT leaves the daily run for zone 1 (${JSON.stringify({ over: daily.over2, free: daily.free })})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
-    [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/13`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
+    [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
     [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/25', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 2 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],

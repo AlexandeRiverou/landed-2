@@ -1442,6 +1442,7 @@ export class Enemies {
         if (this.guarded(e, p.bullets[b], bp)) { p.removeBullet(b); continue; }
         if (e.shield === 0 && (!e.boss || e.def.swim)) { p.removeBullet(b); G.fx.sparkle(bp, '#9aa0a6'); continue; } // a Magma Spitter (or Magmadora) under the lava
         const dmg = (p.bullets[b].dmg || 1) * (e.vulnerable || 1) * (e.shield ?? 1) * (e.dazed > 0 ? 1.5 : 1); // dazed bosses take ×1.5
+        const buddy = p.bullets[b].buddy; // a Buddy Plane tracer (src/buddy.js)
         p.removeBullet(b);
         if (part) this.damagePart(e, part, dmg, bp);
         else {
@@ -1449,7 +1450,7 @@ export class Enemies {
           G.fx.sparkle(bp, e.def.armor || e.shield < 1 ? '#9aa0a6' : '#ffaa55');
           G.audio.tick();
         }
-        if (e.hp <= 0) break;
+        if (e.hp <= 0) { e.byBuddy = !!buddy; break; }
       }
       if (e.hp <= 0) { if (e.def.swim) BOSS_MOVES.breach.surface(e); G.fx.explosion(e.pos); G.fx.confetti(e.pos); this.kill(i, true); }
     }
@@ -2283,6 +2284,7 @@ export class Enemies {
       G.stats.kills++;
       G.powerups.drop(e.pos.clone()); // bosses always drop a power-up
     } else if (byPlayer && !e.paid) this.payout(e);
+    if (byPlayer && e.byBuddy) G.powerups.buddy?.cheer(e); // the wingman's kill: a cheer and maybe a victory roll
     if (byPlayer && !SMALL[e.type] && !e.def.quiet && !G.comfort?.reducedMotion) G.hitStop = Math.max(G.hitStop || 0, HIT_STOP);
     if (e.def.squeak) G.audio.tone(1400, 0.08, { type: 'square', vol: 0.05, slide: 600 });
     else G.audio.explode();

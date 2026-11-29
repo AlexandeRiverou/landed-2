@@ -302,8 +302,14 @@ hold boost, it's faster, 2.1× cruise instead of 1.7×, and free; it never boost
 Repair Kit, Ghost Mode (can't crash into the ground), Mega Ram (huge and armoured, enemy hits do half: ram regular
 enemies for 1.5× points, ram a boss for 12% of its hull and a 2.5 s daze), Tiny Ace (half size: a shot that would have
 hit a normal plane whiffs past for +15, and flying within 15 m of the ground, water or a tunnel roof pays 15 points a
-second) and Shockwave (45 s: every 3 s, when an enemy or an enemy shot is within 60 m, a blast ring bursts out of the
-plane, popping small fry, chipping bigger enemies and bosses, and wiping enemy shots in range).
+second), Shockwave (45 s: every 3 s, when an enemy or an enemy shot is within 60 m, a blast ring bursts out of the
+plane, popping small fry, chipping bigger enemies and bosses, and wiping enemy shots in range) and Buddy Plane (40 s,
+`src/buddy.js`, tuning in `BUDDY`: a wingman in mint and navy paint swoops in from behind and flies off your right wing,
+turns toward the nearest enemy within 320 m that isn't behind you and, after a moment to line up, fires a pair of plain
+mint tracers about once a second, each doing 0.6× your bullet damage, half that on bosses. It's a good shot, not a
+perfect one: it under-leads fast movers, its aim wobbles and about a third of its volleys go wide. Its kills, points and
+streaks are yours, and it's a little smaller than your plane. It banks, bobs, waggles
+hello and goodbye, does victory rolls, circles overhead while you're landed or down, and climbs away when it ends).
 
 **Progression** (`src/progression.js`): your score is XP. Each level promotes you to a new rank (Cadet Who Means Well
 → Sky Intern → … → Supreme Commander Of Up) and grants a permanent perk for the flight: more hull, faster boost
@@ -775,7 +781,7 @@ card.
   None of the three comes as twins. The
   **Grumbleglobe** button jumps to its zone and starts the planet fight (it ignores the modifier and Twins).
 - **Objectives:** start any of the 39 types. Types the current zone doesn't offer are greyed out.
-- **Power-ups:** grab any of the 13.
+- **Power-ups:** grab any of the 14.
 - **Cheats & tools:** God mode (no damage, and you skim the ground, sea, cave roof and tunnel roofs like Ghost Mode;
   any crash that still happens costs no life), Relax Mode on/off, Complete objective, Level up (a real promotion: a
   perk and +50 hull), Lose a life (crashes on the spot and costs a life even in god mode, so you can reach the Game

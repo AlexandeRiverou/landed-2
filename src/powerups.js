@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { makeTextSprite, disposeTree } from './models.js';
 import { pick, rand } from './texts.js';
 import { flatForward, groundAt } from './objectives.js';
+import { Buddy } from './buddy.js';
 
 export const POWERUPS = {
   shield: { name: 'Bubble Shield', icon: '🛡️', color: '#4dd6ff', dur: 50, text: 'Bubble Shield! Bullets bounce off. Mountains still do not.' },
@@ -18,6 +19,7 @@ export const POWERUPS = {
   ghost: { name: 'Ghost Mode', icon: '👻', color: '#e8e8ff', dur: 35, text: 'Ghost Mode! You can\'t crash into the ground or sea. Go wild.' },
   mega: { name: 'Mega Ram', icon: '🦖', color: '#ff9a3a', dur: 40, text: 'Mega Ram! You\'re HUGE and armoured. Ram enemies for bonus points, and ram bosses to daze them.' },
   tiny: { name: 'Tiny Ace', icon: '🐜', color: '#c8ff7a', dur: 50, text: 'Tiny Ace! Shots whiff past you for points. Hug the ground or fly through tunnels for daredevil points.' },
+  buddy: { name: 'Buddy Plane', icon: '🛩️', color: '#2ec4a0', dur: 40, text: 'Buddy Plane! A wingman tucks in off your right wing and shoots the nearest enemy. Its kills count as yours.' },
   shock: { name: 'Shockwave', icon: '💥', color: '#ffe08a', dur: 45, text: 'Shockwave! Anything that gets too close gets a blast ring to the face. Personal space, enforced.' },
 };
 const IDS = Object.keys(POWERUPS);
@@ -54,6 +56,7 @@ export class PowerUps {
     );
     this.shield.visible = false;
     G.scene.add(this.shield);
+    this.buddy = new Buddy(G); // Buddy Plane: the wingman (src/buddy.js, tuning in BUDDY)
   }
 
   has(id) { return this.active.has(id); }
@@ -126,6 +129,7 @@ export class PowerUps {
     this.active.clear();
     for (let i = this.pickups.length - 1; i >= 0; i--) this.removePickup(i);
     this.timer = FIRST_SPAWN;
+    this.buddy.remove();
     this.renderTray();
   }
 
@@ -177,6 +181,7 @@ export class PowerUps {
     p.sizeScale = this.has('mega') ? MEGA.scale : this.has('tiny') ? TINY.scale : 1;
     this.daredevil(dt);
     this.shockwave(dt);
+    this.buddy.update(dt, this.has('buddy'));
     if (this.has('ghost') && !p.dead) p.model.group.visible = Math.floor(G.time * 8) % 3 !== 0; // ghostly flicker
     this.renderTray();
   }
