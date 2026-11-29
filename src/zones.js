@@ -127,7 +127,7 @@ export const ZONES = [
   {
     name: 'Stratosphere', blurb: 'Above the clouds. The sky is getting dark. That is space up there.',
     world: { palette: 'Pastel Dream', floor: -650, seaLevel: -700, floatingIslands: 0.5 },
-    sky: 'stratosphere', weather: 'clear', clouds: ['#ffffff', 70, -120], mood: 'space', noGround: true, lock: SPACE_LOCK,
+    sky: 'stratosphere', weather: 'clear', clouds: ['#ffffff', 70, -120], mood: 'space', noGround: true, setPiece: 'balloon', lock: SPACE_LOCK,
   },
   {
     name: 'Low Orbit', blurb: 'You are in space. In a propeller plane. Nobody can explain this.',
@@ -184,7 +184,7 @@ export class Zones {
     this.lap = 1;
     this.sinceZone = 0;
     this.asteroids = new Asteroids(G);
-    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate)
+    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon)
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })
