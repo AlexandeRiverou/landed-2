@@ -248,6 +248,21 @@ Things Steam asks for before you can release. Check the partner site for the ful
       price.
 - [ ] Store page and build review by Valve, and the "coming soon" period before release.
 
+## Achievements
+
+The game already has 25 achievements (`src/achievements.js`, `ACHIEVEMENTS`), saved locally. Each one has a fixed
+Steamworks API name (`steam`, e.g. `ACH_BUTTER`), and the counted ones also name a stat (`stat`, e.g.
+`STAT_BUTTER_LANDINGS`) and a `goal`. To put them on Steam:
+
+1. In the Steamworks partner site (App Admin, Stats & Achievements), add one achievement per entry with exactly that
+   API name, its name, description and icons (unlocked and locked). Mark **Welcome Aboard** as hidden. Optionally add
+   the stats as INT stats and link them as progress stats.
+2. Add the Steamworks hook (see Follow-ups). The page side is already there: it looks for
+   `window.landedDesktop.steam` and calls `unlock(apiName)` on every new unlock, and `sync(apiNames)` once at boot with
+   everything already won in this install. In `preload.js`, expose those two through one narrow IPC channel each, and in
+   `main.js` check the name against the known list before calling `client.achievement.activate(name)`.
+3. Without the hook (a browser, or the desktop build today) nothing changes: the Trophy Room still works locally.
+
 ## Follow-ups
 
 Not done yet, in rough priority order:

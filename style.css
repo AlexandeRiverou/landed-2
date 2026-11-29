@@ -458,3 +458,106 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .lore-row b { display: block; font-size: 15px; }
 .lore-row p { margin: 3px 0 0; font-size: 13px; font-weight: 600; font-style: italic; line-height: 1.35; }
 .lore-row.locked { background: #ece8f4; opacity: 0.7; }
+
+/* Achievements (achievements.js): the unlock toast, the Trophies button and the Trophy Room. Medal colours by tier. */
+.trophy, #trophy-toast { --m1: #f6c48a; --m2: #c47a35; --m3: #7a4416; --glow: rgba(255, 170, 90, 0.55); }
+.silver, #trophy-toast[data-tier="silver"] { --m1: #ffffff; --m2: #b9c3d2; --m3: #6b7688; --glow: rgba(200, 220, 255, 0.6); }
+.gold, #trophy-toast[data-tier="gold"] { --m1: #fff3a8; --m2: #ffc23a; --m3: #b9770e; --glow: rgba(255, 210, 60, 0.7); }
+.platinum, #trophy-toast[data-tier="platinum"] { --m1: #f2fdff; --m2: #8fe4ff; --m3: #6b5cff; --glow: rgba(140, 220, 255, 0.8); }
+.medal {
+  position: relative; flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 34% 28%, var(--m1) 0 18%, var(--m2) 46%, var(--m3) 100%);
+  border: 3px solid var(--ink); box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.35), inset 0 -5px 0 rgba(0, 0, 0, 0.18), 0 4px 0 var(--ink);
+}
+.medal::before { /* the ribbon behind it */
+  content: ''; position: absolute; z-index: -1; left: 50%; top: -14px; width: 30px; height: 26px; transform: translateX(-50%);
+  background: linear-gradient(90deg, #ff4d5e 0 33%, #fff3c4 33% 66%, #3a7bff 66%); border: 2px solid var(--ink); border-bottom: 0;
+}
+.medal span { font-size: 28px; line-height: 1; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25)); }
+
+#trophy-toast {
+  position: fixed; bottom: 70px; left: 50%; z-index: 45; width: min(380px, 80vw); display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px 12px 18px; overflow: hidden; pointer-events: none; opacity: 0; /* never in the way of a click */
+  transform: translate(-50%, 30px) scale(0.92); transition: opacity 0.35s, transform 0.5s cubic-bezier(.2, 1.5, .4, 1);
+  color: #fff; background: linear-gradient(135deg, #2b2650, #1d1b2e 60%, #3a2a5e); border: 3px solid var(--m2); border-radius: 16px;
+  box-shadow: 0 5px 0 var(--ink), 0 0 26px var(--glow);
+}
+#trophy-toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+#trophy-toast.show .medal { animation: medalspin 0.9s cubic-bezier(.2, 1.3, .4, 1); }
+#trophy-toast .tt-kicker { font-size: 11px; letter-spacing: 3px; font-weight: 700; color: var(--m2); }
+#trophy-toast b { display: block; font-size: 20px; line-height: 1.15; }
+#trophy-toast .tt-desc { display: block; font-size: 12.5px; opacity: 0.85; line-height: 1.3; margin-top: 2px; }
+#trophy-toast .tt-shine {
+  position: absolute; inset: -40% auto -40% -60%; width: 45%; transform: rotate(18deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+}
+#trophy-toast.show .tt-shine { animation: sweep 1.6s 0.3s ease-out; }
+@keyframes medalspin { from { transform: rotateY(540deg) scale(0.4); } to { transform: none; } }
+@keyframes sweep { from { left: -60%; } to { left: 130%; } }
+
+.menu-row .trophy-btn { position: relative; background: linear-gradient(180deg, #fff6c9, #ffd86a); }
+.menu-row .trophy-btn:hover { background: linear-gradient(180deg, #fffbe2, #ffe08a); }
+.menu-row .trophy-btn.has-new::after {
+  content: 'NEW'; position: absolute; top: -8px; right: -8px; font-size: 10px; letter-spacing: 1px; padding: 2px 6px;
+  color: #fff; background: var(--bad); border: 2px solid var(--ink); border-radius: 8px; animation: pop 1.6s ease-in-out infinite;
+}
+
+#trophies .trophy-card {
+  width: min(760px, 94vw); background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 220, 120, 0.35), transparent 60%),
+    linear-gradient(180deg, #fffaf0, #f6ecd6);
+}
+.tr-head { display: flex; align-items: center; gap: 16px; justify-content: center; }
+.tr-title { text-align: center; }
+.tr-title h2 { font-size: 32px !important; }
+.tr-title .panel-sub { margin: 4px 0 6px !important; }
+.tr-ring {
+  --pct: 0%; flex: none; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--accent) var(--pct), #e6dcc4 0); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+}
+.tr-ring > div { width: 60px; height: 60px; border-radius: 50%; background: #fffaf0; border: 2px solid var(--ink); display: grid; place-content: center; text-align: center; line-height: 1; }
+.tr-ring b { font-size: 17px; }
+.tr-ring span { font-size: 10px; letter-spacing: 2px; opacity: 0.6; }
+.tr-tiers { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.tr-tier { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 2px 9px 2px 4px; background: #fff; border: 2px solid var(--ink); border-radius: 20px; }
+.tr-tier i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); background: radial-gradient(circle at 35% 30%, var(--m1), var(--m2) 55%, var(--m3)); }
+.tr-tier.bronze { --m1: #f6c48a; --m2: #c47a35; --m3: #7a4416; }
+.tr-shelves { gap: 18px !important; padding: 6px 4px 4px !important; }
+.tr-shelf h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 10px; font-size: 18px; }
+.tr-shelf h3 span { font-size: 13px; color: #a0662a; }
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 10px; padding: 14px 6px 6px; }
+.tr-plank { /* the wooden shelf the trophies stand on */
+  height: 14px; margin-top: -2px; border: 3px solid var(--ink); border-radius: 6px;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 46px), linear-gradient(180deg, #d79a5a, #a8672d);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+}
+.trophy {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px;
+  padding: 18px 8px 10px; background: #fff; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2); isolation: isolate;
+}
+.trophy.won { background: linear-gradient(180deg, #fff, #fff7df); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2), 0 0 16px var(--glow); }
+.trophy.platinum.won .medal { animation: shimmer 2.8s ease-in-out infinite; }
+.trophy .medal { margin-bottom: 6px; }
+.trophy b { font-size: 15px; line-height: 1.15; }
+.trophy p { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.3; opacity: 0.75; }
+.trophy small { font-size: 11px; font-weight: 700; color: #a0662a; }
+.trophy.locked { background: #efeaf6; }
+.trophy.locked .medal { filter: grayscale(1) brightness(0.9); opacity: 0.55; }
+.trophy.locked b { opacity: 0.7; }
+.trophy.locked .tr-date { color: #8a84a0; }
+.trophy.new::after {
+  content: 'NEW'; position: absolute; top: -9px; right: -6px; font-size: 10px; font-weight: 700; letter-spacing: 1px; padding: 2px 7px;
+  color: #fff; background: var(--bad); border: 2px solid var(--ink); border-radius: 8px; transform: rotate(8deg);
+}
+.tr-bar { width: 86%; height: 9px; margin-top: 4px; background: #ddd5ea; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
+.tr-bar > div { height: 100%; background: linear-gradient(90deg, var(--m2), var(--m1)); }
+@keyframes shimmer { 0%, 100% { filter: saturate(1) brightness(1); } 50% { filter: saturate(1.4) brightness(1.18); } }
+@media (max-width: 520px) {
+  .tr-head { flex-direction: column; gap: 6px; }
+  .tr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #trophy-toast { bottom: 150px; padding: 10px 12px; gap: 10px; }
+  #trophy-toast b { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #trophy-toast.show .medal, #trophy-toast.show .tt-shine, .trophy.platinum.won .medal, .menu-row .trophy-btn.has-new::after { animation: none; }
+}

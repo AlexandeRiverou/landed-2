@@ -938,6 +938,7 @@ export class Objectives {
   // Relax mode: the objective quietly leaves (no penalty). An interrupted boss returns first afterwards.
   suspend() {
     const G = this.G, obj = this.current;
+    G.achievements?.lost();
     this.cooldown = 3;
     if (!obj) return;
     G.persuasion.reset(null);
@@ -986,6 +987,7 @@ export class Objectives {
     }
     G.score += reward;
     this.completed++;
+    G.achievements?.objective(obj, { forced, underPar: !forced && Number.isFinite(obj.par) && obj.t < obj.par, noHints: stage === 0 });
     G.persuasion.reset(null);
     obj.dispose(G);
     this.current = null;
@@ -1008,6 +1010,7 @@ export class Objectives {
 
   fail() {
     const G = this.G, obj = this.current;
+    G.achievements?.lost();
     G.persuasion.reset(null);
     obj.dispose(G);
     this.current = null;
