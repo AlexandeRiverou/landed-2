@@ -280,6 +280,16 @@ function boreAt(x, z) {
   return _bore;
 }
 
+// Is (x, y, z) inside a tunnel's bore, mouth to mouth, where it's cut into the mountain (Inside Job, achievements.js)?
+// The whole bore cut into the rock counts, not just the stretch with rock overhead: the mouths read as "inside" to the
+// player too, and only the middle of a tunnel is roofed. (Where the bore crosses a valley, it's open air.)
+export function insideTunnel(x, z, y) {
+  if (!world.tunnels) return false;
+  const b = boreAt(x, z);
+  if (!b || b.past) return false;
+  return landHeight(x, z) > b.floor + 4 && y >= b.floor - 2 && y <= b.roof + 2;
+}
+
 // One column of a tunnel zone: the floor you'd land on, and the rock overhead (`under` = tunnel roof,
 // `top` = the mountain above it). Returns true when rock hangs over the floor here. Elsewhere under and
 // top collapse onto one height (the ground, or the roof line in a mouth), so the overhang mesh tapers

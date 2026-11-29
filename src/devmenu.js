@@ -199,7 +199,6 @@ export class DevMenu {
     const G = this.G;
     if (this.isOpen || !G.started) return;
     this.isOpen = true;
-    G.achievements?.devUsed(); // no achievements for a flight the dev menu touched
     G.paused = true;
     G.input.lock = CHORD_KEYS;
     G.audio.setEngine(0, false);
