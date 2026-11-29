@@ -5879,8 +5879,11 @@ try {
       const put = (lx, ly, lz) => p.pos.set(a.pos.x + lx * cs + lz * sn, a.pos.y + ly, a.pos.z - lx * sn + lz * cs);
       hits.length = 0;
       const s3 = G.score;
-      for (let k = 0; k <= 40; k++) { put(0, a.spring * 0.6, 20 - k); clear(); G.step(1 / 30); }
-      for (let k = 0; k <= 40; k++) { put(0, a.spring * 0.6, -20 + k); clear(); G.step(1 / 30); } // back through: no second bonus
+      // Off to one side of the frost heart (it sits in the middle of the opening near this height, and how near depends on
+      // the arch's rolled size), still well inside the legs: a plain thread, whatever the dice gave this arch.
+      const side = ARCH.heartR + 10;
+      for (let k = 0; k <= 40; k++) { put(side, a.spring * 0.6, 20 - k); clear(); G.step(1 / 30); }
+      for (let k = 0; k <= 40; k++) { put(side, a.spring * 0.6, -20 + k); clear(); G.step(1 / 30); } // back through: no second bonus
       out.thread = { threaded: a.threaded, heart: a.heartHit, score: G.score - s3, hits: hits.filter((n) => n === ARCH.dmg).length };
       // Again, right through the frost heart in the middle of the opening (it bobs, so aim at where it is now): the
       // heart's bonus instead of the plain one, still no bump. A few short steps, rolled aside, so this extra pass can't
