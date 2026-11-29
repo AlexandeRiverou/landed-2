@@ -7488,8 +7488,12 @@ export class SetPieces {
     // The throat: a tunnel through the head, its floor a tongue, glow-worms on its roof; boulders round the nape's mouth.
     {
       const z0 = C.napeZ - 16, z1 = C.lipZ - 6, len = z1 - z0, zc = (z0 + z1) / 2;
-      box(S, '#9a5a50', tw * 2, 4, len, 0, tf - 2, zc);
-      rock(S, ['#a8665a'], tw * 0.7, 3, len * 0.42, 0, tf, zc + 8, 1, 0.08); // the tongue's hump
+      // Its floor stops just behind the jaw (the jaw, and the tongue riding on it, are the mouth's floor from there),
+      // with the gullet's wall going down under its edge, so nothing still and nothing moving ever cut through each other.
+      const fz1 = -7, flen = fz1 - z0;
+      box(S, '#9a5a50', tw * 2, 4, flen, 0, tf - 2, (z0 + fz1) / 2);
+      box(S, '#7a4a42', tw * 2, 40, 4, 0, tf - 20, fz1 - 2);
+      rock(S, ['#b86e62'], tw * 0.6, 3.5, flen * 0.4, 0, tf + 0.5, (z0 + fz1) / 2, 1, 0.03); // the back of its tongue
       box(S, '#4a4038', tw * 2 + 8, 4, len, 0, tr + 2, zc);
       for (const sx of [-1, 1]) box(S, '#4a4038', 4, tr - tf + 8, len, sx * (tw + 2), (tf + tr) / 2, zc);
       for (let k = 0; k < 34; k++) part(GL, new THREE.IcosahedronGeometry(0.5 + 0.4 * ghash(k, 2, 1), 0), k % 3 ? '#bff7c8' : '#e8ffb0', mat((ghash(k, 5, 5) - 0.5) * tw * 1.8, tr - 0.5, z0 + 6 + (len - 12) * ghash(k, 8, 1)));
@@ -7562,6 +7566,17 @@ export class SetPieces {
     rock(J, ['#c09c78', '#b8946f'], 40, 10, 14, 0, -50, 44, 2, 0.1, 1); // the chin's point, mossy underneath
     rock(J, ['#c4806e'], 40, 7, 8, 0, -6, C.lipZ + 1, 2, 0.06); // the lower lip, curving up at its ends into the smile
     for (const sx of [-1, 1]) blob(J, '#c4806e', sx * 33, -1, C.lipZ, 10, 6, 7, sx * 0.45);
+    // Its tongue, lying along the top of the jaw (so it moves with it): four soft pink pads, each set on the jaw's curve
+    // and tilted with it, no higher than its lower lip.
+    for (const [tz, tsx, tsy, tsz] of [[8, 14, 2.2, 6], [16, 16, 2.5, 6], [25, 17, 2.5, 6], [34, 15, 2, 6]]) {
+      const u = (tz - 28) / 32, rt = Math.sqrt(1 - u * u);
+      part(J, new THREE.IcosahedronGeometry(1, 2), '#cf7a6c', mat(0, -29 + 29 * rt + 0.4 * tsy, tz, 0, Math.atan(29 * u / (32 * rt)), 0, tsx, tsy, tsz));
+    }
+    // The back of the mouth rides with the jaw too: a dark tray with a back wall and sides behind its rock, so when it
+    // drops you look down into the mouth, never through the head. It stays half a metre clear of the throat's floor.
+    box(J, '#7a4a42', 56, 23, 1, 0, -23.5, -6);
+    for (const sx of [-1, 1]) box(J, '#7a4a42', 1, 25, 16.5, sx * 28.5, -22.5, 1.75);
+    box(J, '#7a4a42', 56, 1, 16.5, 0, -34, 1.75);
     for (let k = 0; k < 10; k++) part(J, new THREE.ConeGeometry(1.2, 6 + 6 * ghash(k, 4, 2), 4).rotateX(Math.PI), '#5f8a3a', mat(-36 + k * 8, -56, 50 + 6 * ghash(k, 2, 7))); // moss dangling off it
     // The eyes: whites, blue irises and pupils, in their own frame so they can look about; heavy stone lids.
     const eyes = [];
