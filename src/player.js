@@ -84,6 +84,7 @@ export class Player {
   constructor(G) {
     this.G = G;
     this.model = makePlane();
+    this.livery = null;       // the Hangar paint job you picked (hangar.js LIVERIES), or null for factory paint
     G.scene.add(this.model.group);
     this.pos = new THREE.Vector3();
     this.prevPos = new THREE.Vector3();
@@ -131,9 +132,12 @@ export class Player {
   }
 
   setSkin(s) { this.skin = s; this.model.setSkin(s); }
+  // The paint a fresh run starts with: the Hangar livery you picked (hangar.js LIVERIES), else the plane's own
+  // factory paint. The skin mutation and rainbow mode only change it for a while.
+  homeSkin() { return this.livery || PLANE_KINDS[this.model.kind]?.skin || PLANE_SKINS[0]; }
 
   // Fly another plane (the hangar store, src/hangar.js): `def` is { id, mods } with mods like { speed, hull, fireRate }.
-  // The new shape shows at once in its factory paint; its stats come with the next fresh run (resetRun), and at once
+  // The new shape shows at once in your paint (homeSkin); its stats come with the next fresh run (resetRun), and at once
   // while the title card is still up.
   usePlane(def) {
     this.plane = def;
@@ -149,7 +153,7 @@ export class Player {
       old.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); // the old plane's own geometry and paint
     }
     if (!this.G.started) this.resetRun();
-    else this.setSkin(PLANE_KINDS[def.id]?.skin || PLANE_SKINS[0]);
+    else this.setSkin(this.homeSkin());
   }
 
   // A fresh run (boot, and "Fly again" after a Game Over): full lives, base stats, the first skin and speed, each
@@ -166,7 +170,7 @@ export class Player {
     this.sinceHit = 99;
     this.loopRequirement = 1;
     this.loopTuck = TUCK;
-    this.setSkin(PLANE_KINDS[this.model.kind]?.skin || PLANE_SKINS[0]);
+    this.setSkin(this.homeSkin());
   }
 
   spawn(x, z, yaw = 0) {

@@ -6362,6 +6362,22 @@ try {
     await hp.click('#hangar .plane-row[data-plane="dart"] button');
     shop.after = await hp.evaluate(() => { const G = window.G, p = G.player; return { wallet: G.hangar.wallet, kind: p.model.kind, speed: p.baseSpeed, hull: p.maxHealth, regen: p.stats.boostRegen, sub: document.querySelector('#hangar .panel-sub').textContent }; });
     shop.after.rows = await rows();
+    // Paint Shop: a fresh save has only Factory Paint (on, showing the plane's own paint); a career best of Level 5
+    // unlocks five; a locked livery can't be picked; Storm Chaser paints the Dart at once with no glow; at Level 11
+    // Phoenix glows, and Paper Plane after it leaves no glow behind. The best run is saved for the reload below.
+    const tiles = () => hp.evaluate(() => Object.fromEntries([...document.querySelectorAll('#hangar .paint-tile')].map((t) => [t.dataset.paint, { on: t.classList.contains('on'), off: t.disabled, text: t.textContent }])));
+    const coat = () => hp.evaluate(() => { const m = window.G.player.model.group, acc = [], seen = new Set(); m.traverse((o) => { if (o.material?.emissive && !seen.has(o.material)) { seen.add(o.material); acc.push(o.material.emissive.getHexString()); } }); return { name: window.G.player.skin.name, glow: acc.some((h) => h !== '000000'), head: document.querySelector('#hangar .paint-shop h3').textContent, caption: document.querySelector('#hangar .paint-caption').textContent }; });
+    shop.paint = { fresh: await tiles(), freshCoat: await coat() };
+    shop.paint.lockedPick = await hp.evaluate(() => window.G.hangar.paint('phoenix'));
+    await hp.evaluate(() => { const G = window.G; G.progress.best = { score: 1600, level: 5 }; localStorage.setItem('landed-best', JSON.stringify(G.progress.best)); G.hangar.refresh(); });
+    shop.paint.five = await tiles();
+    await hp.click('#hangar .paint-tile[data-paint="storm"]');
+    shop.paint.storm = { ...(await coat()), tiles: await tiles() };
+    await hp.evaluate(() => { const G = window.G; G.progress.best = { score: 14000, level: 11 }; localStorage.setItem('landed-best', JSON.stringify(G.progress.best)); G.hangar.refresh(); });
+    await hp.click('#hangar .paint-tile[data-paint="phoenix"]');
+    shop.paint.phoenix = await coat();
+    await hp.click('#hangar .paint-tile[data-paint="paper"]');
+    shop.paint.paper = await coat();
     await hp.keyboard.press('Enter');
     shop.enterStarted = await hp.evaluate(() => window.G.started);
     await hp.keyboard.press('Escape');
@@ -6370,7 +6386,7 @@ try {
     await hp.reload();
     await hp.waitForFunction(() => window.G && window.G.step && window.G.hangar, null, { timeout: 30000 });
     await hp.evaluate(() => { window.G.finds.off = true; });
-    shop.reloaded = await hp.evaluate(() => { const G = window.G; return { selected: G.hangar.selected, kind: G.player.model.kind, wallet: G.hangar.wallet, owned: [...G.hangar.owned].sort().join(), speed: G.player.baseSpeed }; });
+    shop.reloaded = await hp.evaluate(() => { const G = window.G; return { selected: G.hangar.selected, kind: G.player.model.kind, wallet: G.hangar.wallet, owned: [...G.hangar.owned].sort().join(), speed: G.player.baseSpeed, livery: G.hangar.livery, skin: G.player.skin.name }; });
     await hp.click('#title .menu-btn >> nth=1');
     shop.lore = await hp.evaluate(() => {
       const r = [...document.querySelectorAll('#lore-book .lore-row')];
@@ -6380,7 +6396,9 @@ try {
     await hp.click('#lore-book .panel-back');
     shop.loreClosed = !(await hp.isVisible('#lore-book'));
     await hp.click('#start');
-    shop.flight = await hp.evaluate(() => { const G = window.G, p = G.player; for (let k = 0; k < 60; k++) G.step(1 / 30); return { started: G.started, kind: p.model.kind, inScene: !!p.model.group.parent, finite: Number.isFinite(p.pos.x + p.pos.y + p.pos.z), dead: p.dead }; });
+    shop.flight = await hp.evaluate(() => { const G = window.G, p = G.player; for (let k = 0; k < 60; k++) G.step(1 / 30); return { started: G.started, kind: p.model.kind, inScene: !!p.model.group.parent, finite: Number.isFinite(p.pos.x + p.pos.y + p.pos.z), dead: p.dead, skin: p.skin.name }; });
+    // A promotion past the career best (Level 11) to Level 12 announces the livery it unlocks.
+    shop.newPaint = await hp.evaluate(() => { const G = window.G; G.ui.queue.length = 0; G.progress.level = 11; G.score = 125 * 11 * 12; G.step(1 / 30); return [...G.ui.notes, ...G.ui.queue].some((n) => n.text === '🎨 New paint in the Hangar: Starlight Gold!'); });
     await ctx.close();
   }
   report.shop = shop;
@@ -6884,6 +6902,10 @@ try {
     [shop.before.open && shop.before.rows.pup.text === 'FLYING' && shop.before.rows.dart.text === 'BUY' && !shop.before.rows.dart.off && shop.before.rows.hornet.text === 'NEED 7 MORE' && shop.before.rows.hornet.off, `hangar: Sky Pup flying, Dart (3) for sale, Twin Hornet (12) out of reach with 5 coins (${JSON.stringify(shop.before)})`],
     [shop.after.wallet === 2 && shop.after.kind === 'dart' && Math.abs(shop.after.speed - 44 * 1.08) < 0.01 && shop.after.hull === 90 && Math.abs(shop.after.regen - 1.15) < 1e-9 && shop.after.rows.dart.text === 'FLYING' && shop.after.rows.pup.text === 'FLY THIS' && shop.after.sub.startsWith('🪙 2 coins'), `hangar: buying the Dart takes 3 coins and flies it at once (+8% speed, 90 hull, boost refills 15% faster) (${JSON.stringify(shop.after)})`],
     [!shop.enterStarted && shop.closed && shop.titleAfter[0] === '🛩️ HANGAR · 🪙 2', `hangar: Enter in a panel doesn't take off, Escape closes it, the title button shows the new wallet (${JSON.stringify({ enter: shop.enterStarted, closed: shop.closed, title: shop.titleAfter })})`],
+    [shop.paint.fresh.factory.on && !shop.paint.fresh.factory.off && shop.paint.fresh.paper.off && shop.paint.fresh.paper.text.includes('Lv 2') && Object.keys(shop.paint.fresh).length === 12 && Object.values(shop.paint.fresh).filter((t) => t.off).length === 11 && shop.paint.freshCoat.name === 'Dart' && shop.paint.freshCoat.head.includes('1/12') && !shop.paint.lockedPick, `paint shop: a fresh save shows 12 liveries, Factory Paint on (the Dart's own paint) and 11 locked by rank; a locked one can't be picked (${JSON.stringify({ fresh: shop.paint.fresh.paper, coat: shop.paint.freshCoat, lockedPick: shop.paint.lockedPick })})`],
+    [Object.values(shop.paint.five).filter((t) => !t.off).length === 5 && shop.paint.five.storm && !shop.paint.five.storm.off && shop.paint.five.sorbet.off === false && shop.paint.five.cola.off && shop.paint.storm.name === 'Storm Chaser' && !shop.paint.storm.glow && shop.paint.storm.tiles.storm.on && !shop.paint.storm.tiles.factory.on && shop.paint.storm.head.includes('5/12') && shop.paint.storm.caption.startsWith('Storm Chaser'), `paint shop: a career best of Level 5 unlocks five liveries; Storm Chaser paints the plane at once, no glow (${JSON.stringify(shop.paint.storm)})`],
+    [shop.paint.phoenix.name === 'Phoenix' && shop.paint.phoenix.glow && shop.paint.paper.name === 'Paper Plane' && !shop.paint.paper.glow, `paint shop: Phoenix's trim glows, and Paper Plane after it leaves no glow (${JSON.stringify({ phoenix: shop.paint.phoenix, paper: shop.paint.paper })})`],
+    [shop.reloaded.livery === 'paper' && shop.reloaded.skin === 'Paper Plane' && shop.flight.skin === 'Paper Plane' && shop.newPaint, `paint shop: the livery survives a reload and a fresh run, and a career-best promotion announces new paint (${JSON.stringify({ livery: shop.reloaded.livery, skin: shop.reloaded.skin, flight: shop.flight.skin, newPaint: shop.newPaint })})`],
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
     [shop.lore.open && shop.lore.n === 12 && shop.lore.sub.startsWith('1/12') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 11 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 12 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
     [shop.flight.started && shop.flight.kind === 'dart' && shop.flight.inScene && shop.flight.finite && !shop.flight.dead, `hangar: the picked plane takes off and flies (${JSON.stringify(shop.flight)})`],

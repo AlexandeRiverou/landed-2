@@ -446,7 +446,40 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .menu-panel .panel-sub { margin: 6px 0 10px; text-align: center; font-weight: 700; color: #a0662a; }
 .menu-panel .panel-list { overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 8px; padding: 2px; }
 .menu-panel .panel-back { align-self: center; margin-top: 12px; font-size: 17px; padding: 8px 28px; min-height: 44px; background: #f4f0ff; }
-.paint-slot:empty { display: none; }
+/* Paint Shop (hangar.js LIVERIES): rank-unlocked liveries above the planes, in the same scrolling list. */
+.menu-panel h3 { margin: 4px 2px 6px; font-size: 16px; color: var(--ink); }
+.paint-shop { background: linear-gradient(170deg, #fff8e6, #f1e8ff); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 10px 6px; }
+.paint-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.paint-tile {
+  margin: 0; padding: 6px 4px 7px; min-height: 104px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  border-radius: 12px; background: #ffffff; box-shadow: 0 3px 0 var(--ink); font-size: 12px; line-height: 1.15;
+  position: relative; overflow: hidden; text-align: center; overflow-wrap: anywhere;
+}
+.paint-tile:hover:not(:disabled) { background: #fff3c4; }
+.paint-tile:focus-visible { outline: 3px solid #3a6ad8; outline-offset: 2px; }
+.paint-tile b { font-size: 12.5px; }
+.paint-tile span { font-size: 11px; font-weight: 700; color: #7a6a9a; }
+.paint-tile .paint-plane { width: 60px; height: 52px; flex: none; }
+.paint-tile.on { background: #e6ffe9; box-shadow: 0 0 0 3px var(--accent), 0 3px 0 var(--ink); }
+.paint-tile.on span { color: #1a8a3a; }
+.paint-tile.locked, .paint-tile:disabled { cursor: default; opacity: 1; background: #ece8f4; transform: none; box-shadow: 0 3px 0 var(--ink); }
+.paint-tile.locked b, .paint-tile.locked span { color: #6a6478; }
+/* Glowing liveries: the trim lights up on the tile as it does on the plane, with a slow shine across the tile. */
+.paint-tile.glows .paint-plane { filter: drop-shadow(0 0 4px var(--glow)) drop-shadow(0 0 1px var(--glow)); }
+.paint-tile.glows { background: radial-gradient(circle at 50% 35%, #2e2650 0 40%, #1a1630 100%); }
+.paint-tile.glows b { color: #fff6d0; }
+.paint-tile.glows span { color: #c8bfff; }
+.paint-tile.glows.on span { color: #7aff9a; }
+.paint-tile.glows::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.28) 50%, transparent 65%);
+  transform: translateX(-120%); animation: paint-shine 4.5s ease-in-out infinite;
+}
+@keyframes paint-shine { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .paint-tile.glows::after { animation: none; display: none; } }
+.paint-caption { margin: 7px 2px 2px; min-height: 2.6em; font-size: 13px; font-weight: 600; font-style: italic; color: #5a3ab0; text-align: center; }
+.plane-list { display: flex; flex-direction: column; gap: 8px; }
+@media (max-width: 480px) { .paint-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .plane-row { display: flex; align-items: center; gap: 10px; background: #f4f0ff; border-radius: 12px; padding: 8px 10px; }
 .plane-info { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .plane-info b { font-size: 16px; }

@@ -91,6 +91,7 @@ export class Progress {
     panel.classList.remove('levelup');
     void panel.offsetWidth;
     panel.classList.add('levelup');
+    if (this.level > this.best.level) G.hangar?.rankedUp(this.level); // a career-best rank: new paint in the Hangar?
     this.save();
   }
 
