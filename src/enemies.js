@@ -59,7 +59,7 @@ export const TYPES = {
 const SWARMS = { gull: 4, bee: 6, emberBat: 3, flyingSquirrel: 4, hailSprite: 4, crystalBat: 3, glitchBug: 4 };
 // Hold The Line ("The Rush"): mkSurvive (challenges.js) sets `frenzy` and runs five waves; these tables drive them.
 // frenzy: { wave: 1..5, phase ('count' before a wave, 'wave', 'result' after one, 'down' while you're shot down),
-// easier, burst, first, spent, score }. Nothing spawns outside the 'wave' phase.
+// easier, burst, first, spent, score, push }. Nothing spawns outside the 'wave' phase.
 // time: the wave's clock (s). roster: how many enemies it sends in all (units: small fry count SMALL each); once it's
 // spent nothing more spawns, and shooting down the lot clears the wave early. every: real s between spawns; cap: active
 // enemies (see active()); flank / above: the chance a spawn comes from the side (±70° off your heading) or from
@@ -74,21 +74,26 @@ const SWARMS = { gull: 4, bee: 6, emberBat: 3, flyingSquirrel: 4, hailSprite: 4,
 // EASIER_CHASE (× your base speed).
 const W1 = ['drone', 'mine', 'gull'], W2 = [...W1, 'bee', 'grudgeRock', 'umbrella', 'ufo'], W3 = [...W2, 'blimp', 'jelly', 'kites', 'sniperOwl'];
 export const WAVES = [
-  { time: 12, roster: 5, cap: 4, every: [1.1, 1.4], flank: 0.25, above: 0, chase: 0.85, only: W1, spread: [50, 90] },
-  { time: 15, roster: 7, cap: 5, every: [1.0, 1.3], flank: 0.35, above: 0, chase: 0.9, only: W2, shooter: true },
-  { time: 18, roster: 9, cap: 7, every: [0.8, 1.1], flank: 0.35, above: 0.2, chase: 0.95, only: W3, shooter: true, bonus: true },
-  { time: 20, roster: 11, cap: 8, every: [0.7, 0.9], flank: 0.4, above: 0.2, chase: 1, only: null, burst: true, bonus: true },
-  { time: 24, roster: 10, cap: 8, every: [0.7, 0.9], flank: 0.4, above: 0.2, chase: 1.05, only: null, gary: true, bonus: true },
+  { time: 14, roster: 6, cap: 5, every: [0.9, 1.2], flank: 0.3, above: 0, chase: 0.9, only: W1, spread: [50, 90] },
+  { time: 20, roster: 10, cap: 6, every: [0.8, 1.1], flank: 0.4, above: 0.1, chase: 0.95, only: W2, shooter: true },
+  { time: 24, roster: 13, cap: 8, every: [0.7, 0.95], flank: 0.45, above: 0.25, chase: 1, only: W3, shooter: true, bonus: true },
+  { time: 28, roster: 15, cap: 10, every: [0.6, 0.8], flank: 0.5, above: 0.25, chase: 1.05, only: null, burst: true, bonus: true },
+  { time: 32, roster: 14, cap: 10, every: [0.6, 0.8], flank: 0.5, above: 0.3, chase: 1.1, only: null, gary: true, bonus: true, pushCap: 1 },
 ];
+// Final push (waves 2-5, unless the waves already went easier on you): the last FINAL_PUSH s of a wave's clock the
+// enemies throw everything (frenzy.push). PUSH_UNITS more join its roster, the first group at once from a flank;
+// spawns come PUSH_FAST × as often, and the cap rises by PUSH_CAP (the wave's pushCap if it has one: Gary's wave
+// is busy enough). With the score bonus it never quite reaches CEILING. mkSurvive (challenges.js) starts it and dresses it.
+export const FINAL_PUSH = 6, PUSH_UNITS = 3, PUSH_FAST = 0.55, PUSH_CAP = 3;
 const RUSH_FREE = W3;
 const EASIER_SLOW = 1.25, EASIER_CAP = 2, EASIER_TIME = 0.8, EASIER_ROSTER = 2, EASIER_CHASE = 0.05;
 const SHOOTERS = ['ufo', 'blimp', 'cannon', 'sniperOwl'];
 // The final wave's elite: Rival Pilot Gary, bigger (scale), tougher (hp; his propeller takes prop hits to shoot off,
 // and like a boss's that only slows him and costs him a tenth of his hp: propText says so), worth score × his usual
-// points, and `ahead` m in front of you when the wave starts. intro: his own line when he turns up. Aimed at 8-15 s of
+// points, and `ahead` m in front of you when the wave starts. intro: his own line when he turns up. Aimed at 11-20 s of
 // focused fire from a good shot.
 export const GARY = {
-  hp: 42, prop: 8, scale: 1.35, score: 3, ahead: 300, name: 'Rival Pilot Gary (Big Day)',
+  hp: 56, prop: 8, scale: 1.35, score: 3, ahead: 300, name: 'Rival Pilot Gary (Big Day)',
   intro: 'Gary\'s having a Big Day. Gary is unbearable on Big Days.', propText: 'Gary\'s propeller is gone. He\'s flapping his arms.',
 };
 // Hold The Line: new-enemy intros wait their turn, one every INTRO_GAP s (real time), so they don't pile up mid-wave.
@@ -1186,8 +1191,8 @@ export class Enemies {
     const F = this.frenzy, W = F && WAVES[F.wave - 1];
     return W ? Math.max(d.speed, ((W.chase - EASIER_CHASE * F.easier) * this.G.player.baseSpeed) / PACE) : d.speed;
   }
-  // The current wave's roster (in units: small fry count SMALL each), easier steps taken off.
-  roster() { const F = this.frenzy; return Math.max(3, WAVES[F.wave - 1].roster - EASIER_ROSTER * F.easier); }
+  // The current wave's roster (in units: small fry count SMALL each), easier steps taken off, the final push's added.
+  roster() { const F = this.frenzy; return Math.max(3, WAVES[F.wave - 1].roster - EASIER_ROSTER * F.easier) + (F.push ? PUSH_UNITS : 0); }
   // The current wave's clock (s), easier steps taken off.
   waveTime() { const F = this.frenzy; return WAVES[F.wave - 1].time * EASIER_TIME ** F.easier; }
   // Enemies of wave n still in the sky (Gary too), and the same in units.
@@ -1276,8 +1281,8 @@ export class Enemies {
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
     // Out of a frenzy enemies arrive every 3-6 s (enemy time); a wave's interval is in real s (dt runs at PACE).
-    this.spawnTimer = W ? rand(...W.every) * PACE * EASIER_SLOW ** easier : rand(3, 6);
-    const max = W ? Math.max(2, W.cap - EASIER_CAP * easier) + (W.bonus ? Math.min(4, Math.floor(F.score / 600)) : 0) : 3 + Math.min(7, Math.floor(G.score / 400));
+    this.spawnTimer = W ? rand(...W.every) * PACE * EASIER_SLOW ** easier * (F.push ? PUSH_FAST : 1) : rand(3, 6);
+    const max = W ? Math.max(2, W.cap - EASIER_CAP * easier) + (W.bonus ? Math.min(4, Math.floor(F.score / 600)) : 0) + (F.push ? W.pushCap ?? PUSH_CAP : 0) : 3 + Math.min(7, Math.floor(G.score / 400));
     if ((W ? this.active() : this.regulars().length) >= max) return;
     const needShooter = W?.shooter && !this.list.some((e) => !e.quest && SHOOTERS.includes(e.type));
     // A shooter from the wave's list if one's due (else any shooter), else anything on the list, else anything at all.

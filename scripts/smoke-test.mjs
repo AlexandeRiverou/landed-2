@@ -4076,8 +4076,8 @@ try {
   await probe('rush');
   const RUSH = await page.evaluate(async () => {
     const G = window.G, p = G.player, E = G.enemies, out = {};
-    const { CEILING, WAVES, GARY } = await import('./src/enemies.js');
-    const { LINE_R } = await import('./src/challenges.js');
+    const { CEILING, WAVES, GARY, FINAL_PUSH, PUSH_UNITS } = await import('./src/enemies.js');
+    const { LINE_R, WAVE_GLOW } = await import('./src/challenges.js');
     const { groundAt } = await import('./src/objectives.js');
     const V = p.pos.constructor, UP = new V(0, 1, 0);
     const saved = { god: p.god, lives: p.lives, score: G.score, completed: G.objectives.completed, cooldown: G.objectives.cooldown, celebrate: G.mutations.celebrate, notify: G.ui.notify, callout: G.ui.callout, complete: G.objectives.complete, payout: E.payout };
@@ -4117,10 +4117,16 @@ try {
       G.objectives.startType('survive');
       let obj = G.objectives.current;
       const F = E.frenzy;
-      const htl = (out.htl = { waves: [], maxRegulars: 0, desc: obj.desc, reward: obj.reward, countSpawns: 0, perWave: {}, progress: [], planted: {} });
+      const htl = (out.htl = { waves: [], maxRegulars: 0, desc: obj.desc, reward: obj.reward, countSpawns: 0, perWave: {}, progress: [], planted: {}, push: {}, glow: {} });
       const track = () => {
         const c = progress();
         if (F.phase === 'count' && !(F.wave in htl.planted)) htl.planted[F.wave] = +flat(obj.line.position, p.pos).toFixed(1);
+        if (F.phase === 'count' && !(F.wave in htl.glow)) htl.glow[F.wave] = `#${obj.line.material.color.getHexString()}` === WAVE_GLOW[F.wave - 1];
+        // The final push: when it starts (s left on the wave clock), the roster it adds, the HUD, the rings, the red.
+        if (F.phase === 'wave' && F.push) {
+          const w = (htl.push[F.wave] ||= { left: +(E.waveTime() - F.clock).toFixed(2), added: E.roster() - htl.perWave[F.wave].roster, call: calls.at(-1)?.[0], hud: /· FINAL PUSH · \d+s · \d+ left$/.test(obj.progress), rings: obj.pushRings.visible, red: false, wave: F.wave });
+          w.red ||= parseInt(obj.line.material.color.getHexString().slice(2, 4), 16) < 0x30; // well past every wave's own glow toward #ff2020
+        }
         if (c && !htl.waves.includes(c.wave)) htl.waves.push(c.wave);
         if (c && /left$/.test(c.rest) && !htl.progress.some((t) => t.startsWith(`🛡 WAVE ${c.wave}/`))) htl.progress.push(G.objectives.current.progress); // one per wave
         htl.maxRegulars = Math.max(htl.maxRegulars, regulars());
@@ -4140,7 +4146,7 @@ try {
       let addedAtEnd = null, scorePrev = G.score;
       const complete = G.objectives.complete;
       G.objectives.complete = function (f) { addedAtEnd = G.score - scorePrev; return complete.call(this, f); };
-      for (let k = 0; k < 30 * 150 && G.objectives.current === obj; k++) { scorePrev = G.score; pilot(obj); step(1); track(); }
+      for (let k = 0; k < 30 * 200 && G.objectives.current === obj; k++) { scorePrev = G.score; pilot(obj); step(1); track(); }
       G.objectives.complete = complete;
       htl.done = G.objectives.current !== obj;
       htl.total = +obj.t.toFixed(1);
@@ -4225,6 +4231,17 @@ try {
       step(1);
       // The types each wave may send (sampled): wave 1 only drones, mines and gulls; new ones in waves 2 and 3.
       htl.mix = [1, 2, 3, 4, 5].map((n) => { F2.wave = n; const s = new Set(); for (let k = 0; k < 3000; k++) s.add(E.pickType(WAVES[n - 1].only)); return [...s]; });
+      G.objectives.suspend();
+
+      // Once the waves have gone easier on you (two deaths), there's no final push: wave 3 runs out its clock quietly.
+      G.objectives.startType('survive');
+      obj = G.objectives.current;
+      const FE = E.frenzy, c3 = calls.length;
+      Object.assign(FE, { wave: 3, phase: 'count', t: 0, step: -1, easier: 1 });
+      for (let k = 0; k < 30 * 40 && FE.phase !== 'result'; k++) { pilot(obj); step(1); }
+      htl.easyPush = { phase: FE.phase, push: calls.slice(c3).some((c) => c[0] === 'FINAL PUSH!'), rings: obj.pushRings.visible };
+      htl.FP = FINAL_PUSH;
+      htl.PU = PUSH_UNITS;
       G.objectives.suspend();
 
       // Wave 5: elite Gary, with his boss bar. Shooting him down ends it at once: THE LINE HELD!, the rest pop for no points.
@@ -7447,12 +7464,12 @@ try {
     [S.reloaded.found === 11 && S.reloaded.holiday === 'aprilFools' && S.reloaded.logo === 'Crashed' && /Secrets: 11\/11/.test(S.reloaded.count), 'secrets: found secrets survive a reload, and the boot date check runs (April 1)'],
     [!report.devmenu.oneCorner && report.devmenu.touchOpened.open && report.devmenu.touchOpened.paused && report.devmenu.touchReleased, 'dev menu: touching both top corners for 3 s opens it (one corner does not)'],
     // ---- Hold The Line ("The Rush") and the newer regular enemies (see the RUSH block)
-    [(({ htl: h }) => [1, 2, 3, 4, 5].every((w) => h.waves.includes(w)) && h.progress.length === 5 && h.progress.every((t) => /^🛡 WAVE \d\/5 · \d+s · \d+ left$/.test(t)) && h.reward === 350)(RUSH), `Hold The Line: "WAVE n/5 · <secs>s · <k> left" in the progress text, and the waves reach 5 (${JSON.stringify({ waves: RUSH.htl.waves, progress: RUSH.htl.progress })})`],
+    [(({ htl: h }) => [1, 2, 3, 4, 5].every((w) => h.waves.includes(w)) && h.progress.length === 5 && h.progress.every((t) => /^🛡 WAVE \d\/5 · \d+s · \d+ left$/.test(t)) && h.reward === 450)(RUSH), `Hold The Line: "WAVE n/5 · <secs>s · <k> left" in the progress text, and the waves reach 5 (${JSON.stringify({ waves: RUSH.htl.waves, progress: RUSH.htl.progress })})`],
     [(({ opening: o, countSpawns: c }) => o.calls.slice(0, 5).join() === 'PREPARE FOR WAVE 1,3,2,1,GO!' && o.shown && c === 0 && o.at >= 3 && o.at <= 4)(RUSH.htl), `Hold The Line: it opens with PREPARE FOR WAVE 1, 3, 2, 1, GO! (big, centred), and nothing spawns during any countdown (${JSON.stringify({ ...RUSH.htl.opening, countSpawns: RUSH.htl.countSpawns })})`],
     [RUSH.htl.countdowns.every(Boolean), `Hold The Line: waves 2-5 each open with PREPARE FOR WAVE n (and a flavour line), 3, 2, 1, GO! (${JSON.stringify(RUSH.htl.countdowns)})`],
-    [(({ perWave: w, mix: m }) => [1, 2, 3, 4, 5].every((n) => w[n] && w[n].spent <= w[n].roster + 1 + 1e-6) && [5, 7, 9, 11, 10].every((r, i) => w[i + 1].roster === r) && w[5].types.includes('rival') && m[0].every((t) => ['drone', 'mine', 'gull'].includes(t)) && m[1].some((t) => !m[0].includes(t)) && m[2].some((t) => !m[1].includes(t)) && m[3].length >= m[2].length)(RUSH.htl), `Hold The Line: each wave sends more than the last (5/7/9/11/10 + Gary) and stops when its roster is spent (its last group never takes it more than 1 past it), with new types in waves 2 and 3 (${JSON.stringify({ perWave: RUSH.htl.perWave, mix: RUSH.htl.mix })})`],
+    [(({ perWave: w, mix: m }) => [1, 2, 3, 4, 5].every((n) => w[n] && w[n].spent <= w[n].roster + (n > 1 ? RUSH.htl.PU : 0) + 1 + 1e-6) && [6, 10, 13, 15, 14].every((r, i) => w[i + 1].roster === r) && w[5].types.includes('rival') && m[0].every((t) => ['drone', 'mine', 'gull'].includes(t)) && m[1].some((t) => !m[0].includes(t)) && m[2].some((t) => !m[1].includes(t)) && m[3].length >= m[2].length)(RUSH.htl), `Hold The Line: each wave sends more than the last (6/10/13/15/14 + Gary, plus the final push's) and stops when its roster is spent (its last group never takes it more than 1 past it), with new types in waves 2 and 3 (${JSON.stringify({ perWave: RUSH.htl.perWave, mix: RUSH.htl.mix })})`],
     [RUSH.htl.maxRegulars <= RUSH.htl.ceiling && RUSH.htl.maxRegulars >= 6, `Hold The Line: never more than ${RUSH.htl.ceiling} regular enemies at once (peak ${RUSH.htl.maxRegulars})`],
-    [RUSH.htl.done && RUSH.htl.total <= 116 && RUSH.htl.total >= 100, `Hold The Line: never shooting, it's over in about 115 s (${RUSH.htl.total} s)`],
+    [RUSH.htl.done && RUSH.htl.total <= 150 && RUSH.htl.total >= 135, `Hold The Line: never shooting, it's over in about 145 s (${RUSH.htl.total} s)`],
     [(({ restart: r }) => r.dead && r.wave === r.before.wave && r.before.clock > 3 && r.clock === 0 && r.phase === 'count' && r.regulars === 0 && r.line && r.calls.startsWith('3,2,1,GO!') && !/PREPARE/.test(r.calls))(RUSH.htl), `Hold The Line: getting shot down restarts the current wave from its countdown, straight to 3, 2, 1 ("Wave 2 again, from the top."), clock back to 0 (${JSON.stringify(RUSH.htl.restart)})`],
     [(({ second: s }) => s.easier === 1 && s.need < s.need0 - 1 && s.toast)(RUSH.htl), `Hold The Line: the second death makes it easier by itself, with a shorter wave clock (${JSON.stringify(RUSH.htl.second)})`],
     [(({ away: a }) => a.clock === a.clock0 && /· PAUSED · BACK TO THE LINE$/.test(a.hud) && a.target < 1 && a.turn === 1 && a.back > 0.5 && a.dim < 0.5 && a.lit >= 0.85)(RUSH.htl), `Hold The Line: past LINE_R from the beacon the wave clock waits, a TURN BACK callout shows once, the HUD says PAUSED · BACK TO THE LINE, the beacon lights up and the arrow points home (${JSON.stringify(RUSH.htl.away)})`],
@@ -7461,8 +7478,10 @@ try {
     [(({ straight: { moved: m } }) => m && m.after >= 11.9 && m.after <= 12.1 && m.sub === 'Fine. The line comes to you.' && m.under <= 10 && !/PAUSED/.test(m.hud) && m.clock1 > 0.9)(RUSH.htl), `Hold The Line: after 12 s outside the line in a wave, the beacon moves under the plane, THE LINE MOVED shows, and the wave clock runs again (${JSON.stringify(RUSH.htl.straight.moved)})`],
     [(({ queue: q }) => q.capped === 'q3,q4,q5,q6' && q.first === 'qF,q4,q5,q6' && q.shown === 'drone here' && q.left === 'after' && q.alive)(RUSH.htl), `Hold The Line: at most 4 intros wait (the oldest goes), and one whose enemy is gone by its turn is skipped (${JSON.stringify(RUSH.htl.queue)})`],
     [(({ intros: i }) => i.n >= 3 && i.gap >= 3.9)(RUSH.htl), `Hold The Line: new-enemy intros come one at a time, at least 4 s apart (${JSON.stringify(RUSH.htl.intros)})`],
-    [(({ clear: c }) => c && c.clock < c.need && c.score === 40 * c.wave && c.hull >= 25 && c.hull < 25.5 && c.call === `WAVE ${c.wave} CLEARED! +${40 * c.wave}`)(RUSH.htl), `Hold The Line: shooting down everything a wave sends clears it early, for +40 × the wave and +25 hull (${JSON.stringify(RUSH.htl.clear)})`],
-    [(({ gary: g }) => g.found && g.hp === 42 && g.intro && !g.prop.falling && g.prop.slow === 0.7 && Math.abs(g.prop.lost - 4.2) < 0.01 && g.prop.wave && g.prop.toast && /Rival Pilot Gary \(Big Day\)/.test(g.bar) && g.done && g.held && g.paid === 3 * g.score && g.others === 0 && !g.barAfter && g.after1s === 0)(RUSH.htl), `Hold The Line: wave 5 brings elite Gary (42 hp, his own intro) with a boss bar; shooting off his propeller only slows him and costs 10% hp; downing him (×3 points) ends it at once, THE LINE HELD!, the rest pop for nothing (${JSON.stringify(RUSH.htl.gary)})`],
+    [(({ clear: c }) => c && c.clock < c.need && c.score === 40 * c.wave && c.hull >= 15 && c.hull < 15.5 && c.call === `WAVE ${c.wave} CLEARED! +${40 * c.wave}`)(RUSH.htl), `Hold The Line: shooting down everything a wave sends clears it early, for +40 × the wave and +15 hull (${JSON.stringify(RUSH.htl.clear)})`],
+    [(({ gary: g }) => g.found && g.hp === 56 && g.intro && !g.prop.falling && g.prop.slow === 0.7 && Math.abs(g.prop.lost - 5.6) < 0.01 && g.prop.wave && g.prop.toast && /Rival Pilot Gary \(Big Day\)/.test(g.bar) && g.done && g.held && g.paid === 3 * g.score && g.others === 0 && !g.barAfter && g.after1s === 0)(RUSH.htl), `Hold The Line: wave 5 brings elite Gary (56 hp, his own intro) with a boss bar; shooting off his propeller only slows him and costs 10% hp; downing him (×3 points) ends it at once, THE LINE HELD!, the rest pop for nothing (${JSON.stringify(RUSH.htl.gary)})`],
+    [(({ push: u, glow: g, FP, PU }) => !u[1] && [2, 3, 4, 5].every((n) => u[n] && u[n].left <= FP + 0.05 && u[n].left > FP - 0.5 && u[n].added === PU && u[n].call === 'FINAL PUSH!' && u[n].hud && u[n].rings && u[n].red) && [1, 2, 3, 4, 5].every((n) => g[n]))(RUSH.htl), `Hold The Line: waves 2-5 end in a final push (FINAL PUSH! with ${RUSH.htl.FP} s left, +${RUSH.htl.PU} on the roster, pulsing red, rings, HUD says so), wave 1 doesn't, and the beacon warms gold to red wave by wave (${JSON.stringify({ push: RUSH.htl.push, glow: RUSH.htl.glow })})`],
+    [(({ easyPush: e }) => e.phase === 'result' && !e.push && !e.rings)(RUSH.htl), `Hold The Line: once the waves have gone easier on you there's no final push (${JSON.stringify(RUSH.htl.easyPush)})`],
     [(({ htl: h }) => h.done && h.held && h.dentist && h.addedAtEnd === 0 && h.after1s === 0 && h.frenzyAfter === null && h.beaconGone)(RUSH), `Hold The Line: when it holds, every regular enemy is gone within 1 s, with no points for them, and the beacon goes (${JSON.stringify({ ...RUSH.htl, waves: undefined, desc: undefined, perWave: undefined, progress: undefined })})`],
     [(({ calm: c }) => c.shown && !c.pop && c.popNormally)(RUSH.htl), `Hold The Line: with reduced motion the callout fades in, no pop (${JSON.stringify(RUSH.htl.calm)})`],
     [(({ relax: r }) => r.busy.regulars > 0 && r.busy.bar && r.cleared === 0 && !r.call && !r.bar && !r.beacon)(RUSH), `Hold The Line: Relax Mode mid-wave clears the enemies, the callout, the boss bar and the beacon (${JSON.stringify(RUSH.relax)})`],

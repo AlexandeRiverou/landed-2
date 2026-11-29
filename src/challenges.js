@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { makeRing, dressRing, makeGalleryTarget, makeGoose, makePlane, makeLandmark, disposeTree } from './models.js';
 import { pick, rand, T } from './texts.js';
-import { WAVES, GARY } from './enemies.js';
+import { WAVES, GARY, FINAL_PUSH } from './enemies.js';
 import { columnFade, columnHeight } from './lightcolumn.js';
 import { objective, pointAhead, groundAt, clearance, inFront, faceFlat, anim, moveToward, spinRing, crossRing, underRoof, fitUnderRoof, loopDome, BUZZ } from './objectives.js';
 
@@ -383,9 +383,17 @@ export function mkPest(G) {
 // waits for you (a big TURN BACK callout says so, again every TURN_AGAIN s while you stay away); after MOVE_AFTER s
 // out there in all during one wave, the line gives up and moves under you (THE LINE MOVED), so nobody waits forever.
 // Wave 5 brings elite Gary (GARY): down him and the line holds at once. Shot down, the wave starts over from its countdown; the second time, the enemies go
-// easier on you by themselves.
+// easier on you by themselves. From wave 2 the last FINAL_PUSH s of each wave are its final push (enemies.js): a
+// FINAL PUSH! callout, reinforcements from a flank, the beacon pulsing red, shockwave rings on the ground under it
+// and a tick for each of the last 3 s. Once the waves have gone easier on you there's no push.
+// The beacon warms from gold to red, wave by wave (WAVE_GLOW), so the danger reads before anything spawns.
 export const LINE_R = 550; // m (flat) from the beacon: past it the wave clock waits
-const PREP = 1, BEAT = 0.8, GO_SHOW = 0.6, RESULT = 1.5, CLEAR_PAY = 40, MEND = 25;
+const PREP = 1, BEAT = 0.8, GO_SHOW = 0.6, RESULT = 1.5, CLEAR_PAY = 40, MEND = 15;
+export const WAVE_GLOW = ['#ffc23a', '#ffaa2e', '#ff8a26', '#ff6522', '#ff4128'];
+// The final push: the beacon pulses smoothly to PUSH_RED and back at PUSH_STROBE Hz (slow enough to be safe for
+// photosensitive players; steady red with reduced motion) and burns PUSH_BRIGHT ×
+// as bright; rings (PUSH_RINGS, every PUSH_RING_T s) roll out from its foot to PUSH_RING_R m; PUSH_SHOW s callout.
+const PUSH_RED = '#ff2020', _red = new THREE.Color('#ff2020'), PUSH_STROBE = 2, PUSH_BRIGHT = 1.6, PUSH_RINGS = 3, PUSH_RING_T = 1.2, PUSH_RING_R = 120, PUSH_SHOW = 1.6;
 const TICKS = [440, 523, 659]; // Hz: 3, 2, 1 (rising)
 const WAVE_TEXT = [
   'Warm-up. Stay near the beacon, they\'re stretching.', 'They brought friends. One of them shoots.', 'Crossfire. Weave like you mean it.',
@@ -402,6 +410,18 @@ const MOVED_SHOW = 2.5; // s the THE LINE MOVED callout shows
 const BEACON_H = 300, BEACON_R = 3, BEACON_DIM = 0.45, BEACON_LIT = 0.9, BEACON_NEAR = 0.8, BEACON_CLOSE = 60, BEACON_GHOST = 0.06;
 
 // The line: a tall see-through column of light (a unit-tall cylinder, stretched by plantBeacon).
+// The final push's shockwave rings: flat, red, lying on the ground at the beacon's foot (hidden till a push).
+function makePushRings(G) {
+  const g = new THREE.Group();
+  for (let i = 0; i < PUSH_RINGS; i++) {
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), new THREE.MeshBasicMaterial({ color: PUSH_RED, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.AdditiveBlending }));
+    m.rotation.x = -Math.PI / 2;
+    g.add(m);
+  }
+  g.visible = false;
+  G.scene.add(g);
+  return g;
+}
 function makeBeacon(G, at) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(BEACON_R, BEACON_R, 1, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#ffc23a', alphaMap: columnFade(), transparent: true, opacity: BEACON_DIM, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   plantBeacon(G, m, at);
@@ -429,18 +449,24 @@ export function mkSurvive(G) {
   let outT = 0, sinceTurn = Infinity; // this wave: s spent outside the line, s since the last TURN BACK
   // phase 'count' (t: s into the countdown), 'wave' (clock: s survived), 'result', 'down' (shot down, waiting to respawn).
   const F = (E.frenzy = { wave: 1, phase: 'count', t: 0, clock: 0, step: -1, easier: 0, burst: false, first: false, spent: 0, cleared: false, score: G.score, restart: false });
-  const beacon = makeBeacon(G, G.player.pos);
+  const beacon = makeBeacon(G, G.player.pos), rings = makePushRings(G);
+  let pushT = 0, tick = 0; // s into this wave's final push; the last whole second ticked
+  const glow = () => beacon.material.color.set(WAVE_GLOW[F.wave - 1]);
   E.clearRegulars(); // the stage is cleared for wave 1
   const call = (title, sub, secs) => G.ui.callout(title, sub, secs);
   // A countdown: the beacon moves under you, and a restarted wave skips PREPARE (straight to 3, 2, 1).
   const count = (n, restart) => {
     plantBeacon(G, beacon, G.player.pos);
-    Object.assign(F, { wave: n, phase: 'count', t: restart ? PREP : 0, clock: 0, step: -1, restart });
+    Object.assign(F, { wave: n, phase: 'count', t: restart ? PREP : 0, clock: 0, step: -1, restart, push: false });
+    rings.visible = false;
+    glow();
   };
   // Wave n starts: its clock and roster from zero, its first group ahead, Gary in wave 5.
   const go = () => {
     const W = WAVES[F.wave - 1];
-    Object.assign(F, { phase: 'wave', clock: 0, spent: 0, first: true, burst: !!W.burst });
+    Object.assign(F, { phase: 'wave', clock: 0, spent: 0, first: true, burst: !!W.burst, push: false });
+    pushT = 0;
+    tick = 0;
     outT = 0;
     sinceTurn = Infinity;
     E.spawnTimer = 0;
@@ -448,8 +474,32 @@ export function mkSurvive(G) {
     G.audio.ding(1.2);
     if (W.gary) gary = E.spawnGary();
   };
-  // Leftovers puff away (no points); Gary goes too.
-  const clearOut = () => { E.clearRegulars(); gary = null; G.ui.bossBar(null); };
+  // Leftovers puff away (no points); Gary goes too; a push ends.
+  const clearOut = () => { E.clearRegulars(); gary = null; G.ui.bossBar(null); F.push = false; rings.visible = false; glow(); };
+  // The final push starts: more on the roster (enemies.js roster()), a group from a flank at once, the alarm.
+  const push = () => {
+    F.push = true;
+    pushT = 0;
+    E.spawnGroup(E.pickType(WAVES[F.wave - 1].only) || E.pickType(), 'flank', Math.random() < 0.5 ? -1 : 1);
+    E.spawnTimer = 0;
+    rings.position.set(beacon.position.x, beacon.userData.ground + 0.5, beacon.position.z);
+    rings.visible = true;
+    call('FINAL PUSH!', 'They\'re throwing everything. Hold on.', PUSH_SHOW);
+    G.audio.tone(220, 0.35, { type: 'sawtooth', vol: 0.12 });
+    G.shake(0.35, 0.4);
+  };
+  // The push's look: the beacon pulses red and burns brighter, the rings roll out from its foot and fade.
+  const dressPush = (dt, base) => {
+    pushT += dt;
+    const k = G.comfort?.reducedMotion ? 1 : 0.5 - 0.5 * Math.cos(pushT * PUSH_STROBE * Math.PI * 2); // 0 → 1 → 0, smooth
+    beacon.material.color.set(WAVE_GLOW[F.wave - 1]).lerp(_red, k);
+    beacon.material.opacity = Math.min(1, base * PUSH_BRIGHT);
+    rings.children.forEach((r, i) => {
+      const k = ((pushT / PUSH_RING_T) + i / PUSH_RINGS) % 1;
+      r.scale.setScalar(4 + k * PUSH_RING_R);
+      r.material.opacity = 0.75 * (1 - k);
+    });
+  };
   const downed = () => gary && (gary.dead || gary.state === 'falling');
   // The line held: every regular left pops into confetti (no points), and the sky stays quiet for a moment.
   const hold = (obj) => {
@@ -466,12 +516,12 @@ export function mkSurvive(G) {
   const off = () => Math.hypot(G.player.pos.x - beacon.position.x, G.player.pos.z - beacon.position.z);
   const away = () => off() > LINE_R;
   return objective({
-    type: 'survive', reward: 350, noun: 'the onslaught', virtual: true, needsEnemies: true, line: beacon,
+    type: 'survive', reward: 450, noun: 'the onslaught', virtual: true, needsEnemies: true, line: beacon, pushRings: rings,
     title: pick(['Hold The Line', 'Survive The Rush Hour', 'Enemy Party (You Are The Piñata)']),
-    desc: `${N} waves, each worse than the last. Stay near the beacon and outlast each wave, or shoot down everything in it to clear it early. Every kill patches your hull a little.`,
+    desc: `${N} waves, each worse than the last. Stay near the beacon and outlast each wave, or shoot down everything in it to clear it early. Every kill patches your hull a little. When the beacon flashes red, it's their final push.`,
     caps: new Set(['easier']),
     signText: ['SURVIVE!', '(GOOD LUCK)'],
-    hints: ['Keep moving: weaving makes you harder to hit.', 'Kills patch your hull.', 'Stay near the beacon: away from it, the wave clock waits.'],
+    hints: ['Keep moving: weaving makes you harder to hit.', 'Kills patch your hull.', 'Stay near the beacon: away from it, the wave clock waits.', 'Save some boost for the final push.'],
     // Away from the line: the beacon. Else the nearest enemy, or the beacon if the sky is empty.
     target() {
       const p = G.player.pos;
@@ -489,6 +539,7 @@ export function mkSurvive(G) {
       const d = off();
       beacon.material.opacity = d < BEACON_CLOSE ? THREE.MathUtils.mapLinear(d, 0, BEACON_CLOSE, BEACON_GHOST, BEACON_DIM)
         : THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(d / LINE_R, BEACON_NEAR, 1), BEACON_NEAR, 1, BEACON_DIM, BEACON_LIT);
+      if (F.push && F.phase === 'wave') dressPush(dt, beacon.material.opacity);
       if (gary) G.ui.bossBar(downed() ? null : { name: GARY.name, hp: gary.hp, maxHp: gary.maxHp });
       if (downed() && F.phase === 'wave') return hold(this); // Gary's down: the line holds, whatever's left
       if (p.dead) {
@@ -535,8 +586,11 @@ export function mkSurvive(G) {
       }
       if (out && sinceTurn > TURN_AGAIN) { sinceTurn = 0; call('TURN BACK', 'The clock waits for you.', TURN_SHOW); } // no countdown runs mid-wave
       if (!out) F.clock += dt;
+      if (!F.push && F.wave > 1 && !F.easier && F.clock < need && F.clock >= need - FINAL_PUSH && !F.cleared) push();
+      const secs = Math.ceil(Math.max(0, need - F.clock));
+      if (F.push && secs <= 3 && secs > 0 && secs !== tick) { tick = secs; G.audio.tone(TICKS[3 - secs], 0.1, { type: 'square', vol: 0.12 }); }
       const alive = E.ofWave(F.wave), left = Math.ceil(Math.max(0, E.roster() - F.spent) + E.unitsOf(alive) - 1e-6);
-      this.progress = out ? `${head} · PAUSED · BACK TO THE LINE` : `${head} · ${Math.ceil(Math.max(0, need - F.clock))}s · ${left} left`;
+      this.progress = out ? `${head} · PAUSED · BACK TO THE LINE` : `${head} · ${F.push ? 'FINAL PUSH · ' : ''}${secs}s · ${left} left`;
       F.cleared = F.spent >= E.roster() && !alive.length;
       if (F.clock < need && !F.cleared) return null;
       if (F.wave === N) {
@@ -566,6 +620,8 @@ export function mkSurvive(G) {
       if (!won) G.ui.callout(null);
       G.scene.remove(beacon);
       disposeTree(beacon);
+      G.scene.remove(rings);
+      disposeTree(rings);
     },
   });
 }
