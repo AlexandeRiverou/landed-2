@@ -15,7 +15,10 @@ const Y = new THREE.Vector3(0, 1, 0);
 
 // Pacing. The first tactic comes after FIRST_NEGLECT s of neglect, each later one NEGLECT_STEP s of neglect after
 // that; whatever the neglect rate (flying away fills it 1.5x), two tactics are at least MIN_GAP real seconds apart.
-const FIRST_NEGLECT = 20, NEGLECT_STEP = 14, MIN_GAP = 15;
+// For the first NEW_PLAYER_OBJECTIVES objectives of a run the first tactic waits NEW_PLAYER_NEGLECT s instead, so
+// players still learning the controls get a little longer before the nagging starts.
+export const FIRST_NEGLECT = 20, NEGLECT_STEP = 14, MIN_GAP = 15;
+export const NEW_PLAYER_NEGLECT = 26, NEW_PLAYER_OBJECTIVES = 3;
 const WRONG_WAY_GAP = 25;  // real seconds between two "wrong way" nags
 const TROPHY_STAGE = 13;   // this many escalations and we just hand over the participation trophy
 
@@ -320,7 +323,12 @@ export class Persuasion {
     }
     if (obj.progressed) { obj.progressed = false; rate = 0; this.neglect = Math.max(0, this.neglect - 4); }
     this.neglect += dt * rate;
-    if (this.neglect >= FIRST_NEGLECT + this.stage * NEGLECT_STEP && this.time - this.lastEscalate >= MIN_GAP) this.escalate();
+    if (this.neglect >= this.firstNeglect() + this.stage * NEGLECT_STEP && this.time - this.lastEscalate >= MIN_GAP) this.escalate();
+  }
+
+  // Neglect before the first tactic: a little longer while the run is young.
+  firstNeglect() {
+    return this.G.objectives.completed < NEW_PLAYER_OBJECTIVES ? NEW_PLAYER_NEGLECT : FIRST_NEGLECT;
   }
 
   available(obj) {
