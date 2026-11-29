@@ -1658,10 +1658,11 @@ try {
             if (m.hits > h0 && !slowed) slowed = +(speed0 - p.speed).toFixed(1);
             if (e.dazed > 0) dazed = Math.max(dazed, +e.dazed.toFixed(1));
             if (S.clapped && !l.hull) { l.hull = +(hull - p.health).toFixed(1); p.health = p.maxHealth; }
+            if (S.clapped && !l.clap) l.clap = { d: Math.round(Math.hypot(p.pos.x - S.x, p.pos.z - S.z)), dy: Math.round(Math.abs(p.pos.y - S.y)), inv: +p.invuln.toFixed(2), rolled: !!p.dodging, hit: !!S.hit, t: +S.t.toFixed(2) };
             return S.clapped;
           },
         });
-        Object.assign(l, { hits: m.hits - h0, dodges: m.dodges - d0, slowed, dazed, score: G.score - score0 });
+        Object.assign(l, { hits: m.hits - h0, dodges: m.dodges - d0, slowed, dazed, score: G.score - score0, clapped: !!S.clapped, tellLeft: +(m.tell || 0).toFixed(2) });
         p.speed = speed0;
         const clapT = G.time;
         fly(30 * 4, { until: () => !m.slab });
@@ -1759,7 +1760,12 @@ try {
         fly(30 * 6, {
           side, hurt: true, before,
           until: () => {
-            if (B.state === 'fly') flew = true;
+            if (B.state === 'fly') {
+              flew = true;
+              // (where it passed you, for a failure's report: along your way, out to the side, up; and where its aim point was)
+              const rel = new V().subVectors(B.pos, p.pos), d = rel.length(), sideV = new V(-f.z, 0, f.x);
+              if (!(d >= (l.pass?.d ?? Infinity))) { const at = new V().subVectors(B.at, p.pos); l.pass = { d: Math.round(d), t: +B.t.toFixed(2), fwd: Math.round(rel.dot(f)), side: Math.round(rel.dot(sideV)), up: Math.round(rel.y), atFwd: Math.round(at.dot(f)), atSide: Math.round(at.dot(sideV)), atUp: Math.round(at.y), speed: +p.speed.toFixed(1), fy: +p.forward.y.toFixed(3) }; }
+            }
             if (m.hits > h0 && !slowed) { slowed = +(speed0 - p.speed).toFixed(1); l.hull = +(hull - p.health).toFixed(1); }
             if (e.dazed > 0) dazed = Math.max(dazed, +e.dazed.toFixed(1));
             return m.ball !== B;
@@ -1808,9 +1814,10 @@ try {
       const ground = walks || kind === 'harvestOwl' || kind === 'castleDragon';
       // Count Ribbiton only comes in open lands (no cave roof, tunnels, city or sea over him), Grandma Atolla on the open sea: give them open sky for their
       // turn, whatever land the loop has reached by now.
-      // Duchess Brûlée's Rake check holds the plane at set heights, which a cave roof's push would undo. Queen Quartzelle
+      // Duchess Brûlée's Rake check holds the plane at set heights, which a cave roof's push would undo (so do Lord
+      // Thundermutton's Island Clonk and Commodore Tuskworth's Moon Shot checks: sky and space bosses, they get open sky). Queen Quartzelle
       // is the caves': give her a cave roof (the ground's rebuild below builds it).
-      const roof = (kind === 'toadBaron' || kind === 'islandTurtle' || kind === 'castleDragon' || kind === 'crystalSpider' || kind === 'boomboxMech' || kind === 'hermitKing') && { zone: G.zones.current.name, cave: G.world.cave, tunnels: G.world.tunnels, city: G.world.city, underwater: G.world.underwater };
+      const roof = (kind === 'toadBaron' || kind === 'islandTurtle' || kind === 'castleDragon' || kind === 'crystalSpider' || kind === 'boomboxMech' || kind === 'hermitKing' || kind === 'cloudRam' || kind === 'moonWalrus') && { zone: G.zones.current.name, cave: G.world.cave, tunnels: G.world.tunnels, city: G.world.city, underwater: G.world.underwater };
       if (roof) Object.assign(G.world, { cave: kind === 'crystalSpider' ? 1 : 0, tunnels: 0, city: 0, underwater: false });
       if (sea || swim) seaUp();
       else if (ground) { Object.assign(G.world, { amp: 0.15, seaLevel: -400, spikes: walks && !strider ? spikes : 0 }, strider && { terrace: 0, mesa: 0, canyon: 0 }); G.terrain.rebuildAll(); step(30); }
