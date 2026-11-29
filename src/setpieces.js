@@ -3,7 +3,8 @@
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
 // Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's
-// shipwreck, the Alien World's mothership, Blockland's block roller coaster and the Sky Islands' sky gondola.
+// shipwreck, the Alien World's mothership, Blockland's block roller coaster, the Sky Islands' sky gondola and the
+// Hollow Peaks' sleeping giant.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -11,6 +12,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rand } from './texts.js';
+import { tunnelsNear } from './world.js';
 
 export const GEYSER = {
   count: 5,              // vents kept around the player at once
@@ -504,6 +506,41 @@ const GONDOLA_SKINS = ['#f5c99a', '#c88a5a', '#8a5a3a', '#ffe0b8', '#e0a878'];
 // A fixed hash in [0, 1) of a point (so the rock jitter matches where faces meet, and the layout's the same every time).
 function ghash(x, y, z) { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); }
 
+// Hollow Peaks: the Sleeping Giant. A colossal stone head grows out of a mound in the mountains, a forest for its hair,
+// its shoulders sunk in the hills either side. It snores puffs of mist, birds nest on its mossy brows, a mossy
+// beard hangs off its chin, and as you come near its heavy eyelids open and its eyes follow you. Its mouth breathes
+// slowly open and shut, and its throat runs clean through the back of its head: fly in one end and out the other and
+// it laughs. It never shuts on you. The head, the face, the shoulders and the mound are solid (a knock, never a
+// crash); the beard, the mist and the birds aren't.
+export const GIANT = {
+  near: 1150, far: 1300, drop: 1800, collide: 400, // it appears out in the haze; solid (and the bonuses count) within 400 m
+  tries: 10, relax: 12,      // spots tried every quarter second; after 3 s, wilder ground will do (after 6 s, the best yet)
+  foot: 230, moundZ: -130,   // the mound under it: its radius, and how far its middle is behind the chin
+  flare: 0.3,                // the scree under the mound's rim spreads out 0.3 m for every metre it falls
+  poke: [60, 90],            // the ground under its head may rise this far over its base (the 60th percentile of the ground)
+  front: [25, 15], back: 15, frontLen: 250, // the ground along the throat and 250 m out of the mouth, and 200 m out of the nape,
+                             // this far under the throat's floor
+  chinAt: [[0, 36], [0, 62], [0, 88], [-26, 62], [26, 62], [-40, 50], [40, 50]], chinClear: 20, // the ground under its chin stays 20 m over
+                             // the base, under its beard
+  lift: 60,                  // to make all that so, it may stand up to 60 m taller on its mound
+  head: [0, 152, -30], headR: [95, 108, 80], // the head: its middle over the base, its half-widths
+  throat: [30, 82, 137],     // the throat: half its width, its floor and its roof (the upper lip's underside)
+  mouthW: 35, lipZ: 50, napeZ: -100, // the mouth's half-width; the lips and the nape, where you cross in and out
+  cycle: 20, gaps: [30, 52], pass: 12, yawnGap: 40, // the jaw's 20 s: resting 30 m open, yawning to 52, shut; you can get through at 12
+  mouthScore: 30, yawnScore: 40, beardScore: 20, snoreScore: 10, // through the mouth: +30, or +40 in the yawn (the better counts); the beard +20, a snore +10
+  breath: 7, puff: [8, 22], puffLife: 4, puffSpeed: 6, // a breath every 7 s: snore puffs grow from 8 to 22 m over 4 s, drifting out at 6 m/s
+  wake: 700, sleep: 900, track: 1.5, lid: [0.15, 0.85], // its eyes open within 700 m (shut again past 900) and follow you
+  beardR: 48, beardZ: 10, beardA: 1.35, beardLen: 40, beardStrands: 30, // the beard: a U of mossy strands under the jaw, 48 m round, 77 degrees either side, up to 40 m long
+  chin: 58,                  // the jaw's depth under the lower lip (the beard hangs off its underside)
+  neckZ: -60,                // the neck at the back of the hollow behind the beard (60 m round), well back from the water
+  laugh: 2.5,                // the laugh after a pass, s
+  waitLen: 200,              // heading for its mouth within 200 m in front of its lips, it waits for you (or opens early)
+  dmg: 6, bumpEvery: 1,      // a knock: 6 (x1.5), at most once a second
+};
+const GIANT_STONE = ['#c9a684', '#c09c78', '#cfae8c', '#c4a27f']; // warm sandstone
+// The two holes in its solid head: the throat (out through the nape) and the mouth in front of it.
+const GIANT_HOLES = [[-GIANT.throat[0], GIANT.throat[0], GIANT.throat[1], GIANT.throat[2], -260, GIANT.lipZ - 10], [-GIANT.mouthW, GIANT.mouthW, GIANT.throat[1], GIANT.throat[2], GIANT.lipZ - 20, 160]];
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -592,6 +629,8 @@ export class SetPieces {
     this.coasterMats = null; this.coasterTrack = null; // made with the first coaster
     this.gondola = null; this.gondolaT = 0; this.gondolaTip = false;
     this.gondolaMats = null; // made with the first gondola
+    this.giant = null; this.giantT = 0; this.giantTip = false; this.giantShutTip = false; this.giantMiss = 0; this.giantBest = null;
+    this.giantMats = null; // made with the first giant
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -672,6 +711,7 @@ export class SetPieces {
     this.coasterT = 0; this.coasterMiss = 0;
     this.dropGondola();
     this.gondolaT = 0;
+    this.dropGiant(); this.giantT = 0; this.giantMiss = 0; this.giantBest = null;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -771,6 +811,7 @@ export class SetPieces {
     if (this.kind === 'saucer') { this.updateSaucer(dt); return; }
     if (this.kind === 'coaster') { this.updateCoaster(dt); return; }
     if (this.kind === 'gondola') { this.updateGondola(dt); return; }
+    if (this.kind === 'giant') { this.updateGiant(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -7237,5 +7278,690 @@ export class SetPieces {
       h.fallPrev = null;
     }
     if (dist < C.drop) this.poseGondola(dt, dist);
+  }
+  // ---- Hollow Peaks: the Sleeping Giant -----------------------------------------------------------------------------
+  get giantInfo() { return this.giant; }
+
+  dropGiant() {
+    if (!this.giant) return;
+    this.G.scene.remove(this.giant.group);
+    for (const geo of new Set(this.giant.geos)) geo.dispose();
+    for (const im of this.giant.insts) im.dispose(); // their instance buffers
+    for (const m of this.giant.mats) m.dispose(); // the snore puffs' own materials
+    this.giant = null;
+  }
+
+  // The jaw's opening (m) at time t in its cycle: resting, a yawn, shut, open again.
+  giantGap(t) {
+    const C = GIANT, [rest, yawn] = C.gaps, e = (a, b, u) => a + (b - a) * u * u * (3 - 2 * u);
+    t = ((t % C.cycle) + C.cycle) % C.cycle;
+    if (t < 9) return rest;
+    if (t < 11.5) return e(rest, yawn, (t - 9) / 2.5);
+    if (t < 14) return yawn;
+    if (t < 17) return e(yawn, 0, (t - 14) / 3);
+    if (t < 18.5) return 0;
+    return e(0, rest, (t - 18.5) / 1.5);
+  }
+
+  // The mound's top at (x, z) over the base: a dome round its middle, falling to 70 m under the base at its rim.
+  giantMound(x, z) {
+    const C = GIANT, q = 1 - (x * x + (z - C.moundZ) ** 2) / (C.foot * C.foot);
+    return q > 0 ? -70 + 110 * Math.sqrt(q) : -70;
+  }
+
+  // Ahead of you, facing you, on a mountainside: the ground under its mound rises no more than a little over its base,
+  // and there's open air in front of its mouth and behind its nape.
+  placeGiant() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), C = GIANT;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    // The peaks are rough, so only the ground under its head has to sit low; the hills may bury its shoulders and
+    // the rim of its mound. Each quarter second it tries a few spots and keeps the best yet; past "relax" tries
+    // it takes rougher ground, and past twice that the best spot it's seen (with its way through still clear),
+    // if that's still ahead of you.
+    const miss = this.giantMiss || 0, relaxed = miss >= C.relax, poke = C.poke[relaxed ? 1 : 0], front = C.front[relaxed ? 1 : 0];
+    const inn = new Array(12), hs = new Array(27);
+    const spot = (x, z) => {
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z), cs = Math.cos(yaw), sn = Math.sin(yaw); // its +z faces you
+      const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      inn[0] = ground(0, C.moundZ); inn[1] = ground(0, 40); inn[2] = ground(-90, 20); inn[3] = ground(90, 20);
+      for (let k = 0; k < 8; k++) inn[4 + k] = ground(Math.sin(k * 0.785) * C.foot * 0.5, C.moundZ + Math.cos(k * 0.785) * C.foot * 0.5);
+      for (let k = 0; k < 12; k++) hs[k] = inn[k];
+      for (let k = 0; k < 15; k++) hs[12 + k] = ground(Math.sin(k * 0.419) * C.foot, C.moundZ + Math.cos(k * 0.419) * C.foot);
+      hs.sort((a, b) => a - b);
+      let y = hs[16];
+      let top = -1e9; for (let k = 0; k < 12; k++) top = Math.max(top, inn[k]);
+      for (let gx = -90; gx <= 90; gx += 45) for (let gz = -100; gz <= 35; gz += 45) top = Math.max(top, ground(gx, gz)); // no spire through its head
+      let fr = -1e9; for (let lz = C.napeZ - 10; lz <= C.frontLen; lz += 10) for (const lx of [-30, 0, 30]) fr = Math.max(fr, ground(lx, lz));
+      let bk = -1e9; for (let lz = -110; lz >= -300; lz -= 10) bk = Math.max(bk, ground(0, lz));
+      let ch = -1e9; for (const [lx, lz] of C.chinAt) ch = Math.max(ch, ground(lx, lz)); // under its chin, where its beard falls
+      // A rise in front of its mouth or behind its nape lifts the whole head (on a taller mound) rather than block it.
+      y += Math.min(C.lift, Math.max(0, fr - (y + C.throat[1] - front), bk - (y + C.throat[1] - C.back), ch - (y + C.chinClear)));
+      if (y < G.world.seaLevel + 15 || y + 260 > 1000) return null;
+      // How far each part pokes over its limit (0 = fine): the best spot is the one that pokes least.
+      // The way through must always be clear; only the ground round its head may be rougher on a spot kept as the best.
+      const way = Math.max(0, fr - (y + C.throat[1] - front)) + Math.max(0, bk - (y + C.throat[1] - C.back)) + Math.max(0, ch - (y + C.chinClear));
+      const over = Math.max(0, top - y - poke) + way;
+      // From where you are, its face should show over the ridges (a little hidden is fine on a spot kept as the best).
+      let hid = 0;
+      for (let u = 0.3; u < 0.96; u += 0.08) {
+        const fx = x + 60 * sn, fz = z + 60 * cs, gy = G.terrain.surfaceHeight(p.pos.x + (fx - p.pos.x) * u, p.pos.z + (fz - p.pos.z) * u);
+        hid = Math.max(hid, gy - (p.pos.y + (y + 170 - p.pos.y) * u));
+      }
+      let tun = false;
+      if (!relaxed) { // clear of the land's own tunnels under its head (they'd come out through its face)
+        const cx = x + C.moundZ * sn, cz = z + C.moundZ * cs;
+        for (const t of tunnelsNear(cx, cz, C.foot + 400)) if (Math.hypot(cx - t.ox, cz - t.oz) < t.r + C.foot * 0.5 + 20) { tun = true; break; }
+      }
+      return { x, y, z, yaw, low: hs[0] - y, ground, way, over: over + (tun ? 1 : 0) + (hid > 0 ? 1 + hid / 100 : 0) };
+    };
+    let best = this.giantBest;
+    for (let tries = 0; tries < C.tries; tries++) {
+      const d = rand(C.near, C.far), sd = rand(-0.25, 0.25) * d;
+      const s = spot(p.pos.x + f.x * d - f.z * sd, p.pos.z + f.z * d + f.x * sd);
+      if (!s) continue;
+      if (s.over === 0) { this.giantMiss = 0; this.giantBest = null; return this.buildGiant(s.x, s.y, s.z, s.yaw, s.low, s.ground); }
+      if (s.way === 0 && (!best || s.over < best.over)) best = { over: s.over, x: s.x, z: s.z }; // kept as a place, not a promise
+    }
+    this.giantBest = best;
+    this.giantMiss = miss + 1;
+    if (this.giantMiss >= 2 * C.relax && best) {
+      this.giantBest = null;
+      const dx = best.x - p.pos.x, dz = best.z - p.pos.z, d = Math.hypot(dx, dz);
+      const s = d > C.near - 150 && d < C.far + 150 && dx * f.x + dz * f.z > 0.8 * d ? spot(best.x, best.z) : null;
+      if (s && s.way === 0) { this.giantMiss = 0; return this.buildGiant(s.x, s.y, s.z, s.yaw, s.low, s.ground); }
+    }
+    return null;
+  }
+
+  buildGiant(x, y, z, yaw, low, ground) {
+    const C = GIANT, lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+    const M = (this.giantMats ||= {
+      paint: lam('#ffffff', { vertexColors: true }), // the stone, the moss, the pines: one mesh, coloured per piece
+      glow: new THREE.MeshBasicMaterial({ vertexColors: true }), // the glow-worms in its throat
+      bird: lam('#f4f2ec'),
+      wing: lam('#d8d4ca', { side: THREE.DoubleSide }),
+    });
+    const g = new THREE.Group(), geos = [], insts = [], mats = [], pines = [];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const S = [], E = [], J = [], GL = [], LID = [[], []], LOW = [[], []], NOS = [];
+    // A piece: non-indexed, coloured, moved into place, ready to merge with the rest of its mesh.
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    // Rock: a blob, jittered by a fixed hash of where each corner is (so the faces still meet), shaded a little per face.
+    const rock = (L, colors, rx, ry, rz, px, py, pz, detail = 2, j = 0.12, moss = 0) => {
+      const q = new THREE.IcosahedronGeometry(1, detail), P = q.attributes.position; // (already non-indexed)
+      for (let i = 0; i < P.count; i++) {
+        const a = P.getX(i), b = P.getY(i), c = P.getZ(i), k = 1 + (ghash(Math.round(a * 1e3), Math.round(b * 1e3), Math.round(c * 1e3) + rx) - 0.5) * j;
+        P.setXYZ(i, a * k * rx + px, b * k * ry + py, c * k * rz + pz);
+      }
+      const g2 = part(L, q, colors[0]), col = g2.attributes.color, Q = g2.attributes.position;
+      for (let i = 0; i < Q.count; i += 3) { // per face: a stone shade, or moss where it faces up
+        const cy = (Q.getY(i) + Q.getY(i + 1) + Q.getY(i + 2)) / 3 - py, h = ghash(i, rx, ry);
+        _col.set(moss && cy > ry * (0.55 - 0.3 * h) ? (h > 0.5 ? '#5f8a3a' : '#7aa04a') : colors[Math.floor(h * colors.length) % colors.length]);
+        for (let k = 0; k < 3; k++) col.setXYZ(i + k, _col.r, _col.g, _col.b);
+      }
+      return g2;
+    };
+    const box = (L, c, w, hh, d, px, py, pz, ry = 0, rx = 0) => part(L, new THREE.BoxGeometry(w, hh, d), c, mat(px, py, pz, ry, rx));
+    const cyl = (L, c, r0, r1, hh, segs, px, py, pz, ry = 0, rx = 0, rz = 0) => part(L, new THREE.CylinderGeometry(r0, r1, hh, segs), c, mat(px, py, pz, ry, rx, rz));
+    const pine = (px, py, pz, hh, solid) => {
+      cyl(S, '#6a4a30', hh * 0.05, hh * 0.07, hh * 0.3, 5, px, py + hh * 0.12, pz);
+      cyl(S, '#3f6a3a', 0, hh * 0.3, hh * 0.55, 7, px, py + hh * 0.5, pz);
+      cyl(S, '#4f7d44', 0, hh * 0.22, hh * 0.4, 7, px, py + hh * 0.75, pz);
+      if (solid) pines.push({ x: px, y: py, z: pz, h: hh, r: hh * 0.3 });
+    };
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null; // (can't happen: every piece is made the same way)
+      geo.computeVertexNormals();
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    const [hx, hy, hz] = C.head, [ax, ay, az] = C.headR, [tw, tf, tr] = C.throat;
+    // The head: a big jittered egg of stone, the throat and the mouth cut out of it, mossy on top, a forest for hair.
+    {
+      const q0 = new THREE.SphereGeometry(1, 72, 48), q = q0.toNonIndexed(), P = q.attributes.position, keep = [];
+      q0.dispose();
+      for (let i = 0; i < P.count; i++) {
+        const a = P.getX(i), b = P.getY(i), c = P.getZ(i), k = 1 + (ghash(Math.round(a * 1e3), Math.round(b * 1e3), Math.round(c * 1e3)) - 0.5) * 0.05;
+        P.setXYZ(i, hx + a * ax * k, hy + b * ay * k, hz + c * az * k);
+      }
+      for (let i = 0; i < P.count; i += 3) { // drop the faces in the throat's way, front and back
+        const cx = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) / 3, cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, cz = (P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2)) / 3;
+        if (cy > tf - 2 && cy < tr + 2 && Math.abs(cx) < (cz > 0 ? C.mouthW : tw) + 1) continue;
+        for (let k = 0; k < 3; k++) keep.push(P.getX(i + k), P.getY(i + k), P.getZ(i + k));
+      }
+      const head = new THREE.BufferGeometry();
+      head.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+      q.dispose();
+      const col = part(S, head, GIANT_STONE[0]).attributes.color, Q = head.attributes.position;
+      for (let i = 0; i < Q.count; i += 3) {
+        const cy = (Q.getY(i) + Q.getY(i + 1) + Q.getY(i + 2)) / 3, h = ghash(i, 7, 3);
+        _col.set(cy > hy + ay * 0.72 ? (h > 0.5 ? '#6f9a3f' : '#5f8a3a') : cy > hy + ay * (0.55 + 0.12 * h) && h > 0.6 ? '#7aa04a' : GIANT_STONE[Math.floor(h * 4)]);
+        for (let k = 0; k < 3; k++) col.setXYZ(i + k, _col.r, _col.g, _col.b);
+      }
+    }
+    // Its hair: pines over the crown (a golden spiral round its top), sunk a little into the moss.
+    for (let k = 0; k < 40; k++) {
+      const u = 0.12 + 0.62 * (k + 0.5) / 40, a = k * 2.399, sy = Math.cos(u), sr = Math.sin(u);
+      const px = hx + Math.sin(a) * sr * ax, pz = hz + Math.cos(a) * sr * az, py = hy + sy * ay - 2;
+      pine(px, py, pz, 10 + 12 * ghash(k, 1, 9), true);
+    }
+    // The face, kindly: soft arched brows (mossy, nests on them), round rosy cheeks, a button nose, ears, a smile and
+    // two big front teeth.
+    const blob = (L, c, px, py, pz, sx2, sy2, sz2, rz = 0) => part(L, new THREE.IcosahedronGeometry(1, 2), c, mat(px, py, pz, 0, 0, rz, sx2, sy2, sz2));
+    for (const sx of [-1, 1]) {
+      part(S, new THREE.TorusGeometry(40, 4.5, 6, 14, Math.PI * 0.45), GIANT_STONE[1], mat(sx * 40, 177, 40, 0, 0, Math.PI * 0.275, 1, 1, 2.4)); // a brow, a soft arch
+      part(S, new THREE.TorusGeometry(41.5, 2.5, 4, 14, Math.PI * 0.4), '#6f9a3f', mat(sx * 40, 177, 41, 0, 0, Math.PI * 0.3, 1, 1, 3.6)); // moss along its top
+      rock(S, GIANT_STONE, 30, 26, 20, sx * 60, 146, 28, 2, 0.06); // a round cheek
+      blob(S, '#e3a08c', sx * 64, 148, 45, 17, 11, 4); // and its blush
+      rock(S, GIANT_STONE, 12, 30, 20, sx * 96, 165, -20, 2, 0.12);
+      rock(S, ['#a8826a'], 7, 18, 10, sx * 100, 165, -16, 1, 0.1); // the ear's hollow
+    }
+    blob(S, '#d6a48a', 0, 166, 64, 22, 20, 20); // a round button nose
+    rock(S, ['#c4806e'], 40, 6, 8, 0, tr + 5, C.lipZ - 1, 2, 0.05); // the upper lip
+    for (const sx of [-1, 1]) {
+      blob(S, '#c4806e', sx * 41, tr - 2, C.lipZ - 3, 8, 6, 7, sx * 0.6); // the corners of its smile, turned up
+      blob(S, '#c4a27f', sx * 50, tr + 4, C.lipZ - 4, 9, 7, 6); // and the dimples' rise beside them
+      box(S, '#fbf6ea', 10, 6, 4, sx * 6, tr - 3, C.lipZ + 1); // a big front tooth
+    }
+    rock(NOS, ['#7a4a3c'], 5, 4, 3, -8, 0, 0, 1, 0.1);
+    rock(NOS, ['#7a4a3c'], 5, 4, 3, 8, 0, 0, 1, 0.1);
+    // The throat: a tunnel through the head, its floor a tongue, glow-worms on its roof; boulders round the nape's mouth.
+    {
+      const z0 = C.napeZ - 16, z1 = C.lipZ - 6, len = z1 - z0, zc = (z0 + z1) / 2;
+      // Its floor stops just behind the jaw (the jaw, and the tongue riding on it, are the mouth's floor from there),
+      // with the gullet's wall going down under its edge, so nothing still and nothing moving ever cut through each other.
+      const fz1 = -7, flen = fz1 - z0;
+      box(S, '#9a5a50', tw * 2, 4, flen, 0, tf - 2, (z0 + fz1) / 2);
+      box(S, '#7a4a42', tw * 2, 40, 4, 0, tf - 20, fz1 - 2);
+      rock(S, ['#b86e62'], tw * 0.6, 3.5, flen * 0.4, 0, tf + 0.5, (z0 + fz1) / 2, 1, 0.03); // the back of its tongue
+      box(S, '#4a4038', tw * 2 + 8, 4, len, 0, tr + 2, zc);
+      for (const sx of [-1, 1]) box(S, '#4a4038', 4, tr - tf + 8, len, sx * (tw + 2), (tf + tr) / 2, zc);
+      for (let k = 0; k < 34; k++) part(GL, new THREE.IcosahedronGeometry(0.5 + 0.4 * ghash(k, 2, 1), 0), k % 3 ? '#bff7c8' : '#e8ffb0', mat((ghash(k, 5, 5) - 0.5) * tw * 1.8, tr - 0.5, z0 + 6 + (len - 12) * ghash(k, 8, 1)));
+      for (let k = 0; k < 14; k++) { // the rim of the cave mouth at the back of its head
+        const u = k / 14, px = u < 0.5 ? -tw - 3 + (tw * 2 + 6) * (u * 2) : (u < 0.75 ? tw + 3 : -tw - 3), py = u < 0.5 ? tr + 4 : tf - 4 + (tr - tf + 8) * ((u % 0.25) * 4);
+        rock(S, GIANT_STONE, 7 + 3 * ghash(k, 3, 3), 6, 6, px, py, C.napeZ - 6 - 4 * ghash(k, 1, 4), 1, 0.25);
+      }
+    }
+    // Its shoulders, sunk in the hills either side, and the mound it all grows out of (a rock skirt under it), pines
+    // over them (none in front of its face).
+    for (const sx of [-1, 1]) {
+      rock(S, GIANT_STONE, 80, 80, 70, sx * 150, 30, -60, 3, 0.1, 1);
+      for (let k = 0; k < 6; k++) {
+        const a = k * 1.05 + sx, rr = 18 + 40 * ghash(k, sx, 2), px = sx * 150 + Math.sin(a) * rr, pz = -60 + Math.cos(a) * rr * 0.8;
+        pine(px, 30 + 80 * Math.sqrt(Math.max(0.05, 1 - (rr / 80) ** 2)) - 3, pz, 12 + 10 * ghash(k, sx, 7), false);
+      }
+    }
+    {
+      const q0 = new THREE.SphereGeometry(1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), q = q0.toNonIndexed(), P = q.attributes.position;
+      q0.dispose();
+      for (let i = 0; i < P.count; i++) {
+        const a = P.getX(i), b = P.getY(i), c = P.getZ(i), k = 1 + (ghash(Math.round(a * 1e3), Math.round(b * 1e3), Math.round(c * 1e3) + 5) - 0.5) * 0.06 * Math.min(1, b * 4);
+        P.setXYZ(i, a * C.foot * k, -70 + b * 110 * (b > 0.01 ? k : 1), C.moundZ + c * C.foot * k);
+      }
+      const col = part(S, q, '#7a9a4a').attributes.color;
+      for (let i = 0; i < P.count; i += 3) {
+        const cy = (P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3, h = ghash(i, 4, 4);
+        _col.set(cy > -40 + 30 * h ? (h > 0.5 ? '#7a9a4a' : '#6a8a40') : h > 0.5 ? '#b8956f' : '#a8875f');
+        for (let k = 0; k < 3; k++) col.setXYZ(i + k, _col.r, _col.g, _col.b);
+      }
+      const skirt = Math.max(10, -70 - (low - 70));
+      { // a scree slope, flaring out as it falls, stone with patches of moss
+        const q = part(S, new THREE.CylinderGeometry(C.foot, C.foot + C.flare * skirt, skirt, 48, 4, true), '#a8875f', mat(0, -70 - skirt / 2, C.moundZ));
+        const P = q.attributes.position, cl = q.attributes.color;
+        for (let i = 0; i < P.count; i++) {
+          const px = P.getX(i), py = P.getY(i), pz = P.getZ(i), j = 1 + 0.06 * (ghash(Math.round(px), Math.round(py), Math.round(pz)) - 0.5);
+          if (py < -71) P.setXYZ(i, px * j, py, C.moundZ + (pz - C.moundZ) * j);
+        }
+        for (let i = 0; i < P.count; i += 3) {
+          _col.set(GIANT_STONE[Math.floor(ghash(i, 7, 3) * 4) % 4]);
+          if ((P.getY(i) + P.getY(i + 1) + P.getY(i + 2)) / 3 > -95 && ghash(i, 3, 1) > 0.5) _col.set('#6a8a40');
+          for (let k = 0; k < 3; k++) cl.setXYZ(i + k, _col.r, _col.g, _col.b);
+        }
+      }
+      for (let k = 0; k < 34; k++) {
+        const a = k * 2.399, rr = C.foot * (0.45 + 0.5 * ghash(k, 3, 8)), px = Math.sin(a) * rr, pz = C.moundZ + Math.cos(a) * rr;
+        if (Math.abs(px) < 75 && pz > -60) continue; // keep its face and the way in clear
+        if (Math.hypot(Math.abs(px) - 150, pz + 60) < 75) continue; // and its shoulders
+        pine(px, this.giantMound(px, pz) - 2, pz, 12 + 12 * ghash(k, 6, 1), false);
+      }
+      for (let k = 0; k < 12; k++) { // boulders strewn round its foot
+        const a = k * 2.1 + 0.5, rr = C.foot * (0.7 + 0.25 * ghash(k, 9, 9)), px = Math.sin(a) * rr, pz = C.moundZ + Math.cos(a) * rr;
+        rock(S, GIANT_STONE, 8 + 8 * ghash(k, 1, 1), 6 + 5 * ghash(k, 2, 2), 8 + 6 * ghash(k, 3, 3), px, this.giantMound(px, pz) + 2, pz, 1, 0.3, 1);
+      }
+      // The neck, where the beard hollow ends.
+      cyl(S, '#b8946f', 56, 62, tf + 70, 16, 0, (tf - 70) / 2, C.neckZ);
+    }
+    // The floor under its chin (the highest ground there), with a little flower meadow round it.
+    let poolY = -Infinity;
+    for (const [px, pz] of [[0, 62], [26, 62], [-26, 62], [0, 36], [0, 88]]) poolY = Math.max(poolY, this.giantMound(px, pz), ground(px, pz) - y);
+    poolY += 1;
+    for (let k = 0; k < 14; k++) {
+      const a = -1.6 + 3.2 * k / 13, rr = 40 + 14 * ghash(k, 4, 4), px = Math.sin(a) * rr, pz = C.beardZ + Math.cos(a) * rr;
+      const fy = Math.max(this.giantMound(px, pz), ground(px, pz) - y);
+      rock(S, ['#5f8a3a', '#6f9a3f'], 12, 7, 12, px, fy + 3, pz, 1, 0.25);
+      rock(S, [['#f4a6c0', '#ffd34d', '#ffffff', '#c9a0f0'][k & 3]], 6, 3, 6, px, fy + 9, pz, 1, 0.3);
+    }
+    // The jaw: the chin, the lower lip and its teeth, built with the lip's top at 0; it rides up and down.
+    rock(J, GIANT_STONE, 48, 29, 32, 0, -29, 28, 2, 0.08);
+    rock(J, ['#c09c78', '#b8946f'], 40, 10, 14, 0, -50, 44, 2, 0.1, 1); // the chin's point, mossy underneath
+    rock(J, ['#c4806e'], 40, 7, 8, 0, -6, C.lipZ + 1, 2, 0.06); // the lower lip, curving up at its ends into the smile
+    for (const sx of [-1, 1]) blob(J, '#c4806e', sx * 33, -1, C.lipZ, 10, 6, 7, sx * 0.45);
+    // Its tongue, lying along the top of the jaw (so it moves with it): four soft pink pads, each set on the jaw's curve
+    // and tilted with it, no higher than its lower lip.
+    for (const [tz, tsx, tsy, tsz] of [[8, 14, 2.2, 6], [16, 16, 2.5, 6], [25, 17, 2.5, 6], [34, 15, 2, 6]]) {
+      const u = (tz - 28) / 32, rt = Math.sqrt(1 - u * u);
+      part(J, new THREE.IcosahedronGeometry(1, 2), '#cf7a6c', mat(0, -29 + 29 * rt + 0.4 * tsy, tz, 0, Math.atan(29 * u / (32 * rt)), 0, tsx, tsy, tsz));
+    }
+    // The back of the mouth rides with the jaw too: a dark tray with a back wall and sides behind its rock, so when it
+    // drops you look down into the mouth, never through the head. It stays half a metre clear of the throat's floor.
+    box(J, '#7a4a42', 56, 23, 1, 0, -23.5, -6);
+    for (const sx of [-1, 1]) box(J, '#7a4a42', 1, 25, 16.5, sx * 28.5, -22.5, 1.75);
+    box(J, '#7a4a42', 56, 1, 16.5, 0, -34, 1.75);
+    for (let k = 0; k < 10; k++) part(J, new THREE.ConeGeometry(1.2, 6 + 6 * ghash(k, 4, 2), 4).rotateX(Math.PI), '#5f8a3a', mat(-36 + k * 8, -56, 50 + 6 * ghash(k, 2, 7))); // moss dangling off it
+    // The eyes: whites, blue irises and pupils, in their own frame so they can look about; heavy stone lids.
+    const eyes = [];
+    for (let s = 0; s < 2; s++) {
+      const sx = s ? 1 : -1, EB = [];
+      part(EB, new THREE.SphereGeometry(14, 16, 12), '#f0ece0');
+      part(EB, new THREE.SphereGeometry(14.15, 20, 4, 0, Math.PI * 2, 0, 0.6), '#5a8fb8', mat(0, 0, 0, 0, Math.PI / 2)); // the iris, a cap on the eyeball
+      part(EB, new THREE.SphereGeometry(14.3, 16, 3, 0, Math.PI * 2, 0, 0.3), '#20242c', mat(0, 0, 0, 0, Math.PI / 2)); // the pupil
+      part(EB, new THREE.SphereGeometry(1.9, 8, 6), '#ffffff', mat(2.6, 2.8, 14.1)); // a glint
+      part(EB, new THREE.SphereGeometry(0.9, 6, 4), '#ffffff', mat(-2.4, -2, 14.3)); // and a little one
+      part(LID[s], new THREE.SphereGeometry(15.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#c9a684');
+      part(LID[s], new THREE.TorusGeometry(15.6, 1.1, 4, 18), '#8a6a50', mat(0, 0, 0, 0, Math.PI / 2)); // its lashes' line
+      part(LOW[s], new THREE.SphereGeometry(15.4, 18, 4, 0, Math.PI * 2, Math.PI * 0.72, Math.PI * 0.28), '#c9a684');
+      const eg = new THREE.Group(), ball = new THREE.Group(), lid = new THREE.Group(), lowl = new THREE.Group();
+      eg.position.set(sx * 40, 190, 36);
+      eg.add(ball, lid, lowl);
+      g.add(eg);
+      merged(EB, M.paint, ball);
+      merged(LID[s], M.paint, lid);
+      merged(LOW[s], M.paint, lowl);
+      eyes.push({ eg, ball, lid, lowl, sx, yaw: 0, pitch: 0 });
+    }
+    const nests = [[-40, 224, 40], [40, 224, 40], [0, 187, 66]];
+    for (const [nx, ny, nz] of nests) part(S, new THREE.TorusGeometry(3.2, 1.2, 4, 10), '#8a6a3a', mat(nx, ny, nz, 0, Math.PI / 2));
+    merged(S, M.paint, g);
+    merged(GL, M.glow, g);
+    const jaw = new THREE.Group();
+    g.add(jaw);
+    merged(J, M.paint, jaw);
+    const nose = new THREE.Group();
+    nose.position.set(0, 152, 75);
+    g.add(nose);
+    merged(NOS, M.paint, nose);
+    // The beard: a U of mossy green strands round the chin, two layers deep, ragged at the ends with a flower or two;
+    // each strand hangs off the jaw and sways. Built once (colours, widths, lengths); posed every frame.
+    const BC = GIANT.beardStrands, BR = 6, NS = BC * 2, beardBottom = new Float32Array(NS), strands = [];
+    const bp = new Float32Array(NS * (BR + 1) * 2 * 3), bcl = new Float32Array(NS * (BR + 1) * 2 * 3), bi = [];
+    const mossTop = new THREE.Color('#3f6a2a'), mossTip = new THREE.Color('#86b84e'), bloom = ['#f4a6c0', '#ffd34d', '#ffffff', '#c9a0f0'].map((c) => new THREE.Color(c));
+    for (let n = 0; n < NS; n++) {
+      const layer = n >= BC ? 1 : 0, i = n % BC, a = -C.beardA + 2 * C.beardA * (i + 0.5 * layer + 0.25) / BC;
+      const rr = C.beardR - 5 * layer, px = Math.sin(a) * rr, pz = C.beardZ + Math.cos(a) * rr;
+      beardBottom[n] = Math.max(this.giantMound(px, pz), ground(px, pz) - y, poolY) + 1;
+      const len = C.beardLen * (0.55 + 0.45 * ghash(n, 7, 3)) * (layer ? 0.8 : 1), w = 3.2 + 1.6 * ghash(n, 2, 8);
+      const flower = ghash(n, 5, 1) < 0.35 ? bloom[n & 3] : null;
+      // Where it hangs from: the underside of the jaw's rock (or its chin's point) over it, tucked 3 m in.
+      const kj = (px / 48) ** 2 + ((pz - 28) / 32) ** 2, kc = (px / 40) ** 2 + ((pz - 44) / 14) ** 2;
+      let att = -29 - 29 * Math.sqrt(Math.max(0, 1 - kj));
+      if (kc < 1) att = Math.min(att, -50 - 10 * Math.sqrt(1 - kc));
+      strands.push({ px, pz, ca: Math.cos(a), sa: Math.sin(a), len, w, att: att + 3, ph: ghash(n, 9, 2) * 6.3 });
+      for (let j = 0; j <= BR; j++) {
+        const u = j / BR, c = flower && j === BR ? flower : mossTop.clone().lerp(mossTip, u).multiplyScalar(0.85 + 0.3 * ghash(n, j, 4));
+        for (let e = 0; e < 2; e++) bcl.set([c.r, c.g, c.b], ((n * (BR + 1) + j) * 2 + e) * 3);
+      }
+      for (let j = 0; j < BR; j++) { const v = (n * (BR + 1) + j) * 2; bi.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
+    }
+    const beardGeo = new THREE.BufferGeometry();
+    beardGeo.setAttribute('position', new THREE.BufferAttribute(bp, 3).setUsage(THREE.DynamicDrawUsage));
+    beardGeo.setAttribute('color', new THREE.BufferAttribute(bcl, 3));
+    beardGeo.setIndex(bi);
+    geos.push(beardGeo);
+    const beardMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    mats.push(beardMat);
+    const beard = new THREE.Mesh(beardGeo, beardMat);
+    beard.frustumCulled = false;
+    g.add(beard);
+    // Snore puffs: a few soft balls of mist, each its own fading material.
+    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+    geos.push(puffGeo);
+    const puffs = [];
+    for (let k = 0; k < 4; k++) {
+      const m = new THREE.MeshBasicMaterial({ color: '#f4f8ff', transparent: true, opacity: 0, depthWrite: false });
+      mats.push(m);
+      const o = new THREE.Mesh(puffGeo, m);
+      o.visible = false;
+      g.add(o);
+      puffs.push({ o, m, t: 9, x: 0, y: 0, z: 0 });
+    }
+    // Birds: six of them, two to a nest (one on each brow, one on the bridge of its nose).
+    const bodyGeo = new THREE.ConeGeometry(0.8, 2.6, 5).rotateX(Math.PI / 2), wingGeo = new THREE.BoxGeometry(1.8, 0.12, 1).translate(0.9, 0, 0);
+    geos.push(bodyGeo, wingGeo);
+    const bodies = new THREE.InstancedMesh(bodyGeo, M.bird, 6), wings = new THREE.InstancedMesh(wingGeo, M.wing, 12);
+    for (const im of [bodies, wings]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); insts.push(im); }
+    const birds = [];
+    for (let k = 0; k < 6; k++) birds.push({ nest: nests[k >> 1], off: (k & 1) ? 2.2 : -2.2, b: 0, fly: 0, a: k * 1.05, ph: k * 1.7, x: 0, y: 0, z: 0, yaw: 0 });
+    this.G.scene.add(g);
+    this.giant = {
+      group: g, geos, insts, mats, pos: g.position, yaw, pines, eyes, jaw, nose, low, beard, beardBottom, strands, BR, poolY, puffs, bodies, wings, birds,
+      jt: 0, gap: C.gaps[0], gapBase: C.gaps[0], holding: false, hic: false, mm: false, lidF: C.lid[0], awake: false, blinkT: rand(5, 9), blink: 0, wideT: 0,
+      laughT: 0, hoT: [], breathT: 0, puffK: 0, bumpT: 0, ruffleT: 0, blessT: 0,
+      state: null, entryGap: 0, mz: null, beardPrev: null,
+      got: 0, washed: false, blessed: false, seen: false, swallows: 0, opens: 0, laughs: 0, splashes: 0, knocks: 0, holds: 0, hics: 0,
+    };
+    this.poseGiant(0, 0);
+    return this.giant;
+  }
+
+  // Everything that moves, posed once a frame while you're within sight of it.
+  poseGiant(dt, dist) {
+    const h = this.giant, C = GIANT, G = this.G, t = G.time || 0;
+    h.jaw.position.y = C.throat[2] - h.gap;
+    // The beard: each strand hangs off the jaw (tucked a little into it), narrowing to its tip, and sways in the
+    // breeze; a ruffle (you, flying through) sets it swinging harder for a moment.
+    if (dist < 1400) {
+      const P = h.beard.geometry.attributes.position.array, BR = h.BR, gust = 1 + 2.5 * h.ruffleT;
+      for (let n = 0; n < h.strands.length; n++) {
+        const q = h.strands[n], bot = h.beardBottom[n], top = h.jaw.position.y + q.att;
+        for (let j = 0; j <= BR; j++) {
+          const u = j / BR, yy = Math.max(bot, top - q.len * u), sw = u * u * gust * (2.2 * Math.sin(t * 1.3 + q.ph) + 0.8 * Math.sin(t * 3.1 + q.ph * 2));
+          const cx = q.px + q.sa * sw, cz = q.pz + q.ca * sw, hw = q.w * (1 - 0.55 * u), v = (n * (BR + 1) + j) * 6;
+          P[v] = cx - q.ca * hw; P[v + 1] = yy; P[v + 2] = cz + q.sa * hw;
+          P[v + 3] = cx + q.ca * hw; P[v + 4] = yy; P[v + 5] = cz - q.sa * hw;
+        }
+      }
+      h.beard.geometry.attributes.position.needsUpdate = true;
+    }
+    // The nostrils flare on the in-breath.
+    const bt = (h.breathT % C.breath), fl = bt < 4 ? 1 + 0.15 * Math.sin(Math.PI * bt / 4) : 1;
+    h.nose.scale.set(fl, fl, fl);
+    // The eyes: the lids by how awake it is (wide when knocked, squeezed into happy crescents when it laughs, a blink
+    // now and then), the eyeballs turned toward you (crossed when you're in its mouth).
+    const laughing = h.laughT > 0;
+    let f = h.lidF;
+    if (h.wideT > 0) f = 1;
+    else if (laughing) f = 0.3;
+    else if (h.jt >= 14 && h.jt < 18.5) f *= 0.55; // drowsy as it shuts
+    if (h.blink > 0) f = 0;
+    for (const e of h.eyes) {
+      e.lid.rotation.x = Math.PI / 2 - f * (Math.PI / 2 + 0.4); // shut at 0; wide awake, its edge well above the pupil
+      e.lowl.rotation.x = laughing ? -0.55 : 0;
+      e.ball.rotation.set(-e.pitch, e.yaw, 0, 'YXZ');
+    }
+    // Snore puffs grow, drift out and fade.
+    for (const q of h.puffs) {
+      if (q.t >= C.puffLife) { q.o.visible = false; continue; }
+      const u = q.t / C.puffLife, rr = C.puff[0] + (C.puff[1] - C.puff[0]) * u;
+      q.o.visible = true;
+      q.o.position.set(q.x, q.y + 3 * u, q.z + C.puffSpeed * q.t);
+      q.o.scale.set(rr, rr * 0.8, rr);
+      q.m.opacity = 0.35 * (1 - u);
+    }
+    // The birds: on their nests, bobbing and pecking, or wheeling round its brow.
+    for (let k = 0; k < h.birds.length; k++) {
+      const b = h.birds[k], [nx, ny, nz] = b.nest, sit = b.b < 1;
+      b.a += dt * (0.25 + 0.03 * k);
+      const cx = Math.sin(b.a) * (40 + 4 * k), cz = 40 + Math.cos(b.a) * (40 + 4 * k), cy = 228 + 6 * Math.sin(b.a * 2 + k);
+      const sx = nx + b.off, sy = ny + 1.2 + (b.b < 0.01 ? 0.25 * Math.max(0, Math.sin(t * 3 + b.ph)) : 0), sz = nz;
+      const e = b.b * b.b * (3 - 2 * b.b), nxp = sx + (cx - sx) * e, nyp = sy + (cy - sy) * e, nzp = sz + (cz - sz) * e;
+      if (e > 0.01) b.yaw = Math.atan2(nxp - b.x, nzp - b.z) || b.yaw; else b.yaw = b.off > 0 ? 0.6 : -0.6;
+      b.x = nxp; b.y = nyp; b.z = nzp;
+      const peck = b.b < 0.01 ? 0.5 * Math.max(0, Math.sin(t * 2.2 + b.ph * 3)) ** 8 : 0;
+      _eu.set(peck, b.yaw, 0);
+      _qa.setFromEuler(_eu);
+      h.bodies.setMatrixAt(k, _m4.compose(_pos.set(b.x, b.y, b.z), _qa, _s3.set(1, 1, 1)));
+      const flap = sit && b.b < 0.01 ? 0.15 : 0.7 * Math.sin(t * 14 + b.ph);
+      for (let w = 0; w < 2; w++) {
+        _eu.set(0, b.yaw + (w ? Math.PI : 0), flap, 'YXZ');
+        _qa.setFromEuler(_eu);
+        h.wings.setMatrixAt(k * 2 + w, _m4.compose(_pos.set(b.x, b.y + 0.2, b.z), _qa, _s3.set(1, 1, 1)));
+      }
+      _eu.set(0, 0, 0, 'YXZ');
+    }
+    h.bodies.instanceMatrix.needsUpdate = true;
+    h.wings.instanceMatrix.needsUpdate = true;
+  }
+
+  updateGiant(dt) {
+    const G = this.G, p = G.player, C = GIANT;
+    if (this.giant && Math.hypot(this.giant.pos.x - p.pos.x, this.giant.pos.z - p.pos.z) > C.drop) this.dropGiant();
+    if (!this.giant && !G.terrain.stale && (this.giantT -= dt) <= 0) { this.giantT = 0.25; this.placeGiant(); }
+    const h = this.giant;
+    if (!h) return;
+    const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw), [tw, tf, tr] = C.throat;
+    const world = (lx, ly, lz, out) => out.set(h.pos.x + lx * cs + lz * sn, h.pos.y + ly, h.pos.z - lx * sn + lz * cs);
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), near = !p.dead && dist < C.collide;
+    const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.wideT = Math.max(0, h.wideT - dt);
+    if (!h.seen && dist < 650) {
+      h.seen = true;
+      if (!this.giantTip) { this.giantTip = true; G.ui.notify('A sleeping stone giant! Fly through its mouth while it\'s open.', 'info', 4, 1); }
+    }
+    // The jaw: round its cycle, except that it never shuts on you. With you at its lips or in its throat it holds
+    // (and eyes you); come back down its throat to a shut mouth and it opens early, with a hic.
+    const zone = near && Math.abs(L.x) < 45 && L.y > tf - 7 && L.y < tr + 8 && L.z > C.napeZ - 5 && L.z < C.lipZ + 20;
+    const inThroat = zone && Math.abs(L.x) < tw && L.y > tf && L.y < tr && L.z < C.lipZ - 10;
+    // Heading in for its mouth from in front (within 200 m, lined up with it): it waits for you too, or opens early.
+    const fz = p.forward.x * sn + p.forward.z * cs;
+    const coming = near && !zone && fz < -0.6 && L.z > C.lipZ && L.z < C.lipZ + C.waitLen && Math.abs(L.x) < 60 && L.y > tf - 20 && L.y < tr + 30;
+    if (h.laughT > 0) {
+      h.laughT = Math.max(0, h.laughT - dt);
+      h.jt = 0; // it rests through its laugh
+      while (h.hoT.length && h.hoT[0] <= C.laugh - h.laughT) {
+        h.hoT.shift();
+        G.audio?.tone?.([110, 98, 82][2 - h.hoT.length], 0.35, { type: 'triangle', vol: 0.12 * (dist < 300 ? 1 : 0.5) });
+      }
+    } else {
+      const next = this.giantGap(h.jt + dt);
+      h.holding = (zone || coming) && h.gapBase >= C.pass && next < h.gapBase;
+      if (h.holding) {
+        if (!h.mm && zone) { h.mm = true; h.holds++; G.fx.popText(world(0, tr + 20, C.lipZ + 10, new THREE.Vector3()), 'Mm?'); }
+      } else h.jt = (h.jt + dt) % C.cycle;
+      if (!zone) h.mm = false;
+      if (inThroat && h.gapBase < C.pass && h.jt >= 14 && h.jt < 18.5) {
+        h.jt = 18.5; h.hics++;
+        G.fx.popText(world(0, tr + 20, C.lipZ + 10, new THREE.Vector3()), 'Hic!');
+        G.audio?.tone?.(330, 0.18, { type: 'square', vol: 0.05, slide: 220 });
+      } else if (coming && h.gapBase < C.pass && h.jt >= 14 && h.jt < 18.5) { h.jt = 18.5; h.opens++; } // shut as you come: it opens for you
+      if (h.laughT <= 0 && dist < 600 && h.jt >= 14 && h.jt - dt < 14 && !h.holding) { // about to shut: a sleepy "mm", its lids droop
+        G.audio?.tone?.(140, 0.6, { type: 'sine', vol: 0.05, slide: -30 });
+      }
+    }
+    const was = h.gapBase;
+    h.gapBase = h.laughT > 0 ? C.gaps[0] : this.giantGap(h.jt);
+    h.gap = h.laughT > 0 ? C.gaps[0] + 10 * Math.abs(Math.sin(Math.PI * 3 * (1 - h.laughT / C.laugh))) : h.gapBase;
+    if (dist < 600) { // a groan as it yawns, a clack as it shuts
+      if (was <= C.gaps[0] && h.gapBase > C.gaps[0] + 0.5 && h.laughT <= 0) G.audio?.tone?.(70, 2.4, { type: 'sawtooth', vol: 0.035, slide: 40 });
+      if (was > 0 && h.gapBase === 0) G.audio?.tone?.(90, 0.25, { type: 'square', vol: 0.05, slide: -30 });
+    }
+    // Breathing: in for 4 s (a snore), out for 3 (a puff of mist from each nostril, a soft whistle).
+    const b0 = h.breathT % C.breath;
+    h.breathT += dt;
+    const b1 = h.breathT % C.breath;
+    if (b1 < b0 && dist < 500) G.audio?.tone?.(55, 3.2, { type: 'sawtooth', vol: 0.04 * (1 - dist / 500), slide: 18 });
+    if (b0 < 4 && b1 >= 4) {
+      for (const sx of [-1, 1]) { const q = h.puffs[h.puffK++ % h.puffs.length]; q.t = 0; q.x = sx * 8; q.y = 150; q.z = 79; }
+      if (dist < 500) G.audio?.tone?.(900, 1.4, { type: 'sine', vol: 0.015, slide: -300 });
+    }
+    for (const q of h.puffs) q.t += dt;
+    // Its eyes: open as you come near, shut again once you're gone; following you, blinking now and then.
+    if (dist < C.wake) h.awake = true; else if (dist > C.sleep) h.awake = false;
+    h.lidF += ((h.awake ? C.lid[1] : C.lid[0]) - h.lidF) * (1 - Math.exp(-dt * 1.2));
+    if ((h.blinkT -= dt) <= 0) { h.blinkT = rand(5, 9); h.blink = 0.25; }
+    h.blink = Math.max(0, h.blink - dt);
+    for (const e of h.eyes) {
+      const dx = L.x - e.sx * 40, dy = L.y - 190, dz = L.z - 36;
+      let yw = Math.max(-0.5, Math.min(0.5, Math.atan2(dx, dz))), pt = Math.max(-0.35, Math.min(0.35, Math.atan2(dy, Math.hypot(dx, dz))));
+      if (dz < 0) { yw = 0; pt = -0.2; } // behind it: back to dozing ahead
+      if (h.holding || inThroat) { yw = -e.sx * 0.4; pt = -0.3; } // cross-eyed at you in its mouth
+      const k = 1 - Math.exp(-dt * C.track);
+      e.yaw += (yw - e.yaw) * k; e.pitch += (pt - e.pitch) * k;
+    }
+    // The birds take off when you come close or it laughs, wheel round its brow for a while and settle again.
+    for (const bd of h.birds) {
+      const [nx, ny, nz] = bd.nest;
+      if (bd.fly <= 0 && near && Math.hypot(L.x - nx, L.y - ny, L.z - nz) < 90) bd.fly = rand(6, 8);
+      bd.fly = Math.max(0, bd.fly - dt);
+      bd.b = bd.fly > 0 ? Math.min(1, bd.b + dt) : Math.max(0, bd.b - dt / 2);
+    }
+    if (h.ruffleT > 0) h.ruffleT = Math.max(0, h.ruffleT - dt);
+    if (h.blessT > 0) { h.blessT = Math.max(0, h.blessT - dt); p.pos.x += 6 * sn * dt; p.pos.z += 6 * cs * dt; }
+    if (dist < 500 && Math.random() < dt * 0.6) { // now and then a leaf drifts off its beard
+      const a = rand(-C.beardA, C.beardA);
+      G.fx.emit(world(Math.sin(a) * C.beardR, tr - h.gap - C.chin - C.beardLen * 0.6, C.beardZ + Math.cos(a) * C.beardR, new THREE.Vector3()), 1, { colors: ['#86b84e', '#6f9a3f'], speed: 2, life: 3, size: 2, gravity: -1.5, drag: 1 });
+    }
+    if (near) {
+      // Through its mouth: across the lips inside the opening, then out across the nape inside the throat (or the
+      // other way). +30, or +40 if you went in on a yawn; the better counts, once. Then it laughs.
+      const lo = tr - h.gap, mz = h.mz;
+      const inMouth = Math.abs(L.x) < C.mouthW && L.y > lo && L.y < tr, inPipe = Math.abs(L.x) < tw && L.y > tf && L.y < tr;
+      if (mz !== null && !p.landed) {
+        if (mz > C.lipZ && L.z <= C.lipZ && inMouth) { h.state = 'front'; h.entryGap = h.gap; }
+        else if (mz < C.napeZ && L.z >= C.napeZ && inPipe) { h.state = 'back'; h.entryGap = h.gap; }
+        if (h.state && !(Math.abs(L.x) < 40 && L.y > tf - 4 && L.y < tr + 4 && L.z > C.napeZ - 15 && L.z < C.lipZ + 15)) h.state = null;
+        if ((h.state === 'front' && L.z < C.napeZ) || (h.state === 'back' && L.z > C.lipZ)) {
+          const yawn = h.entryGap >= C.yawnGap, want = yawn ? C.yawnScore : C.mouthScore;
+          h.state = null; h.swallows++;
+          if (want > h.got) {
+            G.score += want - h.got;
+            G.fx.popText(p.pos.clone().setY(p.pos.y + 6), yawn ? `+${want - h.got} Big yawn!` : `+${want} Down the hatch!`);
+            G.audio?.sparkle?.();
+            h.got = want;
+          }
+          G.fx.emit(p.pos, 26, { colors: ['#e8e2d0', '#bff7c8', '#ffffff'], speed: 14, life: 1.2, size: 2, drag: 0.6 });
+          h.laughT = C.laugh; h.hoT = [0, 0.45, 0.9]; h.laughs++;
+          for (const bd of h.birds) bd.fly = rand(6, 8);
+          if (dist < 300) G.shake?.(0.2, 0.4);
+          for (const sx of [-1, 1]) G.fx.emit(world(sx * 40, 214, 44, new THREE.Vector3()), 10, { colors: ['#d8bc98', '#c9a684', '#7aa04a'], speed: 6, life: 1.6, size: 2.4, gravity: -6 });
+        }
+      }
+      // The beard: through its hanging strands, a rustle of leaves every time; +20 once.
+      {
+        const bx = L.x, bz = L.z - C.beardZ, side = Math.hypot(bx, bz) - C.beardR, a = Math.atan2(bx, bz), topY = tr - h.gap - C.chin;
+        if (Math.abs(a) < C.beardA && L.y < topY + 20 && L.y > Math.max(h.poolY - 2, topY - C.beardLen)) {
+          if (h.beardPrev !== null && Math.sign(side) !== Math.sign(h.beardPrev)) {
+            h.splashes++; h.ruffleT = 1.2;
+            G.fx.emit(p.pos, 30, { colors: ['#86b84e', '#6f9a3f', '#f4a6c0', '#ffd34d'], speed: 10, life: 1.6, size: 2.2, gravity: -3, drag: 0.8 });
+            G.ui.flash?.('#e8ffd8', 0.15);
+            G.audio?.tone?.(900, 0.25, { type: 'triangle', vol: 0.03, slide: 300 });
+            if (!h.washed) {
+              h.washed = true;
+              G.score += C.beardScore;
+              G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.beardScore} Beard tickle!`);
+              G.audio?.sparkle?.();
+            }
+          }
+          h.beardPrev = side;
+        } else h.beardPrev = null;
+      }
+      // A snore puff: harmless, a gentle push along its drift; +10 once.
+      for (const q of h.puffs) {
+        if (q.t >= C.puffLife) continue;
+        const u = q.t / C.puffLife, rr = (C.puff[0] + (C.puff[1] - C.puff[0]) * u) * 0.8;
+        if (Math.hypot(L.x - q.x, L.y - q.y - 3 * u, L.z - q.z - C.puffSpeed * q.t) < rr + r) {
+          h.blessT = 0.5;
+          if (!h.blessed) {
+            h.blessed = true;
+            G.score += C.snoreScore;
+            G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.snoreScore} Bless you!`);
+            G.audio?.sparkle?.();
+          }
+        }
+      }
+      // Solid: the head (but not its throat or mouth), the jaw, the lips and teeth, its features, the shoulders, the
+      // mound, the neck and the pines of its hair. A knock, and you're shoved clear. Behind the beard
+      // (in its hollow, under the chin) it only nudges you: that's a place to explore, not a wall.
+      const soft = Math.hypot(L.x, L.z - C.beardZ) < C.beardR + 4 && L.y < tr - h.gap - C.chin + 4;
+      let hit = false;
+      const push = (mx, my, mz2) => { p.pos.x += mx * cs + mz2 * sn; p.pos.z += -mx * sn + mz2 * cs; p.pos.y += my; L.x += mx; L.y += my; L.z += mz2; hit = true; };
+      const ell = (cx, cy, cz, ex, ey, ez) => { // out of an egg: scaled out along the line from its middle
+        const dx = L.x - cx, dy = L.y - cy, dz = L.z - cz, k = Math.hypot(dx / (ex + r), dy / (ey + r), dz / (ez + r));
+        if (k >= 1) return null;
+        if (k < 1e-4) return [0, ey + r, 0];
+        const m = 1 / k - 1;
+        return [dx * m, dy * m, dz * m];
+      };
+      const boxOut = (x0, x1, y0, y1, z0, z1) => { // out of a box the shortest way
+        if (L.x <= x0 - r || L.x >= x1 + r || L.y <= y0 - r || L.y >= y1 + r || L.z <= z0 - r || L.z >= z1 + r) return null;
+        const c = [[x0 - r - L.x, 0, 0], [x1 + r - L.x, 0, 0], [0, y0 - r - L.y, 0], [0, y1 + r - L.y, 0], [0, 0, z0 - r - L.z], [0, 0, z1 + r - L.z]];
+        let best = c[0], bl = Infinity;
+        for (const v of c) { const l = Math.abs(v[0] + v[1] + v[2]); if (l < bl) { bl = l; best = v; } }
+        return best;
+      };
+      const into = (x0, x1, y0, y1, z0, z1) => [Math.max(x0 + r, Math.min(x1 - r, L.x)) - L.x, Math.max(y0 + r, Math.min(y1 - r, L.y)) - L.y, Math.max(z0 + r, Math.min(z1 - r, L.z)) - L.z];
+      const len = (v) => Math.hypot(v[0], v[1], v[2]);
+      const pv = (v) => { if (v) push(v[0], v[1], v[2]); };
+      {
+        const e = ell(C.head[0], C.head[1], C.head[2], C.headR[0], C.headR[1], C.headR[2]);
+        const holes = GIANT_HOLES;
+        if (e && !holes.some(([x0, x1, y0, y1, z0, z1]) => L.x > x0 + r && L.x < x1 - r && L.y > y0 + r && L.y < y1 - r && L.z > z0 && L.z < z1)) {
+          let best = e;
+          for (const [x0, x1, y0, y1, z0, z1] of holes) {
+            if (L.z < z0 || L.z > z1 || Math.abs(L.x) > x1 + 30 || L.y < y0 - 30 || L.y > y1 + 30) continue;
+            const v = into(x0, x1, y0, y1, z0, z1);
+            if (len(v) < len(best)) best = v;
+          }
+          pv(best);
+        }
+      }
+      pv(ell(0, lo - 29, 28, 48, 29, 32)); pv(ell(0, lo - 50, 44, 40, 10, 14)); pv(ell(0, lo - 6, C.lipZ + 1, 40, 7, 8)); // the jaw, its point, the lower lip
+      pv(boxOut(-40, 40, tr, tr + 12, C.lipZ - 7, C.lipZ + 7)); // the upper lip
+      for (const sx of [-1, 1]) {
+        pv(boxOut(sx * 6 - 5, sx * 6 + 5, tr - 6, tr, C.lipZ - 1, C.lipZ + 3)); // a front tooth
+        pv(ell(sx * 40, 213, 40, 27, 9, 11)); pv(ell(sx * 60, 146, 28, 30, 26, 20)); pv(ell(sx * 96, 165, -20, 12, 30, 20)); pv(ell(sx * 40, 190, 36, 15.6, 15.6, 15.6));
+        pv(ell(sx * 150, 30, -60, 80, 80, 70));
+      }
+      pv(ell(0, 166, 64, 22, 20, 20));
+      if (L.y > -70 - r) pv(ell(0, -70, C.moundZ, C.foot, 110, C.foot));
+      else if (L.y > h.low - 70) { // the scree under its rim: out the shortest way, off the slope or up over the rim
+        const dx = L.x, dz = L.z - C.moundZ, d = Math.hypot(dx, dz), R = C.foot + C.flare * (-70 - L.y) + r;
+        if (d < R) { const up = -70 + r - L.y, out = (R - d) / Math.hypot(1, C.flare); if (up < out) push(0, up, 0); else push(dx / (d || 1) * out, 0, dz / (d || 1) * out); }
+      }
+      { const dx = L.x, dz = L.z - C.neckZ, d = Math.hypot(dx, dz); if (L.y < tf + r && d < 60 + r) { const up = tf + r - L.y, out = 60 + r - d; if (up < out) push(0, up, 0); else push(dx / (d || 1) * out, 0, dz / (d || 1) * out); } }
+      if (L.y > 220) for (const q of h.pines) {
+        const yy = L.y - q.y;
+        if (yy < 0 || yy > q.h + r) continue;
+        const dx = L.x - q.x, dz = L.z - q.z, d = Math.hypot(dx, dz), rr = q.r * Math.max(0.15, 1 - yy / q.h) + r;
+        if (d < rr) { const m = (rr - d) / (d || 1); push(d > 1e-3 ? dx * m : rr, 0, d > 1e-3 ? dz * m : 0); }
+      }
+      if (hit) {
+        const atLips = Math.abs(L.x) < 45 && L.z > C.lipZ - 14 && L.z < C.lipZ + 30 && L.y > tf - 10 && L.y < tr + 10;
+        h.state = null;
+        if (h.bumpT <= 0 && !soft) {
+          h.bumpT = C.bumpEvery; h.knocks++;
+          p.damage(C.dmg);
+          G.audio?.tone?.(70, 0.35, { type: 'square', vol: 0.06, slide: -20 });
+          G.fx.emit(p.pos, 14, { colors: ['#d8bc98', '#c9a684', '#7aa04a'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+          if (atLips && h.gap < C.pass) {
+            h.wideT = 1;
+            G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Mmf!');
+            if (!this.giantShutTip) { this.giantShutTip = true; G.ui.notify('Mmf! Its mouth is shut. It opens again in a moment.', 'warn', 4, 1); }
+          }
+        }
+      }
+      h.mz = p.landed ? null : L.z;
+    } else { h.mz = null; h.state = null; h.beardPrev = null; }
+    if (dist < C.drop) this.poseGiant(dt, dist);
   }
 }
