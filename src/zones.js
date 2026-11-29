@@ -117,7 +117,7 @@ export const ZONES = [
   {
     name: 'Sky Islands', blurb: 'The ground fell away. Islands float. Physics filed for leave.',
     world: { palette: 'Pastel Dream', floor: -260, seaLevel: -270, floatingIslands: 1, propDensity: 0.8 },
-    sky: 'morning', weather: 'clear', clouds: ['#ffffff', 60, 60], mood: 'dream', lock: [...LOCK, 'sea', 'islands'],
+    sky: 'morning', weather: 'clear', clouds: ['#ffffff', 60, 60], mood: 'dream', setPiece: 'gondola', lock: [...LOCK, 'sea', 'islands'],
   },
   {
     name: 'Cloud Kingdom', blurb: 'Castles on clouds, golden gates and a harp nobody tunes. Please wipe your wheels.',
@@ -184,7 +184,7 @@ export class Zones {
     this.lap = 1;
     this.sinceZone = 0;
     this.asteroids = new Asteroids(G);
-    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's shipwreck, the Alien World's mothership, Blockland's block coaster)
+    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's shipwreck, the Alien World's mothership, Blockland's block coaster, the Sky Islands' sky gondola)
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })

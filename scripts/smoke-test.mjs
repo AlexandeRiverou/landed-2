@@ -150,9 +150,9 @@ try {
     // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock, the Cloud Kingdom's harp with __smokeHarp,
     // Low Orbit's space station with __smokeStation, the Neon Grid's gate with __smokeNeon and the Stratosphere's balloon
     // with __smokeBalloon, the Gas Giant's jellyfish with __smokeJelly, the Sunken Reef's wreck with __smokeWreck and the Alien
-    // World's mothership with __smokeSaucer and Blockland's roller coaster with __smokeCoaster.
+    // World's mothership with __smokeSaucer, Blockland's roller coaster with __smokeCoaster and the Sky Islands' gondola with __smokeGondola.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster'], ['updateGondola', 'placeGondola', '__smokeGondola']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -6545,10 +6545,111 @@ try {
       out.coParts = { carts: co.carts.length, riders: co.carts.reduce((n, c) => n + c.riders.length, 0), queue: co.queue.length, chain: co.chain.count };
       p.speed = v0; p.wind.copy(w0);
     }
-    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo; out.beltCoaster = !!SP.coasterInfo;
+    // Sky Islands: the Sky Gondola. A hub island with a town and a clock tower, three bobbing satellites tied to it by
+    // sagging cables, two cable cars to a span running nonstop between their stations (swinging as they go, the bell
+    // ringing when one docks at the hub), and a wide waterfall off the hub's rim. Under a span is +15 once, +30 with a
+    // car near (the better counts), all three +25 more; through the waterfall +30 once; the islands, the buildings and
+    // the cars are solid (one knock, shoved clear), the cables only twang.
+    const { GONDOLA } = await import('./src/setpieces.js');
+    out.wreckGondola = !!SP.gondolaInfo;
+    window.__smokeGondola = true;
+    into('Sky Islands');
+    for (let k = 0; k < 40 && !SP.gondolaInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const gn = SP.gondolaInfo;
+    out.gondola = !!gn;
+    if (gn) {
+      const r = 2.5 * (p.sizeScale || 1), cs = Math.cos(gn.yaw), sn = Math.sin(gn.yaw);
+      const world = (v) => new V(gn.pos.x + v.x * cs + v.z * sn, gn.pos.y + v.y, gn.pos.z - v.x * sn + v.z * cs);
+      // High over the void: nothing under the hub's rock for well over its depth.
+      out.gnAir = { clear: +(gn.pos.y - GONDOLA.hubDepth - G.terrain.surfaceHeight(gn.pos.x, gn.pos.z)).toFixed(1), need: 60 };
+      // Two minutes with nobody about: every car runs the whole way along its span and back, swinging, docking.
+      const up = () => { p.pos.copy(world(new V(0, 300, 0))); };
+      const umin = gn.cars.map(() => 9), umax = gn.cars.map(() => -9), d0 = gn.docks;
+      let th = 0;
+      for (let k = 0; k < 30 * 120; k++) {
+        up(); SP.updateGondola(1 / 30);
+        gn.cars.forEach((c, n) => { umin[n] = Math.min(umin[n], c.u); umax[n] = Math.max(umax[n], c.u); th = Math.max(th, Math.abs(c.th)); });
+      }
+      out.gnRun = { ends: gn.cars.every((c, n) => umin[n] === 0 && umax[n] === 1), swing: +th.toFixed(3), max: GONDOLA.swingMax, docks: gn.docks - d0 };
+      const put = (L) => { p.pos.copy(world(L)); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const still = () => { p.speed = 0.001; p.gust.set(0, 0, 0); clear(); };
+      const at = (L) => { put(L); still(); G.step(1 / 30); };
+      const away = () => { for (let k = 0; k < 4; k++) at(new V(0, 300, 0)); };
+      // Hold every car still where it is at time w (and work out where that puts them).
+      const when = (w) => { gn.wt = w; SP.gondolaFrame(gn); for (const c of gn.cars) SP.gondolaCar(gn, c); };
+      const mid = (s) => { const lo = (GONDOLA.hubR + GONDOLA.clear - GONDOLA.station) / s.len, hi = (s.D - s.r - GONDOLA.clear - GONDOLA.station) / s.len; return (lo + hi) / 2; };
+      const under = (s, u) => { // across the span, 20 m under its cables
+        const L = new V(s.hx + (s.sx - s.hx) * u, SP.gondolaY(s, u) - 20, s.hz + (s.sz - s.hz) * u);
+        at(L.clone().add(new V(s.nx * 8, 0, s.nz * 8))); at(L.clone().add(new V(-s.nx * 8, 0, -s.nz * 8)));
+      };
+      const carsNear = (s, u, d) => gn.cars.some((c) => c.k === s.k && Math.abs(c.u - u) * s.len < d);
+      away(); hits.length = 0;
+      let s0 = G.score;
+      const lone = [], buddy = [];
+      for (const s of gn.spans) { // no car near: +15 each (and +25 for all three)
+        const u = mid(s);
+        for (let w = 0; w < 300 && (when(w), carsNear(s, u, 40)); w += 0.5);
+        under(s, u); lone.push(G.score - s0); s0 = G.score;
+      }
+      const hits1 = hits.length;
+      for (const s of gn.spans) { // a car right overhead: +15 more (30 in all) each
+        const u = mid(s);
+        for (let w = 0; w < 300 && (when(w), !carsNear(s, u, 8)); w += 0.1);
+        under(s, u); buddy.push(G.score - s0); s0 = G.score;
+      }
+      for (const s of gn.spans) under(s, mid(s));
+      out.gnUnder = { lone, buddy, again: G.score - s0, hits: hits1, hits2: hits.length, need: [GONDOLA.underScore, GONDOLA.underScore, GONDOLA.underScore + GONDOLA.tourScore], needBuddy: GONDOLA.waveScore - GONDOLA.underScore };
+      s0 = G.score;
+      // Through the waterfall, its top part: +30, no knock; again: nothing.
+      const fallAt = (d, side) => { const fa = GONDOLA.fall, zz = SP.gondolaFallZ(d) + side; return new V(gn.fall.position.x + zz * Math.sin(fa), gn.hubY + gn.fall.position.y - d * GONDOLA.fallH, gn.fall.position.z + zz * Math.cos(fa)); };
+      away(); hits.length = 0;
+      const sh0 = gn.showers;
+      at(fallAt(0.3, 6)); at(fallAt(0.3, -6));
+      out.gnShower = { score: G.score - s0, need: GONDOLA.showerScore, hits: hits.length };
+      s0 = G.score;
+      at(fallAt(0.3, 6)); at(fallAt(0.3, -6));
+      out.gnShower.again = G.score - s0; out.gnShower.splashes = gn.showers - sh0; // a splash every time through
+      // The cables only twang: no knock.
+      {
+        const s = gn.spans[2], c = gn.cars[4], P = 2 * (s.len / GONDOLA.speed + GONDOLA.dwell);
+        when(((-c.ph % P) + P) % P + 1); // its cars in their stations
+        away(); hits.length = 0;
+        const tw = gn.twangs, u = 0.5;
+        at(new V(s.hx + (s.sx - s.hx) * u + s.nx * GONDOLA.line, SP.gondolaY(s, u), s.hz + (s.sz - s.hz) * u + s.nz * GONDOLA.line));
+        out.gnCable = { hits: hits.length, twangs: gn.twangs - tw };
+      }
+      // Knocks: the hub's rock underside, its deck, the clock tower, a satellite's station and a car. One each, shoved clear.
+      const knock = (L, ok) => {
+        away(); hits.length = 0; gn.bumpT = 0;
+        at(L);
+        return { hits: hits.filter((n) => n === GONDOLA.dmg).length, off: ok(SP.archLocal(gn, new V())) };
+      };
+      out.gnRock = knock(new V(0, gn.hubY - 30, 10), (L) => Math.hypot(L.x, L.z) > 20);
+      out.gnDeck = knock(new V(20, gn.hubY + 0.5, -30), (L) => L.y - gn.hubY >= r - 0.05);
+      out.gnTower = knock(new V(0.5, gn.hubY + 20, -4), (L) => Math.abs(L.x) >= 5.5 + r - 0.05 || Math.abs(L.z + 4) >= 5.5 + r - 0.05);
+      const s1 = gn.spans[1];
+      out.gnStation = knock(new V(s1.sx, s1.satY + 10, s1.sz), (L) => Math.hypot(L.x - s1.sx, L.z - s1.sz) > 8 || L.y - s1.satY > 20);
+      when(9);
+      const car = gn.cars.find((c) => c.u > 0.2 && c.u < 0.8) || gn.cars[0];
+      for (let k = 0; k < 2; k++) { up(); SP.updateGondola(0); } // its cabin where it hangs now
+      const cab = car.cab.clone();
+      out.gnCar = knock(cab.clone().add(new V(0.3, 0.2, 0)), (L) => L.distanceTo(car.cab) >= GONDOLA.carR + r - 0.6); // from where the car is now
+      // Its riders wave when you're close (beside the car, clear of it).
+      when(9);
+      const sp = gn.spans[car.k];
+      put(car.cab.clone().add(new V(sp.nx * 14, 0, sp.nz * 14)));
+      for (let k = 0; k < 30; k++) SP.poseGondola(1 / 30, 100);
+      out.gnWave = car.riders.every((rd) => rd.a > -1.2);
+      out.gnParts = { spans: gn.spans.length, cars: gn.cars.length, riders: gn.cars.reduce((n, c) => n + c.riders.length, 0), cables: gn.cables.count, houses: gn.boxes.filter((b) => b.isl === 0).length };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo; out.beltCoaster = !!SP.coasterInfo; out.beltGondola = !!SP.gondolaInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     window.__smokeSaucer = false; // nor a mothership in theirs, should one fly the Alien World
     window.__smokeCoaster = false; // nor a roller coaster, should one fly Blockland
+    window.__smokeGondola = false; // nor a sky gondola, should one fly the Sky Islands
     p.damage = damage;
     p.god = god;
     E.spawnTimer = timer;
@@ -7216,6 +7317,7 @@ try {
     [(({ setPieces: q }) => q.wreck && !q.jellyWreck && !q.beltWreck && q.wrGround && q.wrThrough?.through && q.wrThrough.score === q.wrThrough.need && q.wrThrough.hits === 0 && q.wrThrough.again === 0 && q.wrHull?.hits === 1 && q.wrHull.off && q.wrMast === 1 && q.wrOcto?.hits === 1 && q.wrOcto.flush > 0.5 && q.wrCoin?.caught === 1 && q.wrCoin.score === q.wrCoin.need)(report), `set pieces: the Sunken Reef has its shipwreck (no other land does), resting on the seabed under the surface; through the gap between its halves is +30 once; the hull is solid: one knock and you're shoved clear; the mast is solid too, and so is the octopus, which flushes; a coin floating up from the chest is +3 (${JSON.stringify(report.setPieces && { wreck: report.setPieces.wreck, jelly: report.setPieces.jellyWreck, belt: report.setPieces.beltWreck, ground: report.setPieces.wrGround, through: report.setPieces.wrThrough, hull: report.setPieces.wrHull, mast: report.setPieces.wrMast, octo: report.setPieces.wrOcto, coin: report.setPieces.wrCoin })})`],
     [(({ setPieces: q }) => q.saucer && !q.wreckSaucer && !q.beltSaucer && q.scGround && q.scBeam?.beamed && q.scBeam.score === q.scBeam.need && q.scBeam.lift > 0 && q.scBeam.hits === 0 && q.scBeam.again === 0 && q.scHull?.hits === 1 && q.scHull.off && q.scDome === 1 && q.scCow?.score === q.scCow.need && q.scCow.saved === 1 && q.scCow.state === 'fall' && q.scCow.angry && q.scCow.again === 0 && q.scDrift && q.scScout?.n === 3 && q.scScout.mode === 'shot' && q.scScout.score === q.scScout.need && q.scScout.back === 'orbit' && q.scScout.again === 0 && q.scScout.again2 === 'shot')(report), `set pieces: the Alien World has its mothership (no other land does), hanging high over its crop circle and drifting round it; its tractor beam lifts you, and staying in it a moment is +25 once; the hull and the dome are solid: one knock and you're shoved clear; knocking a rising cow out of the beam is +5, once per cow; zapping a scout saucer is +10, once per scout (${JSON.stringify(report.setPieces && { saucer: report.setPieces.saucer, wreck: report.setPieces.wreckSaucer, belt: report.setPieces.beltSaucer, ground: report.setPieces.scGround, beam: report.setPieces.scBeam, hull: report.setPieces.scHull, dome: report.setPieces.scDome, cow: report.setPieces.scCow, drift: report.setPieces.scDrift, scout: report.setPieces.scScout })})`],
     [(({ setPieces: q }) => q.coaster && !q.wreckCoaster && !q.beltCoaster && q.coGround?.low >= q.coGround.need && q.coGround.cols > 10 && q.coLap?.laps === 1 && q.coLap.phases === 'dwell depart lift crest ride brake dwell' && q.coLap.home && q.coLap.vmax > 25 && q.coLap.vtop > 10 && q.coLap.raised && q.coLoop?.score === q.coLoop.need && q.coLoop.buddy === q.coLoop.needBuddy && q.coLoop.again === 0 && q.coLoop.hits === 0 && q.coLoop.hits2 === 0 && q.coTrack?.hits === 1 && q.coTrack.off && q.coCol?.hits === 1 && q.coCol.off && q.coStation?.hits === 1 && q.coStation.off && q.coCart?.hits === 1 && q.coCart.off && q.coParts?.carts === 4 && q.coParts.riders === 8 && q.coParts.queue > 0 && q.coParts.chain > 20)(report), `set pieces: Blockland has its block roller coaster (no other land does), its track well clear of the ground on block towers; its train runs a whole lap by itself (out of the station, up the lift hill, a beat at the top, down the drop fast, over the loop, braking home), its riders' arms up on the drop; through the loop is +20 once, and with the train in it +30 more, once; the track, its towers, the station and the carts are solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { coaster: report.setPieces.coaster, wreck: report.setPieces.wreckCoaster, belt: report.setPieces.beltCoaster, ground: report.setPieces.coGround, lap: report.setPieces.coLap, loop: report.setPieces.coLoop, track: report.setPieces.coTrack, col: report.setPieces.coCol, station: report.setPieces.coStation, cart: report.setPieces.coCart, parts: report.setPieces.coParts })})`],
+    [(({ setPieces: q }) => q.gondola && !q.wreckGondola && !q.beltGondola && q.gnAir?.clear >= q.gnAir.need && q.gnRun?.ends && q.gnRun.swing > 0.02 && q.gnRun.swing <= q.gnRun.max + 0.01 && q.gnRun.docks > 3 && JSON.stringify(q.gnUnder?.lone) === JSON.stringify(q.gnUnder.need) && q.gnUnder.buddy.every((n) => n === q.gnUnder.needBuddy) && q.gnUnder.again === 0 && q.gnUnder.hits === 0 && q.gnUnder.hits2 === 0 && q.gnShower?.score === q.gnShower.need && q.gnShower.hits === 0 && q.gnShower.again === 0 && q.gnShower.splashes >= 2 && q.gnCable?.hits === 0 && q.gnCable.twangs === 1 && q.gnRock?.hits === 1 && q.gnRock.off && q.gnDeck?.hits === 1 && q.gnDeck.off && q.gnTower?.hits === 1 && q.gnTower.off && q.gnStation?.hits === 1 && q.gnStation.off && q.gnCar?.hits === 1 && q.gnCar.off && q.gnWave && q.gnParts?.spans === 3 && q.gnParts.cars === 6 && q.gnParts.riders === 18 && q.gnParts.cables === 144 && q.gnParts.houses > 8)(report), `set pieces: the Sky Islands have their sky gondola (no other land does), high over the void; its cable cars run the whole way along their spans and back by themselves, swinging a little, the bell ringing as they dock; under each span is +15 once, +30 with a car overhead (the better counts), all three +25 more; through the waterfall +30 once; the cables only twang; the islands, the tower, the stations and the cars are solid: one knock and you're shoved clear; the riders wave when you're close (${JSON.stringify(report.setPieces && { gondola: report.setPieces.gondola, wreck: report.setPieces.wreckGondola, belt: report.setPieces.beltGondola, air: report.setPieces.gnAir, run: report.setPieces.gnRun, under: report.setPieces.gnUnder, shower: report.setPieces.gnShower, cable: report.setPieces.gnCable, rock: report.setPieces.gnRock, deck: report.setPieces.gnDeck, tower: report.setPieces.gnTower, station: report.setPieces.gnStation, car: report.setPieces.gnCar, wave: report.setPieces.gnWave, parts: report.setPieces.gnParts })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],
