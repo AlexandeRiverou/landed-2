@@ -197,7 +197,7 @@ export class DevMenu {
 
   open() {
     const G = this.G;
-    if (this.isOpen || !G.started) return;
+    if (this.isOpen || !G.started || G.photo?.active) return; // photo mode holds the keyboard
     this.isOpen = true;
     G.paused = true;
     G.input.lock = CHORD_KEYS;

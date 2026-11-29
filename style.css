@@ -682,3 +682,60 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 #go-mode.secondary:hover { background: #e9dbff; }
 #go-best.daily-best { color: #c0400a; font-size: 18px; }
 @media (prefers-reduced-motion: reduce) { .daily-pass::after { transition: none; } }
+
+/* Photo mode (src/photomode.js): the HUD goes, a viewfinder frames the frozen world. Nothing here is in the saved
+   PNG except what photomode.js bakes in itself (the look and the vignette). */
+.photo-btn { margin-top: 12px; font-size: 16px; padding: 7px 20px; border-radius: 12px; background: linear-gradient(135deg, #ffffff, #dff3ff); box-shadow: 0 4px 0 var(--ink); }
+.photo-btn:hover { background: linear-gradient(135deg, #ffffff, #c8eaff); }
+body.photo #ui, body.photo #trophy-toast, body.photo #pullup-glow, body.photo #dev-hint, body.photo #pause { display: none !important; }
+#photo { position: fixed; inset: 0; z-index: 15; touch-action: none; cursor: grab; user-select: none; color: #fff; }
+#photo:active { cursor: grabbing; }
+#photo .pm-vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s;
+  background: radial-gradient(ellipse at center, rgba(12, 8, 24, 0) 55%, rgba(12, 8, 24, 0.5) 100%); }
+#photo .pm-vignette.on { opacity: 1; }
+#photo .pm-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+#photo .pm-grid.on { opacity: 1; }
+#photo .pm-grid i { position: absolute; background: rgba(255, 255, 255, 0.35); box-shadow: 0 0 2px rgba(0, 0, 0, 0.35); }
+#photo .pm-grid i:nth-child(1), #photo .pm-grid i:nth-child(2) { top: 0; bottom: 0; width: 1px; }
+#photo .pm-grid i:nth-child(1) { left: 33.333%; } #photo .pm-grid i:nth-child(2) { left: 66.666%; }
+#photo .pm-grid i:nth-child(3), #photo .pm-grid i:nth-child(4) { left: 0; right: 0; height: 1px; }
+#photo .pm-grid i:nth-child(3) { top: 33.333%; } #photo .pm-grid i:nth-child(4) { top: 66.666%; }
+/* Viewfinder corners, drawn in on entry. */
+#photo .pm-frame { position: absolute; inset: 22px; pointer-events: none; }
+#photo .pm-frame i { position: absolute; width: 46px; height: 46px; border: 0 solid rgba(255, 255, 255, 0.92); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+  animation: pm-corner 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+#photo .pm-frame i:nth-child(1) { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 10px; --dx: -18px; --dy: -18px; }
+#photo .pm-frame i:nth-child(2) { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 10px; --dx: 18px; --dy: -18px; }
+#photo .pm-frame i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 10px; --dx: -18px; --dy: 18px; }
+#photo .pm-frame i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 10px; --dx: 18px; --dy: 18px; }
+@keyframes pm-corner { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.25); } }
+#photo .pm-top { position: absolute; top: 34px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; pointer-events: none; transition: opacity 0.5s; }
+#photo .pm-top > span, #photo .pm-help { background: rgba(20, 14, 40, 0.55); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; }
+#photo .pm-top > span { padding: 4px 12px; font-size: 14px; font-weight: 600; letter-spacing: 0.04em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+#photo .pm-badge { display: flex; align-items: center; gap: 7px; }
+#photo .pm-rec { width: 9px; height: 9px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; animation: pm-blink 1.6s ease-in-out infinite; }
+@keyframes pm-blink { 50% { opacity: 0.25; } }
+#photo .pm-lens { font-family: ui-monospace, Menlo, monospace; }
+#photo .pm-bottom { position: absolute; bottom: 30px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px; transition: opacity 0.5s; }
+#photo .pm-help { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; max-width: 920px; padding: 6px 16px; font-size: 13px; pointer-events: none; }
+#photo .pm-help b { display: inline-block; min-width: 18px; padding: 0 6px; margin-right: 2px; border-radius: 6px; background: rgba(255, 255, 255, 0.92); color: var(--ink); font-size: 12px; text-align: center; }
+#photo .pm-buttons { display: flex; gap: 10px; }
+#photo .pm-btn { margin: 0; font-size: 15px; padding: 6px 16px; border-width: 2px; box-shadow: 0 3px 0 var(--ink); background: #fff; }
+#photo .pm-btn.pm-snap { background: var(--accent); font-size: 17px; padding: 6px 22px; }
+#photo.dim .pm-bottom, #photo.dim .pm-top { opacity: 0.22; }
+#photo.no-hints .pm-bottom, #photo.no-hints .pm-top, #photo.no-hints .pm-frame { opacity: 0; pointer-events: none; }
+#photo.no-hints .pm-buttons { pointer-events: none; }
+/* Shutter: a quick white flash. */
+#photo .pm-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#photo .pm-flash.go { animation: pm-flash 0.45s ease-out; }
+#photo .pm-flash.go.soft { animation-name: pm-flash-soft; }
+@keyframes pm-flash { 0% { opacity: 0.95; } 100% { opacity: 0; } }
+@keyframes pm-flash-soft { 0% { opacity: 0.35; } 100% { opacity: 0; } }
+/* The shot just taken drops in as a tilted print in the corner. */
+#photo .pm-shot { position: absolute; right: 30px; bottom: 96px; width: min(240px, 38vw); padding: 8px 8px 6px; background: #fff; border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); color: var(--ink); pointer-events: none; opacity: 0; transform: translateY(30px) rotate(6deg) scale(0.9); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+#photo .pm-shot.show { opacity: 1; transform: translateY(0) rotate(-3deg) scale(1); }
+#photo .pm-shot img { display: block; width: 100%; border-radius: 3px; background: #ddd; }
+#photo .pm-caption { margin-top: 5px; font-size: 11px; line-height: 1.3; word-break: break-all; opacity: 0.75; }
+@media (pointer: coarse) { #photo .pm-help { display: none; } #photo .pm-frame { inset: 12px; } #photo .pm-top { top: 22px; } }
+@media (prefers-reduced-motion: reduce) { #photo .pm-frame i, #photo .pm-rec { animation: none; } }

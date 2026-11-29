@@ -22,6 +22,7 @@ import { Hangar } from './hangar.js';
 import { Achievements } from './achievements.js';
 import { Daily } from './daily.js';
 import { PullUp } from './pullup.js';
+import { PhotoMode } from './photomode.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
@@ -301,6 +302,9 @@ function setPaused(v) {
   G.audio.music?.duck(v);
 }
 
+// Photo mode (O, 📷 on the pause card, Y on a paused pad): a frozen world, a free camera, no HUD, one-key snapshots.
+G.photo = new PhotoMode(G, setPaused);
+$('photo-btn').addEventListener('click', (e) => { e.currentTarget.blur(); G.photo.enter(); });
 $('start').addEventListener('click', start);
 $('resume').addEventListener('click', () => setPaused(false));
 $('again').addEventListener('click', () => flyAgain());
@@ -310,6 +314,7 @@ $('go-mode').addEventListener('click', switchMode);
 $('relax-btn').addEventListener('click', (e) => { setRelax(!G.relax); e.currentTarget.blur(); }); // blur: Space must keep shooting, not re-click
 installDesktop(); // desktop (Electron) build only: Quit and Fullscreen buttons on the title and pause cards
 G.input.on('KeyR', () => setRelax(!G.relax));
+G.input.on('KeyO', () => G.photo.enter()); // leaving is photomode.js's own (it holds the keyboard)
 const flyAgainKey = () => { if (performance.now() - overAt >= KEY_LOCK_MS) flyAgain(); }; // flyAgain: only on the Game Over card
 // Enter and Space press the focused card button (the keys' own default is blocked so Space can shoot).
 const focused = () => document.activeElement?.id;
@@ -330,7 +335,7 @@ G.input.on('KeyI', () => { G.input.invert = !G.input.invert; G.ui.notify(G.input
 G.input.on('PadA', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else if (G.paused) setPaused(false); });
 G.input.on('PadStart', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else setPaused(!G.paused); });
 G.input.on('PadB', () => { if (G.paused) setPaused(false); });
-G.input.on('PadY', () => { if (!G.started) flyDaily(); else if (performance.now() - overAt >= KEY_LOCK_MS) (G.daily.on ? switchMode() : continueRun()); }); // Y: Daily Flight on the title, Continue (or Free Flight after a daily) on Game Over
+G.input.on('PadY', () => { if (!G.started) flyDaily(); else if (!G.gameOver) { if (G.paused) G.photo.enter(); } else if (performance.now() - overAt >= KEY_LOCK_MS) (G.daily.on ? switchMode() : continueRun()); }); // Y: Daily Flight on the title, Photo Mode on the pause card, Continue (or Free Flight after a daily) on Game Over
 G.input.on('PadView', () => G.input.handlers.KeyI?.());
 G.input.onPad = (on) => {
   if (on) G.ui.notify('🎮 Controller ready. Left stick flies, RT shoots, LT boosts, right stick for stunts, View inverts.', 'info', 4);
@@ -356,6 +361,7 @@ function frame() {
   G.achievements.tick(dt); // unlock toasts slide in and out on real time, paused or not
   if (G.paused) {
     if (!G.started) titleCamera(dt);
+    G.photo.update(dt); // photo mode flies its own camera while the world holds still
     G.terrain.update(G.player.pos, 1);
     G.sky.update(dt);
     G.audio.update();

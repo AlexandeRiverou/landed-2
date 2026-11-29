@@ -6729,6 +6729,79 @@ try {
   }
   report.ach = ach;
 
+  // Photo mode: O pauses into a free camera with the HUD gone; the camera flies on a leash, Space saves a PNG at
+  // least 1920 px wide with the look baked in, Esc goes back to the pause card with the chase camera as it was. A
+  // fake pad's Y on the pause card enters, A snaps, B leaves. The dev menu can't open over it.
+  const photo = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 }, acceptDownloads: true });
+    const fp = await guard(await ctx.newPage());
+    await fp.goto(origin + '/');
+    await fp.waitForFunction(() => window.G && window.G.step && window.G.photo, null, { timeout: 30000 });
+    await fp.evaluate(() => { const G = window.G; G.finds.off = true; document.getElementById('start').click(); for (let i = 0; i < 30; i++) G.step(1 / 30); });
+    const look = () => fp.evaluate(() => {
+      const G = window.G, P = G.photo, c = G.camera, vis = (id) => { const e = document.getElementById(id); return !!e && e.checkVisibility(); };
+      return { active: P.active, paused: G.paused, ui: vis('ui'), pause: vis('pause'), photo: vis('photo'), lock: !!G.input.lock,
+        cam: c.position.toArray().map((v) => +v.toFixed(2)), fov: +c.fov.toFixed(2), filter: G.renderer.domElement.style.filter,
+        lens: document.querySelector('#photo .pm-lens').textContent, look: document.querySelector('#photo .pm-look').textContent,
+        dist: +c.position.distanceTo(G.player.pos).toFixed(1), help: document.querySelector('#photo .pm-help').textContent };
+    });
+    photo.flying = await look();
+    await fp.keyboard.press('KeyO');
+    photo.in = await look();
+    photo.time = await fp.evaluate(() => window.G.time);
+    // Hold W and E for 2 s of photo-mode time, and zoom in with the wheel.
+    await fp.keyboard.down('KeyW'); await fp.keyboard.down('KeyE');
+    await fp.evaluate(() => { for (let i = 0; i < 60; i++) window.G.photo.update(1 / 30); }); // 2 s, however slow the frames
+    await fp.keyboard.up('KeyW'); await fp.keyboard.up('KeyE');
+    await fp.mouse.move(512, 320); await fp.mouse.wheel(0, -400); await fp.waitForTimeout(200);
+    photo.moved = await look();
+    photo.timeAfter = await fp.evaluate(() => window.G.time);
+    await fp.keyboard.press('KeyF'); await fp.keyboard.press('KeyF');
+    photo.filtered = await look();
+    const dl = fp.waitForEvent('download', { timeout: 10000 });
+    await fp.keyboard.press('Space');
+    const file = await dl;
+    photo.file = file.suggestedFilename();
+    await fp.waitForFunction(() => window.G.photo.lastShot?.bytes > 0, null, { timeout: 10000 });
+    photo.shot = await fp.evaluate(() => ({ ...window.G.photo.lastShot, shots: window.G.photo.shots, print: document.querySelector('#photo .pm-shot').classList.contains('show'), ratio: window.G.renderer.getPixelRatio(), canvasW: window.G.renderer.domElement.width }));
+    // The leash: fly far away, the camera stays within 320 m of the plane and above the ground.
+    photo.leash = await fp.evaluate(() => {
+      const G = window.G, P = G.photo;
+      P.pos.copy(G.player.pos).add({ x: 5000, y: -5000, z: 0 }); P.update(1 / 30);
+      const d = G.camera.position.distanceTo(G.player.pos), p = G.camera.position;
+      return { d: +d.toFixed(1), above: p.y >= G.terrain.surfaceHeight(p.x, p.z, p.y) };
+    });
+    photo.devmenu = await fp.evaluate(() => { window.G.devmenu.open(); return window.G.devmenu.isOpen; });
+    await fp.keyboard.press('Escape');
+    photo.out = await look();
+    photo.camBack = await fp.evaluate((c) => window.G.camera.position.toArray().every((v, i) => Math.abs(v - c[i]) < 0.01), photo.in.cam);
+    // Resume flies on; then a fake pad: Y on the pause card enters, A snaps, B leaves.
+    photo.pad = await fp.evaluate(() => {
+      const G = window.G, P = G.photo, inp = G.input, real = navigator.getGamepads;
+      const pad = { index: 0, connected: true, id: 'fake', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+      navigator.getGamepads = () => [pad];
+      const press = (i) => { pad.buttons[i].pressed = true; inp.poll(); P.update(1 / 30); pad.buttons[i].pressed = false; inp.poll(); P.update(1 / 30); };
+      const out = {};
+      try {
+        inp.pad = null; inp.poll();
+        press(3); out.inY = P.active;
+        const n = P.shots; press(0); out.snapA = P.shots === n + 1;
+        pad.axes = [0, -1, 1, 0]; const c0 = G.camera.position.clone(), yaw0 = P.yaw;
+        for (let i = 0; i < 30; i++) { inp.poll(); P.update(1 / 30); }
+        pad.axes = [0, 0, 0, 0];
+        out.stickMoved = G.camera.position.distanceTo(c0) > 2 && P.yaw < yaw0;
+        out.help = document.querySelector('#photo .pm-help').textContent.includes('R stick');
+        press(1); out.outB = !P.active && G.paused;
+      } finally { navigator.getGamepads = real; inp.pad = null; inp.padPrev = []; }
+      return out;
+    });
+    await fp.evaluate(() => document.getElementById('resume').click());
+    photo.resumed = await fp.evaluate(() => { const G = window.G, t = G.time; G.step(1 / 30); return { paused: G.paused, ticks: G.time > t, lock: !!G.input.lock }; });
+    await ctx.close();
+  }
+  report.photo = photo;
+
   // Gamepad: a fake standard pad flies, shoots, boosts, does a stunt, presses menu buttons and rumbles on a hit.
   report.pad = await page.evaluate(() => {
     const G = window.G, inp = G.input;
@@ -7174,6 +7247,13 @@ try {
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
     [report.achDev.open && report.achDev.ok, `achievements: trophies still unlock with the dev menu open (${JSON.stringify(report.achDev)})`],
+    [(({ flying: f, in: i, time: t }) => f.ui && !f.active && i.active && i.paused && !i.ui && !i.pause && i.photo && i.lock && i.lens.endsWith('mm') && i.look.includes('Natural') && i.help.includes('snap'))(photo), `photo mode: O pauses into it, hides the HUD and shows the viewfinder (${JSON.stringify({ flying: photo.flying, in: photo.in })})`],
+    [(({ in: i, moved: m, time, timeAfter }) => time === timeAfter && Math.hypot(m.cam[0] - i.cam[0], m.cam[2] - i.cam[2]) > 15 && m.cam[1] > i.cam[1] + 10 && m.fov < i.fov - 5)(photo), `photo mode: the world stays frozen, W flies, E climbs, the wheel zooms (${JSON.stringify({ in: photo.in.cam, moved: photo.moved.cam, fov: [photo.in.fov, photo.moved.fov] })})`],
+    [photo.filtered.look.includes('Vivid') && photo.filtered.filter.includes('saturate'), `photo mode: F cycles the looks (${JSON.stringify(photo.filtered.look)})`],
+    [/^landed-\d{8}-\d{6}\.png$/.test(photo.file) && photo.shot.w >= 1920 && photo.shot.h >= 1080 && photo.shot.filter === 'Vivid' && photo.shot.bytes > 10000 && photo.shot.print && photo.shot.canvasW === Math.floor(1024 * photo.shot.ratio), `photo mode: Space saves a Steam-size PNG with the look, shows the print, and puts the canvas back (${JSON.stringify({ file: photo.file, shot: photo.shot })})`],
+    [photo.leash.d <= 320.5 && photo.leash.above && !photo.devmenu, `photo mode: the camera stays within 320 m of the plane and above ground, and the dev menu stays shut (${JSON.stringify({ leash: photo.leash, devmenu: photo.devmenu })})`],
+    [(({ out: o, camBack }) => !o.active && o.paused && o.pause && !o.photo && !o.lock && o.filter === '' && camBack)(photo), `photo mode: Esc goes back to the pause card with the chase camera and no filter (${JSON.stringify(photo.out)})`],
+    [(({ pad: p, resumed: r }) => p.inY && p.snapA && p.stickMoved && p.help && p.outB && !r.paused && r.ticks && !r.lock)(photo), `photo mode: a pad's Y enters from the pause card, A snaps, the sticks fly, B leaves; Resume flies on (${JSON.stringify({ pad: photo.pad, resumed: photo.resumed })})`],
   ];
   for (const [ok, label] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`); if (!ok) failed = true; }
 } catch (e) {
