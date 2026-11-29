@@ -20,6 +20,7 @@ import { Secrets } from './secrets.js';
 import { Finds } from './finds.js';
 import { Hangar } from './hangar.js';
 import { Achievements } from './achievements.js';
+import { Daily } from './daily.js';
 import { PullUp } from './pullup.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
@@ -62,6 +63,7 @@ G.objectives = new Objectives(G);
 G.persuasion = new Persuasion(G);
 G.mutations = new Mutations(G);
 G.progress = new Progress(G);
+G.daily = new Daily(G); // Daily Flight: the date seeds the land, landscapes and objective order; today's best is kept
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
@@ -144,7 +146,7 @@ fetch('VERSION.json')
   .then((v) => { if (v) $('build-info').textContent = `Build ${v.version} · ${new Date(v.builtAt).toLocaleString()}`; })
   .catch(() => {});
 
-function start() {
+function start(daily = false) {
   G.hangar.close(); G.achievements.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
@@ -157,8 +159,10 @@ function start() {
     if (remembered.length) G.ui.notify(`Remembered: ${remembered.join(', ')}. (I / N / M to change)`, 'info', 4, 1);
     $('relax-btn').classList.remove('hidden');
     updateCamera(0, true);
-    setTimeout(() => G.ui.notify(pick(T.intro), 'info', 5), 400);
-    setTimeout(() => G.ui.notify('Objectives appear top-right. Ignore them at your own risk. They get clingy.', 'persuade', 6), 2200);
+    if (!daily) { // a Daily Flight has its own greeting (flyDaily)
+      setTimeout(() => G.ui.notify(pick(T.intro), 'info', 5), 400);
+      setTimeout(() => G.ui.notify('Objectives appear top-right. Ignore them at your own risk. They get clingy.', 'persuade', 6), 2200);
+    }
   }
 }
 
@@ -195,6 +199,7 @@ function endRun() {
   overAt = performance.now();
   G.paused = true;
   p.save();
+  G.daily.record(G.score, p.level);
   const best = G.score > p.bestBefore; // the record before this run (autosaves during it already moved p.best)
   $('go-quip').textContent = pick(T.gameOver);
   $('go-score').textContent = G.score;
@@ -202,8 +207,14 @@ function endRun() {
     `Level ${p.level} · ${p.rank}`,
     `✔ ${plural(G.objectives.completed, 'objective')} · 🎯 ${plural(G.stats.kills, 'kill')}`,
     ...(continuedFrom ? [`Continued from ${continuedFrom}`] : []),
+    ...(G.daily.on ? [G.daily.summary().title] : []),
   ].map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
-  $('go-best').textContent = best ? '🏆 New best run!' : `Your best: ${p.best.score} points · Level ${p.best.level}`;
+  const daily = G.daily.on && G.daily.summary();
+  $('go-best').textContent = daily ? daily.best : best ? '🏆 New best run!' : `Your best: ${p.best.score} points · Level ${p.best.level}`;
+  $('go-best').classList.toggle('daily-best', !!daily && G.daily.newBest);
+  $('again').textContent = G.daily.on ? "FLY TODAY'S AGAIN" : 'FLY AGAIN';
+  $('go-mode').textContent = G.daily.on ? '🛫 FREE FLIGHT' : '📅 DAILY FLIGHT';
+  G.daily.refresh();
   $('go-continue').classList.toggle('hidden', !canContinue());
   $('continue').textContent = `CONTINUE FROM ${G.zones.current.name.toUpperCase()}`;
   G.hangar.refresh(); // coins and notes found this flight
@@ -213,11 +224,9 @@ function endRun() {
   G.audio.music?.duck(true);
 }
 
-// "Fly again": a fresh run in place, no reload. Lives, score, level and perks, power-ups, enemies, the objective and
-// the journey all start over from zone 1 (a new landscape, as on every boot). With `keepZone` ("Continue") it's the
-// same fresh run, but the journey stays in the zone and lap it reached.
-function flyAgain(keepZone = false) {
-  if (!G.gameOver) return;
+// A fresh run in place, no reload: lives, score, level and perks, power-ups, enemies, the objective and the journey
+// all start over, in zone `zone`. With `keepZone` ("Continue") the journey stays on the lap it reached.
+function resetRun(zone, keepZone = false) {
   G.hangar.close(); G.achievements.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
@@ -232,8 +241,15 @@ function flyAgain(keepZone = false) {
   Object.assign(G.enemies, { spawnTimer: 6, calmTimer: 0, frenzy: null, hats: false }); // as on boot (hats: a mutation)
   if (!keepZone) G.zones.lap = 1;
   G.zones.sinceZone = 0;
-  G.zones.enter(keepZone ? G.zones.index : 0);
-  G.player.spawn(G.player.pos.x, G.player.pos.z, Math.random() * Math.PI * 2);
+  G.zones.enter(zone);
+  if (G.daily.on) {
+    // A Daily Flight always takes off from the same spot, facing the day's heading: the ground and every objective
+    // (placed ahead of the plane) then match from try to try. As on boot: spawn, build the ground there, spawn again.
+    const heading = G.daily.roll('spawn', () => Math.random() * Math.PI * 2);
+    G.player.spawn(0, 0, heading);
+    G.terrain.update(G.player.pos, 999);
+    G.player.spawn(0, 0, heading);
+  } else G.player.spawn(G.player.pos.x, G.player.pos.z, Math.random() * Math.PI * 2);
   G.ui.resetRun();
   G.gameOver = false;
   G.paused = false;
@@ -241,11 +257,38 @@ function flyAgain(keepZone = false) {
   document.activeElement?.blur(); // Space must shoot, not click the button again
   G.audio.music?.duck(false);
   updateCamera(0, true);
+}
+
+// "Fly again": a fresh run from zone 1 (a new landscape, as on every boot), or with `keepZone` ("Continue") from the
+// zone and lap the journey reached. After a Daily Flight it flies today's flight again.
+function flyAgain(keepZone = false) {
+  if (!G.gameOver) return;
+  if (G.daily.on) return flyDaily();
+  resetRun(keepZone ? G.zones.index : 0, keepZone);
   G.ui.notify(pick(keepZone ? T.continueRun : T.flyAgain), 'info', 4, 2);
 }
 
+// Daily Flight (the title card's boarding pass, the Game Over card's second button, Y on a pad): today's flight, the
+// same for everyone on the same date. It starts in today's land; daily.js seeds the rest.
+function flyDaily() {
+  if (G.started && !G.gameOver) return;
+  if (!G.started) start(true);
+  G.daily.begin();
+  resetRun(G.daily.land);
+  const best = G.daily.best();
+  G.ui.notify(`📅 Daily Flight: ${G.zones.current.name}. The same sky for everyone today.${best ? ` Today's best: ${best}.` : ''}`, 'info', 5, 2);
+}
+
+// The Game Over card's second button: out of a Daily Flight into a free one, or into today's Daily Flight.
+function switchMode() {
+  if (!G.gameOver) return;
+  if (!G.daily.on) return flyDaily();
+  G.daily.end();
+  flyAgain();
+}
+
 // "Continue": only once the journey got past zone 1. Back in Meadowlands on lap 1 it would just be Fly again.
-const canContinue = () => G.zones.index > 0 || G.zones.lap > 1;
+const canContinue = () => !G.daily.on && (G.zones.index > 0 || G.zones.lap > 1); // a Daily Flight is one fair try: no Continue
 function continueRun() { if (canContinue()) flyAgain(true); }
 
 function setPaused(v) {
@@ -262,12 +305,21 @@ $('start').addEventListener('click', start);
 $('resume').addEventListener('click', () => setPaused(false));
 $('again').addEventListener('click', () => flyAgain());
 $('continue').addEventListener('click', continueRun);
+$('daily').addEventListener('click', flyDaily);
+$('go-mode').addEventListener('click', switchMode);
 $('relax-btn').addEventListener('click', (e) => { setRelax(!G.relax); e.currentTarget.blur(); }); // blur: Space must keep shooting, not re-click
 installDesktop(); // desktop (Electron) build only: Quit and Fullscreen buttons on the title and pause cards
 G.input.on('KeyR', () => setRelax(!G.relax));
 const flyAgainKey = () => { if (performance.now() - overAt >= KEY_LOCK_MS) flyAgain(); }; // flyAgain: only on the Game Over card
-G.input.on('Enter', () => { if (!G.started) start(); else flyAgainKey(); });
-G.input.on('Space', flyAgainKey);
+// Enter and Space press the focused card button (the keys' own default is blocked so Space can shoot).
+const focused = () => document.activeElement?.id;
+const cardKey = () => {
+  if (!G.started) return focused() === 'daily' ? flyDaily() : start();
+  if (performance.now() - overAt < KEY_LOCK_MS) return;
+  if (focused() === 'go-mode') switchMode(); else if (focused() === 'continue') continueRun(); else flyAgain();
+};
+G.input.on('Enter', cardKey);
+G.input.on('Space', () => { if (G.gameOver || (!G.started && focused() === 'daily')) cardKey(); });
 G.input.on('KeyC', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); }); // the same key lock
 G.input.on('KeyP', () => setPaused(!G.paused));
 G.input.on('Escape', () => setPaused(!G.paused));
@@ -278,7 +330,7 @@ G.input.on('KeyI', () => { G.input.invert = !G.input.invert; G.ui.notify(G.input
 G.input.on('PadA', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else if (G.paused) setPaused(false); });
 G.input.on('PadStart', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else setPaused(!G.paused); });
 G.input.on('PadB', () => { if (G.paused) setPaused(false); });
-G.input.on('PadY', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); });
+G.input.on('PadY', () => { if (!G.started) flyDaily(); else if (performance.now() - overAt >= KEY_LOCK_MS) (G.daily.on ? switchMode() : continueRun()); }); // Y: Daily Flight on the title, Continue (or Free Flight after a daily) on Game Over
 G.input.on('PadView', () => G.input.handlers.KeyI?.());
 G.input.onPad = (on) => {
   if (on) G.ui.notify('🎮 Controller ready. Left stick flies, RT shoots, LT boosts, right stick for stunts, View inverts.', 'info', 4);
@@ -344,4 +396,5 @@ G.step = step; // console/debug: advance the simulation without rendering
 G.setRelax = setRelax;
 G.endRun = endRun;
 G.flyAgain = flyAgain;
+G.flyDaily = flyDaily;
 frame();

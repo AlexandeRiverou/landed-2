@@ -642,6 +642,8 @@ function mkHunt(G) {
 export const BOSS_GAP = [4, 7];
 // The order bosses come in: an opener first, then the rest, shuffled.
 const bossDeck = () => [...shuffle([...OPENERS]), ...shuffle(Object.keys(BOSSES).filter((k) => !OPENERS.includes(k)))];
+// Daily Flight: the day's own stream for `name` (daily.js); otherwise plain Math.random.
+const roll = (G, name, fn) => (G.daily ? G.daily.roll(name, fn) : fn());
 const bossGap = () => BOSS_GAP[0] + Math.floor(Math.random() * (BOSS_GAP[1] - BOSS_GAP[0] + 1));
 // The first two bosses are the gentler classics; after that, anything goes.
 const OPENERS = ['kingDrone', 'gooseQueen'];
@@ -858,14 +860,16 @@ export class Objectives {
     const G = this.G;
     if (this.held) return this.resume();
     if (G.zones.current.siege && !G.zones.siegeDone) return this.startSiege();
-    if (this.pendingBoss || this.completed >= this.nextBossAt) {
-      if (!this.pendingBoss) this.nextBossAt = this.completed + bossGap();
+    // In a Daily Flight each roll here comes from the day's stream for this point in the run (daily.js).
+    const n = this.completed;
+    if (this.pendingBoss || n >= this.nextBossAt) {
+      if (!this.pendingBoss) this.nextBossAt = n + roll(G, `gap:${n}`, bossGap);
       this.pendingBoss = false;
-      return this.start(this.makeBoss(), 'boss');
+      return this.start(roll(G, `boss:${this.bossLevel}`, () => this.makeBoss()), 'boss');
     }
-    const eligible = this.completed === 0 ? TYPES.filter((t) => t[0] === 'hoop') : TYPES.filter((t) => G.zones.allowsObjective(t[0]));
-    const [type, , make] = pickType(eligible, this.recent) || TYPES[0];
-    this.start(make(G), type);
+    const eligible = n === 0 ? TYPES.filter((t) => t[0] === 'hoop') : TYPES.filter((t) => G.zones.allowsObjective(t[0]));
+    const [type, , make] = roll(G, `pick:${n}`, () => pickType(eligible, this.recent)) || TYPES[0];
+    this.start(roll(G, `layout:${n}`, () => make(G)), type);
   }
 
   // The zone's world boss (zones.js `siege`). It takes this stretch's boss slot: the level goes up and the gap to the
@@ -929,8 +933,7 @@ export class Objectives {
     this.pendingBoss = false;
     this.completed = 0;
     this.bossLevel = 0;
-    this.nextBossAt = bossGap();
-    this.bossDeck = bossDeck();
+    roll(this.G, 'deck', () => { this.nextBossAt = bossGap(); this.bossDeck = bossDeck(); });
     this.recent = [];
     this.cooldown = 4;
   }
@@ -993,7 +996,7 @@ export class Objectives {
     this.current = null;
     this.cooldown = 4;
     G.ui.setObjective(null);
-    const changes = G.mutations.celebrate(forced);
+    const changes = roll(G, `mut:${this.completed}`, () => G.mutations.celebrate(forced)); // a Daily Flight's mutations come from the day
     // At most 4 lines: points, one detail line, the headline change, and how many more. A new zone (it has its own
     // title card) keeps only its name, and of the details only the spare plane.
     const zone = G.zones.sinceZone === 0 && changes.length > 0;

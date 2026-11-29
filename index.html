@@ -29,6 +29,7 @@
         <div class="track"><div id="xp-fill"></div></div>
         <div id="xp-next"></div>
         <div id="zone"></div>
+        <div id="daily-badge" class="hidden"></div>
       </div>
     </div>
     <div id="powerups"></div>
@@ -95,6 +96,15 @@
         <div><b>❤️❤️❤️</b> three planes: each crash costs one. Beat a boss for a spare.</div>
       </div>
       <button id="start">TAKE OFF</button>
+      <button id="daily" class="daily-pass" type="button">
+        <span class="dp-stub"><span class="dp-day"></span><span class="dp-num"></span><span class="dp-mon"></span></span>
+        <span class="dp-body">
+          <span class="dp-head">📅 DAILY FLIGHT <span class="dp-same">same sky for everyone</span></span>
+          <span class="dp-dest"><span class="dp-to">TODAY</span> <span class="dp-land"></span></span>
+          <span class="dp-best"></span>
+          <span class="dp-foot"><span class="dp-streak"></span><span class="dp-next"></span></span>
+        </span>
+      </button>
       <div class="desktop-row hidden">
         <button id="title-fullscreen" class="desktop-fs" type="button">FULLSCREEN</button>
         <button id="title-quit" class="desktop-quit" type="button">QUIT</button>
@@ -136,6 +146,7 @@
         <p class="small"><span class="key-hint">C to continue. </span>Same zone, new landscape, fresh planes. Score and level start over.</p>
       </div>
       <button id="again" type="button">FLY AGAIN</button>
+      <button id="go-mode" class="secondary" type="button">📅 DAILY FLIGHT</button>
       <p class="small">Enter or Space to fly again. Three fresh planes, back to Level 1.</p>
     </div>
   </div>

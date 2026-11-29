@@ -99,11 +99,12 @@ setup, the SteamPipe templates in `electron/steam/` and the release checklist ar
 | Shoot | `Space`, `J` or left click |
 | Pause / music / mute all | `P` (or `Esc`) / `N` / `M` (music and mute are remembered too) |
 | Relax Mode | `R` or the ☁️ Relax Mode button at the top |
+| Daily Flight | on the title card: the 📅 DAILY FLIGHT boarding pass (`Tab` to it and `Enter`, or `Y` on a pad); on the Game Over card the second button switches between a Daily Flight and a free one |
 | Fly again | on the Game Over card: the FLY AGAIN button, or `Enter` / `Space` (after 1 s, so a stray shot can't skip the card) |
 | Continue | on the Game Over card, once you got past the first zone: the CONTINUE FROM *ZONE* button, or `C` (same 1 s lock) |
 | Stunts | quick double-tap (two short taps, not a hold) `↑`/`W`: **Immelmann** (half loop + roll, you turn back and climb) · `↓`/`S`: **Split-S** (roll + pull through, you turn back and dive; needs 45 m below you) · `←`/`A` or `→`/`D`: **barrel roll** that slides you sideways, and nothing can hit you mid-roll. Holding a key to steer and pressing it again won't trigger a stunt |
 | Touch | drag a finger anywhere to steer; BOOST / FIRE buttons on the right; flick twice the same way for the same stunts (a flick is a quick push: 80 px within 220 ms, so a slow wide steer never triggers one); on the ground the stick steers, and pushing it up takes off |
-| Gamepad | any standard controller or a Steam Deck: left stick flies (up climbs, like the touch stick; `I` or View inverts), `LB` `RB` rudder, `RT` or `A` shoot, `LT` or `X` boost, a push of the right stick is the stunt that way, the D-pad steers and double-taps like the arrow keys. On the cards, `A` starts the run, flies again or resumes, `Start` pauses, `B` resumes, `Y` continues; on the ground, pull the stick up to take off. A hit gives a short rumble (harder for bigger hits), a crash a long one. Unplug it mid-flight and the game pauses. Mapping and deadzones: `PAD_*` in `src/input.js` |
+| Gamepad | any standard controller or a Steam Deck: left stick flies (up climbs, like the touch stick; `I` or View inverts), `LB` `RB` rudder, `RT` or `A` shoot, `LT` or `X` boost, a push of the right stick is the stunt that way, the D-pad steers and double-taps like the arrow keys. On the cards, `A` starts the run, flies again or resumes, `Start` pauses, `B` resumes, `Y` continues (on the title card `Y` starts the Daily Flight); on the ground, pull the stick up to take off. A hit gives a short rumble (harder for bigger hits), a crash a long one. Unplug it mid-flight and the game pauses. Mapping and deadzones: `PAD_*` in `src/input.js` |
 
 ## What's in it
 
@@ -271,6 +272,16 @@ says "🎨 New paint in the Hangar". The livery you pick paints every plane, at 
 skin mutation and rainbow mode still repaint for a while). The **Lore** shelf shows every note you've read; the rest
 are "???" and the last page stays sealed until the other 11 are found. Saved in `localStorage` (`landed.hangar`,
 `landed.plane`, `landed.paint`).
+
+**Daily Flight** (`src/daily.js`): one flight a day, the same for everyone on the same calendar date (the player's
+local day). The title card's boarding pass, tinted with the day's land, shows the date, **today's land** (a different
+one each day of a 29-day cycle, never Grumbleglobe), today's best and tries, a streak of days in a row flown and the time
+to the next flight. The date seeds where the flight starts, every zone's landscape, sky and decor, the order of
+objective types, the boss pacing and deck, the world mutations and the objective layouts (`roll(name, fn)`: each call
+site its own stream, so one roll can't shift another). Enemies and power-ups stay random. A 📅 DAILY pill sits under
+the zone line while it runs. On the Game Over card: today's best (or 🏆 New best today!), FLY TODAY'S AGAIN, FREE
+FLIGHT, and no Continue (one fair try each time). Saved in `localStorage` (`landed-daily`, the last 14 days); the normal
+best run counts daily flights too. `Daily.record()` is where a Steam leaderboard can hook in later.
 
 **Achievements and the Trophy Room** (`src/achievements.js`): 25 achievements on four shelves (Flying, Dogfights,
 Bosses, Explorer), each Bronze, Silver, Gold or Platinum: a first objective, a butter landing (and 10 of them), a loop,
