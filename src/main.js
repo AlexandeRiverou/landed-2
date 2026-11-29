@@ -302,7 +302,7 @@ function setPaused(v) {
   G.audio.music?.duck(v);
 }
 
-// Photo mode (O, 📷 on the pause card, Y on a paused pad): a frozen world, a free camera, no HUD, one-key snapshots.
+// Photo mode (V, 📷 on the pause card, Y on a paused pad): a frozen world, a free camera, no HUD, one-key snapshots.
 G.photo = new PhotoMode(G, setPaused);
 $('photo-btn').addEventListener('click', (e) => { e.currentTarget.blur(); G.photo.enter(); });
 $('start').addEventListener('click', start);
@@ -314,7 +314,7 @@ $('go-mode').addEventListener('click', switchMode);
 $('relax-btn').addEventListener('click', (e) => { setRelax(!G.relax); e.currentTarget.blur(); }); // blur: Space must keep shooting, not re-click
 installDesktop(); // desktop (Electron) build only: Quit and Fullscreen buttons on the title and pause cards
 G.input.on('KeyR', () => setRelax(!G.relax));
-G.input.on('KeyO', () => G.photo.enter()); // leaving is photomode.js's own (it holds the keyboard)
+G.input.on('KeyV', () => G.photo.enter()); // leaving is photomode.js's own (it holds the keyboard)
 const flyAgainKey = () => { if (performance.now() - overAt >= KEY_LOCK_MS) flyAgain(); }; // flyAgain: only on the Game Over card
 // Enter and Space press the focused card button (the keys' own default is blocked so Space can shoot).
 const focused = () => document.activeElement?.id;

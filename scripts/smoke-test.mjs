@@ -6729,7 +6729,7 @@ try {
   }
   report.ach = ach;
 
-  // Photo mode: O pauses into a free camera with the HUD gone; the camera flies on a leash, Space saves a PNG at
+  // Photo mode: V pauses into a free camera with the HUD gone; the camera flies on a leash, Space saves a PNG at
   // least 1920 px wide with the look baked in, Esc goes back to the pause card with the chase camera as it was. A
   // fake pad's Y on the pause card enters, A snaps, B leaves. The dev menu can't open over it.
   const photo = {};
@@ -6747,7 +6747,7 @@ try {
         dist: +c.position.distanceTo(G.player.pos).toFixed(1), help: document.querySelector('#photo .pm-help').textContent };
     });
     photo.flying = await look();
-    await fp.keyboard.press('KeyO');
+    await fp.keyboard.press('KeyV');
     photo.in = await look();
     photo.time = await fp.evaluate(() => window.G.time);
     // Hold W and E for 2 s of photo-mode time, and zoom in with the wheel.
@@ -7247,7 +7247,7 @@ try {
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
     [report.achDev.open && report.achDev.ok, `achievements: trophies still unlock with the dev menu open (${JSON.stringify(report.achDev)})`],
-    [(({ flying: f, in: i, time: t }) => f.ui && !f.active && i.active && i.paused && !i.ui && !i.pause && i.photo && i.lock && i.lens.endsWith('mm') && i.look.includes('Natural') && i.help.includes('snap'))(photo), `photo mode: O pauses into it, hides the HUD and shows the viewfinder (${JSON.stringify({ flying: photo.flying, in: photo.in })})`],
+    [(({ flying: f, in: i, time: t }) => f.ui && !f.active && i.active && i.paused && !i.ui && !i.pause && i.photo && i.lock && i.lens.endsWith('mm') && i.look.includes('Natural') && i.help.includes('snap'))(photo), `photo mode: V pauses into it, hides the HUD and shows the viewfinder (${JSON.stringify({ flying: photo.flying, in: photo.in })})`],
     [(({ in: i, moved: m, time, timeAfter }) => time === timeAfter && Math.hypot(m.cam[0] - i.cam[0], m.cam[2] - i.cam[2]) > 15 && m.cam[1] > i.cam[1] + 10 && m.fov < i.fov - 5)(photo), `photo mode: the world stays frozen, W flies, E climbs, the wheel zooms (${JSON.stringify({ in: photo.in.cam, moved: photo.moved.cam, fov: [photo.in.fov, photo.moved.fov] })})`],
     [photo.filtered.look.includes('Vivid') && photo.filtered.filter.includes('saturate'), `photo mode: F cycles the looks (${JSON.stringify(photo.filtered.look)})`],
     [/^landed-\d{8}-\d{6}\.png$/.test(photo.file) && photo.shot.w >= 1920 && photo.shot.h >= 1080 && photo.shot.filter === 'Vivid' && photo.shot.bytes > 10000 && photo.shot.print && photo.shot.canvasW === Math.floor(1024 * photo.shot.ratio), `photo mode: Space saves a Steam-size PNG with the look, shows the print, and puts the canvas back (${JSON.stringify({ file: photo.file, shot: photo.shot })})`],

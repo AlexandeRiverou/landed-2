@@ -244,7 +244,7 @@ Things Steam asks for before you can release. Check the partner site for the ful
 - [ ] Linux build tested on the Steam Linux Runtime / Steam Deck (sandbox, see above).
 - [ ] macOS build signed and notarized (or drop the macOS depot for launch).
 - [ ] An app icon (`electron/build-resources/icon.png`).
-- [ ] Store page: description, capsule images, screenshots (Photo Mode, `O` in-game, saves 1920 px+ PNGs), trailer, tags, system requirements, content survey,
+- [ ] Store page: description, capsule images, screenshots (Photo Mode, `V` in-game, saves 1920 px+ PNGs), trailer, tags, system requirements, content survey,
       price.
 - [ ] Store page and build review by Valve, and the "coming soon" period before release.
 

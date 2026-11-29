@@ -1,5 +1,5 @@
 // Photo mode: pause into a free camera with the HUD hidden, frame a shot and save it as a PNG.
-// O (or 📷 PHOTO MODE on the pause card, or Y on a paused pad) enters; O / Esc / P (B / Start on a pad) goes back to
+// V (or 📷 PHOTO MODE on the pause card, or Y on a paused pad) enters; V / Esc / P (B / Start on a pad) goes back to
 // the pause card. The world stays frozen, the camera flies on a leash around the plane, and a snapshot is saved at
 // least SHOT_MIN_W pixels wide, so it is ready for the Steam store. Filters and the vignette are baked into the file.
 import * as THREE from 'three';
@@ -31,10 +31,10 @@ export const FILTERS = [
 // Keys photo mode reads while it holds the keyboard (Input tracks only these and runs no other handlers).
 const HELD = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'ShiftLeft', 'ShiftRight',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'];
-const ACTION = { Space: 'snap', Enter: 'snap', KeyF: 'filter', KeyV: 'vignette', KeyG: 'grid', KeyH: 'hints',
-  KeyR: 'reset', Backspace: 'reset', KeyO: 'exit', Escape: 'exit', KeyP: 'exit' };
+const ACTION = { Space: 'snap', Enter: 'snap', KeyF: 'filter', KeyB: 'vignette', KeyG: 'grid', KeyH: 'hints',
+  KeyR: 'reset', Backspace: 'reset', KeyV: 'exit', Escape: 'exit', KeyP: 'exit' };
 const HELP = {
-  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['V', 'vignette'], ['G', 'grid'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['O / Esc', 'back']],
+  keys: [['WASD', 'move'], ['Q E', 'down / up'], ['Mouse / ↑↓←→', 'look'], ['Wheel / + −', 'zoom'], ['Z X', 'tilt'], ['Shift', 'faster'], ['F', 'filter'], ['B', 'vignette'], ['G', 'grid'], ['R', 'reset'], ['H', 'hide hints'], ['Space', 'snap'], ['V / Esc', 'back']],
   pad: [['L stick', 'move'], ['R stick', 'look'], ['LT RT', 'down / up'], ['LB RB', 'tilt'], ['D-pad ↑↓', 'zoom'], ['D-pad ←→', 'filter'], ['X', 'reset'], ['Y', 'hide hints'], ['A', 'snap'], ['B', 'back']],
   touch: [['Drag', 'look'], ['Pinch', 'zoom']],
 };
