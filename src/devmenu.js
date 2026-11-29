@@ -98,8 +98,7 @@ export class DevMenu {
     close.title = 'Close (Esc)';
     close.addEventListener('click', () => this.close());
     head.append(el('h1', null, '🛠️ Developer menu'), close);
-    // Opening this menu turns trophies off for the flight (achievements.js devUsed): say so, or a test flight just looks broken.
-    card.append(head, el('p', 'dev-note', '🏆 Trophies are off for the rest of this flight. They count again after Fly again, Continue or a reload.'));
+    card.append(head);
 
     const section = (title) => {
       const grid = el('div', 'dev-grid');
@@ -200,7 +199,6 @@ export class DevMenu {
     const G = this.G;
     if (this.isOpen || !G.started) return;
     this.isOpen = true;
-    G.achievements?.devUsed(); // no achievements for a flight the dev menu touched
     G.paused = true;
     G.input.lock = CHORD_KEYS;
     G.audio.setEngine(0, false);

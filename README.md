@@ -290,8 +290,8 @@ power-up, a meteor shot down, a first boss, 10 different bosses, every boss (Gru
 one flight, all 30 lands, a hidden coin, every lore note, a bought plane, every plane and 10,000 points in one flight. A gold toast
 slides in at the top when one unlocks. The **🏆 TROPHIES** button (title and Game Over cards) opens the Trophy Room:
 a progress ring, tier counts, and every trophy on a wooden shelf with its medal, progress bar or the day it was won;
-new ones wear a NEW ribbon until you've seen them. Coins, notes and planes found before achievements existed count; hop landings (no points) don't count, and a flight
-where the developer menu was opened unlocks nothing (the menu says so; Fly again, Continue or a reload counts again).
+new ones wear a NEW ribbon until you've seen them. Coins, notes and planes found before achievements existed count; hop landings (no points) don't count, and trophies
+count with the developer menu in use too.
 Saved in `localStorage` (`landed.achievements`). Each has a Steamworks API name, ready for the desktop build to hook in
 (see `docs/steam.md`). Nothing here changes gameplay.
 
