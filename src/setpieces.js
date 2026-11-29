@@ -3,7 +3,7 @@
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
 // Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's
-// shipwreck and the Alien World's mothership.
+// shipwreck, the Alien World's mothership and Blockland's block roller coaster.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -411,6 +411,50 @@ function saucerAt(P, r) {
 }
 const SAUCER_LIGHTS = ['#ff4d6d', '#ffd23a', '#4dffd0', '#c77dff'];
 
+// Blockland: a giant roller coaster built of toy blocks stands on the blocky ground, its bright track on stacked block
+// supports. A train of four block carts clacks up the lift hill, hangs a beat at the top with a bell, then plunges,
+// its block riders throwing their arms up and shouting "Wheee!", whips round a vertical loop and a banked turn, hops
+// down the bunny hills and brakes into the station, where a queue of block people hops about waiting their turn.
+// Fly through the loop for a bonus, and through it while the train's in it for a bigger one. The track, its supports,
+// the station and the train are solid: a knock, and you're shoved clear.
+export const COASTER = {
+  near: 1150, far: 1300, drop: 1800, // it appears out in the haze, like the mothership
+  tries: 10,             // spots tried every half second (Blockland's ground is wild: tame enough spots are rare)
+  slope: 56,             // the most the ground may rise and fall under the track (the low bits stand on tall towers)
+  stationSlope: 16,      // the station's ground at most this far under the highest ground (so it's not up on a tall plinth)
+  miss: 6, slopeEasy: 80, stationEasy: 24, // after this many half seconds with no spot, wilder ground will do
+  station: [[-11, -2.8, -94, -46]], // the station platform (local x0, x1, z0, z1), beside the track
+  mid: [40, 27],         // the ride's middle (local x, z): it's put this far ahead of you
+  rise: 6,               // the track's base sits this far over the highest ground under it
+  loopR: 22,             // the vertical loop's radius
+  gauge: 1.7, railR: 0.5, // half the gap between the rails; the rails' radius
+  width: 4,              // the carts' width (and the ties')
+  bank: 30, bankSmooth: 8, // how hard the track leans into its turns; over how many metres the lean eases in
+  supportEvery: 9, blockH: 4, towerX: 11.5, chainGap: 2.5, // supports every 9 m, of 4 m blocks; the loop's towers; the chain
+  queue: 6,              // block people waiting on the platform
+  cars: 4, carLen: 5, carGap: 0.6,
+  lift: 6, depart: 3, crest: 1.2, dwell: 4, brake: 4, // m/s up the chain, m/s out of the station; s at the top; s in the station; m/s braking in
+  loss: 0.012,           // m of height lost to friction per m of track
+  wave: 45,              // the riders wave when you're this close
+  loopIn: 16,            // through the loop: cross its plane this close to its middle (clear of the rails)
+  loopScore: 20, buddyScore: 30, buddyLead: 50, // +20 through the loop; +30 with the train in it (or within 50 m of it)
+  collide: 330,          // within this of the ride's middle it's solid (and the loop counts)
+  cartR: 3,              // a cart's size, for knocks
+  hit: 2.4, dmg: 6, bumpEvery: 1, // a knock on the track (this far from its middle), a support, the station or a cart: 6 (x1.5), at most once a second
+};
+// The ride's shape (local: x across, y up from its base, z along), a closed loop the track runs round: the station,
+// the lift hill, the drop, the vertical loop (drifting across so its way out passes beside its way in), a banked
+// U-turn, the bunny hills back and a braking turn into the station.
+const COASTER_PATH = (() => {
+  const P = [[0, 4, -84], [0, 4, -66], [0, 4, -54], [0, 8, -44], [0, 36, -18], [0, 58, 2], [0, 64, 12], [0, 62, 20], [0, 50, 34], [0, 22, 54], [-2, 7, 72], [-4, 4, 90]];
+  const R = COASTER.loopR, zc = 104;
+  for (let k = 0; k <= 16; k++) { const a = (k / 16) * Math.PI * 2; P.push([-4 + 8 * k / 16, 4 + R - R * Math.cos(a), zc + R * Math.sin(a)]); }
+  P.push([4, 4, 120], [5, 5, 138], [16, 7, 164], [42, 9, 175], [68, 7, 164], [79, 6, 138], [80, 8, 118], [80, 8, 96], [80, 20, 72], [80, 6, 56],
+    [80, 16, 34], [80, 6, 12], [80, 5, -10], [80, 4, -50], [80, 4, -84], [68, 4, -112], [40, 4, -124], [12, 4, -112]);
+  return P;
+})();
+const COASTER_COLORS = ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a', '#a05ae0'];
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -419,6 +463,7 @@ const CAPS = ['#ff4dc4', '#7aff5a', '#4de8ff', '#b07aff'];
 const _local = new THREE.Vector3(), _col = new THREE.Color(), _col2 = new THREE.Color(), _white = new THREE.Color('#ffffff');
 const _m4 = new THREE.Matrix4(), _dir = new THREE.Vector3(), _pos = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
+const _cl = new THREE.Vector3(); // the coaster's: where you are, for its riders to wave at
 const SPRAY = ['#ffffff', '#e8f6ff', '#bfe4ff'];
 const FIRE = ['#ffd23a', '#ff8a1f', '#ff5a14'];
 const SMOKE = ['#3a3030', '#4a4040', '#5a504c'];
@@ -495,6 +540,8 @@ export class SetPieces {
     this.wreckMats = null; // made with the first wreck
     this.saucer = null; this.saucerT = 0; this.saucerTip = false; this.saucerBeamTip = false;
     this.saucerMats = null; // made with the first saucer
+    this.coaster = null; this.coasterT = 0; this.coasterTip = false; this.coasterMiss = 0;
+    this.coasterMats = null; this.coasterTrack = null; // made with the first coaster
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -571,6 +618,8 @@ export class SetPieces {
     this.wreckT = 0;
     this.dropSaucer();
     this.saucerT = 0;
+    this.dropCoaster();
+    this.coasterT = 0; this.coasterMiss = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -668,6 +717,7 @@ export class SetPieces {
     if (this.kind === 'jelly') { this.updateJelly(dt); return; }
     if (this.kind === 'wreck') { this.updateWreck(dt); return; }
     if (this.kind === 'saucer') { this.updateSaucer(dt); return; }
+    if (this.kind === 'coaster') { this.updateCoaster(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -5723,5 +5773,521 @@ export class SetPieces {
         if (!this.saucerZapTip) { this.saucerZapTip = true; G.ui.notify('Zapped! The scout saucer spins off home to the mothership to be mended.', 'info', 3, 1); }
       }
     }
+  }
+
+  // ---------- Blockland: the Block Coaster ----------
+
+  get coasterInfo() { return this.coaster; }
+
+  dropCoaster() {
+    if (!this.coaster) return;
+    this.G.scene.remove(this.coaster.group);
+    for (const geo of new Set(this.coaster.geos)) geo.dispose();
+    this.coaster.chain.dispose(); // its instance buffers
+    this.coaster = null;
+  }
+
+  // The track, worked out once (it's the same ride wherever it stands): points about a metre apart round the closed
+  // curve, each with its heading (T), its up (U, carried along without twisting, so it turns over through the loop, then
+  // leant into the turns) and its side (B), and where the station, the lift hill, its crest, the loop and the brakes are.
+  coasterPath() {
+    if (this.coasterTrack) return this.coasterTrack;
+    const C = COASTER;
+    const curve = new THREE.CatmullRomCurve3(COASTER_PATH.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal');
+    const L = curve.getLength(), P = curve.getSpacedPoints(Math.round(L));
+    P.pop(); // the curve is closed: its last point is its first
+    const n = P.length, ds = L / n;
+    const T = P.map((q, i) => P[(i + 1) % n].clone().sub(P[(i + n - 1) % n]).normalize());
+    const U = [_Y.clone().addScaledVector(T[0], -T[0].y).normalize()], qq = new THREE.Quaternion();
+    for (let i = 1; i < n; i++) {
+      const u = U[i - 1].clone().applyQuaternion(qq.setFromUnitVectors(T[i - 1], T[i]));
+      U.push(u.addScaledVector(T[i], -u.dot(T[i])).normalize());
+    }
+    // Round the whole ride the up drifts a little (the loop leans across): share the mismatch out along the track.
+    const ue = U[n - 1].clone().applyQuaternion(qq.setFromUnitVectors(T[n - 1], T[0]));
+    const twist = Math.atan2(_a.crossVectors(ue, U[0]).dot(T[0]), ue.dot(U[0]));
+    for (let i = 0; i < n; i++) U[i].applyAxisAngle(T[i], (twist * i) / n);
+    // Lean into the turns (where the track's fairly level): up tips toward the middle of the turn, at most 45 degrees.
+    const lean = P.map((q, i) => {
+      const k = _b.subVectors(T[(i + 1) % n], T[(i + n - 1) % n]).setY(0).multiplyScalar(C.bank / (2 * ds));
+      const flat = Math.max(0, 1 - Math.abs(T[i].y) * 2.5);
+      return k.multiplyScalar(flat).clone();
+    });
+    for (let i = 0; i < n; i++) {
+      const w = _a.set(0, 0, 0);
+      for (let j = -C.bankSmooth; j <= C.bankSmooth; j++) w.add(lean[(i + j + n) % n]);
+      w.multiplyScalar(1 / (2 * C.bankSmooth + 1));
+      if (w.length() > 1) w.normalize();
+      U[i].add(w).addScaledVector(T[i], -U[i].dot(T[i])).normalize();
+    }
+    const B = U.map((u, i) => new THREE.Vector3().crossVectors(u, T[i]));
+    const at = (fx, fz, from = 0) => { // the point nearest (fx, fz) on the flat, from point `from` on
+      let best = from, bd = Infinity;
+      for (let i = from; i < n; i++) { const d = Math.hypot(P[i].x - fx, P[i].z - fz) + (P[i].y > 6 ? 99 : 0); if (d < bd) { bd = d; best = i; } }
+      return best;
+    };
+    const iStation = at(0, -58), iLift = P.findIndex((q, i) => i > iStation && q.y > 4.6);
+    let iCrest = iLift;
+    for (let i = iLift; i < n / 2; i++) if (P[i].y > P[iCrest].y) iCrest = i;
+    const inLoop = P.map((q) => Math.abs(q.x) < 6.5 && q.z > 104 - C.loopR - 4 && q.z < 104 + C.loopR + 4 && q.y > 8);
+    const iLoop0 = inLoop.indexOf(true), iLoop1 = inLoop.lastIndexOf(true);
+    const iBrake = at(80, -50, iLoop1);
+    return (this.coasterTrack = { P, T, U, B, n, ds, L, inLoop, sStation: iStation * ds, sLift: iLift * ds, sCrest: iCrest * ds,
+      yCrest: P[iCrest].y, sLoop0: iLoop0 * ds, sLoop1: iLoop1 * ds, sBrake: iBrake * ds, loopZ: 104, loopY: 4 + C.loopR });
+  }
+
+  // Where along the track distance s is: its point (into out), and its heading, up and side (into _a, _b, _dir).
+  coasterAt(s, out) {
+    const K = this.coasterPath(), f = ((s / K.ds) % K.n + K.n) % K.n, i = Math.floor(f), j = (i + 1) % K.n, u = f - i;
+    out.lerpVectors(K.P[i], K.P[j], u);
+    _a.lerpVectors(K.T[i], K.T[j], u).normalize();
+    _b.lerpVectors(K.U[i], K.U[j], u).normalize();
+    _dir.crossVectors(_b, _a);
+    return out;
+  }
+
+  // Ahead of you, where the ground's not too wild under the whole ride, its station not too far up off the ground. It
+  // stands side on to you, so you see its loop face on as you come.
+  placeCoaster() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), C = COASTER, sea = G.world.seaLevel, K = this.coasterPath();
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    const easy = (this.coasterMiss || 0) >= C.miss; // no luck for a while: settle for wilder ground
+    const slope = easy ? C.slopeEasy : C.slope, stationSlope = easy ? C.stationEasy : C.stationSlope;
+    for (let tries = 0; tries < C.tries; tries++) {
+      const d = rand(C.near, C.far), sd = rand(-0.3, 0.3) * d, mx = p.pos.x + f.x * d - f.z * sd, mz = p.pos.z + f.z * d + f.x * sd;
+      const yaw = Math.atan2(p.pos.z - mz, -(p.pos.x - mx)), cs = Math.cos(yaw), sn = Math.sin(yaw); // its -x faces you
+      const x = mx - (C.mid[0] * cs + C.mid[1] * sn), z = mz - (-C.mid[0] * sn + C.mid[1] * cs);
+      const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      let lo = Infinity, hi = -Infinity, st = -Infinity, stLo = Infinity, ok = true;
+      for (const [sx0, sx1, sz0, sz1] of C.station) for (let lx = sx0; lx <= sx1 + 0.1; lx += (sx1 - sx0) / 2) for (let lz = sz0; lz <= sz1 + 0.1; lz += (sz1 - sz0) / 4) {
+        const g = ground(lx, lz); st = Math.max(st, g); stLo = Math.min(stLo, g); lo = Math.min(lo, g); hi = Math.max(hi, g);
+      }
+      if (st - stLo > stationSlope || stLo < sea + 2) continue;
+      for (let i = 0; i < K.n && ok; i += 8) for (const o of [-5, 0, 5]) {
+        const g = ground(K.P[i].x + K.B[i].x * o, K.P[i].z + K.B[i].z * o);
+        lo = Math.min(lo, g); hi = Math.max(hi, g);
+        if (hi - lo > slope || lo < sea + 2 || hi - stLo > stationSlope) { ok = false; break; }
+      }
+      if (!ok) continue;
+      const y = hi + C.rise;
+      this.coasterMiss = 0;
+      return this.buildCoaster(x, y, z, yaw, (lx, lz) => ground(lx, lz) - y);
+    }
+    this.coasterMiss = (this.coasterMiss || 0) + 1;
+    return null;
+  }
+
+  // A block person: a body, a square head (with a hat or hair block), and two arms that swing from the shoulders.
+  coasterPerson(M, geos, k) {
+    const g = new THREE.Group(), box = (w, hh, d, mat, par, x, y, z) => { const geo = new THREE.BoxGeometry(w, hh, d); geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const shirt = M.blocks[k % M.blocks.length], skin = M.skins[(k * 3 + 1) % M.skins.length];
+    const body = new THREE.Group();
+    g.add(body);
+    box(1.3, 1.1, 0.8, M.trim, body, 0, 0.55, 0); // legs (seated riders' are hidden in the cart)
+    box(1.4, 1.5, 0.9, shirt, body, 0, 1.85, 0);
+    box(1.1, 1.1, 1.1, skin, body, 0, 3.15, 0);
+    box(0.22, 0.22, 0.05, M.eye, body, -0.26, 3.3, 0.56); box(0.22, 0.22, 0.05, M.eye, body, 0.26, 3.3, 0.56);
+    box(0.5, 0.12, 0.05, M.eye, body, 0, 2.88, 0.56); // a smile
+    box(1.2, 0.35, 1.2, M.blocks[(k + 2) % M.blocks.length], body, 0, 3.85, 0); // a hat block
+    this.mergeStatic(body, [], geos);
+    const arms = [-1, 1].map((sx) => {
+      const a = new THREE.Group();
+      a.position.set(sx * 0.95, 2.45, 0);
+      box(0.45, 1.7, 0.5, shirt, a, 0, -0.75, 0);
+      g.add(a);
+      return a;
+    });
+    return { group: g, body, arms, ph: rand(0, Math.PI * 2) };
+  }
+
+  buildCoaster(x, y, z, yaw, ground) {
+    const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const M = (this.coasterMats ||= {
+      blocks: COASTER_COLORS.map(lam),
+      rail: new THREE.MeshPhongMaterial({ color: '#ff4a3a', specular: '#ffffff', shininess: 60, flatShading: true }),
+      spine: new THREE.MeshPhongMaterial({ color: '#ffc83a', specular: '#ffffff', shininess: 40, flatShading: true }),
+      tie: lam('#3a8ae8'),
+      trim: lam('#2a2a3a'),
+      white: lam('#f4f4f4'),
+      eye: new THREE.MeshBasicMaterial({ color: '#101018' }),
+      chain: lam('#4a4a5a'),
+      lamp: new THREE.MeshBasicMaterial({ color: '#ffe07a' }),
+      flag: new THREE.MeshLambertMaterial({ color: '#ffc83a', side: THREE.DoubleSide, flatShading: true }),
+      skins: ['#f5c99a', '#c88a5a', '#8a5a3a', '#ffe0b8', '#e0a878'].map(lam),
+    });
+    const C = COASTER, K = this.coasterPath(), g = new THREE.Group(), geos = [], parts = new Map();
+    const put = (mat, geo) => { geo.deleteAttribute('uv'); if (!parts.has(mat)) parts.set(mat, []); parts.get(mat).push(geo); };
+    const boxAt = (mat, w, hh, d, px, py, pz, bx, by, bz) => { // a block centred at (px, py, pz), its axes (bx, by, bz) or upright
+      const geo = new THREE.BoxGeometry(w, hh, d);
+      if (bx) geo.applyMatrix4(_m4.makeBasis(bx, by, bz).setPosition(px, py, pz)); else geo.translate(px, py, pz);
+      put(mat, geo);
+    };
+    const beam = (mat, w, a, b) => { // a square bar from a to b
+      const len = a.distanceTo(b), geo = new THREE.BoxGeometry(w, len, w);
+      geo.applyMatrix4(_m4.compose(_pos.addVectors(a, b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(_Y, _dir.subVectors(b, a).normalize()), _q.set(1, 1, 1)));
+      put(mat, geo);
+    };
+    // The rails and the spine under them: tubes following the track all the way round.
+    const tube = (mat, ox, oy, r, sides) => {
+      const pos = new Float32Array(K.n * sides * 3), nor = new Float32Array(K.n * sides * 3), idx = [];
+      for (let i = 0; i < K.n; i++) {
+        for (let k = 0; k < sides; k++) {
+          const a = (k / sides) * Math.PI * 2, c = Math.cos(a), sa = Math.sin(a), o = (i * sides + k) * 3;
+          for (let e = 0; e < 3; e++) {
+            const comp = ['x', 'y', 'z'][e], nv = K.B[i][comp] * c + K.U[i][comp] * sa;
+            nor[o + e] = nv;
+            pos[o + e] = K.P[i][comp] + K.B[i][comp] * ox + K.U[i][comp] * oy + nv * r;
+          }
+          const i2 = (i + 1) % K.n, k2 = (k + 1) % sides;
+          idx.push(i * sides + k, i * sides + k2, i2 * sides + k, i * sides + k2, i2 * sides + k2, i2 * sides + k);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setIndex(idx);
+      put(mat, geo);
+    };
+    tube(M.rail, -C.gauge, 0, C.railR, 6);
+    tube(M.rail, C.gauge, 0, C.railR, 6);
+    tube(M.spine, 0, -1.1, 1.1, 8);
+    // Blue ties across the rails every couple of metres.
+    for (let i = 0; i < K.n; i += 2) {
+      _pos.copy(K.P[i]).addScaledVector(K.U[i], -0.45);
+      boxAt(M.tie, C.width + 0.6, 0.3, 0.6, _pos.x, _pos.y, _pos.z, K.B[i], K.U[i], K.T[i]);
+    }
+    // The supports: towers of toy blocks from the ground up to the track, in stripes of colour, wherever the track runs
+    // right way up (not under the loop, and never through another bit of track below).
+    const cols = [], boxes = [], bars = [];
+    let ci = 0;
+    for (let i = 0; i < K.n; i += C.supportEvery) {
+      const q = K.P[i];
+      if (K.U[i].y < 0.3 || K.inLoop[i]) continue; // under the slopes and the banked turns too
+      const top = q.y - 1.6, gl = ground(q.x, q.z);
+      if (top - gl < 1.5) continue;
+      let clear = true;
+      for (let j = 0; j < K.n && clear; j++) {
+        if (Math.abs(j - i) < 24 || Math.abs(j - i) > K.n - 24) continue;
+        if (K.P[j].y < top && Math.hypot(K.P[j].x - q.x, K.P[j].z - q.z) < 4.5) clear = false;
+      }
+      if (!clear) continue;
+      ci++;
+      const tw = Math.min(3.2, 1.8 + (top - gl) / 40); // tall towers are stouter
+      for (let yy = gl, k = 0; yy < top; yy += C.blockH, k++) {
+        const hh = Math.min(C.blockH, top - yy);
+        boxAt(M.blocks[(ci + k) % M.blocks.length], tw, hh, tw, q.x, yy + hh / 2, q.z);
+      }
+      boxAt(M.blocks[ci % M.blocks.length], tw + 0.6, 1, tw + 0.6, q.x, gl + 0.5, q.z); // a wider foot block
+      _a.copy(K.B[i]).setY(0).normalize();
+      boxAt(M.trim, C.width + 1, 0.8, 1.4, q.x, top + 0.2, q.z, _a, _Y, _b.crossVectors(_a, _Y));
+      cols.push({ x: q.x, z: q.z, y0: gl, y1: top + 0.6, hw: tw / 2 + 0.3, support: true });
+    }
+    // The loop stands between four block towers, just off its front and back (its middle stays clear to fly through),
+    // each with a strut in to the loop's side.
+    const lz = K.loopZ, ly = K.loopY;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const tx = sx * C.towerX, tz = lz + sz * (C.loopR + 3), gl = ground(tx, tz), top = ly + 2;
+      for (let yy = gl, k = 0; yy < top; yy += C.blockH, k++) {
+        const hh = Math.min(C.blockH, top - yy);
+        boxAt(M.blocks[(k + (sx > 0 ? 2 : 0) + (sz > 0 ? 1 : 0)) % M.blocks.length], 3, hh, 3, tx, yy + hh / 2, tz);
+      }
+      boxAt(M.lamp, 1.2, 1.2, 1.2, tx, top + 0.6, tz);
+      cols.push({ x: tx, z: tz, y0: gl, y1: top + 1.2, hw: 1.5 });
+      let best = 0, bd = Infinity; // the loop's side, at the towers' height
+      for (let i = 0; i < K.n; i++) if (K.inLoop[i]) { const d = Math.hypot(K.P[i].y - ly, K.P[i].z - (lz + sz * C.loopR)); if (d < bd) { bd = d; best = i; } }
+      const a = new THREE.Vector3(tx, ly, tz), b = K.P[best].clone().addScaledVector(K.U[best], -1.1); // just outside the loop
+      b.x += sx * 1.2;
+      beam(M.trim, 1, a, b);
+      bars.push({ a, b, r: 0.8 });
+    }
+    // The station: a block platform beside the track, up on a plinth of blocks, under a striped roof with a flag on top.
+    const [px0, px1, pz0, pz1] = C.station[0], platY = 3.4;
+    let gS = Infinity;
+    for (let lx = px0; lx <= px1 + 0.1; lx += (px1 - px0) / 2) for (let lz2 = pz0; lz2 <= pz1 + 0.1; lz2 += (pz1 - pz0) / 4) gS = Math.min(gS, ground(lx, lz2));
+    for (let yy = gS - 2, k = 0; yy < platY; yy += C.blockH, k++) {
+      const hh = Math.min(C.blockH, platY - yy);
+      boxAt(M.blocks[k % M.blocks.length], px1 - px0, hh, pz1 - pz0, (px0 + px1) / 2, yy + hh / 2, (pz0 + pz1) / 2);
+    }
+    boxAt(M.white, px1 - px0 + 0.4, 0.4, pz1 - pz0 + 0.4, (px0 + px1) / 2, platY + 0.2, (pz0 + pz1) / 2);
+    boxes.push({ x0: px0, x1: px1, y0: gS - 2, y1: platY + 0.4, z0: pz0, z1: pz1 });
+    const steps = Math.ceil((platY - gS) / 1.5); // block steps down off the far end of the platform
+    for (let k = 1; k <= steps; k++) {
+      const sx = px0 + 1.6, sz = pz0 - 0.8 - (k - 0.5) * 1.6, top = platY - k * 1.5, bot = Math.min(gS - 2, ground(sx, sz) - 1);
+      boxAt(M.blocks[(k + 1) % M.blocks.length], 3.2, top - bot, 1.6, sx, (top + bot) / 2, sz);
+      boxes.push({ x0: sx - 1.6, x1: sx + 1.6, y0: bot, y1: top, z0: sz - 0.8, z1: sz + 0.8 });
+    }
+    const roofY = 11.5, rx0 = px0 - 1, rx1 = 5.2;
+    for (const rx of [px0 + 0.6, rx1 - 0.6]) for (const rz of rx < 0 ? [pz0 + 1, (pz0 + pz1) / 2, pz1 - 1] : [-80, -63, pz1 - 1]) {
+      const yb = rx < 0 ? platY : ground(rx, rz) + 0.5;
+      boxAt(M.trim, 0.8, roofY - yb, 0.8, rx, (roofY + yb) / 2, rz);
+      cols.push({ x: rx, z: rz, y0: yb, y1: roofY, hw: 0.4 });
+    }
+    for (let k = 0; k < 6; k++) { // a striped roof: six blocks of colour
+      const zz = pz0 - 1 + ((pz1 - pz0 + 2) / 6) * (k + 0.5);
+      boxAt(M.blocks[k % 2 ? 0 : 1], rx1 - rx0, 1, (pz1 - pz0 + 2) / 6, (rx0 + rx1) / 2, roofY + 0.5, zz);
+    }
+    boxAt(M.blocks[2], 6, 2, 10, (rx0 + rx1) / 2, roofY + 2, (pz0 + pz1) / 2);
+    boxes.push({ x0: rx0, x1: rx1, y0: roofY, y1: roofY + 3, z0: pz0 - 1, z1: pz1 + 1 });
+    boxAt(M.trim, 0.3, 8, 0.3, (rx0 + rx1) / 2, roofY + 7, (pz0 + pz1) / 2);
+    // Little lamps along the lift hill, the loop and the station roof's edge.
+    for (let i = 0; i < K.n; i += 6) if ((K.P[i].y > 8 && i * K.ds < K.sCrest) || K.inLoop[i]) {
+      _pos.copy(K.P[i]).addScaledVector(K.B[i], -(C.gauge + 0.9)).addScaledVector(K.U[i], -0.4);
+      boxAt(M.lamp, 0.5, 0.5, 0.5, _pos.x, _pos.y, _pos.z, K.B[i], K.U[i], K.T[i]);
+    }
+    for (const [mat, list] of parts) {
+      const merged = mergeGeometries(list);
+      for (const geo of list) geo.dispose();
+      g.add(new THREE.Mesh(merged, mat));
+      geos.push(merged);
+    }
+    // The flag on the station roof, which flaps.
+    const flagGeo = new THREE.PlaneGeometry(5, 3, 8, 2);
+    geos.push(flagGeo);
+    const flag = new THREE.Mesh(flagGeo, M.flag);
+    flag.position.set((rx0 + rx1) / 2, roofY + 9.5, (pz0 + pz1) / 2 + 2.6);
+    flag.rotation.y = Math.PI / 2;
+    flag.userData.rest = Float32Array.from(flagGeo.attributes.position.array);
+    g.add(flag);
+    // The lift hill's chain: dogs running up between the rails, always on the go.
+    const chainN = Math.floor((K.sCrest - K.sLift) / C.chainGap), chainGeo = new THREE.BoxGeometry(0.6, 0.4, 0.9);
+    geos.push(chainGeo);
+    const chain = new THREE.InstancedMesh(chainGeo, M.chain, chainN);
+    g.add(chain);
+    // The train: four block carts, the front one with a face, two block riders in each.
+    const carts = [];
+    for (let k = 0; k < C.cars; k++) {
+      const cg = new THREE.Group(), mat = M.blocks[k % M.blocks.length];
+      const box = (w, hh, d, m, px, py, pz) => { const geo = new THREE.BoxGeometry(w, hh, d); geos.push(geo); const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); cg.add(o); return o; };
+      box(C.width, 1.3, C.carLen, mat, 0, 1.1, 0);
+      box(C.width + 0.2, 0.3, C.carLen + 0.2, M.trim, 0, 0.35, 0);
+      box(C.width, 1.6, 0.5, mat, 0, 2.2, -C.carLen / 2 + 0.25); // the seat back
+      box(C.width - 0.4, 0.25, 0.25, M.trim, 0, 2.4, C.carLen / 2 - 1.2); // the lap bar
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.5, 0.8, 0.8, M.trim, sx * (C.gauge - 0.2), 0, sz * (C.carLen / 2 - 0.8)); // wheels
+      if (k === 0) { // the front cart's face
+        box(C.width, 1.8, 0.6, M.blocks[(k + 1) % M.blocks.length], 0, 1.5, C.carLen / 2 + 0.2);
+        for (const sx of [-1, 1]) { box(0.8, 0.8, 0.1, M.white, sx * 0.9, 1.8, C.carLen / 2 + 0.55); box(0.4, 0.4, 0.1, M.eye, sx * 0.9, 1.75, C.carLen / 2 + 0.62); }
+        box(1.6, 0.25, 0.1, M.eye, 0, 0.95, C.carLen / 2 + 0.55);
+      }
+      const riders = [-1, 1].map((sx, r) => {
+        const pp = this.coasterPerson(M, geos, k * 2 + r);
+        pp.group.position.set(sx * 0.95, 0.6, 0.1);
+        pp.group.scale.setScalar(0.85);
+        cg.add(pp.group);
+        return pp;
+      });
+      this.mergeStatic(cg, riders.flatMap((r) => r.arms), geos); // the riders sit still: only their arms move
+      g.add(cg);
+      carts.push({ group: cg, riders, pos: new THREE.Vector3() });
+    }
+    // The queue: block people on the platform, hopping about waiting their turn.
+    const queue = [];
+    for (let k = 0; k < C.queue; k++) {
+      const pp = this.coasterPerson(M, geos, k + 3);
+      pp.group.position.set(rand(px0 + 2.5, px1 - 1.5), platY + 0.4, pz0 + 4 + ((pz1 - pz0 - 8) * k) / (C.queue - 1));
+      pp.group.rotation.y = Math.PI / 2 + rand(-0.4, 0.4);
+      g.add(pp.group);
+      queue.push(pp);
+    }
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    this.G.scene.add(g);
+    this.coaster = { group: g, geos, chain, carts, queue, flag, ground, cols, boxes, bars, pos: g.position, yaw, wt: 0,
+      s: K.sStation, v: 0, phase: 'dwell', t: C.dwell, laps: 0, chainOff: 0, clackT: 0, rumbleT: 0, bumpT: 0, knocks: 0,
+      prevX: null, looped: false, buddied: false, seen: false, whee: false, topT: 0 };
+    this.poseCoaster(0, 0);
+    return this.coaster;
+  }
+
+  // The train along the track: in the station; easing out; clacking up the lift hill; a beat at the top with a bell;
+  // then free, as fast as its height lets it (minus a little lost on the way); and braking back into the station.
+  coasterRun(dt) {
+    const h = this.coaster, C = COASTER, K = this.coasterPath(), len = C.cars * (C.carLen + C.carGap);
+    const lap = h.s - K.sStation; // how far round from the station
+    if (h.phase === 'dwell') {
+      h.v = 0;
+      if ((h.t -= dt) <= 0) h.phase = 'depart';
+    } else if (h.phase === 'depart') {
+      h.v = Math.min(C.depart, h.v + 2 * dt);
+      if (h.s >= K.sLift) h.phase = 'lift';
+    } else if (h.phase === 'lift') {
+      h.v = Math.min(C.lift, h.v + 2 * dt);
+      if (h.s >= K.sCrest) { h.s = K.sCrest; h.v = 0; h.phase = 'crest'; h.t = C.crest; return 'bell'; }
+    } else if (h.phase === 'crest') {
+      if ((h.t -= dt) <= 0) { h.phase = 'ride'; h.whee = false; return 'drop'; }
+    } else {
+      const sm = h.s - len / 2, ym = this.coasterAt(sm, _pos).y, gone = Math.max(0, sm - (K.sCrest - len / 2));
+      const free = Math.sqrt(Math.max(16, 2 * 9.8 * (K.yCrest + 1 - ym - C.loss * gone)));
+      if (h.phase === 'ride') { h.v = Math.min(free, h.v + 12 * dt); if (h.s >= K.sBrake) h.phase = 'brake'; } // eased off the top
+      if (h.phase === 'brake') {
+        const rem = Math.max(0, K.sStation + K.L - h.s), slow = rem > 8 ? Math.sqrt(C.brake ** 2 + 4 * (rem - 8)) : Math.max(0.6, Math.sqrt(2 * rem));
+        h.v = Math.min(free, slow); // slowing steadily, to come to a stop at the platform
+        if (rem <= h.v * dt) { h.s = K.sStation; h.v = 0; h.phase = 'dwell'; h.t = C.dwell; h.laps++; return 'home'; }
+      }
+    }
+    h.s += h.v * dt;
+    return null;
+  }
+
+  poseCoaster(dt, dist) {
+    const h = this.coaster, C = COASTER, K = this.coasterPath(), t = h.wt, p = this.G.player;
+    const near = dist < C.wave * 4, L = near ? _cl.copy(this.archLocal(h, _local)) : null;
+    // The carts, each at its own place on the track, sitting on it and turning with it.
+    this.coasterAt(h.s, _q);
+    const up = h.phase === 'ride' && (h.v > 15 || _a.y < -0.2); // arms up, going fast or going down
+    h.carts.forEach((c, k) => {
+      this.coasterAt(h.s - C.carLen / 2 - k * (C.carLen + C.carGap), c.pos);
+      _m4.makeBasis(_dir, _b, _a);
+      c.group.quaternion.setFromRotationMatrix(_m4);
+      c.group.position.copy(c.pos).addScaledVector(_b, 0.55);
+      for (const r of c.riders) {
+        const waveNow = !up && L && c.pos.distanceTo(L) < C.wave;
+        r.arms.forEach((a, s) => {
+          const want = up ? -2.9 : waveNow && s === 1 ? -2.6 + Math.sin(t * 9 + r.ph) * 0.4 : -0.5;
+          a.rotation.x += (want - a.rotation.x) * Math.min(1, dt * 8);
+          a.rotation.z = up ? (s ? -0.3 : 0.3) : waveNow && s === 1 ? -0.4 + Math.sin(t * 9 + r.ph) * 0.5 : 0;
+        });
+      }
+    });
+    // The queue hops about; when the train comes in, they cheer.
+    const cheer = h.phase === 'dwell';
+    for (const q of h.queue) {
+      const hop = Math.max(0, Math.sin(t * (cheer ? 7 : 3) + q.ph));
+      q.body.position.y = hop * (cheer ? 0.9 : 0.35);
+      for (const [s, a] of q.arms.entries()) { a.position.y = 2.45 + q.body.position.y; a.rotation.x = cheer ? -2.8 + Math.sin(t * 8 + q.ph + s) * 0.3 : -0.2 + Math.sin(t * 2 + q.ph + s * 2) * 0.25; }
+    }
+    if (dist > C.near * 0.9) return; // far off, the rest is too small to see move
+    // The flag flaps; the chain runs.
+    const fp = h.flag.geometry.attributes.position, rest = h.flag.userData.rest;
+    for (let i = 0; i < fp.count; i++) {
+      const fx = rest[i * 3] + 2.5;
+      fp.setZ(i, Math.sin(t * 6 - fx * 1.3) * fx * 0.18);
+    }
+    fp.needsUpdate = true;
+    for (let i = 0; i < h.chain.count; i++) {
+      this.coasterAt(K.sLift + ((i * C.chainGap + h.chainOff) % (h.chain.count * C.chainGap)), _pos);
+      _pos.addScaledVector(_b, -0.3);
+      _m4.makeBasis(_dir, _b, _a).setPosition(_pos);
+      h.chain.setMatrixAt(i, _m4);
+    }
+    h.chain.instanceMatrix.needsUpdate = true;
+  }
+
+  updateCoaster(dt) {
+    const G = this.G, p = G.player, C = COASTER;
+    if (this.coaster && Math.hypot(this.coaster.pos.x - p.pos.x, this.coaster.pos.z - p.pos.z) > C.drop) this.dropCoaster();
+    if (!this.coaster && !G.terrain.stale && (this.coasterT -= dt) <= 0) { this.coasterT = 0.5; this.placeCoaster(); }
+    const h = this.coaster;
+    if (!h) return;
+    const K = this.coasterPath();
+    h.wt += dt;
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.chainOff += C.lift * dt;
+    const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    const world = (v, out) => out.set(h.pos.x + v.x * cs + v.z * sn, h.pos.y + v.y, h.pos.z - v.x * sn + v.z * cs);
+    const mid = _q.set(C.mid[0], 30, C.mid[1]), dist = Math.hypot(h.pos.x + mid.x * cs + mid.z * sn - p.pos.x, h.pos.z - mid.x * sn + mid.z * cs - p.pos.z);
+    if (!h.seen && dist < 650) {
+      h.seen = true;
+      if (!this.coasterTip) { this.coasterTip = true; G.ui.notify("A giant block roller coaster! Fly through its loop for a bonus, and through it with the train in it for a bigger one.", 'info', 4, 1); }
+    }
+    const ev = this.coasterRun(dt), hear = dist < 350;
+    if (hear) {
+      if (h.phase === 'lift' && (h.clackT -= dt) <= 0) { // the chain clacks, faster near the top
+        const u = (h.s - K.sLift) / (K.sCrest - K.sLift);
+        h.clackT = 0.34 - 0.2 * u;
+        G.audio?.tone?.(1300, 0.03, { type: 'square', vol: 0.03 });
+      }
+      if (h.v > 18 && (h.rumbleT -= dt) <= 0) { h.rumbleT = 0.5; G.audio?.tone?.(62, 0.55, { type: 'sawtooth', vol: 0.03, slide: h.v * 0.6 }); }
+    }
+    if (ev === 'bell' && dist < 900) { // the bell at the top rings out far: the train's about to drop, get to the loop
+      const k = dist < 350 ? 1 : 0.5;
+      G.audio?.tone?.(1046, 0.8, { type: 'triangle', vol: 0.06 * k }); G.audio?.tone?.(1318, 0.8, { type: 'triangle', vol: 0.04 * k });
+    }
+    if ((h.s >= K.sLoop0 - 10) !== (h.s0 >= K.sLoop0 - 10) && h.phase === 'ride' && dist < 500) { // into the loop
+      this.coasterAt(h.s, _pos);
+      const at = world(_pos, new THREE.Vector3());
+      G.fx.popText(at.setY(at.y + 6), 'Wheee!');
+    }
+    h.s0 = h.s;
+    if (ev === 'drop' && dist < 300) { // over the top, and they all throw their arms up
+      this.coasterAt(h.s, _pos);
+      const at = world(_pos, new THREE.Vector3());
+      G.fx.popText(at.setY(at.y + 6), 'Wheee!');
+    }
+    // As the train goes over the top of the loop, a puff of confetti.
+    this.coasterAt(h.s - C.carLen, _pos);
+    const atTop = _b.y < -0.8 && h.phase === 'ride';
+    if (atTop && !h.topT && dist < 450) { h.topT = 1; G.fx.emit(world(_pos, _b), 14, { colors: ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a', '#a05ae0'], speed: 7, life: 1.4, size: 1.4, gravity: -5, drag: 1 }); }
+    if (!atTop) h.topT = 0;
+    if (!p.dead && dist < C.collide) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      // Through the loop: across its middle, between its rails. +20 once, +30 more if the train's in it with you.
+      const lx = L.x;
+      if (h.prevX != null && Math.sign(lx) !== Math.sign(h.prevX) && Math.hypot(L.z - K.loopZ, L.y - K.loopY) < C.loopIn) {
+        const pop = p.pos.clone().setY(p.pos.y + 6);
+        if (!h.looped) {
+          h.looped = true;
+          G.score += C.loopScore;
+          G.fx.popText(pop, `+${C.loopScore} Through the loop!`);
+          G.fx.emit(p.pos, 20, { colors: ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a'], speed: 10, life: 1, size: 1.8, drag: 0.7 });
+          G.audio?.sparkle?.();
+        }
+        const back = h.s - C.cars * (C.carLen + C.carGap);
+        if (!h.buddied && h.phase === 'ride' && h.s > K.sLoop0 - C.buddyLead && back < K.sLoop1) {
+          h.buddied = true;
+          G.score += C.buddyScore;
+          G.fx.popText(pop.setY(pop.y + 4), `+${C.buddyScore} Loop buddies!`);
+          G.fx.emit(p.pos, 30, { colors: ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a', '#a05ae0', '#ffffff'], speed: 14, life: 1.3, size: 2.2, drag: 0.6 });
+          G.audio?.sparkle?.();
+        }
+      }
+      h.prevX = lx;
+      // The track, the supports, the station and the carts are solid: a knock, and you're shoved clear.
+      let hit = false;
+      const push = (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; L.x += mx; L.y += my; L.z += mz; hit = true; };
+      const ball = (cx, cy, cz, rad) => { // push out of a ball
+        const dx = L.x - cx, dy = L.y - cy, dz = L.z - cz, d = Math.hypot(dx, dy, dz);
+        if (d >= rad) return;
+        const m = (rad - d) / (d || 1);
+        push(d > 1e-3 ? dx * m : 0, d > 1e-3 ? dy * m : rad, d > 1e-3 ? dz * m : 0);
+      };
+      if (L.x > -30 && L.x < 110 && L.z > -150 && L.z < 210 && L.y < K.yCrest + 10) {
+        let best = -1, bd = Infinity;
+        for (let i = 0; i < K.n; i++) { const q = K.P[i], d = (q.x - L.x) ** 2 + (q.y - L.y) ** 2 + (q.z - L.z) ** 2; if (d < bd) { bd = d; best = i; } }
+        if (best >= 0) { const q = K.P[best]; _pos.copy(q).addScaledVector(K.U[best], -0.4); ball(_pos.x, _pos.y, _pos.z, C.hit + r); }
+        for (const c of h.cols) {
+          if (L.y < c.y0 - r || L.y > c.y1 + r) continue;
+          const dx = L.x - c.x, dz = L.z - c.z, ex = c.hw + r - Math.abs(dx), ez = c.hw + r - Math.abs(dz);
+          if (ex <= 0 || ez <= 0) continue;
+          const ey = c.y1 + r - L.y;
+          if (ey < ex && ey < ez) push(0, ey, 0); else if (ex < ez) push(Math.sign(dx || 1) * ex, 0, 0); else push(0, 0, Math.sign(dz || 1) * ez);
+        }
+        for (const b of h.boxes) { // out of the nearest face
+          const e0 = L.x - (b.x0 - r), e1 = b.x1 + r - L.x, e2 = L.y - (b.y0 - r), e3 = b.y1 + r - L.y, e4 = L.z - (b.z0 - r), e5 = b.z1 + r - L.z;
+          let m = e0, ax = 0, sg = -1;
+          if (e1 < m) { m = e1; sg = 1; }
+          if (e2 < m) { m = e2; ax = 1; sg = -1; }
+          if (e3 < m) { m = e3; ax = 1; sg = 1; }
+          if (e4 < m) { m = e4; ax = 2; sg = -1; }
+          if (e5 < m) { m = e5; ax = 2; sg = 1; }
+          if (m <= 0) continue;
+          push(ax === 0 ? sg * m : 0, ax === 1 ? sg * m : 0, ax === 2 ? sg * m : 0);
+        }
+        for (const b of h.bars) {
+          _dir.subVectors(b.b, b.a);
+          const u = Math.max(0, Math.min(1, _pos.subVectors(L, b.a).dot(_dir) / _dir.lengthSq()));
+          _pos.copy(b.a).addScaledVector(_dir, u);
+          ball(_pos.x, _pos.y, _pos.z, b.r + r);
+        }
+        for (const c of h.carts) { const o = c.group.position; ball(o.x, o.y, o.z, C.cartR + r); }
+      }
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(140, 0.3, { type: 'square', vol: 0.06, slide: -40 });
+        G.fx.emit(p.pos, 14, { colors: ['#e84a4a', '#ffc83a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else h.prevX = null;
+    if (dist < C.drop) this.poseCoaster(dt, dist);
   }
 }
