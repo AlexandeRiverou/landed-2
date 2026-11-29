@@ -5772,7 +5772,10 @@ try {
       out.landedNear = { gone: !SP.meteorList.includes(m2), hits: hits.filter((n) => n === METEOR.dmg) };
     }
     // Frozen Peaks: ice arches ahead. Threading one is +30 once; the ice is solid, a leg knocks once and shoves you off.
+    // From here on the arches roll aside, like the newer set pieces: the arch's own dice (its spot, its ice, the snow,
+    // the yeti) can't shift the rolls the checks after this one see.
     const { ARCH } = await import('./src/setpieces.js');
+    for (const k of ['placeArch', 'updateArches']) window.__smokeAside(SP, k);
     out.moonArches = SP.archList.length;
     into('Frozen Peaks');
     for (let k = 0; k < 40 && !SP.archList.length; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
@@ -5819,7 +5822,7 @@ try {
         trace.push(loc());
         SP.updateArches = function (dt) { trace.push(loc()); const r = ua.call(this, dt); trace.push(loc()); return r; };
         G.step(1 / 30);
-        delete SP.updateArches; // back to the class method
+        SP.updateArches = ua; // back to the (aside) method
         const L = SP.archLocal(b, p.pos.clone());
         out.leg = { hits: hits.filter((n) => n === ARCH.dmg).length, off: Math.abs(Math.abs(L.x) - b.R) >= ARCH.thick * 1.3 - 0.01, gap: +(Math.abs(L.x) - b.R).toFixed(2), gust0: +gust0.toFixed(1), size: p.sizeScale, dead: p.dead, R: +b.R.toFixed(2), spring: +b.spring.toFixed(2), floor: +low.toFixed(2), trace };
       } else out.leg = { noLegClear: SP.archList.map((c) => +c.spring.toFixed(1)) };
