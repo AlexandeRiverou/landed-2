@@ -94,22 +94,25 @@ export class FX {
   emit(p, n, o = {}) {
     const colors = o.colors || [o.color || '#ffffff'];
     const speed = o.speed ?? 40, life = o.life ?? 1.2, size = o.size ?? 4;
+    // o.rng: roll from this generator instead (same rolls, same order), for a set piece that keeps its own dice so
+    // its sparkle can't shift the world's.
+    const R = o.rng || Math.random, rr = (a, b) => a + R() * (b - a);
     n *= BURST_DENSITY;
-    n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+    n = Math.floor(n) + (R() < n % 1 ? 1 : 0);
     for (let k = 0; k < n; k++) {
       const i = this.cursor;
       this.cursor = (this.cursor + 1) % this.N;
-      const u = o.ring ? Math.random() * 0.2 - 0.1 : Math.random() * 2 - 1, th = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
-      const sp = speed * (o.uniform ? 1 : rand(0.3, 1));
+      const u = o.ring ? R() * 0.2 - 0.1 : R() * 2 - 1, th = R() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+      const sp = speed * (o.uniform ? 1 : rr(0.3, 1));
       this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
       this.vel[i * 3] = r * Math.cos(th) * sp + (o.vx || 0);
       this.vel[i * 3 + 1] = u * sp + (o.up || 0);
       this.vel[i * 3 + 2] = r * Math.sin(th) * sp + (o.vz || 0);
-      this._c.set(pick(colors));
+      this._c.set(colors[Math.floor(R() * colors.length)]);
       this.col[i * 4] = this._c.r; this.col[i * 4 + 1] = this._c.g; this.col[i * 4 + 2] = this._c.b; this.col[i * 4 + 3] = 1;
-      this.baseSize[i] = size * rand(0.7, 1.3);
+      this.baseSize[i] = size * rr(0.7, 1.3);
       this.size[i] = this.baseSize[i];
-      this.life[i] = this.maxLife[i] = life * rand(0.6, 1.2);
+      this.life[i] = this.maxLife[i] = life * rr(0.6, 1.2);
       this.grav[i] = o.gravity ?? 0;
       this.drag[i] = o.drag ?? 1.2;
     }
