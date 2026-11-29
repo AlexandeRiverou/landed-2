@@ -15,7 +15,7 @@ import { POWERUPS } from './powerups.js';
 import { ZONES } from './zones.js';
 import { LORE } from './finds.js';
 import { PLANES } from './hangar.js';
-import { world } from './world.js';
+import { world, insideTunnel } from './world.js';
 
 const KEY = 'landed.achievements';
 const STUNTS = ['Immelmann', 'Split-S', 'Barrel roll'];
@@ -59,6 +59,7 @@ const known = (id) => Object.hasOwn(byId, id);
 const SETS = { stunts: STUNTS, powerups: Object.keys(POWERUPS), bosses: BOSS_IDS, lands: ZONES.map((z) => z.name) }; // what each list may hold
 const TIERS = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
 const HOLLOW_T = 2; // s inside a hollow mountain for Inside Job
+const HOLLOW_GAP = 1; // s out of the bore (a gap in the roof, a wobble past a wall) before that time starts over
 const TOAST_TIME = 4.2; // seconds a toast stays (real time), then the next one in the queue slides in
 const steam = () => window.landedDesktop?.steam || null;
 
@@ -104,7 +105,7 @@ export class Achievements {
   }
 
   // A run starts over (main.js flyAgain): the per-flight counters go back to zero.
-  resetRun() { this.run = { clean: 0, lands: new Set(), kills: this.G.stats?.kills || 0, dev: false, hollow: 0 }; }
+  resetRun() { this.run = { clean: 0, lands: new Set(), kills: this.G.stats?.kills || 0, dev: false, hollow: 0, hollowOut: 0 }; }
 
   // The developer menu was opened (devmenu.js): nothing counts until the next fresh run.
   devUsed() { this.run.dev = true; }
@@ -150,9 +151,13 @@ export class Achievements {
     this.pollT -= dt;
     if (this.pollT > 0) return;
     this.pollT = 0.25;
-    // Inside a hollow mountain: Hollow Peaks' tunnels, with rock over you, flying (not parked), for HOLLOW_T seconds.
-    const inside = world.tunnels && !world.underwater && !p.dead && !p.landed && G.terrain.ceilingHeight(p.pos.x, p.pos.z, p.pos.y) < Infinity;
-    this.run.hollow = inside ? this.run.hollow + 0.25 : 0;
+    // Inside a hollow mountain: anywhere in one of Hollow Peaks' tunnels, mouth to mouth, or with its rock over you,
+    // flying (not parked), for HOLLOW_T seconds. A short spell out (HOLLOW_GAP) doesn't start the count over: a
+    // boosted plane crosses the roofed stretch of a short tunnel in about 2 s, so "rock over you" alone often missed.
+    const r = this.run, at = p.pos;
+    const inside = world.tunnels && !world.underwater && !p.dead && !p.landed &&
+      (G.terrain.ceilingHeight(at.x, at.z, at.y) < Infinity || insideTunnel(at.x, at.z, at.y));
+    if (inside) { r.hollow += 0.25; r.hollowOut = 0; } else if ((r.hollowOut += 0.25) > HOLLOW_GAP) r.hollow = 0;
     if (this.run.hollow >= HOLLOW_T) this.unlock('hollow');
     // Kills: G.stats.kills is this run's count (back to 0 on Fly again).
     const k = G.stats.kills;

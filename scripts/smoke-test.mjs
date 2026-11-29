@@ -3079,16 +3079,37 @@ try {
         const along = () => (p.pos.x - T.ax) * T.dx + (p.pos.z - T.az) * T.dz;
         const placeAt = (t, lift) => { const c = W.tunnelPoint(T, t); p.pos.set(c.x, c.floor + T.H * lift, c.z); p.prevPos.copy(p.pos); p.dead = false; p.model.group.visible = true; p.health = 1e6; }; // a crash zeroed it
         const aim = (t) => { const c = W.tunnelPoint(T, Math.min(T.len + 100, t + 25)); p.nudgeToward(new V(c.x, c.floor + T.H * 0.42, c.z), 1e9, 1); p.updateAxes(); };
+        // Inside Job (David, Nov 28: it didn't count in Hollow Peaks) is judged on this same flight, so take it off
+        // and count trophies for it even if an earlier check opened the dev menu.
+        const A = G.achievements, won = A.state.won.hollow, dev = A.run.dev, queued = A.queue.length;
+        const fresh = () => { delete A.state.won.hollow; Object.assign(A.run, { dev: false, hollow: 0, hollowOut: 0 }); A.pollT = 0; };
+        fresh();
         placeAt(2, 0.42);
-        let under = 0, t = 2;
+        let under = 0, bore = 0, t = 2;
         for (let k = 0; k < 30 * 40 && t < T.len && !p.dead; k++) { // to the far mouth: past it, the land isn't the tunnel's
           p.invuln = 0; p.grace = 0;
           aim(t);
           G.step(1 / 30);
           t = along();
           if (Number.isFinite(G.terrain.ceilingHeight(p.pos.x, p.pos.z, p.pos.y))) under++;
+          if (W.insideTunnel(p.pos.x, p.pos.z, p.pos.y)) bore++;
         }
-        const tunnel = { len: Math.round(T.len), width: Math.round(T.hw * 2), height: Math.round(T.H), dead: p.dead, reason, through: t >= T.len, underSecs: +(under / 30).toFixed(1) };
+        const tunnel = { len: Math.round(T.len), width: Math.round(T.hw * 2), height: Math.round(T.H), dead: p.dead, reason, through: t >= T.len, underSecs: +(under / 30).toFixed(1),
+          boreSecs: +(bore / 30).toFixed(1), insideJob: A.has('hollow') };
+        // A Turbo dash mouth to mouth (92 m/s, off to one side of the centre line) counts too; with the dev menu used, it doesn't.
+        const dash = (devUsed) => {
+          fresh(); A.run.dev = devUsed;
+          for (let u = -20; u <= T.len + 20; u += 92 * 0.25) {
+            const c = W.tunnelPoint(T, u);
+            p.pos.set(c.x - T.dz * T.hw * 0.5, c.floor + T.H * 0.3, c.z + T.dx * T.hw * 0.5); p.dead = false; p.landed = false;
+            A.pollT = 0; A.update(0.25);
+          }
+          return A.has('hollow');
+        };
+        tunnel.insideJobDash = dash(false);
+        tunnel.insideJobDev = dash(true);
+        if (won) A.state.won.hollow = won; else delete A.state.won.hollow;
+        A.run.dev = dev; A.queue.length = queued; A.save();
         // Nose up hard in the middle: the roof is solid rock...
         const mid = W.tunnelPoint(T, T.len / 2), noseUp = new p.quat.constructor().setFromAxisAngle(new V(1, 0, 0), 1.2);
         const pitchUp = () => { p.quat.setFromAxisAngle(new V(0, 1, 0), Math.atan2(-T.dx, -T.dz)).multiply(noseUp); p.updateAxes(); };
@@ -6828,6 +6849,7 @@ try {
     [report.zones.filter((z, i) => z.name !== 'Ringworld' && report.zones[i - 1]?.name !== 'Ringworld').every((z) => Math.abs(z.axisCurve) < 0.05), 'no other zone bends across an axis'],
     [(({ tunnel: t }) => t && !t.dead && t.through && t.underSecs >= 2)(report), 'Hollow Peaks: the plane flies clean through a tunnel in the mountains'],
     [(({ tunnel: t }) => t && t.roofCrash === 'roof' && t.ghostInside)(report), 'Hollow Peaks: the tunnel roof is solid (Ghost Mode skims it instead)'],
+    [(({ tunnel: t }) => t && t.insideJob && t.insideJobDash && !t.insideJobDev && t.boreSecs >= t.underSecs)(report), `Hollow Peaks: Inside Job unlocks flying through a real tunnel, and on a Turbo dash through it, but not after the dev menu (${JSON.stringify(report.tunnel && { under: report.tunnel.underSecs, bore: report.tunnel.boreSecs, job: report.tunnel.insideJob, dash: report.tunnel.insideJobDash, dev: report.tunnel.insideJobDev })})`],
     [(({ tunnel: t }) => t && t.rockAbove && t.openOnTop && t.hudToTop)(report), 'Hollow Peaks: above a tunnel, the mountain top is the ground (open sky, HUD altitude to the top)'],
     [report.zones.filter((z) => /Orbit|Meteor/.test(z.name)).every((z) => z.ground < -500), 'space zones put the ground far below'],
     [report.zones.find((z) => z.name === 'Meteor Belt').asteroids >= 30 && report.asteroidSplit, 'the meteor belt is full of asteroids that split when shot'],
