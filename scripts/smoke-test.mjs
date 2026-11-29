@@ -149,9 +149,9 @@ try {
     // __smokeCaravan, the Meadowlands' barn (land 0, flown by nearly every check) with __smokeBarn, and the Giant's
     // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock, the Cloud Kingdom's harp with __smokeHarp,
     // Low Orbit's space station with __smokeStation, the Neon Grid's gate with __smokeNeon and the Stratosphere's balloon
-    // with __smokeBalloon, the Gas Giant's jellyfish with __smokeJelly.
+    // with __smokeBalloon, the Gas Giant's jellyfish with __smokeJelly, the Sunken Reef's wreck with __smokeWreck.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -6271,7 +6271,50 @@ try {
       out.jlBaby = { score: G.score - s1, need: JELLY.boop, boops: jl.boops };
       p.speed = v0; p.wind.copy(w0);
     }
-    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo;
+    // Sunken Reef: a broken galleon on the seabed ahead. Through the gap between its halves, no knock, is +30 once; the
+    // hull and the mast are solid (one knock, shoved clear); a coin floating up from the chest is +3.
+    const { WRECK } = await import('./src/setpieces.js');
+    out.jellyWreck = !!SP.wreckInfo;
+    window.__smokeWreck = true;
+    into('Sunken Reef');
+    for (let k = 0; k < 40 && !SP.wreckInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const wr = SP.wreckInfo;
+    out.wreck = !!wr;
+    if (wr) {
+      const r = 2.5 * (p.sizeScale || 1), gd = G.terrain.surfaceHeight(wr.pos.x, wr.pos.z) - wr.pos.y;
+      out.wrGround = gd > -8 && gd < 4 && wr.pos.y + WRECK.H + WRECK.mast < G.world.seaLevel;
+      const put = (lx, ly, lz) => { const cs = Math.cos(wr.yaw), sn = Math.sin(wr.yaw); p.pos.set(wr.pos.x + lx * cs + lz * sn, wr.pos.y + ly, wr.pos.z - lx * sn + lz * cs); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const still = () => { p.speed = 0.001; p.gust.set(0, 0, 0); clear(); };
+      const at = (lx, ly, lz) => { put(lx, ly, lz); still(); G.step(1 / 30); };
+      const away = () => { for (let k = 0; k < 60; k++) at(0, 300, 300); };
+      const run = () => { for (let k = 0; k <= 50; k++) at(50 - k * 2, 10, -7); };
+      wr.lidT = -1e9; // the chest stays shut for the passes
+      hits.length = 0;
+      const s0 = G.score;
+      run();
+      out.wrThrough = { through: wr.through, score: G.score - s0, need: WRECK.score, hits: hits.length };
+      away(); run();
+      out.wrThrough.again = G.score - s0 - out.wrThrough.score;
+      // Into the bow half's side: one knock, shoved clear of the planks.
+      away(); hits.length = 0; wr.bumpT = 0;
+      at(WRECK.W - 1, 8, -30);
+      const Lh = SP.archLocal(wr, p.pos.clone());
+      out.wrHull = { hits: hits.filter((n) => n === WRECK.dmg).length, off: Math.abs(Lh.x) >= SP.wreckHalfW(SP.wreckSt(wr.halves[0], -30), 8) + r - 0.1 };
+      // Into the mainmast: one knock.
+      away(); hits.length = 0; wr.bumpT = 0;
+      at(Math.sin(WRECK.tilt) * 20, WRECK.H - 1.5 + Math.cos(WRECK.tilt) * 20, wr.mz);
+      out.wrMast = hits.filter((n) => n === WRECK.dmg).length;
+      // The chest opens: catch the first coin as it floats up, +3.
+      away(); SP.wreckOpen(wr);
+      for (let k = 0; k < 10; k++) at(0, 300, 300);
+      const s1 = G.score, c0 = wr.caught, cv = SP.wreckCoin(wr, wr.coins[0], p.pos.clone());
+      at(cv.x, cv.y, cv.z);
+      out.wrCoin = { score: G.score - s1, need: WRECK.coinScore, caught: wr.caught - c0 };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     p.damage = damage;
     p.god = god;
@@ -6781,6 +6824,7 @@ try {
     [(({ setPieces: q }) => q.neon && !q.orbitNeon && !q.beltNeon && q.neonGrounded && q.neonPalms?.length === 2 && q.neonPalms.every((t) => Math.abs(t.x - t.want) < 0.5 && Math.abs(t.foot) < 1.5) && q.zap?.zaps === 1 && !q.zap.clean && q.zap.score === 0 && q.zap.hits === 0 && q.cleanRun?.clean && q.cleanRun.zaps === 1 && q.cleanRun.score === q.cleanRun.need && q.cleanRun.hits === 0 && q.cleanRun.again === 0 && q.tube?.hits === 1 && q.tube.off)(report), `set pieces: the Neon Grid has its neon gate (no other land does), its base clear of the grid, its legs and palm trees on it; meeting the laser zaps you (no bonus, no knock); a clean run through is +30 once; a tube is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { neon: report.setPieces.neon, orbit: report.setPieces.orbitNeon, belt: report.setPieces.beltNeon, grounded: report.setPieces.neonGrounded, palms: report.setPieces.neonPalms, zap: report.setPieces.zap, clean: report.setPieces.cleanRun, tube: report.setPieces.tube })})`],
     [(({ setPieces: q }) => q.balloon && !q.neonBalloon && !q.beltBalloon && q.balloonAhead && q.blTwang?.twangs >= 1 && !q.blTwang.through && q.blTwang.hits === 0 && q.blRig?.through && q.blRig.snapped && q.blRig.score === q.blRig.need && q.blRig.hits === 0 && q.blRig.again === 0 && q.blBoing?.boings === 1 && q.blBoing.hits === 0 && q.blBoing.out && q.blGondola?.hits === 1 && q.blGondola.off)(report), `set pieces: the Stratosphere has its research balloon (no other land does), its rigging at about your height; brushing a line twangs it (no knock, no bonus); through the rigging is +30 once and the camera snaps you (+10 once); the envelope bounces you off harmlessly; the gondola is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { balloon: report.setPieces.balloon, neon: report.setPieces.neonBalloon, belt: report.setPieces.beltBalloon, ahead: report.setPieces.balloonAhead, twang: report.setPieces.blTwang, rig: report.setPieces.blRig, boing: report.setPieces.blBoing, gondola: report.setPieces.blGondola })})`],
     [(({ setPieces: q }) => q.jelly && !q.balloonJelly && !q.beltJelly && q.jellyAhead && q.jlStung?.stings === 1 && !q.jlStung.through && q.jlStung.score === 0 && q.jlThrough?.through && q.jlThrough.score === q.jlThrough.need && q.jlThrough.hits === 0 && q.jlThrough.again === 0 && q.jlTentacle === 1 && q.jlBell?.boings === 1 && q.jlBell.hits === 0 && q.jlBell.up && q.jlBaby?.score === q.jlBaby.need && q.jlBaby.boops === 1)(report), `set pieces: the Gas Giant has its sky jellyfish (no other land does), its bell a little above you; a sting on the way spoils the pass; in under the bell between the tentacles and out again is +30 once; a tentacle stings a little; the bell bounces you off harmlessly; a baby jelly is +5 once (${JSON.stringify(report.setPieces && { jelly: report.setPieces.jelly, balloon: report.setPieces.balloonJelly, belt: report.setPieces.beltJelly, ahead: report.setPieces.jellyAhead, stung: report.setPieces.jlStung, through: report.setPieces.jlThrough, tentacle: report.setPieces.jlTentacle, bell: report.setPieces.jlBell, baby: report.setPieces.jlBaby })})`],
+    [(({ setPieces: q }) => q.wreck && !q.jellyWreck && !q.beltWreck && q.wrGround && q.wrThrough?.through && q.wrThrough.score === q.wrThrough.need && q.wrThrough.hits === 0 && q.wrThrough.again === 0 && q.wrHull?.hits === 1 && q.wrHull.off && q.wrMast === 1 && q.wrCoin?.caught === 1 && q.wrCoin.score === q.wrCoin.need)(report), `set pieces: the Sunken Reef has its shipwreck (no other land does), resting on the seabed under the surface; through the gap between its halves is +30 once; the hull is solid: one knock and you're shoved clear; the mast is solid too; a coin floating up from the chest is +3 (${JSON.stringify(report.setPieces && { wreck: report.setPieces.wreck, jelly: report.setPieces.jellyWreck, belt: report.setPieces.beltWreck, ground: report.setPieces.wrGround, through: report.setPieces.wrThrough, hull: report.setPieces.wrHull, mast: report.setPieces.wrMast, coin: report.setPieces.wrCoin })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],
