@@ -8,14 +8,14 @@
 //
 // How unlocks are found: `update()` runs every frame of flight (main.js, before the player's frame events are cleared)
 // and watches the player's events and a few counters; objectives.js, powerups.js and hangar.js call `objective`,
-// `lost`, `powerup` and `check` when those happen. Nothing here changes gameplay. A flight where the developer menu was
-// opened (devmenu.js calls `devUsed`) unlocks nothing and counts nothing, so Steam never sees a dev-menu unlock.
+// `lost`, `powerup` and `check` when those happen. Nothing here changes gameplay. Trophies count with the developer menu
+// in use too (David, Nov 28: "dont disable the trophies while using the dev menu").
 import { BOSSES } from './enemies.js';
 import { POWERUPS } from './powerups.js';
 import { ZONES } from './zones.js';
 import { LORE } from './finds.js';
 import { PLANES } from './hangar.js';
-import { world } from './world.js';
+import { world, insideTunnel } from './world.js';
 
 const KEY = 'landed.achievements';
 const STUNTS = ['Immelmann', 'Split-S', 'Barrel roll'];
@@ -35,7 +35,7 @@ export const ACHIEVEMENTS = [
   { id: 'airshow', steam: 'ACH_AIR_SHOW', stat: 'STAT_STUNTS', cat: 'flying', tier: 'silver', icon: '🎪', name: 'Air Show', desc: 'Pull off an Immelmann, a Split-S and a barrel roll.', goal: STUNTS.length, count: (s) => s.set.stunts.length },
   { id: 'par', steam: 'ACH_UNDER_PAR', stat: 'STAT_UNDER_PAR', cat: 'flying', tier: 'silver', icon: '⏱️', name: 'Under Par', desc: 'Beat the par time on 10 objectives.', goal: 10, count: (s) => s.n.par },
   { id: 'natural', steam: 'ACH_NATURAL_TALENT', cat: 'flying', tier: 'gold', icon: '🌟', name: 'Natural Talent', desc: 'Finish 5 objectives in a row in one flight, no hints needed.' },
-  { id: 'hollow', steam: 'ACH_HOLLOW_MOUNTAIN', cat: 'flying', tier: 'silver', icon: '⛰️', name: 'Inside Job', desc: 'Fly inside a hollow mountain (Hollow Peaks) for 2 seconds.' },
+  { id: 'hollow', steam: 'ACH_HOLLOW_MOUNTAIN', cat: 'flying', tier: 'silver', icon: '⛰️', name: 'Inside Job', desc: 'Fly inside a hollow mountain (Hollow Peaks) for 5 seconds.' },
   { id: 'splash', steam: 'ACH_SPLASH_ONE', cat: 'combat', tier: 'bronze', icon: '💥', name: 'Splash One', desc: 'Shoot down your first enemy.' },
   { id: 'ace', steam: 'ACH_ACE', stat: 'STAT_KILLS', cat: 'combat', tier: 'silver', icon: '🛩️', name: 'Ace', desc: 'Shoot down 100 enemies.', goal: 100, count: (s) => s.n.kills },
   { id: 'streak', steam: 'ACH_ON_A_ROLL', cat: 'combat', tier: 'silver', icon: '🔥', name: 'On a Roll', desc: 'Chain kills up to the top x3 streak.' },
@@ -58,7 +58,8 @@ const byId = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 const known = (id) => Object.hasOwn(byId, id);
 const SETS = { stunts: STUNTS, powerups: Object.keys(POWERUPS), bosses: BOSS_IDS, lands: ZONES.map((z) => z.name) }; // what each list may hold
 const TIERS = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
-const HOLLOW_T = 2; // s inside a hollow mountain for Inside Job
+const HOLLOW_T = 5; // s inside a hollow mountain for Inside Job (David, Nov 28: 5, not 2)
+const HOLLOW_GAP = 1; // s out of the bore (a gap in the roof, a wobble past a wall) before that time starts over
 const TOAST_TIME = 4.2; // seconds a toast stays (real time), then the next one in the queue slides in
 const steam = () => window.landedDesktop?.steam || null;
 
@@ -92,7 +93,7 @@ export class Achievements {
   // Unlock one (quiet: no toast, for retroactive unlocks at boot). Returns true only the first time.
   unlock(id, quiet = false) {
     const a = byId[id];
-    if (!a || this.has(id) || (this.run.dev && !quiet)) return false;
+    if (!a || this.has(id)) return false;
     this.state.won[id] = Date.now();
     this.save();
     // Steam: quiet (boot-time) unlocks reach it through sync instead.
@@ -104,17 +105,15 @@ export class Achievements {
   }
 
   // A run starts over (main.js flyAgain): the per-flight counters go back to zero.
-  resetRun() { this.run = { clean: 0, lands: new Set(), kills: this.G.stats?.kills || 0, dev: false, hollow: 0 }; }
+  resetRun() { this.run = { clean: 0, lands: new Set(), kills: this.G.stats?.kills || 0, hollow: 0, hollowOut: 0 }; }
 
-  // The developer menu was opened (devmenu.js): nothing counts until the next fresh run.
-  devUsed() { this.run.dev = true; }
 
   // An objective failed or was put away (relax mode): the no-hints streak is over.
   lost() { this.run.clean = 0; }
 
   // An objective was completed (objectives.js complete). obj.boss: the regular boss's kind; obj.siege: Grumbleglobe.
   objective(obj, { forced = false, underPar = false, noHints = false } = {}) {
-    if (forced || this.run.dev) { this.run.clean = 0; return; }
+    if (forced) { this.run.clean = 0; return; }
     const s = this.state;
     this.unlock('wheels_up');
     if (underPar) { s.n.par++; this.save(); }
@@ -129,15 +128,14 @@ export class Achievements {
   }
 
   // A meteor was shot down (setpieces.js, the Moon and Mars).
-  meteor() { if (!this.run.dev) this.unlock('meteor'); }
+  meteor() { this.unlock('meteor'); }
 
   // A power-up was picked up (powerups.js activate).
-  powerup(id) { if (POWERUPS[id] && !this.run.dev) { this.add('powerups', id); this.check(); } }
+  powerup(id) { if (POWERUPS[id]) { this.add('powerups', id); this.check(); } }
 
   // Every frame of flight (main.js step), while the player's frame events are still there.
   update(dt) {
     const G = this.G, p = G.player;
-    if (this.run.dev) return;
     for (const ev of p.events) {
       if (ev === 'loop') this.unlock('loop');
       if (ev === 'landed' && p.lastLanding) {
@@ -150,9 +148,14 @@ export class Achievements {
     this.pollT -= dt;
     if (this.pollT > 0) return;
     this.pollT = 0.25;
-    // Inside a hollow mountain: Hollow Peaks' tunnels, with rock over you, flying (not parked), for HOLLOW_T seconds.
-    const inside = world.tunnels && !world.underwater && !p.dead && !p.landed && G.terrain.ceilingHeight(p.pos.x, p.pos.z, p.pos.y) < Infinity;
-    this.run.hollow = inside ? this.run.hollow + 0.25 : 0;
+    // Inside a hollow mountain: anywhere in one of Hollow Peaks' tunnels, mouth to mouth, or with its rock over you,
+    // flying (not parked), for HOLLOW_T seconds. A short spell out (HOLLOW_GAP) doesn't start the count over: a
+    // boosted plane crosses the roofed stretch of a short tunnel in about 2 s, so "rock over you" alone often missed.
+    // At 5 s, a pass at cruise speed makes it through nearly every tunnel; boosting all the way, only the longer ones.
+    const r = this.run, at = p.pos;
+    const inside = world.tunnels && !world.underwater && !p.dead && !p.landed &&
+      (G.terrain.ceilingHeight(at.x, at.z, at.y) < Infinity || insideTunnel(at.x, at.z, at.y));
+    if (inside) { r.hollow += 0.25; r.hollowOut = 0; } else if ((r.hollowOut += 0.25) > HOLLOW_GAP) r.hollow = 0;
     if (this.run.hollow >= HOLLOW_T) this.unlock('hollow');
     // Kills: G.stats.kills is this run's count (back to 0 on Fly again).
     const k = G.stats.kills;

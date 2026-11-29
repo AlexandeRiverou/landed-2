@@ -2,8 +2,8 @@
 // meteors falling onto the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales and
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
-// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish and the Sunken Reef's
-// shipwreck.
+// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's
+// shipwreck, the Alien World's mothership and Blockland's block roller coaster.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -367,6 +367,94 @@ export const WRECK = {
 // Its cross-section, one side, from the rail down to the keel (x across, 1 at the widest; y up, 1 at the rail).
 const WRECK_PROF = [[1, 1], [1, 0.78], [0.97, 0.56], [0.9, 0.36], [0.76, 0.19], [0.55, 0.07], [0.28, 0.01], [0, 0]];
 
+// Alien World: a giant flying saucer, a mothership, hangs over a crop circle in the purple grass, its hull turning
+// slowly in a ring of chasing lights. Its tractor beam pours down onto the circle, where a few purple alien cows graze;
+// every so often one starts to float up the beam, legs paddling, and vanishes into the hatch (it's beamed back down a
+// little later, none the worse). Three little green aliens in the glass dome on top turn to watch you, wave when you
+// come close and shake their fists when you spoil their fun. The mothership drifts slowly round the field, leaning into
+// its turn, its beam sweeping the grass and swirling crop bits up into the hatch, and the cows trot out of its way.
+// Little scout saucers zip round it, swoop low over the crop circle with their own small beams, pop out of the hatch
+// and dock again, and one comes over to fly alongside you for a look. Shoot a scout and it spins away smoking, back
+// to the mothership. Fly into the big beam and it lifts you up: stay in it a moment for a bonus. Knock a rising cow
+// out of the beam and it floats back down safely. The hull is solid: a knock, and you're shoved clear.
+export const SAUCER = {
+  near: 1150, far: 1300, drop: 1800, // it appears out in the haze, not in clear view
+  R: 70,                 // the rim's radius
+  belly: 16,             // the hatch in its belly, this far under the rim
+  hover: 110,            // the belly hangs at least this high over the crop circle
+  clear: 40,             // and the rim at least this high over the ground under it
+  slope: 15,             // the most the ground may rise and fall across the crop circle (no crystal spike in it)
+  hatchR: 11, beamR: 32, // the tractor beam: as wide as the hatch at the top, this wide on the ground
+  lift: 10,              // m/s up in the beam, easing off under the belly
+  beamFor: 0.7, beamScore: 25, // stay in the beam this long (about a pass through its middle): +25 once per saucer
+  cows: 4, cowS: 2.2,    // the cows: how many, how big
+  every: [5, 9], rise: 8, away: 6, // s between lifts, s a lift takes, s before a cow is beamed back down
+  cowScore: 5, cowR: 7,  // knock a rising cow out of the beam: +5, once per cow
+  lights: 32, spin: 0.2, // the rim's chasing lights; how fast the hull turns (rad/s)
+  drift: 22, driftSpin: 0.1, lean: 0.035, // it drifts round the crop circle this far out, this fast (rad/s), leaning in
+  scouts: 3, scoutR: 7,  // the scout saucers: how many, how big
+  scoutSpeed: 34, scoutHp: 2, scoutHit: 8, scoutScore: 10, // m/s round the mothership; shots to zap one; +10 once per scout
+  scoutBack: 8,          // s before a zapped scout pops out of the hatch again
+  swoop: [3, 7], swoopFor: 12, // s between one swoop ending and the next starting low over the crop circle; how long one takes
+  escortFor: 9, escortNear: 320, escortEvery: 14, // one flies alongside you this long when you're near, this often
+  dome: 24,              // the glass dome's radius
+  aliens: 3,
+  dmg: 6, bumpEvery: 1,  // a knock on the hull: x1.5 enemy damage = 9 hull, at most once a second
+};
+// The hull's lathe profile, from the middle of the belly out to the rim and in again to the dome's foot: [radius, height].
+const SAUCER_PROF = [[0.01, -16], [11, -16], [14, -13.5], [30, -10], [50, -5], [64, -1.6], [70, 0], [69, 2], [58, 5.5], [42, 9.5], [27, 12.5], [24, 12.6]];
+const SAUCER_BOT = SAUCER_PROF.slice(0, 7), SAUCER_TOP = [[0, 12.6], ...SAUCER_PROF.slice(6).reverse()];
+// The height of a profile (SAUCER_BOT or SAUCER_TOP) at radius r.
+function saucerAt(P, r) {
+  for (let i = 1; i < P.length; i++) if (r <= P[i][0]) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; return y0 + (y1 - y0) * (r - r0) / (r1 - r0 || 1); }
+  return P[P.length - 1][1];
+}
+const SAUCER_LIGHTS = ['#ff4d6d', '#ffd23a', '#4dffd0', '#c77dff'];
+
+// Blockland: a giant roller coaster built of toy blocks stands on the blocky ground, its bright track on stacked block
+// supports. A train of four block carts clacks up the lift hill, hangs a beat at the top with a bell, then plunges,
+// its block riders throwing their arms up and shouting "Wheee!", whips round a vertical loop and a banked turn, hops
+// down the bunny hills and brakes into the station, where a queue of block people hops about waiting their turn.
+// Fly through the loop for a bonus, and through it while the train's in it for a bigger one. The track, its supports,
+// the station and the train are solid: a knock, and you're shoved clear.
+export const COASTER = {
+  near: 1150, far: 1300, drop: 1800, // it appears out in the haze, like the mothership
+  tries: 10,             // spots tried every half second (Blockland's ground is wild: tame enough spots are rare)
+  slope: 56,             // the most the ground may rise and fall under the track (the low bits stand on tall towers)
+  stationSlope: 16,      // the station's ground at most this far under the highest ground (so it's not up on a tall plinth)
+  miss: 6, slopeEasy: 80, stationEasy: 24, // after this many half seconds with no spot, wilder ground will do
+  station: [[-11, -2.8, -94, -46]], // the station platform (local x0, x1, z0, z1), beside the track
+  mid: [40, 27],         // the ride's middle (local x, z): it's put this far ahead of you
+  rise: 6,               // the track's base sits this far over the highest ground under it
+  loopR: 22,             // the vertical loop's radius
+  gauge: 1.7, railR: 0.5, // half the gap between the rails; the rails' radius
+  width: 4,              // the carts' width (and the ties')
+  bank: 30, bankSmooth: 8, // how hard the track leans into its turns; over how many metres the lean eases in
+  supportEvery: 9, blockH: 4, towerX: 11.5, chainGap: 2.5, // supports every 9 m, of 4 m blocks; the loop's towers; the chain
+  queue: 6,              // block people waiting on the platform
+  cars: 4, carLen: 5, carGap: 0.6,
+  lift: 6, depart: 3, crest: 1.2, dwell: 4, brake: 4, // m/s up the chain, m/s out of the station; s at the top; s in the station; m/s braking in
+  loss: 0.012,           // m of height lost to friction per m of track
+  wave: 45,              // the riders wave when you're this close
+  loopIn: 16,            // through the loop: cross its plane this close to its middle (clear of the rails)
+  loopScore: 20, buddyScore: 30, buddyLead: 50, // +20 through the loop; +30 with the train in it (or within 50 m of it)
+  collide: 330,          // within this of the ride's middle it's solid (and the loop counts)
+  cartR: 3,              // a cart's size, for knocks
+  hit: 2.4, dmg: 6, bumpEvery: 1, // a knock on the track (this far from its middle), a support, the station or a cart: 6 (x1.5), at most once a second
+};
+// The ride's shape (local: x across, y up from its base, z along), a closed loop the track runs round: the station,
+// the lift hill, the drop, the vertical loop (drifting across so its way out passes beside its way in), a banked
+// U-turn, the bunny hills back and a braking turn into the station.
+const COASTER_PATH = (() => {
+  const P = [[0, 4, -84], [0, 4, -66], [0, 4, -54], [0, 8, -44], [0, 36, -18], [0, 58, 2], [0, 64, 12], [0, 62, 20], [0, 50, 34], [0, 22, 54], [-2, 7, 72], [-4, 4, 90]];
+  const R = COASTER.loopR, zc = 104;
+  for (let k = 0; k <= 16; k++) { const a = (k / 16) * Math.PI * 2; P.push([-4 + 8 * k / 16, 4 + R - R * Math.cos(a), zc + R * Math.sin(a)]); }
+  P.push([4, 4, 120], [5, 5, 138], [16, 7, 164], [42, 9, 175], [68, 7, 164], [79, 6, 138], [80, 8, 118], [80, 8, 96], [80, 20, 72], [80, 6, 56],
+    [80, 16, 34], [80, 6, 12], [80, 5, -10], [80, 4, -50], [80, 4, -84], [68, 4, -112], [40, 4, -124], [12, 4, -112]);
+  return P;
+})();
+const COASTER_COLORS = ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a', '#a05ae0'];
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -375,6 +463,7 @@ const CAPS = ['#ff4dc4', '#7aff5a', '#4de8ff', '#b07aff'];
 const _local = new THREE.Vector3(), _col = new THREE.Color(), _col2 = new THREE.Color(), _white = new THREE.Color('#ffffff');
 const _m4 = new THREE.Matrix4(), _dir = new THREE.Vector3(), _pos = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
+const _cl = new THREE.Vector3(); // the coaster's: where you are, for its riders to wave at
 const SPRAY = ['#ffffff', '#e8f6ff', '#bfe4ff'];
 const FIRE = ['#ffd23a', '#ff8a1f', '#ff5a14'];
 const SMOKE = ['#3a3030', '#4a4040', '#5a504c'];
@@ -449,6 +538,10 @@ export class SetPieces {
     this.jellyMats = null; // made with the first jelly
     this.wreck = null; this.wreckT = 0; this.wreckTip = false;
     this.wreckMats = null; // made with the first wreck
+    this.saucer = null; this.saucerT = 0; this.saucerTip = false; this.saucerBeamTip = false;
+    this.saucerMats = null; // made with the first saucer
+    this.coaster = null; this.coasterT = 0; this.coasterTip = false; this.coasterMiss = 0;
+    this.coasterMats = null; this.coasterTrack = null; // made with the first coaster
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -523,6 +616,10 @@ export class SetPieces {
     this.jellyT = 0;
     this.dropWreck();
     this.wreckT = 0;
+    this.dropSaucer();
+    this.saucerT = 0;
+    this.dropCoaster();
+    this.coasterT = 0; this.coasterMiss = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -619,6 +716,8 @@ export class SetPieces {
     if (this.kind === 'balloon') { this.updateBalloon(dt); return; }
     if (this.kind === 'jelly') { this.updateJelly(dt); return; }
     if (this.kind === 'wreck') { this.updateWreck(dt); return; }
+    if (this.kind === 'saucer') { this.updateSaucer(dt); return; }
+    if (this.kind === 'coaster') { this.updateCoaster(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -5005,5 +5104,1190 @@ export class SetPieces {
       h.spook += ((near ? 1 : 0) - h.spook) * Math.min(1, dt * (near ? 2 : 0.4));
     }
     if (dist < R.drop) this.poseWreck(dt, dist);
+  }
+
+  // Alien World: the mothership.
+  get saucerInfo() { return this.saucer; }
+
+  dropSaucer() {
+    if (!this.saucer) return;
+    this.G.scene.remove(this.saucer.group, this.saucer.farm, ...this.saucer.scouts.map((sc) => sc.group));
+    for (const geo of new Set(this.saucer.geos)) geo.dispose();
+    this.saucer.lights.dispose(); // its instance buffers
+    this.saucer = null;
+  }
+
+  // Ahead of you, over ground flat enough for a crop circle, high enough that its rim clears the hills round it.
+  placeSaucer() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), U = SAUCER, sea = G.world.seaLevel;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 24; tries++) {
+      const d = rand(U.near, U.far), s = rand(-0.3, 0.3) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z), cs = Math.cos(yaw), sn = Math.sin(yaw);
+      const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      const gc = ground(0, 0);
+      let lo = gc, hi = gc, rim = -Infinity;
+      for (let k = 0; k < 16; k++) { // the crop circle and the beam's sweep: dry and fairly level, no spike in it
+        const a = (k / 16) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+        for (const r of [9, 18, 27, 36, 45]) { const g = ground(c * r, n * r); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+      }
+      if (hi - lo > U.slope || lo < sea + 2) continue;
+      rim = hi;
+      for (let k = 0; k < 24; k++) { // and the ground under the rest of the hull as it drifts, for the rim to clear
+        const a = (k / 24) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+        for (const r of [45, 58, U.R, U.R + U.drift * 0.5, U.R + U.drift]) rim = Math.max(rim, ground(c * r, n * r));
+      }
+      const y = Math.max(gc + U.hover + U.belly, rim + U.clear);
+      if (y - U.belly - gc > U.hover + 70) continue; // a spike under the rim would leave the beam too long
+      return this.buildSaucer(x, y, z, yaw, gc, (lx, lz) => ground(lx, lz) - gc);
+    }
+    return null;
+  }
+
+  // A purple alien cow (a farm cow's shape, with a glowing feeler): body, a head that can nod, four legs that swing.
+  saucerCow(M, geos) {
+    const box = (w, hh, d, mat, par, x, y, z) => { const geo = new THREE.BoxGeometry(w, hh, d); geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const part = (geo, mat, par, x, y, z) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
+    box(3, 2.4, 5, M.cow, body, 0, 3.4, 0);
+    box(1.4, 1.2, 1.6, M.cow2, body, 0.9, 4.25, 0.6); // patches
+    box(1.6, 1, 1.2, M.cow2, body, -0.8, 3, -1.4);
+    box(1.2, 1.3, 1.4, M.cow2, body, -0.5, 4.1, 1.6);
+    box(1.2, 0.6, 1.2, M.muzzle, body, 0, 2, -0.8); // udder
+    box(0.25, 2, 0.25, M.cow2, body, 0, 3.7, -2.6).rotation.x = 0.25; // tail
+    this.mergeStatic(body, [], geos);
+    box(1.8, 1.8, 2, M.cow, head, 0, 0, 0.8);
+    box(1.9, 0.8, 0.8, M.muzzle, head, 0, -0.6, 1.9);
+    for (const sx of [-1, 1]) {
+      part(new THREE.SphereGeometry(0.3, 8, 6), M.vent, head, sx * 0.55, 0.3, 1.82); // glowing green eyes
+      part(new THREE.ConeGeometry(0.25, 1, 5), M.horn, head, sx * 0.75, 1.1, 0.4).rotation.z = -sx * 0.4;
+    }
+    part(new THREE.CylinderGeometry(0.08, 0.08, 1.4, 4), M.cow2, head, 0, 1.6, 0.2);
+    part(new THREE.SphereGeometry(0.38, 8, 6), M.vent, head, 0, 2.4, 0.2);
+    this.mergeStatic(head, [], geos);
+    head.position.set(0, 4.4, 2.4);
+    group.add(body, head);
+    const legs = [];
+    for (const [x, z] of [[1.1, 1.8], [-1.1, 1.8], [1.1, -1.8], [-1.1, -1.8]]) {
+      const leg = new THREE.Mesh(this.saucerLeg, M.cow);
+      leg.add(new THREE.Mesh(this.saucerHoof, M.hoof));
+      leg.position.set(x, 2.3, z);
+      group.add(leg);
+      legs.push(leg);
+    }
+    return { group, head, legs };
+  }
+
+  // A little green alien: big head, big black eyes, two feelers, arms that wave (or shake a fist).
+  saucerAlien(M, geos) {
+    const part = (geo, mat, par, x, y, z) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const group = new THREE.Group(), body = new THREE.Group();
+    part(new THREE.CylinderGeometry(1.3, 1.9, 4, 10), M.alien, body, 0, 2, 0);
+    part(new THREE.SphereGeometry(2.5, 14, 10), M.alien, body, 0, 6.4, 0).scale.set(1, 1.12, 1);
+    for (const sx of [-1, 1]) {
+      const eye = part(new THREE.SphereGeometry(1, 10, 8), M.eye, body, sx * 1.05, 6.7, 1.95);
+      eye.scale.set(0.7, 1.15, 0.45); eye.rotation.set(0.2, sx * 0.35, -sx * 0.35);
+      part(new THREE.CylinderGeometry(0.1, 0.13, 2.2, 5), M.alien, body, sx * 0.9, 9.3, 0).rotation.z = -sx * 0.35;
+      part(new THREE.SphereGeometry(0.5, 8, 6), M.vent, body, sx * 1.3, 10.4, 0);
+    }
+    this.mergeStatic(body, [], geos);
+    group.add(body);
+    const arms = [];
+    for (const sx of [-1, 1]) {
+      const arm = new THREE.Group();
+      part(new THREE.CylinderGeometry(0.34, 0.28, 3, 6), M.alien, arm, 0, -1.5, 0);
+      part(new THREE.SphereGeometry(0.6, 8, 6), M.alien, arm, 0, -3.1, 0);
+      arm.position.set(sx * 1.6, 3.7, 0);
+      group.add(arm);
+      arms.push(arm);
+    }
+    group.scale.setScalar(1.25);
+    return { group, arms, side: [-1, 1] };
+  }
+
+  // A little scout saucer (the mothership in miniature): a spinning hull with a ring of blinking lights, a glass bubble
+  // with one alien peering out, a glowing hatch, and a small beam it shines down when it swoops over the field.
+  saucerScout(M, geos, parts) {
+    const group = new THREE.Group(), hull = new THREE.Group();
+    for (const [geo, mat] of parts) hull.add(new THREE.Mesh(geo, mat));
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2, o = new THREE.Mesh(parts.light, M.slight);
+      o.position.set(Math.cos(a) * (SAUCER.scoutR + 0.2), 0, Math.sin(a) * (SAUCER.scoutR + 0.2));
+      hull.add(o);
+    }
+    group.add(hull);
+    const pilot = this.saucerAlien(M, geos);
+    pilot.group.scale.setScalar(0.17);
+    pilot.group.position.y = 1.2;
+    group.add(pilot.group);
+    const beam = new THREE.Mesh(parts.beam, M.sbeam);
+    beam.visible = false;
+    group.add(beam);
+    group.rotation.order = 'YXZ';
+    return { group, hull, pilot, beam, pos: group.position, vel: new THREE.Vector3(), tp: new THREE.Vector3(), mode: 'dock', t: 0, a: 0, dir: 1,
+      ro: 0, yo: 0, hp: SAUCER.scoutHp, zapped: false, heading: 0, bank: 0, beamK: 0, fresh: true };
+  }
+
+  buildSaucer(x, y, z, yaw, gc, ground) {
+    const M = (this.saucerMats ||= {
+      hull: new THREE.MeshPhongMaterial({ color: '#c4ccd6', specular: '#ffffff', shininess: 70, flatShading: true, side: THREE.DoubleSide }),
+      belly: new THREE.MeshPhongMaterial({ color: '#6a7480', specular: '#a0ffd0', shininess: 40, flatShading: true, side: THREE.DoubleSide }),
+      trim: new THREE.MeshLambertMaterial({ color: '#4a525c', flatShading: true }),
+      window: new THREE.MeshBasicMaterial({ color: '#ffe07a' }),
+      vent: new THREE.MeshBasicMaterial({ color: '#7aff9a', transparent: true, opacity: 0.85 }),
+      light: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      tip: new THREE.MeshBasicMaterial({ color: '#ff4d6d' }),
+      glass: new THREE.MeshPhongMaterial({ color: '#9effe6', specular: '#ffffff', shininess: 100, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
+      floor: new THREE.MeshLambertMaterial({ color: '#8e98a4', flatShading: true }),
+      screen: new THREE.MeshBasicMaterial({ color: '#4dffd0' }),
+      alien: new THREE.MeshLambertMaterial({ color: '#6ee05a', emissive: '#1a5a10', emissiveIntensity: 0.5, flatShading: true }),
+      eye: new THREE.MeshPhongMaterial({ color: '#08080c', specular: '#ffffff', shininess: 120 }),
+      // The beam glows through the haze: no fog on it, it fades out by hand with distance instead.
+      beam: new THREE.MeshBasicMaterial({ color: '#b6ffcf', transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+      core: new THREE.MeshBasicMaterial({ color: '#e8fff0', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+      ring: new THREE.MeshBasicMaterial({ color: '#dfffe8', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      crop: new THREE.MeshBasicMaterial({ color: '#e4ff9c', transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      cow: new THREE.MeshLambertMaterial({ color: '#b892e6', flatShading: true }),
+      cow2: new THREE.MeshLambertMaterial({ color: '#5a2a8a', flatShading: true }),
+      muzzle: new THREE.MeshLambertMaterial({ color: '#ff9ad0', flatShading: true }),
+      horn: new THREE.MeshLambertMaterial({ color: '#f0f0ff', flatShading: true }),
+      hoof: new THREE.MeshLambertMaterial({ color: '#2a1a3a', flatShading: true }),
+      slight: new THREE.MeshBasicMaterial({ color: '#ffffff' }), // the scouts' rim lights, blinking together
+      // The scouts are lilac, not silver: friendly little runabouts, not the enemy UFOs.
+      shull: new THREE.MeshPhongMaterial({ color: '#c9a6ff', specular: '#ffffff', shininess: 70, flatShading: true, side: THREE.DoubleSide }),
+      sbelly: new THREE.MeshPhongMaterial({ color: '#7a5aa8', specular: '#a0ffd0', shininess: 40, flatShading: true, side: THREE.DoubleSide }),
+      sbeam: new THREE.MeshBasicMaterial({ color: '#b6ffcf', transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    });
+    const U = SAUCER, g = new THREE.Group(), geos = [];
+    const mesh = (geo, mat, parent) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
+    const lathe = (P, mat, parent) => mesh(new THREE.LatheGeometry(P.map(([r, yy]) => new THREE.Vector2(r, yy)), 64), mat, parent);
+    const disc = (r, h, mat, parent, px, py, pz, nx, ny, nz) => { // a flat round piece set into the hull, facing (nx, ny, nz)
+      const o = mesh(new THREE.CylinderGeometry(r, r, h, 16), mat, parent);
+      o.position.set(px, py, pz);
+      o.quaternion.setFromUnitVectors(_Y, _dir.set(nx, ny, nz).normalize());
+      return o;
+    };
+    // The hull, which turns slowly: a shiny upper saucer, a darker belly, a heavy rim with its lights, portholes round
+    // the top, glowing vents under the belly, and a glowing ring round the hatch the beam pours from.
+    const hull = new THREE.Group();
+    lathe(SAUCER_BOT, M.belly, hull);
+    lathe(SAUCER_PROF.slice(6), M.hull, hull);
+    const rim = mesh(new THREE.TorusGeometry(U.R, 1.8, 8, 96), M.trim, hull);
+    rim.rotation.x = Math.PI / 2;
+    for (const [r, yy, tube] of [[42, 9.5, 0.4], [58, 5.5, 0.4], [30, -10, 0.6], [50, -5, 0.6]]) { // panel seams
+      const s = mesh(new THREE.TorusGeometry(r, tube, 5, 80), M.trim, hull);
+      s.rotation.x = Math.PI / 2; s.position.y = yy;
+    }
+    for (let k = 0; k < 20; k++) { // portholes, warm yellow, on the top's slope
+      const a = (k / 20) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+      disc(1.7, 0.6, M.window, hull, c * 50, saucerAt(SAUCER_TOP, 50) + 0.05, n * 50, c * 0.243, 0.97, n * 0.243);
+    }
+    for (let k = 0; k < 10; k++) { // vents under the belly
+      const a = ((k + 0.5) / 10) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+      disc(3.6, 0.8, M.vent, hull, c * 40, saucerAt(SAUCER_BOT, 40) - 0.05, n * 40, c * 0.243, -0.97, n * 0.243);
+    }
+    const ring = mesh(new THREE.TorusGeometry(14, 1, 6, 48), M.vent, hull);
+    ring.rotation.x = Math.PI / 2; ring.position.y = -13.6;
+    const hatch = mesh(new THREE.CircleGeometry(U.hatchR, 32), M.vent, hull);
+    hatch.rotation.x = Math.PI / 2; hatch.position.y = -16.05;
+    const lightGeo = new THREE.SphereGeometry(1.5, 8, 6);
+    geos.push(lightGeo);
+    const lights = new THREE.InstancedMesh(lightGeo, M.light, U.lights);
+    for (let i = 0; i < U.lights; i++) {
+      const a = (i / U.lights) * Math.PI * 2;
+      _m4.makeTranslation(Math.cos(a) * (U.R + 1.6), 0, Math.sin(a) * (U.R + 1.6));
+      lights.setMatrixAt(i, _m4);
+      lights.setColorAt(i, _col.set(SAUCER_LIGHTS[i % 4]));
+    }
+    hull.add(lights);
+    this.mergeStatic(hull, [lights], geos);
+    g.add(hull);
+    // The glass dome on top (it doesn't turn): a floor, a console with a glowing screen, the aliens, and an antenna
+    // with a blinking tip.
+    const top = new THREE.Group();
+    mesh(new THREE.SphereGeometry(U.dome, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2), M.glass, top).position.y = 12.6;
+    const lip = mesh(new THREE.TorusGeometry(U.dome, 1.1, 6, 48), M.trim, top);
+    lip.rotation.x = Math.PI / 2; lip.position.y = 12.8;
+    mesh(new THREE.CylinderGeometry(U.dome - 0.4, U.dome - 0.4, 0.6, 36), M.floor, top).position.y = 12.9;
+    mesh(new THREE.CylinderGeometry(3.4, 4.4, 3, 12), M.trim, top).position.y = 14.7;
+    const scr = mesh(new THREE.TorusGeometry(3.5, 0.45, 5, 24), M.screen, top);
+    scr.rotation.x = Math.PI / 2; scr.position.y = 16.3;
+    mesh(new THREE.CylinderGeometry(0.35, 0.6, 15, 6), M.trim, top).position.y = 12.6 + U.dome + 7.5;
+    const dish = mesh(new THREE.TorusGeometry(2, 0.25, 4, 16), M.trim, top);
+    dish.rotation.x = Math.PI / 2; dish.position.y = 12.6 + U.dome + 10.5;
+    mesh(new THREE.SphereGeometry(1.5, 10, 8), M.tip, top).position.y = 12.6 + U.dome + 15.5;
+    this.mergeStatic(top, [], geos);
+    g.add(top);
+    const aliens = [];
+    for (let k = 0; k < U.aliens; k++) {
+      const a = this.saucerAlien(M, geos), ang = (k / U.aliens) * Math.PI * 2 + 0.4;
+      a.x = Math.cos(ang) * 11; a.z = Math.sin(ang) * 11; a.yaw = rand(0, 6); a.ph = k * 1.7;
+      a.group.position.set(a.x, 13.2, a.z);
+      g.add(a.group);
+      aliens.push(a);
+    }
+    // The tractor beam: two soft cones, the hatch down to the ground, and rings of light rising up them.
+    const cone = (r0, r1, mat) => { const geo = new THREE.CylinderGeometry(r0, r1, 1, 48, 1, true); geo.translate(0, -0.5, 0); const o = mesh(geo, mat, g); o.position.y = -U.belly; return o; };
+    const beam = [cone(U.hatchR, U.beamR, M.beam), cone(U.hatchR * 0.6, U.beamR * 0.55, M.core)];
+    const rings = [];
+    const ringGeo = new THREE.TorusGeometry(1, 0.035, 5, 48);
+    ringGeo.rotateX(Math.PI / 2);
+    geos.push(ringGeo);
+    for (let k = 0; k < 5; k++) { const o = new THREE.Mesh(ringGeo, M.ring); g.add(o); rings.push(o); }
+    g.position.set(x, y, z);
+    g.rotation.order = 'YXZ'; // it leans into its drift in its own frame
+    g.rotation.y = yaw;
+    // On the ground: the crop circle, its rings following the lie of the land, and the cows grazing in it.
+    const farm = new THREE.Group(), crop = [];
+    const flat = (geo) => { // laid flat on the ground, just above it
+      geo.rotateX(-Math.PI / 2);
+      const a = geo.attributes.position;
+      for (let i = 0; i < a.count; i++) a.setY(i, ground(a.getX(i), a.getZ(i)) + 0.5);
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position') geo.deleteAttribute(k);
+      crop.push(geo.index ? geo.toNonIndexed() : geo);
+      if (geo.index) geo.dispose();
+    };
+    for (const [r0, r1] of [[30, 32.5], [21, 22.5], [12, 13]]) flat(new THREE.RingGeometry(r0, r1, 72, 2));
+    flat(new THREE.CircleGeometry(5, 24));
+    for (let k = 0; k < 6; k++) { // dots round the middle ring, and three little circles outside the big one
+      const a = (k / 6) * Math.PI * 2, geo = new THREE.CircleGeometry(2.4, 14);
+      geo.translate(Math.cos(a) * 17, Math.sin(a) * 17, 0);
+      flat(geo);
+      if (k % 2) continue;
+      const g2 = new THREE.RingGeometry(3.5, 5, 24, 1);
+      g2.translate(Math.cos(a + 0.5) * 42, Math.sin(a + 0.5) * 42, 0);
+      flat(g2);
+    }
+    const cropGeo = mergeGeometries(crop);
+    for (const geo of crop) geo.dispose();
+    cropGeo.computeVertexNormals();
+    mesh(cropGeo, M.crop, farm);
+    this.saucerLeg ||= new THREE.BoxGeometry(0.7, 2.3, 0.7).translate(0, -1.15, 0); // shared by every cow
+    this.saucerHoof ||= new THREE.BoxGeometry(0.8, 0.5, 0.8).translate(0, -2.05, 0);
+    const cows = [];
+    for (let k = 0; k < U.cows; k++) {
+      const c = this.saucerCow(M, geos), a = (k / U.cows) * Math.PI * 2 + rand(-0.4, 0.4), rr = rand(16, 28);
+      Object.assign(c, { state: 'graze', x: Math.cos(a) * rr, z: Math.sin(a) * rr, y: 0, yaw: rand(0, 6), t: 0, pop: 1, shrink: 1, spin: 0, gait: 0,
+        walking: false, walkT: rand(0, 3), turn: 0, vx: 0, vy: 0, vz: 0, saved: false, ph: rand(0, 6), x0: 0, y0: 0, z0: 0 });
+      c.y = ground(c.x, c.z);
+      c.group.scale.setScalar(U.cowS);
+      farm.add(c.group);
+      cows.push(c);
+    }
+    farm.position.set(x, gc, z);
+    farm.rotation.y = yaw;
+    // The scout saucers, flying free in the world: the mothership's own profile, a tenth the size.
+    const ss = U.scoutR / U.R, sp = (P) => P.map(([r, yy]) => new THREE.Vector2(r * ss, yy * ss));
+    const sparts = [[new THREE.LatheGeometry(sp(SAUCER_BOT), 24), M.sbelly], [new THREE.LatheGeometry(sp(SAUCER_PROF.slice(6)), 24), M.shull],
+      [new THREE.SphereGeometry(U.dome * ss * 1.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 12.6 * ss, 0), M.glass],
+      [new THREE.CircleGeometry(U.hatchR * ss * 1.3, 16).rotateX(Math.PI / 2).translate(0, -16 * ss - 0.05, 0), M.vent]];
+    sparts.light = new THREE.SphereGeometry(0.45, 6, 4);
+    sparts.beam = new THREE.CylinderGeometry(1.1, 7, 18, 20, 1, true).translate(0, -16 * ss - 9, 0);
+    geos.push(...sparts.map(([geo]) => geo), sparts.light, sparts.beam);
+    const scouts = [];
+    for (let k = 0; k < U.scouts; k++) {
+      const sc = this.saucerScout(M, geos, sparts);
+      Object.assign(sc, { a: (k / U.scouts) * Math.PI * 2, dir: k % 2 ? -1 : 1, ro: 105 + k * 22, yo: -10 + k * 14, mode: 'orbit' });
+      sc.pos.set(x + Math.cos(sc.a) * sc.ro, y + sc.yo, z + Math.sin(sc.a) * sc.ro);
+      this.G.scene.add(sc.group);
+      scouts.push(sc);
+    }
+    this.G.scene.add(g, farm);
+    this.saucer = { group: g, farm, geos, hull, lights, aliens, beam, rings, cows, ground, scouts, pos: g.position, yaw, baseY: y, gc, wt: 0,
+      cx: x, cz: z, da: rand(0, Math.PI * 2), off: { x: 0, z: 0, foot: 0 }, swoopT: rand(3, 6), escortT: 4, zaps: 0,
+      liftT: rand(2, 4), bumpT: 0, angryT: 0, angry: 0, humT: 0, beamT: 0, beamed: false, glow: 0, lifted: 0, knocks: 0, saved: 0, seen: false };
+    this.saucerDrift(0);
+    this.poseSaucer(0, 0);
+    return this.saucer;
+  }
+
+  // Where a cow's body is, in the hull's frame across (it drifts off the crop circle's middle) and the farm's frame up.
+  saucerCowAt(h, c, out) { return out.set(c.x - h.off.x, c.y + 3.4 * SAUCER.cowS * (c.state === 'graze' ? 1 : c.shrink), c.z - h.off.z); }
+
+  // The mothership's slow drift round the crop circle: where it is off the circle's middle (in the farm's frame), and
+  // the ground under its beam.
+  saucerDrift(dt) {
+    const h = this.saucer, U = SAUCER, cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    h.da += U.driftSpin * dt;
+    const rr = U.drift * (0.75 + 0.25 * Math.sin(h.wt * 0.23));
+    h.off.x = Math.cos(h.da) * rr; h.off.z = Math.sin(h.da) * rr;
+    h.off.foot = h.ground(h.off.x, h.off.z);
+    h.pos.x = h.cx + h.off.x * cs + h.off.z * sn;
+    h.pos.z = h.cz - h.off.x * sn + h.off.z * cs;
+  }
+
+  poseSaucer(dt, dist = 0) {
+    const h = this.saucer, U = SAUCER, M = this.saucerMats, t = h.wt;
+    h.hull.rotation.y += U.spin * dt;
+    h.group.rotation.x = Math.sin(t * 0.37) * 0.02 - Math.sin(h.da) * U.lean; // a gentle wobble, leaning into its drift
+    h.group.rotation.z = Math.sin(t * 0.29 + 1) * 0.02 + Math.cos(h.da) * U.lean;
+    const fog = this.G.scene.fog, far = fog ? fog.far : 1e9, f0 = fog ? fog.near : far;
+    const fv = Math.min(1, Math.max(0, (dist - f0) / Math.max(1, far - f0))), fade = 1 - fv * fv * (3 - 2 * fv); // the beam hazes over like the hull
+    const near = dist < far + 200; // no animating what's lost in the haze
+    if (near) {
+      const step = Math.floor(t * 10); // the rim's lights chase round
+      for (let i = 0; i < U.lights; i++) {
+        const k = (i + step) % 8;
+        _col.set(SAUCER_LIGHTS[i % 4]).multiplyScalar(k < 2 ? 1 : 0.32);
+        if (k === 0) _col.lerp(_white, 0.5);
+        h.lights.setColorAt(i, _col);
+      }
+      h.lights.instanceColor.needsUpdate = true;
+    }
+    M.vent.opacity = 0.7 + 0.2 * Math.sin(t * 2.4);
+    M.tip.color.set(Math.sin(t * 4) > 0 ? '#ff4d6d' : '#5a1020');
+    M.screen.color.setHSL((0.45 + 0.05 * Math.sin(t * 1.3)) % 1, 1, 0.6);
+    M.crop.opacity = 0.42 + 0.1 * Math.sin(t * 1.5);
+    // The beam reaches the ground, shimmers, and brightens while you're in it.
+    const len = h.pos.y - U.belly - h.gc - h.off.foot;
+    for (const b of h.beam) b.scale.y = len;
+    M.beam.opacity = (0.12 + 0.03 * Math.sin(t * 3) + 0.08 * h.glow) * fade;
+    M.core.opacity = (0.14 + 0.05 * Math.sin(t * 5 + 1) + 0.06 * h.glow) * fade;
+    M.ring.opacity = 0.35 * fade;
+    h.rings.forEach((o, k) => {
+      const f = (t * 0.22 + k / h.rings.length) % 1, rr = (U.beamR + (U.hatchR - U.beamR) * f) * 0.97; // f: 0 on the ground, 1 at the hatch
+      o.position.y = -U.belly - len * (1 - f);
+      o.scale.setScalar(rr);
+    });
+    // The scouts: their hulls spin, their lights blink together, and the swooping one shines its little beam.
+    M.slight.color.set(SAUCER_LIGHTS[Math.floor(t * 3) % 4]);
+    M.sbeam.opacity = (0.16 + 0.06 * Math.sin(t * 9)) * fade;
+    for (const sc of h.scouts) {
+      sc.group.visible = sc.mode !== 'dock';
+      if (!sc.group.visible || !near) continue;
+      sc.hull.rotation.y += (sc.mode === 'shot' ? 9 : 3) * dt;
+      sc.group.rotation.set(sc.mode === 'shot' ? sc.bank * 0.5 : 0, sc.heading, sc.bank);
+      sc.beam.visible = sc.beamK > 0.05;
+      sc.beam.scale.set(sc.beamK, 0.4 + 0.6 * sc.beamK, sc.beamK);
+      sc.pilot.group.rotation.y = Math.sin(t * 1.7 + sc.a) * 1.2; // the pilot looks about
+      const wave = sc.mode === 'escort'; // and waves at you when it's alongside
+      sc.pilot.arms.forEach((arm, k) => { arm.rotation.z = sc.pilot.side[k] * (wave && k === 1 ? 2.3 + 0.5 * Math.sin(t * 8) : 0.15); });
+      if (wave) sc.pilot.group.rotation.y = Math.atan2(this.G.player.pos.x - sc.pos.x, this.G.player.pos.z - sc.pos.z) - sc.heading;
+    }
+    if (!near) return;
+    // The aliens turn to watch you, wave when you're close, and hop and shake their fists when you spoil the fun.
+    const L = this.archLocal(h, _local), wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+    h.angry += ((h.angryT > 0 ? 1 : 0) - h.angry) * Math.min(1, dt * 4);
+    M.alien.emissive.copy(_col.set('#1a5a10').lerp(_col2.set('#c02020'), h.angry));
+    for (const a of h.aliens) {
+      a.yaw += wrap(Math.atan2(L.x - a.x, L.z - a.z) - a.yaw) * Math.min(1, dt * 3);
+      a.group.rotation.y = a.yaw;
+      const mad = h.angryT > 0;
+      a.group.position.y = 13.2 + (mad ? Math.abs(Math.sin(t * 11 + a.ph)) * 1.6 : Math.abs(Math.sin(t * 2 + a.ph)) * 0.25);
+      a.arms.forEach((arm, s) => {
+        const sx = a.side[s];
+        let ang = 0.15 + 0.08 * Math.sin(t * 1.5 + a.ph + s);
+        if (mad) ang = 2.7 + 0.3 * Math.sin(t * 18 + a.ph + s * 2);
+        else if (dist < 300 && s === 1) ang = 2.3 + 0.5 * Math.sin(t * 7 + a.ph); // a friendly wave
+        arm.rotation.z = sx * ang;
+      });
+    }
+    // The cows: grazing (nodding at the grass, ambling), floating up the beam paddling their legs, or drifting back down.
+    for (const c of h.cows) {
+      c.group.visible = c.state !== 'gone';
+      if (!c.group.visible) continue;
+      const s = U.cowS * (c.state === 'graze' ? c.pop : c.shrink);
+      c.group.position.set(c.x, c.y, c.z);
+      c.group.scale.setScalar(Math.max(0.01, s));
+      const air = c.state !== 'graze', tumble = c.state === 'rise' ? Math.min(1, c.t / 2) : c.state === 'fall' ? Math.max(0, c.vy / -9) * 0.6 : 0;
+      c.group.rotation.set(Math.sin(t * 1.3 + c.ph) * 0.35 * tumble, c.yaw + c.spin, Math.sin(t * 1.7 + c.ph) * 0.45 * tumble);
+      const swing = air ? Math.sin(c.gait) * 0.9 : c.walking ? Math.sin(c.gait) * 0.35 : 0;
+      c.legs.forEach((leg, k) => { leg.rotation.x = swing * ((k === 0 || k === 3) ? 1 : -1); });
+      c.head.rotation.x = air ? -0.45 + 0.2 * Math.sin(t * 6 + c.ph) : c.walking ? 0.1 : 0.55 + 0.15 * Math.sin(t * 2 + c.ph);
+    }
+  }
+
+  updateSaucer(dt) {
+    const G = this.G, p = G.player, U = SAUCER;
+    if (this.saucer && Math.hypot(this.saucer.pos.x - p.pos.x, this.saucer.pos.z - p.pos.z) > U.drop) this.dropSaucer();
+    if (!this.saucer && !G.terrain.stale && (this.saucerT -= dt) <= 0) { this.saucerT = 0.5; this.placeSaucer(); }
+    const h = this.saucer;
+    if (!h) return;
+    h.wt += dt;
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.angryT = Math.max(0, h.angryT - dt);
+    h.pos.y = h.baseY + Math.sin(h.wt * 0.5) * 2.2; // it bobs, gently
+    this.saucerDrift(dt); // and drifts round the field
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    const belly = h.pos.y - U.belly - h.gc; // the hatch, over the crop circle's middle (in the farm's frame)
+    if (!h.seen && dist < 650) {
+      h.seen = true;
+      if (!this.saucerTip) { this.saucerTip = true; G.ui.notify('A giant alien mothership is beaming up cows! Fly into its beam for a lift, and knock a rising cow free.', 'info', 4, 1); }
+    }
+    if (dist < 320 && (h.humT -= dt) <= 0) { h.humT = 3.2; G.audio?.tone?.(58, 2.4, { type: 'sine', vol: 0.05, slide: 6 }); } // a low hum
+    // Every so often a grazing cow starts to float up the beam.
+    if ((h.liftT -= dt) <= 0) {
+      h.liftT = rand(...U.every);
+      const ok = h.cows.filter((c) => c.state === 'graze' && c.pop >= 1);
+      if (ok.length && !h.cows.some((c) => c.state === 'rise')) { // the beam takes the cow nearest it
+        const c = ok.reduce((a, b) => (Math.hypot(a.x - h.off.x, a.z - h.off.z) <= Math.hypot(b.x - h.off.x, b.z - h.off.z) ? a : b));
+        Object.assign(c, { state: 'rise', t: 0, x0: c.x, y0: c.y, z0: c.z, walking: false });
+      }
+    }
+    for (const c of h.cows) {
+      if (c.state === 'graze') {
+        c.pop = Math.min(1, c.pop + dt * 1.6);
+        if ((c.walkT -= dt) <= 0) { c.walkT = rand(2, 5); c.walking = rand(0, 1) < 0.5; c.turn = rand(-0.8, 0.8); }
+        const rr = Math.hypot(c.x, c.z), bx = c.x - h.off.x, bz = c.z - h.off.z, br = Math.hypot(bx, bz);
+        c.fleeT = Math.max(0, (c.fleeT || 0) - dt);
+        if (!c.flee && br < 13 && rr < 31) { c.flee = true; c.fleeT = 1.2; } // the sweeping beam comes near: trot out of its way
+        else if (c.flee && ((br > 19 && c.fleeT <= 0) || rr >= 33)) c.flee = false;
+        if (c.flee) {
+          const want = Math.atan2(bx, bz);
+          c.yaw += Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw)) * Math.min(1, dt * 4);
+          c.walking = true; c.walkT = Math.max(c.walkT, 1);
+        } else if (rr > 29 || rr < 14) { // keep in the circle, out of its middle
+          const want = rr > 29 ? Math.atan2(-c.x, -c.z) : Math.atan2(c.x, c.z);
+          c.yaw += Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw)) * Math.min(1, dt * 1.5);
+        } else c.yaw += c.turn * dt * 0.4;
+        if (c.walking) { const v = c.flee ? 4.5 : 1.4; c.x += Math.sin(c.yaw) * v * dt; c.z += Math.cos(c.yaw) * v * dt; c.gait += dt * (c.flee ? 13 : 6); }
+        if (rr > 33) { c.x *= 33 / rr; c.z *= 33 / rr; }
+        c.y = h.ground(c.x, c.z);
+      } else if (c.state === 'rise') {
+        c.t += dt;
+        const u = Math.min(1, c.t / U.rise), e = u * u * (3 - 2 * u);
+        c.x = c.x0 + (h.off.x - c.x0) * e; c.z = c.z0 + (h.off.z - c.z0) * e; // drawn in to the beam's middle as it narrows
+        c.y = c.y0 + (belly - c.y0) * e;
+        c.shrink = u > 0.85 ? (1 - u) / 0.15 : 1; // and swallowed by the hatch
+        c.spin += dt * (0.6 + e); c.gait += dt * 12;
+        if (u >= 1) {
+          c.state = 'gone'; c.t = U.away;
+          if (dist < 700) G.fx.emit(_pos.set(h.pos.x, h.pos.y - U.belly - 2, h.pos.z), 14, { colors: ['#7aff9a', '#e8fff0', '#c77dff'], speed: 8, life: 0.9, size: 2.5, drag: 1 });
+        }
+      } else if (c.state === 'gone') {
+        if ((c.t -= dt) <= 0) { // beamed back down, a bit puzzled
+          const a = rand(0, Math.PI * 2), rr = rand(16, 28);
+          Object.assign(c, { state: 'graze', x: Math.cos(a) * rr, z: Math.sin(a) * rr, pop: 0, shrink: 1, spin: 0, walkT: rand(1, 3) });
+          c.y = h.ground(c.x, c.z);
+          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.cx, h.gc + c.y + 4, -c.x * sn + c.z * cs + h.cz), 16, { colors: ['#7aff9a', '#e8fff0'], speed: 6, life: 1, size: 2, gravity: 4, drag: 1 });
+        }
+      } else if (c.state === 'fall') { // let down softly by the beam
+        c.vy = Math.max(-9, c.vy - 12 * dt);
+        c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+        c.spin += dt * 0.5; c.gait += dt * 10; c.shrink = Math.min(1, c.shrink + dt * 2);
+        const gy = h.ground(c.x, c.z);
+        if (c.y <= gy) {
+          Object.assign(c, { state: 'graze', y: gy, walkT: 0, vx: 0, vy: 0, vz: 0, shrink: 1 });
+          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.cx, h.gc + gy + 1, -c.x * sn + c.z * cs + h.cz), 10, { colors: ['#c77dff', '#e4ff9c'], speed: 6, life: 0.8, size: 2.2, gravity: -6, drag: 1 });
+        }
+      }
+    }
+    if (!p.dead) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      let rho = Math.hypot(L.x, L.z);
+      // The beam: it lifts you, easing off well under the belly so you hover there; stay in it a moment for +25 once.
+      const lo = h.gc + h.off.foot - h.pos.y, topY = -U.belly;
+      let inBeam = false;
+      if (!p.landed && L.y < topY - 2 && L.y > lo) inBeam = rho < U.hatchR + (U.beamR - U.hatchR) * (topY - L.y) / (topY - lo);
+      h.glow += ((inBeam ? 1 : 0) - h.glow) * Math.min(1, dt * 3);
+      if (inBeam) {
+        const k = Math.min(1, Math.max(0, (topY - 6 - L.y) / 24)), up = U.lift * k * dt;
+        p.pos.y += up; h.lifted += up; L.y += up;
+        h.beamT += dt;
+        G.fx.emit(p.pos, 10 * dt, { colors: ['#b6ffcf', '#e8fff0', '#7aff9a'], speed: 3, life: 1.2, size: 1.6, gravity: 8, drag: 1 });
+        if (!this.saucerBeamTip) { this.saucerBeamTip = true; G.ui.notify('Wheee! The tractor beam lifts you up. Stay in it a moment.', 'info', 3, 1); }
+        if (!h.beamed && h.beamT >= U.beamFor) {
+          h.beamed = true;
+          G.score += U.beamScore;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${U.beamScore} Beamed up!`);
+          G.fx.emit(p.pos, 28, { colors: ['#7aff9a', '#e8fff0', '#c77dff', '#ffd23a'], speed: 12, life: 1.2, size: 2.2, gravity: 2, drag: 0.6 });
+          G.audio?.sparkle?.();
+        }
+      } else h.beamT = 0;
+      // Knock a rising cow out of the beam: it floats back down, and the aliens are cross. +5, once per cow.
+      const fy = h.pos.y - h.gc;
+      for (const c of h.cows) {
+        if (c.state !== 'rise') continue;
+        this.saucerCowAt(h, c, _pos);
+        if (Math.hypot(L.x - _pos.x, L.y + fy - _pos.y, L.z - _pos.z) > U.cowR + r) continue;
+        const dx = _pos.x - L.x, dz = _pos.z - L.z, dn = Math.hypot(dx, dz) || 1;
+        Object.assign(c, { state: 'fall', vx: dx / dn * 3, vy: 2, vz: dz / dn * 3 }); // a cow nearly in the hatch grows back as it drops
+        h.angryT = 2.5;
+        G.audio?.tone?.(150, 0.7, { type: 'sawtooth', vol: 0.06, slide: -50 }); // moo
+        if (!c.saved) {
+          c.saved = true; h.saved++;
+          G.score += U.cowScore;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${U.cowScore} Cow saved!`);
+        } else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Moo!');
+        G.fx.emit(p.pos, 16, { colors: ['#c77dff', '#ffffff', '#7aff9a'], speed: 9, life: 0.8, size: 1.8, drag: 0.8 });
+      }
+      // The hull, the dome and the antenna are solid: a knock, and you're shoved clear.
+      let hit = false;
+      const push = (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); rho = Math.hypot(L.x, L.z); hit = true; };
+      if (rho < U.R + r) {
+        const rr = Math.min(rho, U.R), bot = saucerAt(SAUCER_BOT, rr), top = saucerAt(SAUCER_TOP, rr);
+        if (L.y > bot - r && L.y < top + r) {
+          const up = top + r - L.y, down = L.y - bot + r, out = U.R + r - rho, ux = rho > 1e-3 ? L.x / rho : 1, uz = rho > 1e-3 ? L.z / rho : 0;
+          if (out < up && out < down) push(ux * out, 0, uz * out);
+          else if (up < down) push(0, up, 0);
+          else push(0, -down, 0);
+        }
+      }
+      const dy = L.y - 12.6, dd = Math.hypot(L.x, dy, L.z);
+      if (dy > -1 && dd < U.dome + r) { const m = (U.dome + r - dd) / (dd || 1); push(L.x * m, dd > 1e-3 ? dy * m : U.dome + r, L.z * m); }
+      const ay = Math.min(12.6 + U.dome + 16, Math.max(12.6 + U.dome, L.y)), ad = Math.hypot(L.x, L.y - ay, L.z);
+      if (ad < 1.2 + r) { const m = (1.2 + r - ad) / (ad || 1); push(L.x * m, (L.y - ay) * m, L.z * m); }
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = U.bumpEvery; h.knocks++;
+        p.damage(U.dmg);
+        G.audio?.tone?.(120, 0.3, { type: 'square', vol: 0.06, slide: -40 });
+        G.fx.emit(p.pos, 14, { colors: ['#c4ccd6', '#7aff9a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    }
+    // Crop bits and dust swirl up the beam from where it touches the field.
+    if (dist < 700) {
+      const a = rand(0, Math.PI * 2), rr = rand(0, U.beamR * 0.8), fx = h.off.x + Math.cos(a) * rr, fz = h.off.z + Math.sin(a) * rr;
+      _pos.set(fx * cs + fz * sn + h.cx, h.gc + h.ground(fx, fz) + 1, -fx * sn + fz * cs + h.cz);
+      G.fx.emit(_pos, 16 * dt, { colors: ['#e4ff9c', '#b6ffcf', '#c77dff', '#f0ffd8'], speed: 2.5, up: 7, life: 3.5, size: 1.4, gravity: 2.5, drag: 0.4 });
+    }
+    this.updateScouts(dt, dist);
+    if (dist < U.drop) this.poseSaucer(dt, dist);
+  }
+
+  // The scout saucers. Each follows a moving point, springing after it (so it banks and swings round smoothly):
+  // round and round the mothership; now and then a figure of eight low over the crop circle, beam on; now and then
+  // alongside you for a look; out of the hatch and back in. Shot (twice), it spins away smoking and docks again.
+  updateScouts(dt, dist) {
+    const G = this.G, p = G.player, h = this.saucer, U = SAUCER, cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    const hatchY = h.pos.y - U.belly;
+    h.swoopT -= dt; h.escortT -= dt;
+    const free = h.scouts.filter((sc) => sc.mode === 'orbit');
+    if (h.swoopT <= 0 && free.length && !h.scouts.some((sc) => sc.mode === 'swoop')) { // one at a time
+      h.swoopT = U.swoopFor + rand(...U.swoop);
+      const sc = free[Math.floor(rand(0, free.length)) % free.length];
+      Object.assign(sc, { mode: 'swoop', t: 0 });
+    }
+    const pd = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z);
+    if (h.escortT <= 0 && !p.dead && !p.landed && pd < U.escortNear && free.length && !h.scouts.some((sc) => sc.mode === 'escort')) {
+      h.escortT = U.escortEvery;
+      const sc = free.reduce((a, b) => (a.pos.distanceToSquared(p.pos) <= b.pos.distanceToSquared(p.pos) ? a : b));
+      Object.assign(sc, { mode: 'escort', t: 0, side: rand(0, 1) < 0.5 ? -1 : 1 });
+      G.audio?.tone?.(880, 0.12, { type: 'sine', vol: 0.05, slide: 500 }); // a friendly chirp
+      if (!this.saucerScoutTip) { this.saucerScoutTip = true; G.ui.notify("A scout saucer's popped over for a look at you. Friendly!", 'info', 3, 1); }
+    }
+    for (const sc of h.scouts) {
+      sc.t += dt;
+      let beamOn = 0;
+      if (sc.mode === 'dock') {
+        if (sc.t < 0) continue;
+        Object.assign(sc, { mode: 'launch', t: 0, hp: U.scoutHp, fresh: true });
+        sc.pos.set(h.pos.x, hatchY - 9, h.pos.z); sc.vel.set(0, -12, 0); // just out of the hatch
+        if (dist < 700) G.fx.emit(sc.pos, 14, { colors: ['#7aff9a', '#e8fff0', '#c77dff'], speed: 8, life: 0.9, size: 2.2, drag: 1 });
+      }
+      if (sc.mode === 'shot') { // spinning down, smoking, then home to the hatch
+        sc.vel.y -= 14 * dt; sc.vel.multiplyScalar(Math.exp(-dt * 0.6));
+        sc.pos.addScaledVector(sc.vel, dt);
+        sc.bank += dt * 2;
+        if (dist < 900) G.fx.emit(sc.pos, 30 * dt, { colors: ['#3a3a44', '#5a5a66', '#7aff9a'], speed: 2, life: 1.4, size: 2.6, gravity: 3, drag: 1 });
+        if (sc.t > 2.2 || sc.pos.y < G.terrain.surfaceHeight(sc.pos.x, sc.pos.z) + 4) {
+          if (dist < 900) G.fx.emit(sc.pos, 22, { colors: ['#ffd23a', '#ff8a1f', '#7aff9a', '#ffffff'], speed: 14, life: 0.8, size: 2.4, drag: 0.8 });
+          Object.assign(sc, { mode: 'dock', t: -U.scoutBack, beamK: 0 }); // the mothership beams it home to mend
+        }
+        continue;
+      }
+      // Where it's heading this frame.
+      _b.copy(sc.tp);
+      if (sc.mode === 'launch') {
+        const u = Math.min(1, sc.t / 2.5);
+        sc.a = Math.atan2(sc.pos.z - h.pos.z, sc.pos.x - h.pos.x);
+        sc.tp.set(h.pos.x + Math.cos(sc.a) * 20 * u, hatchY - 14 - 18 * u, h.pos.z + Math.sin(sc.a) * 20 * u);
+        if (u >= 1) { sc.mode = 'orbit'; sc.a = rand(0, Math.PI * 2); }
+      } else if (sc.mode === 'orbit') {
+        sc.a += sc.dir * U.scoutSpeed / sc.ro * dt;
+        sc.tp.set(h.pos.x + Math.cos(sc.a) * sc.ro, h.pos.y + sc.yo + 9 * Math.sin(sc.a * 1.7), h.pos.z + Math.sin(sc.a) * sc.ro);
+      } else if (sc.mode === 'swoop') { // a figure of eight low over the crop circle, beam on
+        const u = sc.t / U.swoopFor, w = u * Math.PI * 2, fx = Math.sin(w) * 44, fz = Math.sin(w * 2) * 24;
+        const low = Math.sin(Math.min(1, u) * Math.PI); // down, then back up
+        const gy = h.gc + h.ground(fx, fz);
+        sc.tp.set(fx * cs + fz * sn + h.cx, hatchY - 12 + (gy + 24 - hatchY + 12) * low, -fx * sn + fz * cs + h.cz);
+        beamOn = low > 0.75 ? 1 : 0;
+        if (u >= 1) { sc.mode = 'orbit'; sc.a = Math.atan2(sc.pos.z - h.pos.z, sc.pos.x - h.pos.x); }
+      } else if (sc.mode === 'escort') { // alongside you, a little ahead, having a good look; then off home
+        const f = p.forward;
+        _a.set(-f.z, 0, f.x).normalize().multiplyScalar(sc.side * 18);
+        sc.tp.copy(p.pos).add(_a).addScaledVector(f, 6); sc.tp.y += 5;
+        if (sc.t > U.escortFor || p.dead || p.landed) { sc.mode = 'orbit'; sc.a = Math.atan2(sc.pos.z - h.pos.z, sc.pos.x - h.pos.x); }
+      }
+      // Close under (or over) the mothership, it stays under (or over) until it's out past the rim: no climbing through.
+      {
+        const rho = Math.hypot(sc.pos.x - h.pos.x, sc.pos.z - h.pos.z);
+        if (rho < U.R + 12 && sc.mode !== 'launch') {
+          if (sc.pos.y < h.pos.y) sc.tp.y = Math.min(sc.tp.y, hatchY - 14);
+          else sc.tp.y = Math.max(sc.tp.y, h.pos.y + 12.6 + U.dome + 12);
+        }
+      }
+      // Spring after the point, matching its speed.
+      if (sc.fresh || sc.was !== sc.mode) { _b.copy(sc.tp); sc.fresh = false; sc.was = sc.mode; } // a new path: no leap
+      _a.subVectors(sc.tp, _b).divideScalar(Math.max(dt, 1e-4)); // the point's velocity
+      if (_a.lengthSq() > 120 * 120) _a.setLength(120);
+      const w = 1.8;
+      _q.set(w * w * (sc.tp.x - sc.pos.x) + 2 * w * (_a.x - sc.vel.x), w * w * (sc.tp.y - sc.pos.y) + 2 * w * (_a.y - sc.vel.y), w * w * (sc.tp.z - sc.pos.z) + 2 * w * (_a.z - sc.vel.z));
+      if (_q.lengthSq() > 70 * 70) _q.setLength(70); // brisk, never a jolt
+      const ax = _q.x, az = _q.z;
+      sc.vel.addScaledVector(_q, dt);
+      if (sc.vel.lengthSq() > 110 * 110) sc.vel.setLength(110);
+      sc.pos.addScaledVector(sc.vel, dt);
+      const floor = G.terrain.surfaceHeight(sc.pos.x, sc.pos.z) + 10; // never into the ground
+      if (sc.pos.y < floor) { sc.pos.y = floor; sc.vel.y = Math.max(0, sc.vel.y); }
+      // Nor through the mothership: slip under its belly, over its top, or out past its rim, whichever is nearest.
+      const lx = sc.pos.x - h.pos.x, lz = sc.pos.z - h.pos.z, rho = Math.hypot(lx, lz), dy = sc.pos.y - h.pos.y;
+      if (rho < U.R + 8) {
+        const rr = Math.min(rho, U.R), bot = saucerAt(SAUCER_BOT, rr) - 8, top = (rho < U.dome + 8 ? 12.6 + U.dome : saucerAt(SAUCER_TOP, rr)) + 8;
+        if (dy > bot && dy < top) {
+          const down = dy - bot, up = top - dy, out = U.R + 8 - rho;
+          // A soft shove clear (the target already keeps it out; this only catches a scout cutting a corner).
+          const k = Math.min(1, dt * 8);
+          if (out < down && out < up && rho > 1e-3) { sc.pos.x += lx / rho * out * k; sc.pos.z += lz / rho * out * k; sc.vel.x += lx / rho * 40 * dt; sc.vel.z += lz / rho * 40 * dt; }
+          else if (down <= up) { sc.pos.y -= down * k; sc.vel.y -= 40 * dt; }
+          else { sc.pos.y += up * k; sc.vel.y += 40 * dt; }
+        }
+      }
+      // Bank into the turn and face the way it flies.
+      const sp = Math.hypot(sc.vel.x, sc.vel.z);
+      if (sp > 2) sc.heading = Math.atan2(sc.vel.x, sc.vel.z);
+      const lat = sp > 2 ? (ax * sc.vel.z - az * sc.vel.x) / sp : 0;
+      sc.bank += (Math.max(-0.7, Math.min(0.7, -lat * 0.025)) - sc.bank) * Math.min(1, dt * 4);
+      sc.beamK += (beamOn - sc.beamK) * Math.min(1, dt * 3);
+      if (dist < 700) G.fx.emit(sc.pos, 8 * dt, { colors: ['#7aff9a', '#c77dff', '#e8fff0'], speed: 1, life: 0.8, size: 1.2, drag: 1 });
+      // Shot: twice and it's zapped, +10 once per scout, and the aliens are cross.
+      let zap = false;
+      for (let b = p.bullets.length - 1; b >= 0; b--) {
+        if (p.bullets[b].pos.distanceToSquared(sc.pos) >= U.scoutHit * U.scoutHit) continue;
+        sc.hp -= p.bullets[b].dmg || 1;
+        p.removeBullet(b);
+        G.fx.sparkle?.(sc.pos, '#7aff9a');
+        if (sc.hp <= 0) { zap = true; break; }
+      }
+      if (zap) {
+        Object.assign(sc, { mode: 'shot', t: 0, beamK: 0 });
+        sc.vel.y = Math.max(sc.vel.y, 6);
+        h.angryT = 2.5; h.zaps++;
+        G.fx.emit(sc.pos, 26, { colors: ['#7aff9a', '#ffffff', '#c77dff', '#ffd23a'], speed: 16, life: 0.9, size: 2.2, drag: 0.7 });
+        G.audio?.tone?.(900, 0.5, { type: 'square', vol: 0.05, slide: -800 });
+        if (!sc.zapped) {
+          sc.zapped = true;
+          G.score += U.scoutScore;
+          G.fx.popText(sc.pos.clone().setY(sc.pos.y + 5), `+${U.scoutScore} Scout zapped!`);
+        } else G.fx.popText(sc.pos.clone().setY(sc.pos.y + 5), 'Zap!');
+        if (!this.saucerZapTip) { this.saucerZapTip = true; G.ui.notify('Zapped! The scout saucer spins off home to the mothership to be mended.', 'info', 3, 1); }
+      }
+    }
+  }
+
+  // ---------- Blockland: the Block Coaster ----------
+
+  get coasterInfo() { return this.coaster; }
+
+  dropCoaster() {
+    if (!this.coaster) return;
+    this.G.scene.remove(this.coaster.group);
+    for (const geo of new Set(this.coaster.geos)) geo.dispose();
+    this.coaster.chain.dispose(); // its instance buffers
+    this.coaster = null;
+  }
+
+  // The track, worked out once (it's the same ride wherever it stands): points about a metre apart round the closed
+  // curve, each with its heading (T), its up (U, carried along without twisting, so it turns over through the loop, then
+  // leant into the turns) and its side (B), and where the station, the lift hill, its crest, the loop and the brakes are.
+  coasterPath() {
+    if (this.coasterTrack) return this.coasterTrack;
+    const C = COASTER;
+    const curve = new THREE.CatmullRomCurve3(COASTER_PATH.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal');
+    const L = curve.getLength(), P = curve.getSpacedPoints(Math.round(L));
+    P.pop(); // the curve is closed: its last point is its first
+    const n = P.length, ds = L / n;
+    const T = P.map((q, i) => P[(i + 1) % n].clone().sub(P[(i + n - 1) % n]).normalize());
+    const U = [_Y.clone().addScaledVector(T[0], -T[0].y).normalize()], qq = new THREE.Quaternion();
+    for (let i = 1; i < n; i++) {
+      const u = U[i - 1].clone().applyQuaternion(qq.setFromUnitVectors(T[i - 1], T[i]));
+      U.push(u.addScaledVector(T[i], -u.dot(T[i])).normalize());
+    }
+    // Round the whole ride the up drifts a little (the loop leans across): share the mismatch out along the track.
+    const ue = U[n - 1].clone().applyQuaternion(qq.setFromUnitVectors(T[n - 1], T[0]));
+    const twist = Math.atan2(_a.crossVectors(ue, U[0]).dot(T[0]), ue.dot(U[0]));
+    for (let i = 0; i < n; i++) U[i].applyAxisAngle(T[i], (twist * i) / n);
+    // Lean into the turns (where the track's fairly level): up tips toward the middle of the turn, at most 45 degrees.
+    const lean = P.map((q, i) => {
+      const k = _b.subVectors(T[(i + 1) % n], T[(i + n - 1) % n]).setY(0).multiplyScalar(C.bank / (2 * ds));
+      const flat = Math.max(0, 1 - Math.abs(T[i].y) * 2.5);
+      return k.multiplyScalar(flat).clone();
+    });
+    for (let i = 0; i < n; i++) {
+      const w = _a.set(0, 0, 0);
+      for (let j = -C.bankSmooth; j <= C.bankSmooth; j++) w.add(lean[(i + j + n) % n]);
+      w.multiplyScalar(1 / (2 * C.bankSmooth + 1));
+      if (w.length() > 1) w.normalize();
+      U[i].add(w).addScaledVector(T[i], -U[i].dot(T[i])).normalize();
+    }
+    const B = U.map((u, i) => new THREE.Vector3().crossVectors(u, T[i]));
+    const at = (fx, fz, from = 0) => { // the point nearest (fx, fz) on the flat, from point `from` on
+      let best = from, bd = Infinity;
+      for (let i = from; i < n; i++) { const d = Math.hypot(P[i].x - fx, P[i].z - fz) + (P[i].y > 6 ? 99 : 0); if (d < bd) { bd = d; best = i; } }
+      return best;
+    };
+    const iStation = at(0, -58), iLift = P.findIndex((q, i) => i > iStation && q.y > 4.6);
+    let iCrest = iLift;
+    for (let i = iLift; i < n / 2; i++) if (P[i].y > P[iCrest].y) iCrest = i;
+    const inLoop = P.map((q) => Math.abs(q.x) < 6.5 && q.z > 104 - C.loopR - 4 && q.z < 104 + C.loopR + 4 && q.y > 8);
+    const iLoop0 = inLoop.indexOf(true), iLoop1 = inLoop.lastIndexOf(true);
+    const iBrake = at(80, -50, iLoop1);
+    return (this.coasterTrack = { P, T, U, B, n, ds, L, inLoop, sStation: iStation * ds, sLift: iLift * ds, sCrest: iCrest * ds,
+      yCrest: P[iCrest].y, sLoop0: iLoop0 * ds, sLoop1: iLoop1 * ds, sBrake: iBrake * ds, loopZ: 104, loopY: 4 + C.loopR });
+  }
+
+  // Where along the track distance s is: its point (into out), and its heading, up and side (into _a, _b, _dir).
+  coasterAt(s, out) {
+    const K = this.coasterPath(), f = ((s / K.ds) % K.n + K.n) % K.n, i = Math.floor(f), j = (i + 1) % K.n, u = f - i;
+    out.lerpVectors(K.P[i], K.P[j], u);
+    _a.lerpVectors(K.T[i], K.T[j], u).normalize();
+    _b.lerpVectors(K.U[i], K.U[j], u).normalize();
+    _dir.crossVectors(_b, _a);
+    return out;
+  }
+
+  // Ahead of you, where the ground's not too wild under the whole ride, its station not too far up off the ground. It
+  // stands side on to you, so you see its loop face on as you come.
+  placeCoaster() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), C = COASTER, sea = G.world.seaLevel, K = this.coasterPath();
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    const easy = (this.coasterMiss || 0) >= C.miss; // no luck for a while: settle for wilder ground
+    const slope = easy ? C.slopeEasy : C.slope, stationSlope = easy ? C.stationEasy : C.stationSlope;
+    for (let tries = 0; tries < C.tries; tries++) {
+      const d = rand(C.near, C.far), sd = rand(-0.3, 0.3) * d, mx = p.pos.x + f.x * d - f.z * sd, mz = p.pos.z + f.z * d + f.x * sd;
+      const yaw = Math.atan2(p.pos.z - mz, -(p.pos.x - mx)), cs = Math.cos(yaw), sn = Math.sin(yaw); // its -x faces you
+      const x = mx - (C.mid[0] * cs + C.mid[1] * sn), z = mz - (-C.mid[0] * sn + C.mid[1] * cs);
+      const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      let lo = Infinity, hi = -Infinity, st = -Infinity, stLo = Infinity, ok = true;
+      for (const [sx0, sx1, sz0, sz1] of C.station) for (let lx = sx0; lx <= sx1 + 0.1; lx += (sx1 - sx0) / 2) for (let lz = sz0; lz <= sz1 + 0.1; lz += (sz1 - sz0) / 4) {
+        const g = ground(lx, lz); st = Math.max(st, g); stLo = Math.min(stLo, g); lo = Math.min(lo, g); hi = Math.max(hi, g);
+      }
+      if (st - stLo > stationSlope || stLo < sea + 2) continue;
+      for (let i = 0; i < K.n && ok; i += 8) for (const o of [-5, 0, 5]) {
+        const g = ground(K.P[i].x + K.B[i].x * o, K.P[i].z + K.B[i].z * o);
+        lo = Math.min(lo, g); hi = Math.max(hi, g);
+        if (hi - lo > slope || lo < sea + 2 || hi - stLo > stationSlope) { ok = false; break; }
+      }
+      if (!ok) continue;
+      const y = hi + C.rise;
+      this.coasterMiss = 0;
+      return this.buildCoaster(x, y, z, yaw, (lx, lz) => ground(lx, lz) - y);
+    }
+    this.coasterMiss = (this.coasterMiss || 0) + 1;
+    return null;
+  }
+
+  // A block person: a body, a square head (with a hat or hair block), and two arms that swing from the shoulders.
+  coasterPerson(M, geos, k) {
+    const g = new THREE.Group(), box = (w, hh, d, mat, par, x, y, z) => { const geo = new THREE.BoxGeometry(w, hh, d); geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const shirt = M.blocks[k % M.blocks.length], skin = M.skins[(k * 3 + 1) % M.skins.length];
+    const body = new THREE.Group();
+    g.add(body);
+    box(1.3, 1.1, 0.8, M.trim, body, 0, 0.55, 0); // legs (seated riders' are hidden in the cart)
+    box(1.4, 1.5, 0.9, shirt, body, 0, 1.85, 0);
+    box(1.1, 1.1, 1.1, skin, body, 0, 3.15, 0);
+    box(0.22, 0.22, 0.05, M.eye, body, -0.26, 3.3, 0.56); box(0.22, 0.22, 0.05, M.eye, body, 0.26, 3.3, 0.56);
+    box(0.5, 0.12, 0.05, M.eye, body, 0, 2.88, 0.56); // a smile
+    box(1.2, 0.35, 1.2, M.blocks[(k + 2) % M.blocks.length], body, 0, 3.85, 0); // a hat block
+    this.mergeStatic(body, [], geos);
+    const arms = [-1, 1].map((sx) => {
+      const a = new THREE.Group();
+      a.position.set(sx * 0.95, 2.45, 0);
+      box(0.45, 1.7, 0.5, shirt, a, 0, -0.75, 0);
+      g.add(a);
+      return a;
+    });
+    return { group: g, body, arms, ph: rand(0, Math.PI * 2) };
+  }
+
+  buildCoaster(x, y, z, yaw, ground) {
+    const lam = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const M = (this.coasterMats ||= {
+      blocks: COASTER_COLORS.map(lam),
+      rail: new THREE.MeshPhongMaterial({ color: '#ff4a3a', specular: '#ffffff', shininess: 60, flatShading: true }),
+      spine: new THREE.MeshPhongMaterial({ color: '#ffc83a', specular: '#ffffff', shininess: 40, flatShading: true }),
+      tie: lam('#3a8ae8'),
+      trim: lam('#2a2a3a'),
+      white: lam('#f4f4f4'),
+      eye: new THREE.MeshBasicMaterial({ color: '#101018' }),
+      chain: lam('#4a4a5a'),
+      lamp: new THREE.MeshBasicMaterial({ color: '#ffe07a' }),
+      flag: new THREE.MeshLambertMaterial({ color: '#ffc83a', side: THREE.DoubleSide, flatShading: true }),
+      skins: ['#f5c99a', '#c88a5a', '#8a5a3a', '#ffe0b8', '#e0a878'].map(lam),
+    });
+    const C = COASTER, K = this.coasterPath(), g = new THREE.Group(), geos = [], parts = new Map();
+    const put = (mat, geo) => { geo.deleteAttribute('uv'); if (!parts.has(mat)) parts.set(mat, []); parts.get(mat).push(geo); };
+    const boxAt = (mat, w, hh, d, px, py, pz, bx, by, bz) => { // a block centred at (px, py, pz), its axes (bx, by, bz) or upright
+      const geo = new THREE.BoxGeometry(w, hh, d);
+      if (bx) geo.applyMatrix4(_m4.makeBasis(bx, by, bz).setPosition(px, py, pz)); else geo.translate(px, py, pz);
+      put(mat, geo);
+    };
+    const beam = (mat, w, a, b) => { // a square bar from a to b
+      const len = a.distanceTo(b), geo = new THREE.BoxGeometry(w, len, w);
+      geo.applyMatrix4(_m4.compose(_pos.addVectors(a, b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(_Y, _dir.subVectors(b, a).normalize()), _q.set(1, 1, 1)));
+      put(mat, geo);
+    };
+    // The rails and the spine under them: tubes following the track all the way round.
+    const tube = (mat, ox, oy, r, sides) => {
+      const pos = new Float32Array(K.n * sides * 3), nor = new Float32Array(K.n * sides * 3), idx = [];
+      for (let i = 0; i < K.n; i++) {
+        for (let k = 0; k < sides; k++) {
+          const a = (k / sides) * Math.PI * 2, c = Math.cos(a), sa = Math.sin(a), o = (i * sides + k) * 3;
+          for (let e = 0; e < 3; e++) {
+            const comp = ['x', 'y', 'z'][e], nv = K.B[i][comp] * c + K.U[i][comp] * sa;
+            nor[o + e] = nv;
+            pos[o + e] = K.P[i][comp] + K.B[i][comp] * ox + K.U[i][comp] * oy + nv * r;
+          }
+          const i2 = (i + 1) % K.n, k2 = (k + 1) % sides;
+          idx.push(i * sides + k, i * sides + k2, i2 * sides + k, i * sides + k2, i2 * sides + k2, i2 * sides + k);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setIndex(idx);
+      put(mat, geo);
+    };
+    tube(M.rail, -C.gauge, 0, C.railR, 6);
+    tube(M.rail, C.gauge, 0, C.railR, 6);
+    tube(M.spine, 0, -1.1, 1.1, 8);
+    // Blue ties across the rails every couple of metres.
+    for (let i = 0; i < K.n; i += 2) {
+      _pos.copy(K.P[i]).addScaledVector(K.U[i], -0.45);
+      boxAt(M.tie, C.width + 0.6, 0.3, 0.6, _pos.x, _pos.y, _pos.z, K.B[i], K.U[i], K.T[i]);
+    }
+    // The supports: towers of toy blocks from the ground up to the track, in stripes of colour, wherever the track runs
+    // right way up (not under the loop, and never through another bit of track below).
+    const cols = [], boxes = [], bars = [];
+    let ci = 0;
+    for (let i = 0; i < K.n; i += C.supportEvery) {
+      const q = K.P[i];
+      if (K.U[i].y < 0.3 || K.inLoop[i]) continue; // under the slopes and the banked turns too
+      const top = q.y - 1.6, gl = ground(q.x, q.z);
+      if (top - gl < 1.5) continue;
+      let clear = true;
+      for (let j = 0; j < K.n && clear; j++) {
+        if (Math.abs(j - i) < 24 || Math.abs(j - i) > K.n - 24) continue;
+        if (K.P[j].y < top && Math.hypot(K.P[j].x - q.x, K.P[j].z - q.z) < 4.5) clear = false;
+      }
+      if (!clear) continue;
+      ci++;
+      const tw = Math.min(3.2, 1.8 + (top - gl) / 40); // tall towers are stouter
+      for (let yy = gl, k = 0; yy < top; yy += C.blockH, k++) {
+        const hh = Math.min(C.blockH, top - yy);
+        boxAt(M.blocks[(ci + k) % M.blocks.length], tw, hh, tw, q.x, yy + hh / 2, q.z);
+      }
+      boxAt(M.blocks[ci % M.blocks.length], tw + 0.6, 1, tw + 0.6, q.x, gl + 0.5, q.z); // a wider foot block
+      _a.copy(K.B[i]).setY(0).normalize();
+      boxAt(M.trim, C.width + 1, 0.8, 1.4, q.x, top + 0.2, q.z, _a, _Y, _b.crossVectors(_a, _Y));
+      cols.push({ x: q.x, z: q.z, y0: gl, y1: top + 0.6, hw: tw / 2 + 0.3, support: true });
+    }
+    // The loop stands between four block towers, just off its front and back (its middle stays clear to fly through),
+    // each with a strut in to the loop's side.
+    const lz = K.loopZ, ly = K.loopY;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const tx = sx * C.towerX, tz = lz + sz * (C.loopR + 3), gl = ground(tx, tz), top = ly + 2;
+      for (let yy = gl, k = 0; yy < top; yy += C.blockH, k++) {
+        const hh = Math.min(C.blockH, top - yy);
+        boxAt(M.blocks[(k + (sx > 0 ? 2 : 0) + (sz > 0 ? 1 : 0)) % M.blocks.length], 3, hh, 3, tx, yy + hh / 2, tz);
+      }
+      boxAt(M.lamp, 1.2, 1.2, 1.2, tx, top + 0.6, tz);
+      cols.push({ x: tx, z: tz, y0: gl, y1: top + 1.2, hw: 1.5 });
+      let best = 0, bd = Infinity; // the loop's side, at the towers' height
+      for (let i = 0; i < K.n; i++) if (K.inLoop[i]) { const d = Math.hypot(K.P[i].y - ly, K.P[i].z - (lz + sz * C.loopR)); if (d < bd) { bd = d; best = i; } }
+      const a = new THREE.Vector3(tx, ly, tz), b = K.P[best].clone().addScaledVector(K.U[best], -1.1); // just outside the loop
+      b.x += sx * 1.2;
+      beam(M.trim, 1, a, b);
+      bars.push({ a, b, r: 0.8 });
+    }
+    // The station: a block platform beside the track, up on a plinth of blocks, under a striped roof with a flag on top.
+    const [px0, px1, pz0, pz1] = C.station[0], platY = 3.4;
+    let gS = Infinity;
+    for (let lx = px0; lx <= px1 + 0.1; lx += (px1 - px0) / 2) for (let lz2 = pz0; lz2 <= pz1 + 0.1; lz2 += (pz1 - pz0) / 4) gS = Math.min(gS, ground(lx, lz2));
+    for (let yy = gS - 2, k = 0; yy < platY; yy += C.blockH, k++) {
+      const hh = Math.min(C.blockH, platY - yy);
+      boxAt(M.blocks[k % M.blocks.length], px1 - px0, hh, pz1 - pz0, (px0 + px1) / 2, yy + hh / 2, (pz0 + pz1) / 2);
+    }
+    boxAt(M.white, px1 - px0 + 0.4, 0.4, pz1 - pz0 + 0.4, (px0 + px1) / 2, platY + 0.2, (pz0 + pz1) / 2);
+    boxes.push({ x0: px0, x1: px1, y0: gS - 2, y1: platY + 0.4, z0: pz0, z1: pz1 });
+    const steps = Math.ceil((platY - gS) / 1.5); // block steps down off the far end of the platform
+    for (let k = 1; k <= steps; k++) {
+      const sx = px0 + 1.6, sz = pz0 - 0.8 - (k - 0.5) * 1.6, top = platY - k * 1.5, bot = Math.min(gS - 2, ground(sx, sz) - 1);
+      boxAt(M.blocks[(k + 1) % M.blocks.length], 3.2, top - bot, 1.6, sx, (top + bot) / 2, sz);
+      boxes.push({ x0: sx - 1.6, x1: sx + 1.6, y0: bot, y1: top, z0: sz - 0.8, z1: sz + 0.8 });
+    }
+    const roofY = 11.5, rx0 = px0 - 1, rx1 = 5.2;
+    for (const rx of [px0 + 0.6, rx1 - 0.6]) for (const rz of rx < 0 ? [pz0 + 1, (pz0 + pz1) / 2, pz1 - 1] : [-80, -63, pz1 - 1]) {
+      const yb = rx < 0 ? platY : ground(rx, rz) + 0.5;
+      boxAt(M.trim, 0.8, roofY - yb, 0.8, rx, (roofY + yb) / 2, rz);
+      cols.push({ x: rx, z: rz, y0: yb, y1: roofY, hw: 0.4 });
+    }
+    for (let k = 0; k < 6; k++) { // a striped roof: six blocks of colour
+      const zz = pz0 - 1 + ((pz1 - pz0 + 2) / 6) * (k + 0.5);
+      boxAt(M.blocks[k % 2 ? 0 : 1], rx1 - rx0, 1, (pz1 - pz0 + 2) / 6, (rx0 + rx1) / 2, roofY + 0.5, zz);
+    }
+    boxAt(M.blocks[2], 6, 2, 10, (rx0 + rx1) / 2, roofY + 2, (pz0 + pz1) / 2);
+    boxes.push({ x0: rx0, x1: rx1, y0: roofY, y1: roofY + 3, z0: pz0 - 1, z1: pz1 + 1 });
+    boxAt(M.trim, 0.3, 8, 0.3, (rx0 + rx1) / 2, roofY + 7, (pz0 + pz1) / 2);
+    // Little lamps along the lift hill, the loop and the station roof's edge.
+    for (let i = 0; i < K.n; i += 6) if ((K.P[i].y > 8 && i * K.ds < K.sCrest) || K.inLoop[i]) {
+      _pos.copy(K.P[i]).addScaledVector(K.B[i], -(C.gauge + 0.9)).addScaledVector(K.U[i], -0.4);
+      boxAt(M.lamp, 0.5, 0.5, 0.5, _pos.x, _pos.y, _pos.z, K.B[i], K.U[i], K.T[i]);
+    }
+    for (const [mat, list] of parts) {
+      const merged = mergeGeometries(list);
+      for (const geo of list) geo.dispose();
+      g.add(new THREE.Mesh(merged, mat));
+      geos.push(merged);
+    }
+    // The flag on the station roof, which flaps.
+    const flagGeo = new THREE.PlaneGeometry(5, 3, 8, 2);
+    geos.push(flagGeo);
+    const flag = new THREE.Mesh(flagGeo, M.flag);
+    flag.position.set((rx0 + rx1) / 2, roofY + 9.5, (pz0 + pz1) / 2 + 2.6);
+    flag.rotation.y = Math.PI / 2;
+    flag.userData.rest = Float32Array.from(flagGeo.attributes.position.array);
+    g.add(flag);
+    // The lift hill's chain: dogs running up between the rails, always on the go.
+    const chainN = Math.floor((K.sCrest - K.sLift) / C.chainGap), chainGeo = new THREE.BoxGeometry(0.6, 0.4, 0.9);
+    geos.push(chainGeo);
+    const chain = new THREE.InstancedMesh(chainGeo, M.chain, chainN);
+    g.add(chain);
+    // The train: four block carts, the front one with a face, two block riders in each.
+    const carts = [];
+    for (let k = 0; k < C.cars; k++) {
+      const cg = new THREE.Group(), mat = M.blocks[k % M.blocks.length];
+      const box = (w, hh, d, m, px, py, pz) => { const geo = new THREE.BoxGeometry(w, hh, d); geos.push(geo); const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); cg.add(o); return o; };
+      box(C.width, 1.3, C.carLen, mat, 0, 1.1, 0);
+      box(C.width + 0.2, 0.3, C.carLen + 0.2, M.trim, 0, 0.35, 0);
+      box(C.width, 1.6, 0.5, mat, 0, 2.2, -C.carLen / 2 + 0.25); // the seat back
+      box(C.width - 0.4, 0.25, 0.25, M.trim, 0, 2.4, C.carLen / 2 - 1.2); // the lap bar
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.5, 0.8, 0.8, M.trim, sx * (C.gauge - 0.2), 0, sz * (C.carLen / 2 - 0.8)); // wheels
+      if (k === 0) { // the front cart's face
+        box(C.width, 1.8, 0.6, M.blocks[(k + 1) % M.blocks.length], 0, 1.5, C.carLen / 2 + 0.2);
+        for (const sx of [-1, 1]) { box(0.8, 0.8, 0.1, M.white, sx * 0.9, 1.8, C.carLen / 2 + 0.55); box(0.4, 0.4, 0.1, M.eye, sx * 0.9, 1.75, C.carLen / 2 + 0.62); }
+        box(1.6, 0.25, 0.1, M.eye, 0, 0.95, C.carLen / 2 + 0.55);
+      }
+      const riders = [-1, 1].map((sx, r) => {
+        const pp = this.coasterPerson(M, geos, k * 2 + r);
+        pp.group.position.set(sx * 0.95, 0.6, 0.1);
+        pp.group.scale.setScalar(0.85);
+        cg.add(pp.group);
+        return pp;
+      });
+      this.mergeStatic(cg, riders.flatMap((r) => r.arms), geos); // the riders sit still: only their arms move
+      g.add(cg);
+      carts.push({ group: cg, riders, pos: new THREE.Vector3() });
+    }
+    // The queue: block people on the platform, hopping about waiting their turn.
+    const queue = [];
+    for (let k = 0; k < C.queue; k++) {
+      const pp = this.coasterPerson(M, geos, k + 3);
+      pp.group.position.set(rand(px0 + 2.5, px1 - 1.5), platY + 0.4, pz0 + 4 + ((pz1 - pz0 - 8) * k) / (C.queue - 1));
+      pp.group.rotation.y = Math.PI / 2 + rand(-0.4, 0.4);
+      g.add(pp.group);
+      queue.push(pp);
+    }
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    this.G.scene.add(g);
+    this.coaster = { group: g, geos, chain, carts, queue, flag, ground, cols, boxes, bars, pos: g.position, yaw, wt: 0,
+      s: K.sStation, v: 0, phase: 'dwell', t: C.dwell, laps: 0, chainOff: 0, clackT: 0, rumbleT: 0, bumpT: 0, knocks: 0,
+      prevX: null, looped: false, buddied: false, seen: false, whee: false, topT: 0 };
+    this.poseCoaster(0, 0);
+    return this.coaster;
+  }
+
+  // The train along the track: in the station; easing out; clacking up the lift hill; a beat at the top with a bell;
+  // then free, as fast as its height lets it (minus a little lost on the way); and braking back into the station.
+  coasterRun(dt) {
+    const h = this.coaster, C = COASTER, K = this.coasterPath(), len = C.cars * (C.carLen + C.carGap);
+    const lap = h.s - K.sStation; // how far round from the station
+    if (h.phase === 'dwell') {
+      h.v = 0;
+      if ((h.t -= dt) <= 0) h.phase = 'depart';
+    } else if (h.phase === 'depart') {
+      h.v = Math.min(C.depart, h.v + 2 * dt);
+      if (h.s >= K.sLift) h.phase = 'lift';
+    } else if (h.phase === 'lift') {
+      h.v = Math.min(C.lift, h.v + 2 * dt);
+      if (h.s >= K.sCrest) { h.s = K.sCrest; h.v = 0; h.phase = 'crest'; h.t = C.crest; return 'bell'; }
+    } else if (h.phase === 'crest') {
+      if ((h.t -= dt) <= 0) { h.phase = 'ride'; h.whee = false; return 'drop'; }
+    } else {
+      const sm = h.s - len / 2, ym = this.coasterAt(sm, _pos).y, gone = Math.max(0, sm - (K.sCrest - len / 2));
+      const free = Math.sqrt(Math.max(16, 2 * 9.8 * (K.yCrest + 1 - ym - C.loss * gone)));
+      if (h.phase === 'ride') { h.v = Math.min(free, h.v + 12 * dt); if (h.s >= K.sBrake) h.phase = 'brake'; } // eased off the top
+      if (h.phase === 'brake') {
+        const rem = Math.max(0, K.sStation + K.L - h.s), slow = rem > 8 ? Math.sqrt(C.brake ** 2 + 4 * (rem - 8)) : Math.max(0.6, Math.sqrt(2 * rem));
+        h.v = Math.min(free, slow); // slowing steadily, to come to a stop at the platform
+        if (rem <= h.v * dt) { h.s = K.sStation; h.v = 0; h.phase = 'dwell'; h.t = C.dwell; h.laps++; return 'home'; }
+      }
+    }
+    h.s += h.v * dt;
+    return null;
+  }
+
+  poseCoaster(dt, dist) {
+    const h = this.coaster, C = COASTER, K = this.coasterPath(), t = h.wt, p = this.G.player;
+    const near = dist < C.wave * 4, L = near ? _cl.copy(this.archLocal(h, _local)) : null;
+    // The carts, each at its own place on the track, sitting on it and turning with it.
+    this.coasterAt(h.s, _q);
+    const up = h.phase === 'ride' && (h.v > 15 || _a.y < -0.2); // arms up, going fast or going down
+    h.carts.forEach((c, k) => {
+      this.coasterAt(h.s - C.carLen / 2 - k * (C.carLen + C.carGap), c.pos);
+      _m4.makeBasis(_dir, _b, _a);
+      c.group.quaternion.setFromRotationMatrix(_m4);
+      c.group.position.copy(c.pos).addScaledVector(_b, 0.55);
+      for (const r of c.riders) {
+        const waveNow = !up && L && c.pos.distanceTo(L) < C.wave;
+        r.arms.forEach((a, s) => {
+          const want = up ? -2.9 : waveNow && s === 1 ? -2.6 + Math.sin(t * 9 + r.ph) * 0.4 : -0.5;
+          a.rotation.x += (want - a.rotation.x) * Math.min(1, dt * 8);
+          a.rotation.z = up ? (s ? -0.3 : 0.3) : waveNow && s === 1 ? -0.4 + Math.sin(t * 9 + r.ph) * 0.5 : 0;
+        });
+      }
+    });
+    // The queue hops about; when the train comes in, they cheer.
+    const cheer = h.phase === 'dwell';
+    for (const q of h.queue) {
+      const hop = Math.max(0, Math.sin(t * (cheer ? 7 : 3) + q.ph));
+      q.body.position.y = hop * (cheer ? 0.9 : 0.35);
+      for (const [s, a] of q.arms.entries()) { a.position.y = 2.45 + q.body.position.y; a.rotation.x = cheer ? -2.8 + Math.sin(t * 8 + q.ph + s) * 0.3 : -0.2 + Math.sin(t * 2 + q.ph + s * 2) * 0.25; }
+    }
+    if (dist > C.near * 0.9) return; // far off, the rest is too small to see move
+    // The flag flaps; the chain runs.
+    const fp = h.flag.geometry.attributes.position, rest = h.flag.userData.rest;
+    for (let i = 0; i < fp.count; i++) {
+      const fx = rest[i * 3] + 2.5;
+      fp.setZ(i, Math.sin(t * 6 - fx * 1.3) * fx * 0.18);
+    }
+    fp.needsUpdate = true;
+    for (let i = 0; i < h.chain.count; i++) {
+      this.coasterAt(K.sLift + ((i * C.chainGap + h.chainOff) % (h.chain.count * C.chainGap)), _pos);
+      _pos.addScaledVector(_b, -0.3);
+      _m4.makeBasis(_dir, _b, _a).setPosition(_pos);
+      h.chain.setMatrixAt(i, _m4);
+    }
+    h.chain.instanceMatrix.needsUpdate = true;
+  }
+
+  updateCoaster(dt) {
+    const G = this.G, p = G.player, C = COASTER;
+    if (this.coaster && Math.hypot(this.coaster.pos.x - p.pos.x, this.coaster.pos.z - p.pos.z) > C.drop) this.dropCoaster();
+    if (!this.coaster && !G.terrain.stale && (this.coasterT -= dt) <= 0) { this.coasterT = 0.5; this.placeCoaster(); }
+    const h = this.coaster;
+    if (!h) return;
+    const K = this.coasterPath();
+    h.wt += dt;
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.chainOff += C.lift * dt;
+    const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    const world = (v, out) => out.set(h.pos.x + v.x * cs + v.z * sn, h.pos.y + v.y, h.pos.z - v.x * sn + v.z * cs);
+    const mid = _q.set(C.mid[0], 30, C.mid[1]), dist = Math.hypot(h.pos.x + mid.x * cs + mid.z * sn - p.pos.x, h.pos.z - mid.x * sn + mid.z * cs - p.pos.z);
+    if (!h.seen && dist < 650) {
+      h.seen = true;
+      if (!this.coasterTip) { this.coasterTip = true; G.ui.notify("A giant block roller coaster! Fly through its loop for a bonus, and through it with the train in it for a bigger one.", 'info', 4, 1); }
+    }
+    const ev = this.coasterRun(dt), hear = dist < 350;
+    if (hear) {
+      if (h.phase === 'lift' && (h.clackT -= dt) <= 0) { // the chain clacks, faster near the top
+        const u = (h.s - K.sLift) / (K.sCrest - K.sLift);
+        h.clackT = 0.34 - 0.2 * u;
+        G.audio?.tone?.(1300, 0.03, { type: 'square', vol: 0.03 });
+      }
+      if (h.v > 18 && (h.rumbleT -= dt) <= 0) { h.rumbleT = 0.5; G.audio?.tone?.(62, 0.55, { type: 'sawtooth', vol: 0.03, slide: h.v * 0.6 }); }
+    }
+    if (ev === 'bell' && dist < 900) { // the bell at the top rings out far: the train's about to drop, get to the loop
+      const k = dist < 350 ? 1 : 0.5;
+      G.audio?.tone?.(1046, 0.8, { type: 'triangle', vol: 0.06 * k }); G.audio?.tone?.(1318, 0.8, { type: 'triangle', vol: 0.04 * k });
+    }
+    if ((h.s >= K.sLoop0 - 10) !== (h.s0 >= K.sLoop0 - 10) && h.phase === 'ride' && dist < 500) { // into the loop
+      this.coasterAt(h.s, _pos);
+      const at = world(_pos, new THREE.Vector3());
+      G.fx.popText(at.setY(at.y + 6), 'Wheee!');
+    }
+    h.s0 = h.s;
+    if (ev === 'drop' && dist < 300) { // over the top, and they all throw their arms up
+      this.coasterAt(h.s, _pos);
+      const at = world(_pos, new THREE.Vector3());
+      G.fx.popText(at.setY(at.y + 6), 'Wheee!');
+    }
+    // As the train goes over the top of the loop, a puff of confetti.
+    this.coasterAt(h.s - C.carLen, _pos);
+    const atTop = _b.y < -0.8 && h.phase === 'ride';
+    if (atTop && !h.topT && dist < 450) { h.topT = 1; G.fx.emit(world(_pos, _b), 14, { colors: ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a', '#a05ae0'], speed: 7, life: 1.4, size: 1.4, gravity: -5, drag: 1 }); }
+    if (!atTop) h.topT = 0;
+    if (!p.dead && dist < C.collide) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      // Through the loop: across its middle, between its rails. +20 once, +30 more if the train's in it with you.
+      const lx = L.x;
+      if (h.prevX != null && Math.sign(lx) !== Math.sign(h.prevX) && Math.hypot(L.z - K.loopZ, L.y - K.loopY) < C.loopIn) {
+        const pop = p.pos.clone().setY(p.pos.y + 6);
+        if (!h.looped) {
+          h.looped = true;
+          G.score += C.loopScore;
+          G.fx.popText(pop, `+${C.loopScore} Through the loop!`);
+          G.fx.emit(p.pos, 20, { colors: ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a'], speed: 10, life: 1, size: 1.8, drag: 0.7 });
+          G.audio?.sparkle?.();
+        }
+        const back = h.s - C.cars * (C.carLen + C.carGap);
+        if (!h.buddied && h.phase === 'ride' && h.s > K.sLoop0 - C.buddyLead && back < K.sLoop1) {
+          h.buddied = true;
+          G.score += C.buddyScore;
+          G.fx.popText(pop.setY(pop.y + 4), `+${C.buddyScore} Loop buddies!`);
+          G.fx.emit(p.pos, 30, { colors: ['#e84a4a', '#ffc83a', '#3a8ae8', '#4ac76a', '#a05ae0', '#ffffff'], speed: 14, life: 1.3, size: 2.2, drag: 0.6 });
+          G.audio?.sparkle?.();
+        }
+      }
+      h.prevX = lx;
+      // The track, the supports, the station and the carts are solid: a knock, and you're shoved clear.
+      let hit = false;
+      const push = (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; L.x += mx; L.y += my; L.z += mz; hit = true; };
+      const ball = (cx, cy, cz, rad) => { // push out of a ball
+        const dx = L.x - cx, dy = L.y - cy, dz = L.z - cz, d = Math.hypot(dx, dy, dz);
+        if (d >= rad) return;
+        const m = (rad - d) / (d || 1);
+        push(d > 1e-3 ? dx * m : 0, d > 1e-3 ? dy * m : rad, d > 1e-3 ? dz * m : 0);
+      };
+      if (L.x > -30 && L.x < 110 && L.z > -150 && L.z < 210 && L.y < K.yCrest + 10) {
+        let best = -1, bd = Infinity;
+        for (let i = 0; i < K.n; i++) { const q = K.P[i], d = (q.x - L.x) ** 2 + (q.y - L.y) ** 2 + (q.z - L.z) ** 2; if (d < bd) { bd = d; best = i; } }
+        if (best >= 0) { const q = K.P[best]; _pos.copy(q).addScaledVector(K.U[best], -0.4); ball(_pos.x, _pos.y, _pos.z, C.hit + r); }
+        for (const c of h.cols) {
+          if (L.y < c.y0 - r || L.y > c.y1 + r) continue;
+          const dx = L.x - c.x, dz = L.z - c.z, ex = c.hw + r - Math.abs(dx), ez = c.hw + r - Math.abs(dz);
+          if (ex <= 0 || ez <= 0) continue;
+          const ey = c.y1 + r - L.y;
+          if (ey < ex && ey < ez) push(0, ey, 0); else if (ex < ez) push(Math.sign(dx || 1) * ex, 0, 0); else push(0, 0, Math.sign(dz || 1) * ez);
+        }
+        for (const b of h.boxes) { // out of the nearest face
+          const e0 = L.x - (b.x0 - r), e1 = b.x1 + r - L.x, e2 = L.y - (b.y0 - r), e3 = b.y1 + r - L.y, e4 = L.z - (b.z0 - r), e5 = b.z1 + r - L.z;
+          let m = e0, ax = 0, sg = -1;
+          if (e1 < m) { m = e1; sg = 1; }
+          if (e2 < m) { m = e2; ax = 1; sg = -1; }
+          if (e3 < m) { m = e3; ax = 1; sg = 1; }
+          if (e4 < m) { m = e4; ax = 2; sg = -1; }
+          if (e5 < m) { m = e5; ax = 2; sg = 1; }
+          if (m <= 0) continue;
+          push(ax === 0 ? sg * m : 0, ax === 1 ? sg * m : 0, ax === 2 ? sg * m : 0);
+        }
+        for (const b of h.bars) {
+          _dir.subVectors(b.b, b.a);
+          const u = Math.max(0, Math.min(1, _pos.subVectors(L, b.a).dot(_dir) / _dir.lengthSq()));
+          _pos.copy(b.a).addScaledVector(_dir, u);
+          ball(_pos.x, _pos.y, _pos.z, b.r + r);
+        }
+        for (const c of h.carts) { const o = c.group.position; ball(o.x, o.y, o.z, C.cartR + r); }
+      }
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(140, 0.3, { type: 'square', vol: 0.06, slide: -40 });
+        G.fx.emit(p.pos, 14, { colors: ['#e84a4a', '#ffc83a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else h.prevX = null;
+    if (dist < C.drop) this.poseCoaster(dt, dist);
   }
 }

@@ -6,9 +6,9 @@
 //
 // Every card is painted on a canvas from a small per-land recipe (RECIPES), seeded by the zone's place in the journey
 // so it always looks the same, once, on first need (the Album paints a few per frame). Keys are land names, the same as
-// the Globetrotter achievement's list, so lands visited before postcards existed are added quietly at boot. A flight
-// the developer menu touched collects nothing (achievements.js run.dev); the dev menu's "Show this land's postcard"
-// shows one without saving it.
+// the Globetrotter achievement's list, so lands visited before postcards existed are added quietly at boot. Like
+// trophies, postcards still count with the developer menu in use; its "Show this land's postcard" shows one without
+// saving it.
 import { ZONES } from './zones.js';
 
 const KEY = 'landed.postcards';
@@ -531,7 +531,7 @@ export class Postcards {
     if (this.here.name !== z.name) this.here = { name: z.name, t: 0 };
     // The clock starts once the zone name card has gone.
     if (!document.getElementById('zone-card')?.classList.contains('show')) this.here.t += dt;
-    if (this.here.t >= POSTCARD.ARRIVE && !this.has(z.name) && !G.achievements?.run?.dev && NAMES.includes(z.name)) {
+    if (this.here.t >= POSTCARD.ARRIVE && !this.has(z.name) && NAMES.includes(z.name)) {
       this.state.got[z.name] = Date.now();
       this.save();
       this.refresh();

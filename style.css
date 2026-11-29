@@ -86,8 +86,8 @@ html, body {
 #lore-card {
   position: fixed; right: 14px; bottom: 14px; z-index: 30; width: min(330px, 80vw); opacity: 0; pointer-events: none;
   transform: translateY(24px) rotate(1.5deg); transition: opacity 0.4s, transform 0.45s cubic-bezier(.2, 1.4, .4, 1);
-  background: linear-gradient(160deg, #fffaf0, #f3e3bf); border: 3px solid var(--ink); border-radius: 12px;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25), 0 0 20px rgba(255, 230, 160, 0.8); padding: 10px 14px; cursor: pointer;
+  background: linear-gradient(160deg, #fffaf0, #f3e3bf); border: 2px solid rgba(29, 27, 46, 0.75); border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18), 0 0 18px rgba(255, 230, 160, 0.6); padding: 10px 14px; cursor: pointer;
 }
 #lore-card.show { opacity: 1; pointer-events: auto; transform: none; }
 #lore-card .lore-count { font-size: 11px; letter-spacing: 2px; font-weight: 700; color: #a0662a; }
@@ -101,11 +101,38 @@ html, body {
   width: 46px; height: 46px; border-radius: 50%; border: 2px dashed rgba(255, 236, 150, 0.95);
   box-shadow: 0 0 12px rgba(255, 224, 120, 0.75), inset 0 0 10px rgba(255, 224, 120, 0.45); animation: pip-spin 5s linear infinite;
 }
-#find-pip.note .ring { border-color: rgba(205, 238, 255, 0.95); box-shadow: 0 0 12px rgba(170, 220, 255, 0.75), inset 0 0 10px rgba(170, 220, 255, 0.45); }
-#find-pip .spark { display: none; font-size: 22px; text-shadow: 0 0 8px #fff3a0, 0 0 3px var(--ink); animation: pip-pulse 0.8s ease-in-out infinite alternate; }
-#find-pip.edge .ring { display: none; }
-#find-pip.edge .spark { display: block; }
-#find-pip.still .ring, #find-pip.still .spark { animation: none; }
+#find-pip .frame, #find-pip .arrow, #find-pip .tag { display: none; }
+/* Lore notes: no ring, no box. Four parchment corner brackets frame it (centre clear), a small distance tag under. */
+#find-pip.lore .ring, #find-pip.lore .spark { display: none !important; }
+#find-pip.lore .frame {
+  display: block; position: relative; width: var(--s, 56px); height: var(--s, 56px);
+  transition: width 0.25s ease-out, height 0.25s ease-out; animation: lore-breathe 1.8s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 4px rgba(255, 214, 140, 0.85)) drop-shadow(0 1px 0 rgba(29, 27, 46, 0.55));
+}
+#find-pip.lore .frame i { position: absolute; width: 12px; height: 12px; border: 0 solid #fff1cf; }
+#find-pip.lore .frame .tl { left: 0; top: 0; border-width: 2.5px 0 0 2.5px; border-top-left-radius: 4px; }
+#find-pip.lore .frame .tr { right: 0; top: 0; border-width: 2.5px 2.5px 0 0; border-top-right-radius: 4px; }
+#find-pip.lore .frame .bl { left: 0; bottom: 0; border-width: 0 0 2.5px 2.5px; border-bottom-left-radius: 4px; }
+#find-pip.lore .frame .br { right: 0; bottom: 0; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 4px; }
+#find-pip.lore .tag {
+  display: block; position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.5px; color: #fff1cf; transition: opacity 0.4s;
+  text-shadow: 0 1px 0 rgba(29, 27, 46, 0.8), 0 0 6px rgba(29, 27, 46, 0.55);
+}
+#find-pip.lore.close .tag, #find-pip.lore.edge .tag { opacity: 0; }
+#find-pip.lore.edge .frame { display: none; }
+#find-pip.lore.edge .arrow { display: block; position: relative; width: 34px; height: 34px; animation: pip-pulse 0.9s ease-in-out infinite alternate; }
+#find-pip.lore .arrow span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 19px; text-shadow: 0 0 8px #ffe3a8, 0 0 3px var(--ink); }
+#find-pip.lore .arrow i {
+  position: absolute; inset: 0; transform: rotate(var(--ang, 0rad));
+}
+#find-pip.lore .arrow i::after {
+  content: ''; position: absolute; right: -9px; top: 50%; width: 9px; height: 9px; margin-top: -5px;
+  border: solid #fff1cf; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg);
+  filter: drop-shadow(0 1px 0 rgba(29, 27, 46, 0.7));
+}
+#find-pip.still .frame, #find-pip.still .arrow { animation: none; }
+@keyframes lore-breathe { from { opacity: 0.75; transform: scale(1); } to { opacity: 1; transform: scale(1.06); } }
 @keyframes pip-spin { to { transform: rotate(360deg); } }
 @keyframes pip-pulse { to { transform: scale(1.3); } }
 /* Game Over card: the final score big, the run's level and tally under it. */
