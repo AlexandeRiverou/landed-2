@@ -113,6 +113,7 @@ export class PowerUps {
     const G = this.G, def = POWERUPS[id];
     G.audio.success();
     G.ui.notify(`${def.icon} ${def.text}`, 'good', 4, 2);
+    G.achievements?.powerup(id);
     if (id === 'repair') { G.player.health = G.player.maxHealth; return; }
     const other = OPPOSITES[id];
     if (other) this.active.delete(other);

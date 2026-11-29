@@ -52,6 +52,7 @@ export class Hangar {
     this.owned.add(id);
     save(OWN_KEY, JSON.stringify([...this.owned]));
     this.toast('Keys handed over. Mind the paint.');
+    this.G.achievements?.check(); // New Wings
     this.fly(id);
     return true;
   }

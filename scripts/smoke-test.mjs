@@ -3443,6 +3443,10 @@ try {
     await ctx.close();
   }
 
+  // Achievements from real play, before the dev menu is ever opened: the flight so far finished objectives, so Wheels Up
+  // is on its shelf (achievements.js).
+  report.achMain = await page.evaluate(() => ({ ids: window.G.achievements.unlockedIds().join(), done: window.G.objectives.completed }));
+
   // Developer menu: hold 1 + 0 for 3 s of real time. It pauses the game and swallows gameplay keys.
   const menu = () => page.evaluate(() => ({
     open: !document.getElementById('devmenu').classList.contains('hidden'), paused: window.G.paused,
@@ -3462,6 +3466,8 @@ try {
   await release();
   await page.keyboard.down('Space');
   report.devmenu.opened = await menu();
+  // A flight the dev menu touched unlocks nothing (so Steam never gets a dev-menu unlock).
+  report.achDev = await page.evaluate(() => { const A = window.G.achievements; return { dev: A.run.dev, refused: !A.unlock('long_haul') && !A.has('long_haul') }; });
   await page.keyboard.up('Space');
   await page.click('#devmenu [data-zone="3"]');
   report.devmenu.zone = await menu();
@@ -6280,6 +6286,65 @@ try {
   }
   report.shop = shop;
 
+  // Achievements and the Trophy Room (achievements.js): a fresh context with 1 hidden coin and an old save (Loop won,
+  // 9 butter landings). The coin unlocks Finders Keepers quietly at boot; a 10th butter landing, a beaten King Drone and a
+  // power-up unlock theirs through the same calls the game makes, each once, with a toast and a Steam bridge call; the
+  // Trophy Room shows all 22 on 4 shelves; Enter in it doesn't take off, Escape closes it; it all survives a reload.
+  const ach = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    await ctx.addInitScript(() => {
+      window.__steamCalls = [];
+      window.landedDesktop = { steam: { unlock: (n) => window.__steamCalls.push(n), sync: (l) => window.__steamCalls.push(`sync:${l.join('+')}`) } };
+      if (localStorage.getItem('landed.achievements') === null) {
+        localStorage.setItem('landed.coins', '1');
+        localStorage.setItem('landed.achievements', JSON.stringify({ v: 1, won: { loop: 1764300000000, bogus: 5 }, seen: ['loop'], n: { butter: 9, kills: 0, par: 0 }, set: { stunts: [], powerups: [], bosses: [], lands: [] } }));
+      }
+    });
+    const ap = await guard(await ctx.newPage());
+    await ap.goto(origin + '/');
+    await ap.waitForFunction(() => window.G && window.G.step && window.G.achievements, null, { timeout: 30000 });
+    await ap.evaluate(() => { window.G.finds.off = true; });
+    const btn = () => ap.evaluate(() => [...document.querySelectorAll('#title .menu-btn')].map((b) => b.textContent));
+    ach.boot = await ap.evaluate(() => { const A = window.G.achievements; return { ids: A.unlockedIds().join(), total: A.total, steam: window.__steamCalls.join(), toast: A.queue.length, isNew: document.querySelector('#title .trophy-btn').classList.contains('has-new') }; });
+    ach.title = await btn();
+    ach.play = await ap.evaluate(() => {
+      const G = window.G, A = G.achievements, p = G.player;
+      p.lastLanding = { grade: 'butter', points: 150 };
+      p.events.push('landed');
+      A.update(1 / 30);
+      p.events.length = 0; // as main.js does after every frame
+      A.update(1 / 30);
+      A.objective({ type: 'boss', boss: 'kingDrone' }, { noHints: true });
+      A.objective({ type: 'boss', boss: 'kingDrone' }, { noHints: true }); // the same boss twice is one boss
+      A.powerup('shield');
+      A.tick(0.016);
+      const toast = document.getElementById('trophy-toast');
+      return { ids: A.unlockedIds().join(), butter: A.state.n.butter, bosses: A.state.set.bosses.join(), powerups: A.progress('candy'), queued: A.queue.length,
+        toast: toast.classList.contains('show') ? toast.textContent : '', steam: window.__steamCalls.slice(1).join() };
+    });
+    await ap.click('#title .trophy-btn');
+    ach.room = await ap.evaluate(() => {
+      const el = document.getElementById('trophies'), t = [...el.querySelectorAll('.trophy')];
+      return { open: !el.classList.contains('hidden'), tiles: t.length, shelves: el.querySelectorAll('.tr-shelf').length, won: t.filter((x) => x.classList.contains('won')).length,
+        fresh: t.filter((x) => x.classList.contains('new')).map((x) => x.dataset.id).join(), ring: el.querySelector('.tr-ring b').textContent,
+        secret: t.find((x) => x.dataset.id === 'aboard')?.textContent || '', bar: t.find((x) => x.dataset.id === 'candy')?.querySelector('small')?.textContent };
+    });
+    await ap.evaluate(() => document.activeElement?.blur()); // Enter on the focused BACK button would just close it
+    await ap.keyboard.press('Enter');
+    ach.enterStarted = await ap.evaluate(() => window.G.started);
+    ach.openAfterEnter = await ap.isVisible('#trophies');
+    await ap.keyboard.press('Escape');
+    ach.closed = !(await ap.isVisible('#trophies'));
+    ach.titleAfter = await btn();
+    ach.newAfter = await ap.evaluate(() => document.querySelector('#title .trophy-btn').classList.contains('has-new'));
+    await ap.reload();
+    await ap.waitForFunction(() => window.G && window.G.step && window.G.achievements, null, { timeout: 30000 });
+    ach.reloaded = await ap.evaluate(() => { const A = window.G.achievements; return { ids: A.unlockedIds().join(), butter: A.state.n.butter, sync: window.__steamCalls[0] }; });
+    await ctx.close();
+  }
+  report.ach = ach;
+
   // Gamepad: a fake standard pad flies, shoots, boosts, does a stunt, presses menu buttons and rumbles on a hit.
   report.pad = await page.evaluate(() => {
     const G = window.G, inp = G.input;
@@ -6692,13 +6757,20 @@ try {
     [browserDesktop.count === 2 && browserDesktop.shown === 0, 'desktop: in a browser (no bridge) the Quit and Fullscreen buttons stay hidden'],
     [desk.titleShown && desk.titleCalls === 'fs,quit' && desk.blurred, 'desktop: with the bridge, the title card shows Fullscreen and Quit, and they call it'],
     [desk.pauseShown && desk.pauseCalls === 'fs,quit,quit', 'desktop: with the bridge, the pause card has Quit too'],
-    [shop.title[0] === '🛩️ HANGAR · 🪙 5' && shop.title[1] === '📜 LORE · 1/12' && shop.overButtons === 2, `hangar: the title card shows HANGAR with the coin wallet and LORE with notes read, and Game Over has both (${JSON.stringify({ title: shop.title, over: shop.overButtons })})`],
+    [shop.title[0] === '🛩️ HANGAR · 🪙 5' && shop.title[1] === '📜 LORE · 1/12' && shop.overButtons === 3, `hangar: the title card shows HANGAR with the coin wallet and LORE with notes read, and Game Over has both (and TROPHIES) (${JSON.stringify({ title: shop.title, over: shop.overButtons })})`],
     [shop.before.open && shop.before.rows.pup.text === 'FLYING' && shop.before.rows.dart.text === 'BUY' && !shop.before.rows.dart.off && shop.before.rows.hornet.text === 'NEED 7 MORE' && shop.before.rows.hornet.off, `hangar: Sky Pup flying, Dart (3) for sale, Twin Hornet (12) out of reach with 5 coins (${JSON.stringify(shop.before)})`],
     [shop.after.wallet === 2 && shop.after.kind === 'dart' && Math.abs(shop.after.speed - 44 * 1.08) < 0.01 && shop.after.hull === 90 && Math.abs(shop.after.regen - 1.15) < 1e-9 && shop.after.rows.dart.text === 'FLYING' && shop.after.rows.pup.text === 'FLY THIS' && shop.after.sub.startsWith('🪙 2 coins'), `hangar: buying the Dart takes 3 coins and flies it at once (+8% speed, 90 hull, boost refills 15% faster) (${JSON.stringify(shop.after)})`],
     [!shop.enterStarted && shop.closed && shop.titleAfter[0] === '🛩️ HANGAR · 🪙 2', `hangar: Enter in a panel doesn't take off, Escape closes it, the title button shows the new wallet (${JSON.stringify({ enter: shop.enterStarted, closed: shop.closed, title: shop.titleAfter })})`],
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
     [shop.lore.open && shop.lore.n === 12 && shop.lore.sub.startsWith('1/12') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 11 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 12 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
     [shop.flight.started && shop.flight.kind === 'dart' && shop.flight.inScene && shop.flight.finite && !shop.flight.dead, `hangar: the picked plane takes off and flies (${JSON.stringify(shop.flight)})`],
+    [ach.boot.ids === 'loop,coin' && ach.boot.total === 22 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/22', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/22 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
+    [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
+    [ach.room.open && ach.room.tiles === 22 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/22' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/13`, `trophy room: 22 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
+    [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/22', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
+    [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
+    [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
+    [report.achDev.dev && report.achDev.refused, `achievements: once the dev menu opens, that flight unlocks nothing (${JSON.stringify(report.achDev)})`],
   ];
   for (const [ok, label] of checks) { console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`); if (!ok) failed = true; }
 } catch (e) {

@@ -19,6 +19,7 @@ import { DevMenu } from './devmenu.js';
 import { Secrets } from './secrets.js';
 import { Finds } from './finds.js';
 import { Hangar } from './hangar.js';
+import { Achievements } from './achievements.js';
 import { PullUp } from './pullup.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
@@ -64,6 +65,7 @@ G.progress = new Progress(G);
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
+G.achievements = new Achievements(G); // 22 achievements, saved locally, and the Trophy Room (title card); Steam-ready
 G.zones = new Zones(G);
 G.input = new Input(canvas);
 G.input.invert = settings.invert;
@@ -143,6 +145,7 @@ fetch('VERSION.json')
   .catch(() => {});
 
 function start() {
+  G.hangar.close(); G.achievements.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
@@ -204,6 +207,7 @@ function endRun() {
   $('go-continue').classList.toggle('hidden', !canContinue());
   $('continue').textContent = `CONTINUE FROM ${G.zones.current.name.toUpperCase()}`;
   G.hangar.refresh(); // coins and notes found this flight
+  G.achievements.refresh();
   $('gameover').classList.remove('hidden');
   G.audio.setEngine(0, false);
   G.audio.music?.duck(true);
@@ -214,6 +218,7 @@ function endRun() {
 // same fresh run, but the journey stays in the zone and lap it reached.
 function flyAgain(keepZone = false) {
   if (!G.gameOver) return;
+  G.hangar.close(); G.achievements.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
   G.stats.crashes = G.stats.kills = 0;
@@ -221,6 +226,7 @@ function flyAgain(keepZone = false) {
   G.progress.resetRun();
   G.powerups.resetRun();
   G.finds.resetRun();
+  G.achievements.resetRun();
   G.objectives.resetRun();
   G.enemies.clearAll();
   Object.assign(G.enemies, { spawnTimer: 6, calmTimer: 0, frenzy: null, hats: false }); // as on boot (hats: a mutation)
@@ -295,6 +301,7 @@ function frame() {
   const dt = THREE.MathUtils.clamp(clock.getDelta(), 0, 0.05);
   G.devmenu.update();
   G.input.poll(); // gamepad buttons work on the title, pause and game over cards too
+  G.achievements.tick(dt); // unlock toasts slide in and out on real time, paused or not
   if (G.paused) {
     if (!G.started) titleCamera(dt);
     G.terrain.update(G.player.pos, 1);
@@ -320,6 +327,7 @@ function step(dt) {
   G.finds.update(dt);
   G.zones.update(dt);
   G.secrets.update(dt);
+  G.achievements.update(dt); // reads this frame's player events, so before they're cleared
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.
   if (G.powerups.has('double') && G.score > scoreBefore) G.score += G.score - scoreBefore;
