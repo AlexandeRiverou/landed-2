@@ -2,7 +2,7 @@
 // meteors falling onto the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales and
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
-// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station and the Neon Grid's neon gate.
+// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate and the Stratosphere's research balloon.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -304,6 +304,24 @@ export const NEON = {
   dmg: 6, bumpEvery: 1,
 };
 
+// Stratosphere: a giant research balloon riding high over the clouds. A pearly envelope as tall as a tower turns
+// slowly at the top; under it hang a folded parachute and the flight train, a square spreader and, on four lines, a
+// gold-foil gondola with solar wings, a spinning wind gauge and a camera that turns to follow you. Fly through the
+// rigging (between the gondola and the spreader, clear of the lines, from any side) for a bonus; the camera snaps you if you pass
+// close. The envelope is soft and bounces you off; the gondola, its wings, the spreader and the train are solid.
+export const BALLOON = {
+  near: 1150, far: 1300, drop: 1700, // far enough out that it comes slowly out of the haze
+  gondola: [5, 4, 5],    // half the gondola's width, height and depth (its middle is the balloon's origin)
+  spread: 15, spreadY: 28, // the spreader: half its width, its height
+  hookY: 42, chute: [50, 58, 4.5], ringY: 68, // the hook the lines meet at; the folded parachute (from, to, radius); the load ring
+  env: [72, 175, 48],    // the envelope: its bottom, its top and its widest radius
+  score: 30,             // through the rigging, clear of the lines: +30 once per balloon
+  twang: -0.5,           // a line twangs when you touch it (your plane's size, less this); no knock, but no bonus that pass
+  snap: 22, snapScore: 10, // fly this close past the camera and it snaps you: +10 once
+  bob: [1, 0.06],        // the whole rig bobs this far up and down, this often (Hz), as it drifts on the wind
+  dmg: 6, bumpEvery: 1,
+};
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion();
@@ -380,6 +398,8 @@ export class SetPieces {
     this.neonTip = false;
     this.neonBumpTip = false;
     this.neonMats = null; // made with the first gate, like the mill's
+    this.balloon = null; this.balloonT = 0; this.balloonTip = false; this.balloonBumpTip = false; this.balloonBoingTip = false;
+    this.balloonMats = null; // made with the first balloon
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -448,6 +468,8 @@ export class SetPieces {
     this.stationT = 0;
     this.dropNeon();
     this.neonT = 0;
+    this.dropBalloon();
+    this.balloonT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -541,6 +563,7 @@ export class SetPieces {
     if (this.kind === 'harp') { this.updateHarp(dt); return; }
     if (this.kind === 'station') { this.updateStation(dt); return; }
     if (this.kind === 'neon') { this.updateNeon(dt); return; }
+    if (this.kind === 'balloon') { this.updateBalloon(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -3681,5 +3704,373 @@ export class SetPieces {
       }
     }
     if (dist < 1400) this.poseNeon(t);
+  }
+
+  // Stratosphere: the research balloon.
+  get balloonInfo() { return this.balloon; }
+
+  dropBalloon() {
+    if (!this.balloon) return;
+    this.G.scene.remove(this.balloon.group);
+    for (const geo of new Set(this.balloon.geos)) geo.dispose();
+    this.balloon = null;
+  }
+
+  // Ahead of you, its rigging at about your height, high over the clouds and the floating islands.
+  placeBalloon() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), B = BALLOON;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 24; tries++) {
+      const dd = rand(B.near, B.far), s = rand(-0.3, 0.3) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const y = Math.max(p.pos.y - (B.gondola[1] + B.spreadY) / 2 + rand(-6, 6), G.world.seaLevel + 470);
+      if (G.terrain.surfaceHeight(x, z) > y - 30) continue;
+      return this.buildBalloon(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
+    }
+    return null;
+  }
+
+  // The envelope's radius at height y (in the balloon's frame): a teardrop, pointed at the bottom, full and round on top.
+  balloonR(y) {
+    const [y0, y1, R] = BALLOON.env, u = (y - y0) / (y1 - y0);
+    return u <= 0 || u >= 1 ? 0 : R * Math.pow(Math.sin(Math.PI * Math.pow(u, 1.6)), 0.75);
+  }
+
+  // Half the rigging's width at height y: from the gondola's corners out to the spreader's.
+  balloonW(y) {
+    const B = BALLOON, [gw, gh] = B.gondola;
+    return gw + (B.spread - gw) * Math.min(1, Math.max(0, (y - gh) / (B.spreadY - gh)));
+  }
+
+  buildBalloon(x, y, z, yaw) {
+    const M = (this.balloonMats ||= {
+      env: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#2a2838', emissiveIntensity: 0.35, flatShading: true }),
+      tape: new THREE.MeshLambertMaterial({ color: '#c4c0d6', flatShading: true }),
+      band: new THREE.MeshLambertMaterial({ color: '#ff7a2a', emissive: '#5a2006', emissiveIntensity: 0.35, flatShading: true }),
+      foil: new THREE.MeshLambertMaterial({ color: '#e0b84a', emissive: '#5a3a06', emissiveIntensity: 0.45, flatShading: true }),
+      frame: new THREE.MeshLambertMaterial({ color: '#f4f4f0', flatShading: true }),
+      dark: new THREE.MeshLambertMaterial({ color: '#4a4f5a', flatShading: true }),
+      panel: new THREE.MeshLambertMaterial({ color: '#1f3f96', emissive: '#0b1a4a', emissiveIntensity: 0.5, flatShading: true }),
+      cell: new THREE.MeshLambertMaterial({ color: '#86a6ee', emissive: '#203a80', emissiveIntensity: 0.4 }),
+      orange: new THREE.MeshLambertMaterial({ color: '#ff7a2a', emissive: '#5a2006', emissiveIntensity: 0.3, side: THREE.DoubleSide, flatShading: true }),
+      white: new THREE.MeshLambertMaterial({ color: '#fbfaf6', side: THREE.DoubleSide, flatShading: true }),
+      line: new THREE.MeshLambertMaterial({ color: '#ece8dc' }),
+      pad: new THREE.MeshLambertMaterial({ color: '#c9a878', flatShading: true }),
+      lens: new THREE.MeshBasicMaterial({ color: '#7fe8ff' }),
+      beacon: new THREE.MeshBasicMaterial({ color: '#ff4030', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      strobe: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
+      flash: new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+    });
+    const B = BALLOON, g = new THREE.Group(), geos = [], [gw, gh, gd] = B.gondola, S = B.spread, SY = B.spreadY, [y0, y1] = B.env;
+    const mesh = (geo, mat, parent = g) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
+    const rod = (ax, ay, az, bx, by, bz, rad, mat, parent = g) => { // a round bar from a to b
+      const d = _dir.set(bx - ax, by - ay, bz - az), len = d.length();
+      const o = mesh(new THREE.CylinderGeometry(rad, rad, len, 6), mat, parent);
+      o.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+      o.quaternion.setFromUnitVectors(_Y, d.normalize());
+      return o;
+    };
+    // The envelope: pearly gores with a faint rainbow sheen, load tapes running up it, an orange band, a valve on top.
+    const env = new THREE.Group(); // built at the origin and merged there, then placed
+    const prof = [];
+    for (let i = 0; i <= 40; i++) { const yy = y0 + (y1 - y0) * i / 40; prof.push(new THREE.Vector2(Math.max(0.01, this.balloonR(yy)), yy - y0)); }
+    prof[0].x = 0.6;
+    const eg = new THREE.LatheGeometry(prof, 28), ep = eg.attributes.position, ec = new Float32Array(ep.count * 3);
+    for (let i = 0; i < ep.count; i++) {
+      const u = ep.getY(i) / (y1 - y0), a = Math.atan2(ep.getZ(i), ep.getX(i));
+      _col.setHSL(0.62 + 0.12 * Math.sin(a * 3 + u * 4), 0.3, 0.84 + 0.1 * u);
+      ec[i * 3] = _col.r; ec[i * 3 + 1] = _col.g; ec[i * 3 + 2] = _col.b;
+    }
+    eg.setAttribute('color', new THREE.BufferAttribute(ec, 3));
+    const envSkin = mesh(eg, M.env, env);
+    for (let k = 0; k < 14; k++) { // the load tapes
+      const a = k / 14 * Math.PI * 2, pts = [];
+      for (let i = 0; i <= 24; i++) { const yy = y0 + (y1 - y0) * i / 24, rr = this.balloonR(yy) + 0.3; pts.push(new THREE.Vector3(Math.cos(a) * rr, yy - y0, Math.sin(a) * rr)); }
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.35, 4), M.tape, env);
+    }
+    const band = [];
+    for (let i = 0; i <= 4; i++) { const yy = y0 + (y1 - y0) * (0.6 + 0.03 * i / 4); band.push(new THREE.Vector2(this.balloonR(yy) + 0.2, yy - y0)); }
+    mesh(new THREE.LatheGeometry(band, 28), M.band, env);
+    mesh(new THREE.CylinderGeometry(5, 6, 1.6, 12), M.frame, env).position.y = y1 - y0 - 0.4; // the valve on top
+    mesh(new THREE.SphereGeometry(2.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.dark, env).position.y = y1 - y0 + 0.4;
+    const strobe = mesh(new THREE.SphereGeometry(1, 8, 6), M.strobe, env);
+    strobe.position.y = y1 - y0 + 3;
+    mesh(new THREE.CylinderGeometry(0.8, 2.2, 3, 8), M.dark, env).position.y = -1; // the fitting at its foot
+    this.mergeStatic(env, [envSkin, strobe], geos); // the vertex colours stay on the skin
+    env.position.y = y0;
+    g.add(env);
+    // The flight train: load ring, cable, the folded parachute in orange and white with streamers, and the hook.
+    mesh(new THREE.TorusGeometry(2.4, 0.5, 6, 14), M.dark).position.y = B.ringY;
+    rod(0, B.ringY - 0.5, 0, 0, B.chute[1], 0, 0.3, M.line);
+    const [c0, c1, cr] = B.chute;
+    for (let k = 0; k < 4; k++) { // the canopy, packed down into a striped cone
+      const a = c1 - (c1 - c0) * k / 4, b = c1 - (c1 - c0) * (k + 1) / 4, ra = 1.5 + (cr - 1.5) * k / 4, rb = 1.5 + (cr - 1.5) * (k + 1) / 4;
+      mesh(new THREE.CylinderGeometry(ra, rb, a - b, 14, 1, true), k % 2 ? M.white : M.orange).position.y = (a + b) / 2;
+    }
+    const cap = mesh(new THREE.CircleGeometry(cr, 14), M.white); // its packed underside
+    cap.rotation.x = Math.PI / 2; cap.position.y = c0;
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; rod(Math.cos(a) * cr, c0, Math.sin(a) * cr, 0, c0 - 4, 0, 0.1, M.line); } // its shroud lines
+    const streamers = new THREE.Group();
+    streamers.position.y = c0;
+    g.add(streamers);
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3 + 0.1) * Math.PI * 2, s = new THREE.Group();
+      s.position.set(Math.cos(a) * cr, 0, Math.sin(a) * cr);
+      s.rotation.y = -a;
+      streamers.add(s);
+      mesh(new THREE.PlaneGeometry(0.9, 8), k % 2 ? M.white : M.orange, s).position.y = -4;
+    }
+    rod(0, c0 - 4, 0, 0, B.hookY + 1.2, 0, 0.3, M.line);
+    mesh(new THREE.TorusGeometry(1.2, 0.35, 6, 12), M.dark).position.y = B.hookY;
+    // The spreader: a white square frame with orange corner balls, hung from the hook on four lines.
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    corners.forEach(([a, b], k) => {
+      const [c, d] = corners[(k + 1) % 4];
+      rod(a * S, SY, b * S, c * S, SY, d * S, 0.7, M.frame);
+      mesh(new THREE.SphereGeometry(1.2, 10, 8), M.orange).position.set(a * S, SY, b * S);
+    });
+    // The rigging: four lines up to the hook, four down to the gondola. They're kept apart so they can twang.
+    // Each is two halves meeting in the middle: a twang plucks the middle and the ends stay on their anchors.
+    const lines = [], lineGeo = new THREE.CylinderGeometry(0.18, 0.18, 1, 6);
+    geos.push(lineGeo);
+    const line = (ax, ay, az, bx, by, bz) => {
+      const halves = [0, 1].map(() => { const o = new THREE.Mesh(lineGeo, M.line); g.add(o); return o; }), perp = new THREE.Vector3(bz - az, 0, -(bx - ax));
+      if (perp.lengthSq() < 1e-6) perp.set(1, 0, 0);
+      lines.push({ halves, a: [ax, ay, az], b: [bx, by, bz], perp: perp.normalize(), tw: 0 });
+    };
+    for (const [a, b] of corners) line(0, B.hookY - 1, 0, a * S, SY + 0.7, b * S);
+    for (const [a, b] of corners) line(a * S, SY - 0.7, b * S, a * gw, gh, b * gd);
+    // The gondola: a box wrapped in crinkled gold foil in a white frame, on crush pads, with a ballast hopper.
+    const box = new THREE.BoxGeometry(gw * 2, gh * 2, gd * 2, 4, 3, 4), bp = box.attributes.position;
+    const bn = box.attributes.normal;
+    for (let i = 0; i < bp.count; i++) { // crinkle the foil: dents inside each face, its edges left straight (so no cracks)
+      const vx = bp.getX(i), vy = bp.getY(i), vz = bp.getZ(i);
+      const out = (Math.abs(vx) > gw - 0.01) + (Math.abs(vy) > gh - 0.01) + (Math.abs(vz) > gd - 0.01);
+      if (out > 1) continue;
+      const n = Math.sin(vx * 12.9898 + vy * 78.233 + vz * 37.719) * 43758.5453, j = 0.1 + (n - Math.floor(n)) * 0.15;
+      bp.setXYZ(i, vx - bn.getX(i) * j, vy - bn.getY(i) * j, vz - bn.getZ(i) * j);
+    }
+    box.computeVertexNormals();
+    mesh(box, M.foil);
+    for (const [a, b] of corners) rod(a * (gw + 0.1), -gh, b * (gd + 0.1), a * (gw + 0.1), gh, b * (gd + 0.1), 0.45, M.frame);
+    corners.forEach(([a, b], k) => {
+      const [c, d] = corners[(k + 1) % 4];
+      for (const yy of [-gh, gh]) rod(a * (gw + 0.1), yy, b * (gd + 0.1), c * (gw + 0.1), yy, d * (gd + 0.1), 0.4, M.frame);
+      mesh(new THREE.BoxGeometry(3.4, 2, 3.4), M.pad).position.set(a * 2.6, -gh - 1, b * 2.6);
+    });
+    mesh(new THREE.CylinderGeometry(1.8, 0.4, 2.5, 8), M.dark).position.y = -gh - 1.25;
+    // Its solar wings, tilted out and down on struts.
+    for (const sx of [-1, 1]) {
+      const wing = new THREE.Group();
+      wing.position.set(sx * gw, 1.5, 0);
+      wing.rotation.z = -sx * 0.45;
+      g.add(wing);
+      mesh(new THREE.BoxGeometry(9, 0.3, 7), M.panel, wing).position.x = sx * 4.6;
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) mesh(new THREE.BoxGeometry(2.6, 0.12, 3), M.cell, wing).position.set(sx * (1.6 + i * 3), 0.2, -1.6 + j * 3.2);
+      rod(sx * gw, -2.5, 0, sx * (gw + 4.5 * Math.cos(0.45)), 1.5 - 4.5 * Math.sin(0.45) - 0.2, 0, 0.18, M.frame);
+    }
+    // Out behind, clear of the rigging: a boom with a spinning wind gauge and a red beacon; under it, a whip aerial.
+    const bz = -gd - 6, by = -2;
+    rod(0, by, -gd, 0, by, bz, 0.25, M.frame);
+    rod(0, by, bz, 0, -0.4, bz, 0.25, M.frame);
+    const anemo = new THREE.Group();
+    anemo.position.set(0, 0, bz);
+    g.add(anemo);
+    mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.8, 8), M.dark, anemo);
+    for (let k = 0; k < 3; k++) {
+      const a = k / 3 * Math.PI * 2, arm = new THREE.Group();
+      arm.rotation.y = a;
+      anemo.add(arm);
+      rod(0, 0, 0, 2.2, 0, 0, 0.08, M.frame, arm);
+      const cup = mesh(new THREE.SphereGeometry(0.7, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.orange, arm);
+      cup.position.set(2.2, 0, 0); cup.rotation.x = Math.PI / 2;
+    }
+    const beacon = mesh(new THREE.SphereGeometry(0.6, 8, 6), M.beacon);
+    beacon.position.set(0, 0.9, bz);
+    rod(gw - 0.4, -gh, -gd + 0.4, gw - 0.4, -gh - 9, -gd + 0.4, 0.12, M.dark);
+    mesh(new THREE.SphereGeometry(0.35, 6, 4), M.dark).position.set(gw - 0.4, -gh - 9, -gd + 0.4);
+    // The camera on its boom, on the face toward you: it turns to follow you, and flashes when it snaps you.
+    rod(0, 0.5, gd, 0, 0.5, gd + 2.8, 0.3, M.frame);
+    const head = new THREE.Group();
+    head.position.set(0, 0.5, gd + 2.8);
+    head.rotation.order = 'YXZ';
+    g.add(head);
+    mesh(new THREE.BoxGeometry(2, 1.6, 2.4), M.dark, head);
+    const barrel = mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.8, 10), M.dark, head);
+    barrel.rotation.x = Math.PI / 2; barrel.position.z = 1.5;
+    const glass = mesh(new THREE.CircleGeometry(0.45, 10), M.lens, head);
+    glass.position.z = 1.92;
+    const flash = mesh(new THREE.SphereGeometry(1.6, 8, 6), M.flash, head);
+    flash.position.z = 2.2;
+    this.mergeStatic(g, [env, streamers, anemo, beacon, head, ...lines.flatMap((l) => l.halves)], geos);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    this.G.scene.add(g);
+    this.balloon = { group: g, geos, env, streamers, anemo, head, lines, pos: g.position, yaw, baseY: y, prevZ: null,
+      through: false, snapped: false, twangs: 0, twangT: -99, boings: 0, passes: 0, prevX: null, kick: new THREE.Vector3(), kickT: 0,
+      bumpT: 0, boingT: 0, squashT: 0, flashT: 0, ballastT: rand(2, 5), seen: false };
+    this.poseBalloon(0);
+    return this.balloon;
+  }
+
+  poseBalloon(t) {
+    const h = this.balloon, [, , gd] = BALLOON.gondola;
+    h.env.rotation.y = t * 0.03; // turning slowly on its train
+    const sq = h.squashT > 0 ? Math.sin((1.5 - h.squashT) * Math.PI * 2 * 1.2) * 0.025 * (h.squashT / 1.5) : 0, br = 0.006 * Math.sin(t * 0.5);
+    h.env.scale.set(1 + br + sq, 1 - sq * 0.6, 1 + br + sq); // breathing, and a slow ripple after a bounce
+    h.streamers.children.forEach((s, k) => { s.rotation.x = 0.25 * Math.sin(t * 2.1 + k * 1.7); s.rotation.z = 0.15 * Math.sin(t * 1.6 + k); });
+    h.anemo.rotation.y = t * 6;
+    const L = this.archLocal(h, _a), dx = L.x, dz = L.z - (gd + 2.8); // the camera follows you
+    h.head.rotation.set(-Math.max(-0.6, Math.min(1.1, Math.atan2(L.y - 0.5, Math.hypot(dx, dz)))), Math.max(-1.2, Math.min(1.2, Math.atan2(dx, dz))), 0);
+    for (const l of h.lines) { // pluck the middle; each half re-aims from its anchor to it
+      const [ax, ay, az] = l.a, [bx, by, bz] = l.b, w = l.tw > 0 ? 0.3 * l.tw * Math.sin(t * 31) : 0;
+      const mx = (ax + bx) / 2 + l.perp.x * w, my = (ay + by) / 2, mz = (az + bz) / 2 + l.perp.z * w;
+      this.balloonRod(l.halves[0], ax, ay, az, mx, my, mz);
+      this.balloonRod(l.halves[1], mx, my, mz, bx, by, bz);
+    }
+  }
+
+  // Stretch a unit-tall rod mesh from a to b.
+  balloonRod(o, ax, ay, az, bx, by, bz) {
+    const d = _dir.set(bx - ax, by - ay, bz - az), len = d.length();
+    o.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+    o.quaternion.setFromUnitVectors(_Y, d.multiplyScalar(1 / (len || 1)));
+    o.scale.set(1, len, 1);
+  }
+
+  updateBalloon(dt) {
+    const G = this.G, p = G.player, B = BALLOON;
+    if (this.balloon && Math.hypot(this.balloon.pos.x - p.pos.x, this.balloon.pos.z - p.pos.z) > B.drop) this.dropBalloon();
+    if (!this.balloon && !G.terrain.stale && (this.balloonT -= dt) <= 0) { this.balloonT = 0.5; this.placeBalloon(); }
+    const h = this.balloon;
+    if (!h) return;
+    const t = G.time, M = this.balloonMats, [gw, gh, gd] = B.gondola, S = B.spread, SY = B.spreadY;
+    h.pos.y = h.baseY + B.bob[0] * Math.sin(t * Math.PI * 2 * B.bob[1]);
+    const wind = G.sky?.clouds?.wind; // it drifts with the clouds
+    if (wind) { h.pos.x += wind.x * dt; h.pos.z += wind.z * dt; }
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.boingT = Math.max(0, h.boingT - dt);
+    h.squashT = Math.max(0, h.squashT - dt);
+    h.flashT = Math.max(0, h.flashT - dt);
+    for (const l of h.lines) l.tw = Math.max(0, l.tw - dt * 1.5);
+    M.beacon.opacity = 0.2 + 0.8 * Math.max(0, Math.sin(t * Math.PI * 2 / 1.6)) ** 4; // soft pulses
+    M.strobe.opacity = 0.1 + 0.9 * Math.max(0, Math.sin((t + 0.8) * Math.PI * 2 / 2.4)) ** 8;
+    M.flash.opacity = h.flashT > 0 ? h.flashT / 0.35 : 0;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    // Now and then a trickle of ballast dust drifts down from the hopper.
+    if (dist < 1000 && (h.ballastT -= dt) <= 0) {
+      h.ballastT = rand(3, 6);
+      G.fx.emit(_pos.set(h.pos.x, h.pos.y - gh - 3, h.pos.z), 14, { colors: ['#ffffff', '#e8ecf4'], speed: 2, life: 2.2, size: 1.6, gravity: -6, drag: 0.4 });
+    }
+    if (!h.seen && dist < 380) {
+      h.seen = true;
+      if (!this.balloonTip) { this.balloonTip = true; G.ui.notify('A giant research balloon! Fly through its rigging, between the gondola and the frame above it.', 'info', 4, 1); }
+    }
+    if (!p.dead) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      // The gondola, its wings, mast and camera boom, the spreader and the train are solid.
+      let hit = false;
+      const push = (mx, my, mz) => {
+        p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my;
+        this.archLocal(h, L);
+        hit = true;
+      };
+      const seg = (ax, ay, az, bx, by, bz, rad) => { // a round bar from a to b in the balloon's frame
+        const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz || 1;
+        const k = Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu));
+        const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz);
+        if (d < rad + r) { const m = d > 1e-3 ? (rad + r - d) / d : 0; push(dx * m, d > 1e-3 ? dy * m : rad + r, dz * m); }
+        return d;
+      };
+      { // the gondola, down to its crush pads
+        const dx = L.x, dy = L.y + 1, dz = L.z, ox = gw + r - Math.abs(dx), oy = gh + 1 + r - Math.abs(dy), oz = gd + r - Math.abs(dz);
+        if (ox > 0 && oy > 0 && oz > 0) {
+          if (ox <= oy && ox <= oz) push(Math.sign(dx || 1) * ox, 0, 0);
+          else if (oy <= oz) push(0, Math.sign(dy || 1) * oy, 0);
+          else push(0, 0, Math.sign(dz || 1) * oz);
+        }
+      }
+      for (const sx of [-1, 1]) { // the solar wings: thin panels, tilted out and down
+        const th = -sx * 0.45, px = L.x - sx * gw, py = L.y - 1.5, u = px * Math.cos(th) + py * Math.sin(th), v = -px * Math.sin(th) + py * Math.cos(th);
+        if (sx * u > -r && sx * u < 9.1 + r && Math.abs(L.z) < 3.5 + r && Math.abs(v) < 0.15 + r) {
+          const dv = Math.sign(v || 1) * (0.15 + r - Math.abs(v));
+          push(-dv * Math.sin(th), dv * Math.cos(th), 0);
+        }
+      }
+      seg(0, -2, -gd, 0, -2, -gd - 6, 0.8); // the boom out behind
+      seg(0, -0.4, -gd - 6, 0, 0.9, -gd - 6, 2.6); // its wind gauge and beacon
+      seg(gw - 0.4, -gh, -gd + 0.4, gw - 0.4, -gh - 9, -gd + 0.4, 0.5); // the aerial, hanging under
+      seg(0, 0.5, gd, 0, 0.5, gd + 3.8, 1.4); // the camera on its boom
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      corners.forEach(([a, b], k) => { const [c, d] = corners[(k + 1) % 4]; seg(a * S, SY, b * S, c * S, SY, d * S, 1.2); });
+      seg(0, B.hookY - 1.2, 0, 0, B.chute[0], 0, 1.3); // the hook and the cable
+      const cm = (B.chute[0] + B.chute[1]) / 2; // the packed parachute, narrowing up its cone
+      seg(0, B.chute[0], 0, 0, cm, 0, B.chute[2] - 0.6);
+      seg(0, cm, 0, 0, B.chute[1], 0, 2.3);
+      seg(0, B.chute[1], 0, 0, B.env[0], 0, 1); // up to the load ring
+      seg(0, B.ringY - 0.5, 0, 0, B.ringY + 0.5, 0, 2.9); // the ring
+      // The lines only twang as you brush them (no knock), but a twang costs you the bonus on that pass.
+      h.lines.forEach((l, k) => {
+        const [ax, ay, az] = l.a, [bx, by, bz] = l.b, ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+        const q = Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu));
+        if (Math.hypot(L.x - ax - ux * q, L.y - ay - uy * q, L.z - az - uz * q) < B.twang + r) {
+          if (l.tw < 0.5) { h.twangs++; G.audio?.tone?.(150 + k * 23, 0.6, { type: 'triangle', vol: 0.08, slide: -15 }); }
+          l.tw = 1; h.twangT = t;
+        }
+      });
+      if (h.kickT > 0) { // the bounce off the envelope, fading out
+        const v = 25 * (h.kickT / 0.5) * dt;
+        p.pos.x += (h.kick.x * cs + h.kick.z * sn) * v; p.pos.z += (-h.kick.x * sn + h.kick.z * cs) * v; p.pos.y += h.kick.y * v;
+        h.kickT = Math.max(0, h.kickT - dt);
+        this.archLocal(h, L);
+      }
+      { // The envelope is soft: it bounces you off with a boing and a wobble, no harm done.
+        const d = Math.hypot(L.x, L.z), ER = this.balloonR(L.y), top = B.env[1] + r - L.y, mid = (B.env[0] + B.env[1]) / 2;
+        if (L.y > B.env[0] && L.y < B.env[1] + r && d < ER + r) {
+          if (L.y > mid && top < ER + r - d) { p.pos.y += top + 0.5; }
+          else { const m = (ER + r + 0.5 - d) / (d || 1), mx = (d > 1e-3 ? L.x : 0) * m, mz = (d > 1e-3 ? L.z : ER + r + 0.5) * (d > 1e-3 ? m : 1); p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; }
+          this.archLocal(h, L);
+          if (h.boingT <= 0) { // a real bounce: pushed away for half a second
+            const kd = Math.hypot(L.x, L.z), up = L.y > mid && top < ER + r - d;
+            h.kick.set(up ? 0 : L.x / (kd || 1), up ? 1 : 0, up ? 0 : (kd > 1e-3 ? L.z / kd : 1));
+            h.kickT = 0.5;
+            h.boingT = 0.6; h.squashT = 1.5; h.boings++;
+            G.audio?.tone?.(200, 0.35, { type: 'sine', vol: 0.14, slide: 260 });
+            G.fx.emit(p.pos, 14, { colors: ['#ffffff', '#e6e2f6'], speed: 8, life: 0.8, size: 3, gravity: 0, drag: 0.8 });
+            if (!this.balloonBoingTip) { this.balloonBoingTip = true; G.ui.notify('Boing! The envelope is soft. It bounces you off.', 'info', 3, 1); }
+          }
+        }
+      }
+      // Through the rigging: crossing between the gondola and the spreader, clear of the lines. +30 once.
+      const inY = L.y > gh + r && L.y < SY - 0.7 - r, wy = this.balloonW(L.y) - 0.2;
+      const acrossZ = h.prevZ !== null && (L.z > 0) !== (h.prevZ > 0) && Math.abs(L.z - h.prevZ) < 40 && Math.abs(L.x) < wy;
+      const acrossX = h.prevX !== null && (L.x > 0) !== (h.prevX > 0) && Math.abs(L.x - h.prevX) < 40 && Math.abs(L.z) < wy;
+      if (!hit && inY && (acrossZ || acrossX)) {
+        h.passes++;
+        if (t - h.twangT < 1.2) { if (!h.through) G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Twang! Miss the lines for the bonus'); }
+        else if (!h.through) {
+          h.through = true;
+          G.score += B.score;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${B.score} Through the rigging!`);
+          G.fx.emit(p.pos, 28, { colors: ['#ff7a2a', '#e0b84a', '#ffffff', '#86a6ee'], speed: 12, life: 1.2, size: 2.2, gravity: 0, drag: 0.6 });
+          G.audio?.sparkle?.();
+        }
+      }
+      h.prevZ = L.z; h.prevX = L.x;
+      // Close past the camera: it snaps you, +10 once.
+      if (!h.snapped && L.z > gd && Math.hypot(L.x, L.y - 0.5, L.z - gd - 2.8) < B.snap + r) {
+        h.snapped = true; h.flashT = 0.35;
+        G.score += B.snapScore;
+        G.fx.popText(p.pos.clone().setY(p.pos.y + 9), `+${B.snapScore} Say cheese! The camera snapped you`);
+        G.audio?.tone?.(2200, 0.05, { type: 'square', vol: 0.05 }); G.audio?.tone?.(1400, 0.06, { type: 'square', vol: 0.04, delay: 0.06 });
+      }
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = B.bumpEvery;
+        p.damage(B.dmg);
+        G.fx.emit(p.pos, 18, { colors: ['#e0b84a', '#f4f4f0', '#ffffff'], speed: 18, life: 0.8, size: 4 });
+        if (!this.balloonBumpTip) { this.balloonBumpTip = true; G.ui.notify('The gondola and its frame are solid! Fly through the rigging instead.', 'warn', 4, 1); }
+      }
+    }
+    if (dist < 1800) this.poseBalloon(t);
   }
 }
