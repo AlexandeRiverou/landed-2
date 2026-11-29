@@ -150,9 +150,10 @@ try {
     // Garden watering can with __smokeCan, the Salt Mirror's flamingos with __smokeFlock, the Cloud Kingdom's harp with __smokeHarp,
     // Low Orbit's space station with __smokeStation, the Neon Grid's gate with __smokeNeon and the Stratosphere's balloon
     // with __smokeBalloon, the Gas Giant's jellyfish with __smokeJelly, the Sunken Reef's wreck with __smokeWreck and the Alien
-    // World's mothership with __smokeSaucer, Blockland's roller coaster with __smokeCoaster and the Sky Islands' gondola with __smokeGondola.
+    // World's mothership with __smokeSaucer, Blockland's roller coaster with __smokeCoaster, the Sky Islands' gondola with
+    // __smokeGondola and the Hollow Peaks' sleeping giant with __smokeGiant.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster'], ['updateGondola', 'placeGondola', '__smokeGondola']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster'], ['updateGondola', 'placeGondola', '__smokeGondola'], ['updateGiant', 'placeGiant', '__smokeGiant']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -6699,11 +6700,128 @@ try {
       out.gnParts = { spans: gn.spans.length, cars: gn.cars.length, riders: gn.cars.reduce((n, c) => n + c.riders.length, 0), cables: gn.cables.count, houses: gn.boxes.filter((b) => b.isl === 0).length };
       p.speed = v0; p.wind.copy(w0);
     }
-    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo; out.beltCoaster = !!SP.coasterInfo; out.beltGondola = !!SP.gondolaInfo;
+    // Hollow Peaks: the Sleeping Giant. A stone head on a mound in the mountains, its mouth breathing slowly open and
+    // shut (resting, a yawn, shut) round a throat that runs out through the back of its head. Through it is +30, or
+    // +40 if you went in on a yawn (the better counts), and it laughs; it never shuts on you (it holds, or opens again
+    // with a hic); shut, its lips knock you back. Its waterfall beard is +20 once (a splash every time), a snore puff
+    // +10 once; its eyes open as you come and follow you; the head, its features and the jaw are solid.
+    const { GIANT } = await import('./src/setpieces.js');
+    window.__smokeGiant = true;
+    step(30); out.skyGiant = !!SP.giantInfo; // none in the Sky Islands, even with it let loose
+    into('Hollow Peaks');
+    for (let k = 0; k < 40 && !SP.giantInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const gi = SP.giantInfo;
+    out.giant = !!gi;
+    if (gi) {
+      const r = 2.5 * (p.sizeScale || 1), cs = Math.cos(gi.yaw), sn = Math.sin(gi.yaw), [tw, tf, tr] = GIANT.throat;
+      const world = (v) => new V(gi.pos.x + v.x * cs + v.z * sn, gi.pos.y + v.y, gi.pos.z - v.x * sn + v.z * cs);
+      const ground = (lx, lz) => G.terrain.surfaceHeight(gi.pos.x + lx * cs + lz * sn, gi.pos.z - lx * sn + lz * cs) - gi.pos.y;
+      // The way through is clear of the hills: in front of its mouth and behind its nape the ground stays under the throat.
+      let fr = -1e9, bk = -1e9;
+      for (let lz = GIANT.napeZ - 10; lz <= GIANT.frontLen; lz += 10) for (const lx of [-30, 0, 30]) fr = Math.max(fr, ground(lx, lz));
+      for (let lz = -110; lz >= -300; lz -= 10) bk = Math.max(bk, ground(0, lz));
+      let ch = -1e9; for (const [lx, lz] of GIANT.chinAt) ch = Math.max(ch, ground(lx, lz));
+      out.giWay = { front: +(tf - fr).toFixed(1), back: +(tf - bk).toFixed(1), chin: +(GIANT.chinClear - ch).toFixed(1), need: [GIANT.front[1], GIANT.back] };
+      const put = (L) => { p.pos.copy(world(L)); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const still = () => { p.speed = 0.001; p.gust.set(0, 0, 0); clear(); };
+      const at = (L) => { put(L); still(); G.step(1 / 30); };
+      const far = new V(0, 600, 470); // out of reach, high in front of it
+      const away = () => { gi.laughT = 0; for (let k = 0; k < 4; k++) at(far); gi.laughT = 0; gi.bumpT = 0; };
+      // Its jaw, with you far off: resting open, a yawn, shut, open again, round and round.
+      let gmin = 99, gmax = -1, rest = 0;
+      for (let k = 0; k < 30 * 45; k++) { at(far); gmin = Math.min(gmin, gi.gap); gmax = Math.max(gmax, gi.gap); if (Math.abs(gi.gap - GIANT.gaps[0]) < 0.01) rest++; }
+      out.giJaw = { min: +gmin.toFixed(2), max: +gmax.toFixed(2), rest: rest > 30 * 15, need: GIANT.gaps[1] };
+      // Its eyes, from 600 m out in front: open, and turned your way (left, then right).
+      gi.awake = false; gi.lidF = GIANT.lid[0];
+      for (let k = 0; k < 30 * 6; k++) at(new V(-150, 190, 600));
+      const yl = gi.eyes[0].yaw, lid = gi.lidF;
+      for (let k = 0; k < 30 * 6; k++) at(new V(150, 190, 600));
+      out.giEyes = { lid: +lid.toFixed(2), left: +yl.toFixed(2), right: +gi.eyes[0].yaw.toFixed(2) };
+      // Through the mouth, resting open: in across the lips, out across the nape. +30, it laughs; no knock.
+      const fly = (z0, z1, y = 118) => { const dz = z1 > z0 ? 3 : -3; for (let z = z0; dz > 0 ? z <= z1 : z >= z1; z += dz) at(new V(0, y, z)); };
+      away(); hits.length = 0; gi.jt = 2;
+      let s0 = G.score;
+      const l0 = gi.laughs;
+      fly(GIANT.lipZ + 20, GIANT.napeZ - 30);
+      out.giMouth = { score: G.score - s0, need: GIANT.mouthScore, laughs: gi.laughs - l0, hits: hits.length };
+      // On a yawn (wide open), back to front: +10 more (40 in all); then through again, nothing.
+      away(); gi.jt = 11.6; s0 = G.score;
+      fly(GIANT.napeZ - 30, GIANT.lipZ + 20);
+      out.giYawn = { score: G.score - s0, need: GIANT.yawnScore - GIANT.mouthScore, hits: hits.length };
+      away(); gi.jt = 2; s0 = G.score;
+      fly(GIANT.lipZ + 20, GIANT.napeZ - 30);
+      out.giYawn.again = G.score - s0;
+      // It never shuts on you: in its throat just as it starts to close, it holds open for as long as you stay.
+      away(); hits.length = 0; gi.jt = 13.8; gmin = 99;
+      const hd0 = gi.holds;
+      for (let k = 0; k < 30 * 6; k++) { at(new V(0, 110, -40)); gmin = Math.min(gmin, gi.gap); }
+      out.giHold = { holds: gi.holds - hd0, min: +gmin.toFixed(1), need: GIANT.pass, hits: hits.length };
+      gmin = 99; away(); for (let k = 0; k < 30 * 8; k++) { at(far); gmin = Math.min(gmin, gi.gap); } // gone: it shuts after all
+      out.giHold.after = +gmin.toFixed(1);
+      // Back down its throat to a shut mouth: a hic, and it opens again.
+      away(); hits.length = 0; gi.jt = 16.5;
+      const hc0 = gi.hics;
+      for (let k = 0; k < 30 * 2; k++) at(new V(0, 110, -40));
+      out.giHic = { hics: gi.hics - hc0, gap: +gi.gap.toFixed(1), need: GIANT.pass, hits: hits.length };
+      // Heading straight in for its mouth from in front, it waits for you: holding open as it starts to close, or,
+      // shut, opening early for you.
+      const face = (lz) => { const d = new V(lz * sn, 0, lz * cs); if (p.quat) { p.quat.setFromUnitVectors(new V(0, 0, -1), d); p.updateAxes?.(); } else p.forward.copy(d); };
+      const q0 = p.quat?.clone(), f0 = p.forward.clone();
+      face(-1); away(); hits.length = 0; gi.jt = 13.9; gmin = 99;
+      for (let z = GIANT.lipZ + 180; z >= GIANT.lipZ + 30; z -= 1.5) { at(new V(0, 110, z)); gmin = Math.min(gmin, gi.gap); }
+      out.giWait = { min: +gmin.toFixed(1), need: GIANT.pass, hits: hits.length };
+      away(); gi.jt = 16.5; const op0 = gi.opens;
+      for (let z = GIANT.lipZ + 180; z >= GIANT.lipZ + 60; z -= 1.5) at(new V(0, 110, z));
+      out.giWait.opens = gi.opens - op0; out.giWait.gap = +gi.gap.toFixed(1);
+      // Shut, drifting in sideways (not heading for it): its lips knock you back (one knock, "Mmf!", shoved back out).
+      face(0); if (p.quat) { p.quat.setFromUnitVectors(new V(0, 0, -1), new V(cs, 0, -sn)); p.updateAxes?.(); } else p.forward.set(cs, 0, -sn);
+      away(); hits.length = 0; gi.jt = 17.2;
+      for (let z = GIANT.lipZ + 20; z >= GIANT.lipZ; z -= 2) at(new V(0, 110, z));
+      const Ls = SP.archLocal(gi, new V());
+      out.giShut = { hits: hits.filter((n) => n === GIANT.dmg).length, mmf: gi.wideT > 0, off: Ls.z >= GIANT.lipZ + 7 };
+      if (p.quat) { p.quat.copy(q0); p.updateAxes?.(); } else p.forward.copy(f0);
+      // The beard: in and out through the falling water under its chin. +20 once, a splash each time, no knock.
+      away(); gi.jt = 2; for (let k = 0; k < 3; k++) at(far);
+      hits.length = 0; s0 = G.score;
+      const by = (gi.poolY + (tr - gi.gap - GIANT.chin)) / 2, bz = GIANT.beardZ + GIANT.beardR, sp0 = gi.splashes;
+      at(new V(0, by, bz + 8)); at(new V(0, by, bz - 6)); at(new V(0, by, bz + 8));
+      out.giBeard = { score: G.score - s0, need: GIANT.beardScore, splashes: gi.splashes - sp0, hits: hits.length, room: +((tr - gi.gap - GIANT.chin) - gi.poolY).toFixed(1) };
+      // On in through the water to the neck behind it: it only nudges you there (no knock).
+      for (let z = bz - 6; z >= GIANT.neckZ + 40; z -= 3) at(new V(0, by, z));
+      out.giBeard.neck = hits.length; out.giBeard.nudged = SP.archLocal(gi, new V()).z >= GIANT.neckZ + 60 + r - 0.1;
+      // A snore puff, out of its nose: +10 once, no knock.
+      away(); hits.length = 0; s0 = G.score;
+      gi.breathT = 3.95; for (let k = 0; k < 3; k++) at(far);
+      const q = gi.puffs.find((u) => u.t < 1);
+      if (q) { at(new V(q.x, q.y + 1, q.z + 8)); at(new V(q.x, q.y + 1, q.z + 9)); }
+      out.giPuff = { score: G.score - s0, need: GIANT.snoreScore, hits: hits.length };
+      // The birds on its brows take off as you come by.
+      away();
+      const nest = gi.birds[0].nest;
+      at(new V(nest[0], nest[1] + 40, nest[2] + 30));
+      out.giBirds = gi.birds.filter((b) => b.fly > 0).length;
+      // Knocks: its brow, its nose, its crown and the side of its jaw. One each, and shoved clear.
+      const knock = (L, ok) => {
+        away(); hits.length = 0; gi.jt = 2;
+        at(L);
+        return { hits: hits.filter((n) => n === GIANT.dmg).length, off: ok(SP.archLocal(gi, new V())) };
+      };
+      const egg = (cx, cy, cz, ex, ey, ez) => (L) => Math.hypot((L.x - cx) / (ex + r), (L.y - cy) / (ey + r), (L.z - cz) / (ez + r)) >= 0.999;
+      out.giBrow = knock(new V(40, 210, 50), egg(40, 210, 40, 30, 9, 16));
+      out.giNose = knock(new V(0, 168, 80), egg(0, 168, 62, 20, 28, 24));
+      out.giCrown = knock(new V(0, 255, -30), (L) => egg(...GIANT.head, ...GIANT.headR)(L) || L.y > 260);
+      out.giJawSide = knock(new V(44, tr - gi.gap - 25, 28), egg(0, tr - gi.gap - 29, 28, 48, 29, 32));
+      out.giParts = { pines: gi.pines.length, birds: gi.birds.length, puffs: gi.puffs.length };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo; out.beltCoaster = !!SP.coasterInfo; out.beltGondola = !!SP.gondolaInfo; out.beltGiant = !!SP.giantInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     window.__smokeSaucer = false; // nor a mothership in theirs, should one fly the Alien World
     window.__smokeCoaster = false; // nor a roller coaster, should one fly Blockland
     window.__smokeGondola = false; // nor a sky gondola, should one fly the Sky Islands
+    window.__smokeGiant = false; // nor a sleeping giant, should one fly the Hollow Peaks
     p.damage = damage;
     p.god = god;
     E.spawnTimer = timer;
@@ -7550,6 +7668,7 @@ try {
     [(({ setPieces: q }) => q.saucer && !q.wreckSaucer && !q.beltSaucer && q.scGround && q.scBeam?.beamed && q.scBeam.score === q.scBeam.need && q.scBeam.lift > 0 && q.scBeam.hits === 0 && q.scBeam.again === 0 && q.scHull?.hits === 1 && q.scHull.off && q.scDome === 1 && q.scCow?.score === q.scCow.need && q.scCow.saved === 1 && q.scCow.state === 'fall' && q.scCow.angry && q.scCow.again === 0 && q.scDrift && q.scScout?.n === 3 && q.scScout.mode === 'shot' && q.scScout.score === q.scScout.need && q.scScout.back === 'orbit' && q.scScout.again === 0 && q.scScout.again2 === 'shot')(report), `set pieces: the Alien World has its mothership (no other land does), hanging high over its crop circle and drifting round it; its tractor beam lifts you, and staying in it a moment is +25 once; the hull and the dome are solid: one knock and you're shoved clear; knocking a rising cow out of the beam is +5, once per cow; zapping a scout saucer is +10, once per scout (${JSON.stringify(report.setPieces && { saucer: report.setPieces.saucer, wreck: report.setPieces.wreckSaucer, belt: report.setPieces.beltSaucer, ground: report.setPieces.scGround, beam: report.setPieces.scBeam, hull: report.setPieces.scHull, dome: report.setPieces.scDome, cow: report.setPieces.scCow, drift: report.setPieces.scDrift, scout: report.setPieces.scScout })})`],
     [(({ setPieces: q }) => q.coaster && !q.wreckCoaster && !q.beltCoaster && q.coGround?.low >= q.coGround.need && q.coGround.cols > 10 && q.coLap?.laps === 1 && q.coLap.phases === 'dwell depart lift crest ride brake dwell' && q.coLap.home && q.coLap.vmax > 25 && q.coLap.vtop > 10 && q.coLap.raised && q.coLoop?.score === q.coLoop.need && q.coLoop.buddy === q.coLoop.needBuddy && q.coLoop.again === 0 && q.coLoop.hits === 0 && q.coLoop.hits2 === 0 && q.coTrack?.hits === 1 && q.coTrack.off && q.coCol?.hits === 1 && q.coCol.off && q.coStation?.hits === 1 && q.coStation.off && q.coCart?.hits === 1 && q.coCart.off && q.coParts?.carts === 4 && q.coParts.riders === 8 && q.coParts.queue > 0 && q.coParts.chain > 20)(report), `set pieces: Blockland has its block roller coaster (no other land does), its track well clear of the ground on block towers; its train runs a whole lap by itself (out of the station, up the lift hill, a beat at the top, down the drop fast, over the loop, braking home), its riders' arms up on the drop; through the loop is +20 once, and with the train in it +30 more, once; the track, its towers, the station and the carts are solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { coaster: report.setPieces.coaster, wreck: report.setPieces.wreckCoaster, belt: report.setPieces.beltCoaster, ground: report.setPieces.coGround, lap: report.setPieces.coLap, loop: report.setPieces.coLoop, track: report.setPieces.coTrack, col: report.setPieces.coCol, station: report.setPieces.coStation, cart: report.setPieces.coCart, parts: report.setPieces.coParts })})`],
     [(({ setPieces: q }) => q.gondola && !q.wreckGondola && !q.beltGondola && q.gnAir?.clear >= q.gnAir.need && q.gnRun?.ends && q.gnRun.swing > 0.02 && q.gnRun.swing <= q.gnRun.max + 0.01 && q.gnRun.docks > 3 && JSON.stringify(q.gnUnder?.lone) === JSON.stringify(q.gnUnder.need) && q.gnUnder.buddy.every((n) => n === q.gnUnder.needBuddy) && q.gnUnder.again === 0 && q.gnUnder.hits === 0 && q.gnUnder.hits2 === 0 && q.gnShower?.score === q.gnShower.need && q.gnShower.hits === 0 && q.gnShower.again === 0 && q.gnShower.splashes >= 2 && q.gnCable?.hits === 0 && q.gnCable.twangs === 1 && q.gnRock?.hits === 1 && q.gnRock.off && q.gnDeck?.hits === 1 && q.gnDeck.off && q.gnTower?.hits === 1 && q.gnTower.off && q.gnStation?.hits === 1 && q.gnStation.off && q.gnCar?.hits === 1 && q.gnCar.off && q.gnWave && q.gnParts?.spans === 3 && q.gnParts.cars === 6 && q.gnParts.riders === 18 && q.gnParts.cables === 144 && q.gnParts.houses > 8)(report), `set pieces: the Sky Islands have their sky gondola (no other land does), high over the void; its cable cars run the whole way along their spans and back by themselves, swinging a little, the bell ringing as they dock; under each span is +15 once, +30 with a car overhead (the better counts), all three +25 more; through the waterfall +30 once; the cables only twang; the islands, the tower, the stations and the cars are solid: one knock and you're shoved clear; the riders wave when you're close (${JSON.stringify(report.setPieces && { gondola: report.setPieces.gondola, wreck: report.setPieces.wreckGondola, belt: report.setPieces.beltGondola, air: report.setPieces.gnAir, run: report.setPieces.gnRun, under: report.setPieces.gnUnder, shower: report.setPieces.gnShower, cable: report.setPieces.gnCable, rock: report.setPieces.gnRock, deck: report.setPieces.gnDeck, tower: report.setPieces.gnTower, station: report.setPieces.gnStation, car: report.setPieces.gnCar, wave: report.setPieces.gnWave, parts: report.setPieces.gnParts })})`],
+    [(({ setPieces: q }) => q.giant && !q.skyGiant && !q.beltGiant && q.giWay?.front >= q.giWay.need[0] - 0.5 && q.giWay.back >= q.giWay.need[1] - 0.5 && q.giWay.chin >= -0.5 && q.giJaw?.min === 0 && q.giJaw.max === q.giJaw.need && q.giJaw.rest && q.giEyes?.lid > 0.5 && q.giEyes.left < -0.05 && q.giEyes.right > 0.05 && q.giMouth?.score === q.giMouth.need && q.giMouth.laughs === 1 && q.giMouth.hits === 0 && q.giYawn?.score === q.giYawn.need && q.giYawn.hits === 0 && q.giYawn.again === 0 && q.giHold?.holds === 1 && q.giHold.min >= q.giHold.need && q.giHold.hits === 0 && q.giHold.after < q.giHold.need && q.giHic?.hics === 1 && q.giHic.gap >= q.giHic.need && q.giHic.hits === 0 && q.giShut?.hits === 1 && q.giShut.mmf && q.giShut.off && q.giWait?.min >= q.giWait.need && q.giWait.hits === 0 && q.giWait.opens === 1 && q.giWait.gap >= q.giWait.need && q.giBeard?.neck === 0 && q.giBeard.nudged && q.giBeard?.score === q.giBeard.need && q.giBeard.splashes === 2 && q.giBeard.hits === 0 && q.giBeard.room >= 20 && q.giPuff?.score === q.giPuff.need && q.giPuff.hits === 0 && q.giBirds >= 2 && q.giBrow?.hits === 1 && q.giBrow.off && q.giNose?.hits === 1 && q.giNose.off && q.giCrown?.hits === 1 && q.giCrown.off && q.giJawSide?.hits === 1 && q.giJawSide.off && q.giParts?.pines >= 30 && q.giParts.birds === 6)(report), `set pieces: the Hollow Peaks have their sleeping giant (no other land does), its way through clear of the hills; its jaw rests open, yawns and shuts round and round; its eyes open as you come and follow you; through its mouth is +30, +40 if you went in on a yawn (the better counts), and it laughs; it holds open while you're in its throat and opens again with a hic; heading in from in front, it waits for you or opens early; shut, drifting in, its lips knock you back; its beard +20 once (a splash each time, only a nudge from the neck behind it), a snore +10 once; the birds take off; its brow, nose, crown and jaw are solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { giant: report.setPieces.giant, sky: report.setPieces.skyGiant, belt: report.setPieces.beltGiant, way: report.setPieces.giWay, jaw: report.setPieces.giJaw, eyes: report.setPieces.giEyes, mouth: report.setPieces.giMouth, yawn: report.setPieces.giYawn, hold: report.setPieces.giHold, wait: report.setPieces.giWait, hic: report.setPieces.giHic, shut: report.setPieces.giShut, beard: report.setPieces.giBeard, puff: report.setPieces.giPuff, birds: report.setPieces.giBirds, brow: report.setPieces.giBrow, nose: report.setPieces.giNose, crown: report.setPieces.giCrown, jawSide: report.setPieces.giJawSide, parts: report.setPieces.giParts })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],
