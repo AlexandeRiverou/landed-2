@@ -2,8 +2,8 @@
 // meteors falling onto the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales and
 // the Mushroom Forest's giant bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's
 // gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the
-// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish and the Sunken Reef's
-// shipwreck.
+// Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's
+// shipwreck and the Alien World's mothership.
 // Fire geysers: Dark rock cones sit
 // on the slopes above the lava; every so often one rumbles (its crater glows brighter, smoke and embers puff out) and
 // then blows a tall pillar of fire straight up. Flying through the pillar scorches you; skimming past it, close but
@@ -367,6 +367,41 @@ export const WRECK = {
 // Its cross-section, one side, from the rail down to the keel (x across, 1 at the widest; y up, 1 at the rail).
 const WRECK_PROF = [[1, 1], [1, 0.78], [0.97, 0.56], [0.9, 0.36], [0.76, 0.19], [0.55, 0.07], [0.28, 0.01], [0, 0]];
 
+// Alien World: a giant flying saucer, a mothership, hangs over a crop circle in the purple grass, its hull turning
+// slowly in a ring of chasing lights. Its tractor beam pours down onto the circle, where a few purple alien cows graze;
+// every so often one starts to float up the beam, legs paddling, and vanishes into the hatch (it's beamed back down a
+// little later, none the worse). Three little green aliens in the glass dome on top turn to watch you, wave when you
+// come close and shake their fists when you spoil their fun. Fly into the beam and it lifts you up: stay in it a moment
+// for a bonus. Knock a rising cow out of the beam and it floats back down safely. The hull is solid: a knock, and
+// you're shoved clear.
+export const SAUCER = {
+  near: 600, far: 900, drop: 1700,
+  R: 70,                 // the rim's radius
+  belly: 16,             // the hatch in its belly, this far under the rim
+  hover: 110,            // the belly hangs at least this high over the crop circle
+  clear: 40,             // and the rim at least this high over the ground under it
+  slope: 30,             // the most the ground may rise and fall across the crop circle
+  hatchR: 11, beamR: 32, // the tractor beam: as wide as the hatch at the top, this wide on the ground
+  lift: 10,              // m/s up in the beam, easing off under the belly
+  beamFor: 0.7, beamScore: 25, // stay in the beam this long (about a pass through its middle): +25 once per saucer
+  cows: 4, cowS: 2.2,    // the cows: how many, how big
+  every: [5, 9], rise: 8, away: 6, // s between lifts, s a lift takes, s before a cow is beamed back down
+  cowScore: 5, cowR: 7,  // knock a rising cow out of the beam: +5, once per cow
+  lights: 32, spin: 0.12, // the rim's chasing lights; how fast the hull turns (rad/s)
+  dome: 24,              // the glass dome's radius
+  aliens: 3,
+  dmg: 6, bumpEvery: 1,  // a knock on the hull: x1.5 enemy damage = 9 hull, at most once a second
+};
+// The hull's lathe profile, from the middle of the belly out to the rim and in again to the dome's foot: [radius, height].
+const SAUCER_PROF = [[0.01, -16], [11, -16], [14, -13.5], [30, -10], [50, -5], [64, -1.6], [70, 0], [69, 2], [58, 5.5], [42, 9.5], [27, 12.5], [24, 12.6]];
+const SAUCER_BOT = SAUCER_PROF.slice(0, 7), SAUCER_TOP = [[0, 12.6], ...SAUCER_PROF.slice(6).reverse()];
+// The height of a profile (SAUCER_BOT or SAUCER_TOP) at radius r.
+function saucerAt(P, r) {
+  for (let i = 1; i < P.length; i++) if (r <= P[i][0]) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; return y0 + (y1 - y0) * (r - r0) / (r1 - r0 || 1); }
+  return P[P.length - 1][1];
+}
+const SAUCER_LIGHTS = ['#ff4d6d', '#ffd23a', '#4dffd0', '#c77dff'];
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -449,6 +484,8 @@ export class SetPieces {
     this.jellyMats = null; // made with the first jelly
     this.wreck = null; this.wreckT = 0; this.wreckTip = false;
     this.wreckMats = null; // made with the first wreck
+    this.saucer = null; this.saucerT = 0; this.saucerTip = false; this.saucerBeamTip = false;
+    this.saucerMats = null; // made with the first saucer
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -523,6 +560,8 @@ export class SetPieces {
     this.jellyT = 0;
     this.dropWreck();
     this.wreckT = 0;
+    this.dropSaucer();
+    this.saucerT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -619,6 +658,7 @@ export class SetPieces {
     if (this.kind === 'balloon') { this.updateBalloon(dt); return; }
     if (this.kind === 'jelly') { this.updateJelly(dt); return; }
     if (this.kind === 'wreck') { this.updateWreck(dt); return; }
+    if (this.kind === 'saucer') { this.updateSaucer(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -5005,5 +5045,449 @@ export class SetPieces {
       h.spook += ((near ? 1 : 0) - h.spook) * Math.min(1, dt * (near ? 2 : 0.4));
     }
     if (dist < R.drop) this.poseWreck(dt, dist);
+  }
+
+  // Alien World: the mothership.
+  get saucerInfo() { return this.saucer; }
+
+  dropSaucer() {
+    if (!this.saucer) return;
+    this.G.scene.remove(this.saucer.group, this.saucer.farm);
+    for (const geo of new Set(this.saucer.geos)) geo.dispose();
+    this.saucer.lights.dispose(); // its instance buffers
+    this.saucer = null;
+  }
+
+  // Ahead of you, over ground flat enough for a crop circle, high enough that its rim clears the hills round it.
+  placeSaucer() {
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), U = SAUCER, sea = G.world.seaLevel;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 24; tries++) {
+      const d = rand(U.near, U.far), s = rand(-0.3, 0.3) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z), cs = Math.cos(yaw), sn = Math.sin(yaw);
+      const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      const gc = ground(0, 0);
+      let lo = gc, hi = gc, rim = -Infinity;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), g = ground(c * 36, n * 36);
+        lo = Math.min(lo, g); hi = Math.max(hi, g);
+        rim = Math.max(rim, g, ground(c * U.R, n * U.R), ground(c * U.R * 0.6, n * U.R * 0.6));
+      }
+      if (hi - lo > U.slope || lo < sea + 2) continue; // cows graze on dry, fairly level ground
+      const y = Math.max(gc + U.hover + U.belly, rim + U.clear);
+      if (y - U.belly - gc > U.hover + 70) continue; // a spike under the rim would leave the beam too long
+      return this.buildSaucer(x, y, z, yaw, gc, (lx, lz) => ground(lx, lz) - gc);
+    }
+    return null;
+  }
+
+  // A purple alien cow (a farm cow's shape, with a glowing feeler): body, a head that can nod, four legs that swing.
+  saucerCow(M, geos) {
+    const box = (w, hh, d, mat, par, x, y, z) => { const geo = new THREE.BoxGeometry(w, hh, d); geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const part = (geo, mat, par, x, y, z) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
+    box(3, 2.4, 5, M.cow, body, 0, 3.4, 0);
+    box(1.4, 1.2, 1.6, M.cow2, body, 0.9, 4.25, 0.6); // patches
+    box(1.6, 1, 1.2, M.cow2, body, -0.8, 3, -1.4);
+    box(1.2, 1.3, 1.4, M.cow2, body, -0.5, 4.1, 1.6);
+    box(1.2, 0.6, 1.2, M.muzzle, body, 0, 2, -0.8); // udder
+    box(0.25, 2, 0.25, M.cow2, body, 0, 3.7, -2.6).rotation.x = 0.25; // tail
+    this.mergeStatic(body, [], geos);
+    box(1.8, 1.8, 2, M.cow, head, 0, 0, 0.8);
+    box(1.9, 0.8, 0.8, M.muzzle, head, 0, -0.6, 1.9);
+    for (const sx of [-1, 1]) {
+      part(new THREE.SphereGeometry(0.3, 8, 6), M.vent, head, sx * 0.55, 0.3, 1.82); // glowing green eyes
+      part(new THREE.ConeGeometry(0.25, 1, 5), M.horn, head, sx * 0.75, 1.1, 0.4).rotation.z = -sx * 0.4;
+    }
+    part(new THREE.CylinderGeometry(0.08, 0.08, 1.4, 4), M.cow2, head, 0, 1.6, 0.2);
+    part(new THREE.SphereGeometry(0.38, 8, 6), M.vent, head, 0, 2.4, 0.2);
+    this.mergeStatic(head, [], geos);
+    head.position.set(0, 4.4, 2.4);
+    group.add(body, head);
+    const legs = [];
+    for (const [x, z] of [[1.1, 1.8], [-1.1, 1.8], [1.1, -1.8], [-1.1, -1.8]]) {
+      const leg = new THREE.Mesh(this.saucerLeg, M.cow);
+      leg.add(new THREE.Mesh(this.saucerHoof, M.hoof));
+      leg.position.set(x, 2.3, z);
+      group.add(leg);
+      legs.push(leg);
+    }
+    return { group, head, legs };
+  }
+
+  // A little green alien: big head, big black eyes, two feelers, arms that wave (or shake a fist).
+  saucerAlien(M, geos) {
+    const part = (geo, mat, par, x, y, z) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); par.add(o); return o; };
+    const group = new THREE.Group(), body = new THREE.Group();
+    part(new THREE.CylinderGeometry(1.3, 1.9, 4, 10), M.alien, body, 0, 2, 0);
+    part(new THREE.SphereGeometry(2.5, 14, 10), M.alien, body, 0, 6.4, 0).scale.set(1, 1.12, 1);
+    for (const sx of [-1, 1]) {
+      const eye = part(new THREE.SphereGeometry(1, 10, 8), M.eye, body, sx * 1.05, 6.7, 1.95);
+      eye.scale.set(0.7, 1.15, 0.45); eye.rotation.set(0.2, sx * 0.35, -sx * 0.35);
+      part(new THREE.CylinderGeometry(0.1, 0.13, 2.2, 5), M.alien, body, sx * 0.9, 9.3, 0).rotation.z = -sx * 0.35;
+      part(new THREE.SphereGeometry(0.5, 8, 6), M.vent, body, sx * 1.3, 10.4, 0);
+    }
+    this.mergeStatic(body, [], geos);
+    group.add(body);
+    const arms = [];
+    for (const sx of [-1, 1]) {
+      const arm = new THREE.Group();
+      part(new THREE.CylinderGeometry(0.34, 0.28, 3, 6), M.alien, arm, 0, -1.5, 0);
+      part(new THREE.SphereGeometry(0.6, 8, 6), M.alien, arm, 0, -3.1, 0);
+      arm.position.set(sx * 1.6, 3.7, 0);
+      group.add(arm);
+      arms.push(arm);
+    }
+    group.scale.setScalar(1.25);
+    return { group, arms, side: [-1, 1] };
+  }
+
+  buildSaucer(x, y, z, yaw, gc, ground) {
+    const M = (this.saucerMats ||= {
+      hull: new THREE.MeshPhongMaterial({ color: '#c4ccd6', specular: '#ffffff', shininess: 70, flatShading: true, side: THREE.DoubleSide }),
+      belly: new THREE.MeshPhongMaterial({ color: '#6a7480', specular: '#a0ffd0', shininess: 40, flatShading: true, side: THREE.DoubleSide }),
+      trim: new THREE.MeshLambertMaterial({ color: '#4a525c', flatShading: true }),
+      window: new THREE.MeshBasicMaterial({ color: '#ffe07a' }),
+      vent: new THREE.MeshBasicMaterial({ color: '#7aff9a', transparent: true, opacity: 0.85 }),
+      light: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      tip: new THREE.MeshBasicMaterial({ color: '#ff4d6d' }),
+      glass: new THREE.MeshPhongMaterial({ color: '#9effe6', specular: '#ffffff', shininess: 100, transparent: true, opacity: 0.26, side: THREE.DoubleSide, depthWrite: false }),
+      floor: new THREE.MeshLambertMaterial({ color: '#8e98a4', flatShading: true }),
+      screen: new THREE.MeshBasicMaterial({ color: '#4dffd0' }),
+      alien: new THREE.MeshLambertMaterial({ color: '#6ee05a', emissive: '#1a5a10', emissiveIntensity: 0.5, flatShading: true }),
+      eye: new THREE.MeshPhongMaterial({ color: '#08080c', specular: '#ffffff', shininess: 120 }),
+      // The beam glows through the haze: no fog on it, it fades out by hand with distance instead.
+      beam: new THREE.MeshBasicMaterial({ color: '#b6ffcf', transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+      core: new THREE.MeshBasicMaterial({ color: '#e8fff0', transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+      ring: new THREE.MeshBasicMaterial({ color: '#dfffe8', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      crop: new THREE.MeshBasicMaterial({ color: '#e4ff9c', transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      cow: new THREE.MeshLambertMaterial({ color: '#b892e6', flatShading: true }),
+      cow2: new THREE.MeshLambertMaterial({ color: '#5a2a8a', flatShading: true }),
+      muzzle: new THREE.MeshLambertMaterial({ color: '#ff9ad0', flatShading: true }),
+      horn: new THREE.MeshLambertMaterial({ color: '#f0f0ff', flatShading: true }),
+      hoof: new THREE.MeshLambertMaterial({ color: '#2a1a3a', flatShading: true }),
+    });
+    const U = SAUCER, g = new THREE.Group(), geos = [];
+    const mesh = (geo, mat, parent) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
+    const lathe = (P, mat, parent) => mesh(new THREE.LatheGeometry(P.map(([r, yy]) => new THREE.Vector2(r, yy)), 64), mat, parent);
+    const disc = (r, h, mat, parent, px, py, pz, nx, ny, nz) => { // a flat round piece set into the hull, facing (nx, ny, nz)
+      const o = mesh(new THREE.CylinderGeometry(r, r, h, 16), mat, parent);
+      o.position.set(px, py, pz);
+      o.quaternion.setFromUnitVectors(_Y, _dir.set(nx, ny, nz).normalize());
+      return o;
+    };
+    // The hull, which turns slowly: a shiny upper saucer, a darker belly, a heavy rim with its lights, portholes round
+    // the top, glowing vents under the belly, and a glowing ring round the hatch the beam pours from.
+    const hull = new THREE.Group();
+    lathe(SAUCER_BOT, M.belly, hull);
+    lathe(SAUCER_PROF.slice(6), M.hull, hull);
+    const rim = mesh(new THREE.TorusGeometry(U.R, 1.8, 8, 96), M.trim, hull);
+    rim.rotation.x = Math.PI / 2;
+    for (const [r, yy, tube] of [[42, 9.5, 0.4], [58, 5.5, 0.4], [30, -10, 0.6], [50, -5, 0.6]]) { // panel seams
+      const s = mesh(new THREE.TorusGeometry(r, tube, 5, 80), M.trim, hull);
+      s.rotation.x = Math.PI / 2; s.position.y = yy;
+    }
+    for (let k = 0; k < 20; k++) { // portholes, warm yellow, on the top's slope
+      const a = (k / 20) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+      disc(1.7, 0.6, M.window, hull, c * 50, saucerAt(SAUCER_TOP, 50) + 0.05, n * 50, c * 0.243, 0.97, n * 0.243);
+    }
+    for (let k = 0; k < 10; k++) { // vents under the belly
+      const a = ((k + 0.5) / 10) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a);
+      disc(3.6, 0.8, M.vent, hull, c * 40, saucerAt(SAUCER_BOT, 40) - 0.05, n * 40, c * 0.243, -0.97, n * 0.243);
+    }
+    const ring = mesh(new THREE.TorusGeometry(14, 1, 6, 48), M.vent, hull);
+    ring.rotation.x = Math.PI / 2; ring.position.y = -13.6;
+    const hatch = mesh(new THREE.CircleGeometry(U.hatchR, 32), M.vent, hull);
+    hatch.rotation.x = Math.PI / 2; hatch.position.y = -16.05;
+    const lightGeo = new THREE.SphereGeometry(1.5, 8, 6);
+    geos.push(lightGeo);
+    const lights = new THREE.InstancedMesh(lightGeo, M.light, U.lights);
+    for (let i = 0; i < U.lights; i++) {
+      const a = (i / U.lights) * Math.PI * 2;
+      _m4.makeTranslation(Math.cos(a) * (U.R + 1.6), 0, Math.sin(a) * (U.R + 1.6));
+      lights.setMatrixAt(i, _m4);
+      lights.setColorAt(i, _col.set(SAUCER_LIGHTS[i % 4]));
+    }
+    hull.add(lights);
+    this.mergeStatic(hull, [lights], geos);
+    g.add(hull);
+    // The glass dome on top (it doesn't turn): a floor, a console with a glowing screen, the aliens, and an antenna
+    // with a blinking tip.
+    const top = new THREE.Group();
+    mesh(new THREE.SphereGeometry(U.dome, 36, 14, 0, Math.PI * 2, 0, Math.PI / 2), M.glass, top).position.y = 12.6;
+    const lip = mesh(new THREE.TorusGeometry(U.dome, 1.1, 6, 48), M.trim, top);
+    lip.rotation.x = Math.PI / 2; lip.position.y = 12.8;
+    mesh(new THREE.CylinderGeometry(U.dome - 0.4, U.dome - 0.4, 0.6, 36), M.floor, top).position.y = 12.9;
+    mesh(new THREE.CylinderGeometry(3.4, 4.4, 3, 12), M.trim, top).position.y = 14.7;
+    const scr = mesh(new THREE.TorusGeometry(3.5, 0.45, 5, 24), M.screen, top);
+    scr.rotation.x = Math.PI / 2; scr.position.y = 16.3;
+    mesh(new THREE.CylinderGeometry(0.35, 0.6, 15, 6), M.trim, top).position.y = 12.6 + U.dome + 7.5;
+    const dish = mesh(new THREE.TorusGeometry(2, 0.25, 4, 16), M.trim, top);
+    dish.rotation.x = Math.PI / 2; dish.position.y = 12.6 + U.dome + 10.5;
+    mesh(new THREE.SphereGeometry(1.5, 10, 8), M.tip, top).position.y = 12.6 + U.dome + 15.5;
+    this.mergeStatic(top, [], geos);
+    g.add(top);
+    const aliens = [];
+    for (let k = 0; k < U.aliens; k++) {
+      const a = this.saucerAlien(M, geos), ang = (k / U.aliens) * Math.PI * 2 + 0.4;
+      a.x = Math.cos(ang) * 11; a.z = Math.sin(ang) * 11; a.yaw = rand(0, 6); a.ph = k * 1.7;
+      a.group.position.set(a.x, 13.2, a.z);
+      g.add(a.group);
+      aliens.push(a);
+    }
+    // The tractor beam: two soft cones, the hatch down to the ground, and rings of light rising up them.
+    const cone = (r0, r1, mat) => { const geo = new THREE.CylinderGeometry(r0, r1, 1, 48, 1, true); geo.translate(0, -0.5, 0); const o = mesh(geo, mat, g); o.position.y = -U.belly; return o; };
+    const beam = [cone(U.hatchR, U.beamR, M.beam), cone(U.hatchR * 0.6, U.beamR * 0.55, M.core)];
+    const rings = [];
+    const ringGeo = new THREE.TorusGeometry(1, 0.035, 5, 48);
+    ringGeo.rotateX(Math.PI / 2);
+    geos.push(ringGeo);
+    for (let k = 0; k < 5; k++) { const o = new THREE.Mesh(ringGeo, M.ring); g.add(o); rings.push(o); }
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    // On the ground: the crop circle, its rings following the lie of the land, and the cows grazing in it.
+    const farm = new THREE.Group(), crop = [];
+    const flat = (geo) => { // laid flat on the ground, just above it
+      geo.rotateX(-Math.PI / 2);
+      const a = geo.attributes.position;
+      for (let i = 0; i < a.count; i++) a.setY(i, ground(a.getX(i), a.getZ(i)) + 0.5);
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position') geo.deleteAttribute(k);
+      crop.push(geo.index ? geo.toNonIndexed() : geo);
+      if (geo.index) geo.dispose();
+    };
+    for (const [r0, r1] of [[30, 32.5], [21, 22.5], [12, 13]]) flat(new THREE.RingGeometry(r0, r1, 72, 2));
+    flat(new THREE.CircleGeometry(5, 24));
+    for (let k = 0; k < 6; k++) { // dots round the middle ring, and three little circles outside the big one
+      const a = (k / 6) * Math.PI * 2, geo = new THREE.CircleGeometry(2.4, 14);
+      geo.translate(Math.cos(a) * 17, Math.sin(a) * 17, 0);
+      flat(geo);
+      if (k % 2) continue;
+      const g2 = new THREE.RingGeometry(3.5, 5, 24, 1);
+      g2.translate(Math.cos(a + 0.5) * 42, Math.sin(a + 0.5) * 42, 0);
+      flat(g2);
+    }
+    const cropGeo = mergeGeometries(crop);
+    for (const geo of crop) geo.dispose();
+    cropGeo.computeVertexNormals();
+    mesh(cropGeo, M.crop, farm);
+    this.saucerLeg ||= new THREE.BoxGeometry(0.7, 2.3, 0.7).translate(0, -1.15, 0); // shared by every cow
+    this.saucerHoof ||= new THREE.BoxGeometry(0.8, 0.5, 0.8).translate(0, -2.05, 0);
+    const cows = [];
+    for (let k = 0; k < U.cows; k++) {
+      const c = this.saucerCow(M, geos), a = (k / U.cows) * Math.PI * 2 + rand(-0.4, 0.4), rr = rand(16, 28);
+      Object.assign(c, { state: 'graze', x: Math.cos(a) * rr, z: Math.sin(a) * rr, y: 0, yaw: rand(0, 6), t: 0, pop: 1, shrink: 1, spin: 0, gait: 0,
+        walking: false, walkT: rand(0, 3), turn: 0, vx: 0, vy: 0, vz: 0, saved: false, ph: rand(0, 6), x0: 0, y0: 0, z0: 0 });
+      c.y = ground(c.x, c.z);
+      c.group.scale.setScalar(U.cowS);
+      farm.add(c.group);
+      cows.push(c);
+    }
+    farm.position.set(x, gc, z);
+    farm.rotation.y = yaw;
+    this.G.scene.add(g, farm);
+    this.saucer = { group: g, farm, geos, hull, lights, aliens, beam, rings, cows, ground, pos: g.position, yaw, baseY: y, gc, wt: 0,
+      liftT: rand(2, 4), bumpT: 0, angryT: 0, angry: 0, humT: 0, beamT: 0, beamed: false, glow: 0, lifted: 0, knocks: 0, saved: 0, seen: false };
+    this.poseSaucer(0, 0);
+    return this.saucer;
+  }
+
+  // Where a cow's body is, in the farm's frame (the ground under the saucer's middle).
+  saucerCowAt(h, c, out) { return out.set(c.x, c.y + 3.4 * SAUCER.cowS * (c.state === 'rise' ? c.shrink : 1), c.z); }
+
+  poseSaucer(dt, dist = 0) {
+    const h = this.saucer, U = SAUCER, M = this.saucerMats, t = h.wt;
+    h.hull.rotation.y += U.spin * dt;
+    h.group.rotation.x = Math.sin(t * 0.37) * 0.02; // a gentle wobble
+    h.group.rotation.z = Math.sin(t * 0.29 + 1) * 0.02;
+    const fog = this.G.scene.fog, far = fog ? fog.far : 1e9, fade = Math.min(1, Math.max(0, (far - dist) / 300));
+    const near = dist < far + 200; // no animating what's lost in the haze
+    if (near) {
+      const step = Math.floor(t * 10); // the rim's lights chase round
+      for (let i = 0; i < U.lights; i++) {
+        const k = (i + step) % 8;
+        _col.set(SAUCER_LIGHTS[i % 4]).multiplyScalar(k < 2 ? 1 : 0.32);
+        if (k === 0) _col.lerp(_white, 0.5);
+        h.lights.setColorAt(i, _col);
+      }
+      h.lights.instanceColor.needsUpdate = true;
+    }
+    M.vent.opacity = 0.7 + 0.2 * Math.sin(t * 2.4);
+    M.tip.color.set(Math.sin(t * 4) > 0 ? '#ff4d6d' : '#5a1020');
+    M.screen.color.setHSL((0.45 + 0.05 * Math.sin(t * 1.3)) % 1, 1, 0.6);
+    M.crop.opacity = 0.42 + 0.1 * Math.sin(t * 1.5);
+    // The beam reaches the ground, shimmers, and brightens while you're in it.
+    const len = h.pos.y - U.belly - h.gc;
+    for (const b of h.beam) b.scale.y = len;
+    M.beam.opacity = (0.12 + 0.03 * Math.sin(t * 3) + 0.08 * h.glow) * fade;
+    M.core.opacity = (0.14 + 0.05 * Math.sin(t * 5 + 1) + 0.06 * h.glow) * fade;
+    M.ring.opacity = 0.35 * fade;
+    h.rings.forEach((o, k) => {
+      const f = (t * 0.22 + k / h.rings.length) % 1, rr = (U.beamR + (U.hatchR - U.beamR) * f) * 0.97; // f: 0 on the ground, 1 at the hatch
+      o.position.y = -U.belly - len * (1 - f);
+      o.scale.setScalar(rr);
+    });
+    if (!near) return;
+    // The aliens turn to watch you, wave when you're close, and hop and shake their fists when you spoil the fun.
+    const L = this.archLocal(h, _local), wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+    h.angry += ((h.angryT > 0 ? 1 : 0) - h.angry) * Math.min(1, dt * 4);
+    M.alien.emissive.copy(_col.set('#1a5a10').lerp(_col2.set('#c02020'), h.angry));
+    for (const a of h.aliens) {
+      a.yaw += wrap(Math.atan2(L.x - a.x, L.z - a.z) - a.yaw) * Math.min(1, dt * 3);
+      a.group.rotation.y = a.yaw;
+      const mad = h.angryT > 0;
+      a.group.position.y = 13.2 + (mad ? Math.abs(Math.sin(t * 11 + a.ph)) * 1.6 : Math.abs(Math.sin(t * 2 + a.ph)) * 0.25);
+      a.arms.forEach((arm, s) => {
+        const sx = a.side[s];
+        let ang = 0.15 + 0.08 * Math.sin(t * 1.5 + a.ph + s);
+        if (mad) ang = 2.7 + 0.3 * Math.sin(t * 18 + a.ph + s * 2);
+        else if (dist < 300 && s === 1) ang = 2.3 + 0.5 * Math.sin(t * 7 + a.ph); // a friendly wave
+        arm.rotation.z = sx * ang;
+      });
+    }
+    // The cows: grazing (nodding at the grass, ambling), floating up the beam paddling their legs, or drifting back down.
+    for (const c of h.cows) {
+      c.group.visible = c.state !== 'gone';
+      if (!c.group.visible) continue;
+      const s = U.cowS * (c.state === 'rise' ? c.shrink : c.state === 'graze' ? c.pop : 1);
+      c.group.position.set(c.x, c.y, c.z);
+      c.group.scale.setScalar(Math.max(0.01, s));
+      const air = c.state !== 'graze', tumble = c.state === 'rise' ? Math.min(1, c.t / 2) : c.state === 'fall' ? Math.max(0, c.vy / -9) * 0.6 : 0;
+      c.group.rotation.set(Math.sin(t * 1.3 + c.ph) * 0.35 * tumble, c.yaw + c.spin, Math.sin(t * 1.7 + c.ph) * 0.45 * tumble);
+      const swing = air ? Math.sin(c.gait) * 0.9 : c.walking ? Math.sin(c.gait) * 0.35 : 0;
+      c.legs.forEach((leg, k) => { leg.rotation.x = swing * ((k === 0 || k === 3) ? 1 : -1); });
+      c.head.rotation.x = air ? -0.45 + 0.2 * Math.sin(t * 6 + c.ph) : c.walking ? 0.1 : 0.55 + 0.15 * Math.sin(t * 2 + c.ph);
+    }
+  }
+
+  updateSaucer(dt) {
+    const G = this.G, p = G.player, U = SAUCER;
+    if (this.saucer && Math.hypot(this.saucer.pos.x - p.pos.x, this.saucer.pos.z - p.pos.z) > U.drop) this.dropSaucer();
+    if (!this.saucer && !G.terrain.stale && (this.saucerT -= dt) <= 0) { this.saucerT = 0.5; this.placeSaucer(); }
+    const h = this.saucer;
+    if (!h) return;
+    h.wt += dt;
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.angryT = Math.max(0, h.angryT - dt);
+    h.pos.y = h.baseY + Math.sin(h.wt * 0.5) * 2.2; // it bobs, gently
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    const belly = h.pos.y - U.belly - h.gc; // the hatch, over the crop circle's middle (in the farm's frame)
+    if (!h.seen && dist < 650) {
+      h.seen = true;
+      if (!this.saucerTip) { this.saucerTip = true; G.ui.notify('A giant alien mothership is beaming up cows! Fly into its beam for a lift, and knock a rising cow free.', 'info', 4, 1); }
+    }
+    if (dist < 320 && (h.humT -= dt) <= 0) { h.humT = 3.2; G.audio?.tone?.(58, 2.4, { type: 'sine', vol: 0.05, slide: 6 }); } // a low hum
+    // Every so often a grazing cow starts to float up the beam.
+    if ((h.liftT -= dt) <= 0) {
+      h.liftT = rand(...U.every);
+      const ok = h.cows.filter((c) => c.state === 'graze' && c.pop >= 1);
+      if (ok.length && !h.cows.some((c) => c.state === 'rise')) {
+        const c = ok[Math.min(ok.length - 1, Math.floor(rand(0, ok.length)))];
+        Object.assign(c, { state: 'rise', t: 0, x0: c.x, y0: c.y, z0: c.z, walking: false });
+      }
+    }
+    for (const c of h.cows) {
+      if (c.state === 'graze') {
+        c.pop = Math.min(1, c.pop + dt * 1.6);
+        if ((c.walkT -= dt) <= 0) { c.walkT = rand(2, 5); c.walking = rand(0, 1) < 0.5; c.turn = rand(-0.8, 0.8); }
+        const rr = Math.hypot(c.x, c.z);
+        if (rr > 29 || rr < 14) { // keep in the circle, out of the beam's middle
+          const want = rr > 29 ? Math.atan2(-c.x, -c.z) : Math.atan2(c.x, c.z);
+          c.yaw += Math.atan2(Math.sin(want - c.yaw), Math.cos(want - c.yaw)) * Math.min(1, dt * 1.5);
+        } else c.yaw += c.turn * dt * 0.4;
+        if (c.walking) { c.x += Math.sin(c.yaw) * 1.4 * dt; c.z += Math.cos(c.yaw) * 1.4 * dt; c.gait += dt * 6; }
+        c.y = h.ground(c.x, c.z);
+      } else if (c.state === 'rise') {
+        c.t += dt;
+        const u = Math.min(1, c.t / U.rise), e = u * u * (3 - 2 * u);
+        c.x = c.x0 * (1 - e); c.z = c.z0 * (1 - e); // drawn in to the beam's middle as it narrows
+        c.y = c.y0 + (belly - c.y0) * e;
+        c.shrink = u > 0.85 ? (1 - u) / 0.15 : 1; // and swallowed by the hatch
+        c.spin += dt * (0.6 + e); c.gait += dt * 12;
+        if (u >= 1) {
+          c.state = 'gone'; c.t = U.away;
+          if (dist < 700) G.fx.emit(_pos.set(h.pos.x, h.pos.y - U.belly - 2, h.pos.z), 14, { colors: ['#7aff9a', '#e8fff0', '#c77dff'], speed: 8, life: 0.9, size: 2.5, drag: 1 });
+        }
+      } else if (c.state === 'gone') {
+        if ((c.t -= dt) <= 0) { // beamed back down, a bit puzzled
+          const a = rand(0, Math.PI * 2), rr = rand(16, 28);
+          Object.assign(c, { state: 'graze', x: Math.cos(a) * rr, z: Math.sin(a) * rr, pop: 0, shrink: 1, spin: 0, walkT: rand(1, 3) });
+          c.y = h.ground(c.x, c.z);
+          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.pos.x, h.gc + c.y + 4, -c.x * sn + c.z * cs + h.pos.z), 16, { colors: ['#7aff9a', '#e8fff0'], speed: 6, life: 1, size: 2, gravity: 4, drag: 1 });
+        }
+      } else if (c.state === 'fall') { // let down softly by the beam
+        c.vy = Math.max(-9, c.vy - 12 * dt);
+        c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+        c.spin += dt * 0.5; c.gait += dt * 10;
+        const gy = h.ground(c.x, c.z);
+        if (c.y <= gy) {
+          Object.assign(c, { state: 'graze', y: gy, walkT: 0, vx: 0, vy: 0, vz: 0 });
+          if (dist < 700) G.fx.emit(_pos.set(c.x * cs + c.z * sn + h.pos.x, h.gc + gy + 1, -c.x * sn + c.z * cs + h.pos.z), 10, { colors: ['#c77dff', '#e4ff9c'], speed: 6, life: 0.8, size: 2.2, gravity: -6, drag: 1 });
+        }
+      }
+    }
+    if (!p.dead) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      let rho = Math.hypot(L.x, L.z);
+      // The beam: it lifts you, easing off well under the belly so you hover there; stay in it a moment for +25 once.
+      const lo = h.gc - h.pos.y, topY = -U.belly;
+      let inBeam = false;
+      if (L.y < topY - 2 && L.y > lo) inBeam = rho < U.hatchR + (U.beamR - U.hatchR) * (topY - L.y) / (topY - lo);
+      h.glow += ((inBeam ? 1 : 0) - h.glow) * Math.min(1, dt * 3);
+      if (inBeam) {
+        const k = Math.min(1, Math.max(0, (topY - 6 - L.y) / 24)), up = U.lift * k * dt;
+        p.pos.y += up; h.lifted += up; L.y += up;
+        h.beamT += dt;
+        G.fx.emit(p.pos, 10 * dt, { colors: ['#b6ffcf', '#e8fff0', '#7aff9a'], speed: 3, life: 1.2, size: 1.6, gravity: 8, drag: 1 });
+        if (!this.saucerBeamTip) { this.saucerBeamTip = true; G.ui.notify('Wheee! The tractor beam lifts you up. Stay in it a moment.', 'info', 3, 1); }
+        if (!h.beamed && h.beamT >= U.beamFor) {
+          h.beamed = true;
+          G.score += U.beamScore;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${U.beamScore} Beamed up!`);
+          G.fx.emit(p.pos, 28, { colors: ['#7aff9a', '#e8fff0', '#c77dff', '#ffd23a'], speed: 12, life: 1.2, size: 2.2, gravity: 2, drag: 0.6 });
+          G.audio?.sparkle?.();
+        }
+      } else h.beamT = 0;
+      // Knock a rising cow out of the beam: it floats back down, and the aliens are cross. +5, once per cow.
+      const fy = h.pos.y - h.gc;
+      for (const c of h.cows) {
+        if (c.state !== 'rise') continue;
+        this.saucerCowAt(h, c, _pos);
+        if (Math.hypot(L.x - _pos.x, L.y + fy - _pos.y, L.z - _pos.z) > U.cowR + r) continue;
+        const dx = _pos.x - L.x, dz = _pos.z - L.z, dn = Math.hypot(dx, dz) || 1;
+        Object.assign(c, { state: 'fall', vx: dx / dn * 3, vy: 2, vz: dz / dn * 3, shrink: 1 });
+        h.angryT = 2.5;
+        G.audio?.tone?.(150, 0.7, { type: 'sawtooth', vol: 0.06, slide: -50 }); // moo
+        if (!c.saved) {
+          c.saved = true; h.saved++;
+          G.score += U.cowScore;
+          G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${U.cowScore} Cow saved!`);
+        } else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Moo!');
+        G.fx.emit(p.pos, 16, { colors: ['#c77dff', '#ffffff', '#7aff9a'], speed: 9, life: 0.8, size: 1.8, drag: 0.8 });
+      }
+      // The hull, the dome and the antenna are solid: a knock, and you're shoved clear.
+      let hit = false;
+      const push = (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); rho = Math.hypot(L.x, L.z); hit = true; };
+      if (rho < U.R + r) {
+        const rr = Math.min(rho, U.R), bot = saucerAt(SAUCER_BOT, rr), top = saucerAt(SAUCER_TOP, rr);
+        if (L.y > bot - r && L.y < top + r) {
+          const up = top + r - L.y, down = L.y - bot + r, out = U.R + r - rho, ux = rho > 1e-3 ? L.x / rho : 1, uz = rho > 1e-3 ? L.z / rho : 0;
+          if (out < up && out < down) push(ux * out, 0, uz * out);
+          else if (up < down) push(0, up, 0);
+          else push(0, -down, 0);
+        }
+      }
+      const dy = L.y - 12.6, dd = Math.hypot(L.x, dy, L.z);
+      if (dy > -1 && dd < U.dome + r) { const m = (U.dome + r - dd) / (dd || 1); push(L.x * m, dd > 1e-3 ? dy * m : U.dome + r, L.z * m); }
+      const ay = Math.min(12.6 + U.dome + 16, Math.max(12.6 + U.dome, L.y)), ad = Math.hypot(L.x, L.y - ay, L.z);
+      if (ad < 1.2 + r) { const m = (1.2 + r - ad) / (ad || 1); push(L.x * m, (L.y - ay) * m, L.z * m); }
+      if (hit && h.bumpT <= 0) {
+        h.bumpT = U.bumpEvery; h.knocks++;
+        p.damage(U.dmg);
+        G.audio?.tone?.(120, 0.3, { type: 'square', vol: 0.06, slide: -40 });
+        G.fx.emit(p.pos, 14, { colors: ['#c4ccd6', '#7aff9a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    }
+    if (dist < U.drop) this.poseSaucer(dt, dist);
   }
 }
