@@ -340,22 +340,28 @@ export const JELLY = {
   brush: 1.5,            // a sting needs you this much closer than your plane's size: they're thin, a near pass is fine
 };
 
-// Sunken Reef: a broken galleon lies on the seabed, split in two, its halves half sunk in the sand. Light glows in the
-// stern cabin's windows, tattered sails sway in the current from the leaning mainmast, a school of fish circles it and
-// seaweed waves along its keel. Between the halves sits an old treasure chest; every so often its lid creaks open and a
-// few gold coins float up in bubbles. Swim through the gap between the halves for a bonus, and catch a coin or two.
-// The wood is solid: a knock, and you're shoved clear.
+// Sunken Reef: a giant galleon lies on the seabed, broken in two, its halves half sunk in the sand, and a giant
+// octopus has made it home: it sprawls over the stern half, arms wrapped round the hull and coiled up the mainmast, two
+// more reaching up into the water, one curled round the treasure chest in the gap. Its eyes follow you, it blinks,
+// and it flushes dark red when you buzz it. Light falls in shafts from the surface; lamps glow in the stern cabin's
+// windows, tattered sails sway in the current, a school of fish circles the mast and kelp waves along the keel. Every
+// so often the chest's lid creaks open and a few gold coins float up in bubbles. Swim through the gap between the
+// halves for a bonus, and catch a coin or two. The wood and the octopus are solid: a knock, and you're shoved clear.
 export const WRECK = {
-  near: 600, far: 900, drop: 1500,
+  near: 650, far: 950, drop: 1700,
+  scale: 2.4,            // it's built in the units below and shown this many times bigger: a galleon to fly through
   W: 10, H: 16,          // the hull's half width and how high its rail stands above the sand line
   gap: 28,               // between the bow half and the stern half
   bowL: 44, sternL: 40,  // each half's length
   mast: 46, tilt: 0.1,   // the mainmast: how tall above the deck, how far it leans (rad)
-  slope: 6,              // the most the seabed may rise and fall under the wreck
+  slope: 32,             // the most the seabed may rise and fall under it (true size): deep sand drifts fill in under the keel
   score: 30,             // through the gap between the halves, no knock: +30 once
   open: 7, openFor: 2.5, // the chest's lid opens every 7 s for 2.5 s
-  coins: 5, coinRise: 4, coinLife: 6, coinR: 1.8, coinScore: 3, // gold coins float up in bubbles: catch one for +3
-  fish: 28,
+  coins: 5, coinRise: 4, coinLife: 6, coinR: 1.4, coinScore: 3, // gold coins float up in bubbles: catch one for +3
+  fish: 44,
+  arms: 8, armN: 22,     // the octopus: its arms, each a chain of this many beads
+  octoR: 5,              // its head and mantle, solid
+  flush: 14,             // it flushes dark red when you pass this close to its head
   dmg: 6, bumpEvery: 1,  // a knock on the wood: x1.5 enemy damage = 9 hull, at most once a second
 };
 // Its cross-section, one side, from the rail down to the keel (x across, 1 at the widest; y up, 1 at the rail).
@@ -366,7 +372,7 @@ const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
 const CAPS = ['#ff4dc4', '#7aff5a', '#4de8ff', '#b07aff'];
 
-const _local = new THREE.Vector3(), _col = new THREE.Color(), _white = new THREE.Color('#ffffff');
+const _local = new THREE.Vector3(), _col = new THREE.Color(), _col2 = new THREE.Color(), _white = new THREE.Color('#ffffff');
 const _m4 = new THREE.Matrix4(), _dir = new THREE.Vector3(), _pos = new THREE.Vector3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
 const SPRAY = ['#ffffff', '#e8f6ff', '#bfe4ff'];
@@ -4417,7 +4423,7 @@ export class SetPieces {
     if (!this.wreck) return;
     this.G.scene.remove(this.wreck.group);
     for (const geo of new Set(this.wreck.geos)) geo.dispose();
-    this.wreck.fishes.dispose(); this.wreck.weeds.dispose(); // their instance buffers
+    for (const im of [this.wreck.fishes, this.wreck.weeds, this.wreck.octo.beads, this.wreck.octo.suckers]) im.dispose(); // their instance buffers
     this.wreck = null;
   }
 
@@ -4483,23 +4489,24 @@ export class SetPieces {
     return geo;
   }
 
-  // Ahead of you on the seabed, broadside on, so you look straight into the gap.
+  // Ahead of you on the seabed, broadside on, so you look straight into the gap. Everything about it is in its own
+  // units, WRECK.scale times smaller than it shows.
   placeWreck() {
-    const G = this.G, p = G.player, f = p.forward.clone().setY(0), R = WRECK, sea = G.world.seaLevel;
+    const G = this.G, p = G.player, f = p.forward.clone().setY(0), R = WRECK, S = R.scale, sea = G.world.seaLevel;
     if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
     f.normalize();
     const halves = this.wreckHalves();
     for (let tries = 0; tries < 24; tries++) {
       const d = rand(R.near, R.far), s = rand(-0.3, 0.3) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
       const yaw = Math.atan2(p.pos.x - x, p.pos.z - z) + Math.PI / 2, cs = Math.cos(yaw), sn = Math.sin(yaw);
-      const ground = (lx, lz) => G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+      const ground = (lx, lz) => G.terrain.surfaceHeight(x + (lx * cs + lz * sn) * S, z + (-lx * sn + lz * cs) * S);
       const hs = [];
       for (const hf of halves) for (const lz of [hf.z0 + 4, (hf.z0 + hf.z1) / 2, hf.z1 - 2]) for (const lx of [-R.W, 0, R.W]) hs.push(ground(lx, lz));
       const gc = ground(0, 0), lo = Math.min(...hs, gc), hi = Math.max(...hs, gc);
       if (hi - lo > R.slope) continue;
-      const y = hi - 2;
-      if (y + R.H + R.mast + 6 > sea - 8) continue; // the masthead stays under the surface
-      return this.buildWreck(x, y, z, yaw, (lx, lz) => ground(lx, lz) - y);
+      const y = hi - 4;
+      if (y + (R.H + R.mast + 6) * S > sea - 8) continue; // the masthead stays under the surface
+      return this.buildWreck(x, y, z, yaw, (lx, lz) => (ground(lx, lz) - y) / S);
     }
     return null;
   }
@@ -4522,19 +4529,35 @@ export class SetPieces {
       bubble: new THREE.MeshBasicMaterial({ color: '#dff6ff', transparent: true, opacity: 0.28, depthWrite: false }),
       fish: new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }),
       weed: new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
+      rope: new THREE.MeshLambertMaterial({ color: '#3b2a18', flatShading: true }),
+      octo: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a0c08', emissiveIntensity: 0.35 }),
+      arm: new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#3a0c08', emissiveIntensity: 0.35 }),
+      sucker: new THREE.MeshLambertMaterial({ color: '#f3cdb2', emissive: '#40201a', emissiveIntensity: 0.3 }),
+      eye: new THREE.MeshLambertMaterial({ color: '#f2c24a', emissive: '#6a4300', emissiveIntensity: 0.45 }),
+      pupil: new THREE.MeshBasicMaterial({ color: '#140808' }),
+      ray: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
     });
     const R = WRECK, W = R.W, H = R.H, g2 = R.gap / 2, g = new THREE.Group(), geos = [], keep = [];
     const mesh = (geo, mat, parent = g) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
     const box = (w, h, d, mat, px, py, pz, ry = 0, rx = 0, rz = 0) => { const o = mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(px, py, pz); o.rotation.set(rx, ry, rz); return o; };
     const cyl = (r0, r1, h, mat, px, py, pz, rx = 0, rz = 0, seg = 8) => { const o = mesh(new THREE.CylinderGeometry(r0, r1, h, seg), mat); o.position.set(px, py, pz); o.rotation.set(rx, 0, rz); return o; };
     const halves = this.wreckHalves();
+    // The sand drifted against each half (an ellipsoid round its keel): how high it piles at (lx, lz), or the seabed.
+    const sandTop = (lx, lz) => {
+      let top = ground(lx, lz);
+      for (const hf of halves) {
+        const u = lx / (W * 1.5), v = (lz - (hf.z0 + hf.z1) / 2) / ((hf.z1 - hf.z0) * 0.62), d = 1 - u * u - v * v;
+        if (d > 0) top = Math.max(top, -7 + 10 * Math.sqrt(d));
+      }
+      return top;
+    };
     for (const hf of halves) {
       const hull = mesh(this.wreckLoft(hf), M.hull);
       keep.push(hull); // its strake colours are vertex colours, which a merge would drop
       // Half buried: a long drift of sand along each side and a mound under the keel.
       const mid = (hf.z0 + hf.z1) / 2, len = hf.z1 - hf.z0;
-      mesh(new THREE.SphereGeometry(1, 14, 6), M.sand).scale.set(W * 1.45, 6, len * 0.6);
-      g.children.at(-1).position.set(0, -3, mid);
+      mesh(new THREE.SphereGeometry(1, 16, 8), M.sand).scale.set(W * 1.5, 10, len * 0.62);
+      g.children.at(-1).position.set(0, -7, mid);
       // The deck, its planks running out ragged at the break; a hatch and a capstan.
       const dz0 = hf.broken === 'last' ? hf.z0 + 19 : hf.z0, dz1 = hf.broken === 'last' ? hf.z1 : hf.z1 - 12; // clear of the narrowing bow; the cabin covers the stern
       box(W * 1.9, 0.6, dz1 - dz0 - 4, M.deck, 0, H - 1.6, (dz0 + dz1) / 2 + (hf.broken === 'last' ? -2 : 2));
@@ -4571,7 +4594,7 @@ export class SetPieces {
     g.add(lamps); keep.push(lamps);
     // The masts: the mainmast leans but stands, crow's nest and yards still on it; the foremast snapped off, its top
     // lying in the sand by the bow; the bowsprit juts up out over it.
-    const mz = g2 + 13, tl = R.tilt, mtop = (h) => new THREE.Vector3(Math.sin(tl) * h, H - 1.5 + Math.cos(tl) * h, mz);
+    const mz = g2 + 22, tl = R.tilt, mtop = (h) => new THREE.Vector3(Math.sin(tl) * h, H - 1.5 + Math.cos(tl) * h, mz);
     const mast = cyl(0.9, 1.3, R.mast, M.wood, mtop(R.mast / 2).x, mtop(R.mast / 2).y, mz, 0, -tl);
     const nest = mtop(R.mast - 1.5);
     cyl(2.6, 2, 2.2, M.wood, nest.x, nest.y, mz, 0, -tl, 10);
@@ -4579,14 +4602,14 @@ export class SetPieces {
     const fz = -g2 - 16, stump = 13;
     const fm = cyl(0.9, 1.2, stump, M.wood, 0, H - 1.5 + stump / 2, fz);
     for (let k = 0; k < 5; k++) { const a = k * 1.3; box(0.5, 1.6 + (k % 3) * 0.7, 0.5, M.wood, Math.cos(a) * 0.55, H - 1.5 + stump + 0.4, fz + Math.sin(a) * 0.55, a, 0.2, 0.15); } // its splintered top
-    const fall = { a: new THREE.Vector3(W + 5, ground(W + 5, -g2 - 8) + 0.5, -g2 - 8), b: new THREE.Vector3(W + 15, ground(W + 15, -g2 - 36) + 0.5, -g2 - 36) };
+    const fall = { a: new THREE.Vector3(W + 5, sandTop(W + 5, -g2 - 8) + 0.5, -g2 - 8), b: new THREE.Vector3(W + 15, sandTop(W + 15, -g2 - 36) + 0.5, -g2 - 36) };
     { const m = fall.a.clone().add(fall.b).multiplyScalar(0.5), d = fall.b.clone().sub(fall.a), o = cyl(0.9, 0.7, d.length(), M.wood, m.x, m.y, m.z); o.quaternion.setFromUnitVectors(_Y, d.normalize()); }
     const bow = { a: new THREE.Vector3(0, H + 3, -g2 - R.bowL + 1), b: new THREE.Vector3(0, H + 11, -g2 - R.bowL - 13) };
     { const m = bow.a.clone().add(bow.b).multiplyScalar(0.5), d = bow.b.clone().sub(bow.a), o = cyl(0.5, 0.8, d.length(), M.wood, m.x, m.y, m.z); o.quaternion.setFromUnitVectors(_Y, d.normalize()); }
     // The treasure chest in the gap, half in the sand, its lid on a hinge.
     const cy = Math.max(-6, Math.min(4, ground(0, 0))) - 0.5;
-    mesh(new THREE.SphereGeometry(1, 12, 5), M.sand).scale.set(7, 2.2, 6);
-    g.children.at(-1).position.set(0, cy - 0.6, 0);
+    mesh(new THREE.SphereGeometry(1, 12, 6), M.sand).scale.set(7.5, 5, 6.5);
+    g.children.at(-1).position.set(0, cy - 3.2, 0);
     box(4.4, 2.6, 3, M.wood, 0, cy + 1.3, 0);
     for (const lx of [-1.6, 1.6]) box(0.35, 2.7, 3.1, M.gold, lx, cy + 1.3, 0);
     box(3.6, 0.5, 2.4, M.gold, 0, cy + 2.55, 0); // the coins heaped inside
@@ -4617,7 +4640,7 @@ export class SetPieces {
     const weedList = [];
     for (const hf of halves) for (let k = 0; k < 7; k++) {
       const lz = hf.z0 + 4 + k * (hf.z1 - hf.z0 - 8) / 6, sx = k % 2 ? 1 : -1, lx = sx * (W * this.wreckSt(hf, lz).w + 3 + (k % 3) * 2);
-      weedList.push({ x: lx, y: Math.max(-6, ground(lx, lz)) - 0.5, z: lz, n: 4 + (k % 3), ph: k * 0.9 + hf.z0 });
+      weedList.push({ x: lx, y: sandTop(lx, lz) - 0.5, z: lz, n: 4 + (k % 3), ph: k * 0.9 + hf.z0 });
     }
     const weeds = new THREE.InstancedMesh(weedGeo, M.weed, weedList.reduce((a, w) => a + w.n, 0));
     { let n = 0; for (const w of weedList) for (let k = 0; k < w.n; k++, n++) weeds.setColorAt(n, _col.set(k % 2 ? '#3aa860' : '#2f8c50').lerp(_white, k * 0.04)); }
@@ -4630,12 +4653,102 @@ export class SetPieces {
       coin.rotation.x = Math.PI / 2; c.add(coin, bub); c.visible = false; g.add(c); keep.push(c);
       coins.push({ group: c, coin, age: 0, delay: 0, x: 0, z: 0, ph: k * 1.3 });
     }
+    // Rigging: shrouds from the mainmast down to the rails, one snapped and hanging slack; the mizzen a splintered stump
+    // on the cabin roof; a lantern still lit over the stern; the anchor half buried by the bow, its chain run out.
+    const rope = (pts, rad = 0.16) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, rad, 4), M.rope);
+    for (const sx of [-1, 1]) for (const dz of [-3.5, 0, 3.5]) {
+      const top = mtop(30 + dz), foot = new THREE.Vector3(sx * (W - 0.3), H + 0.4, mz + dz * 1.6);
+      if (sx > 0 && dz > 0) rope([top, top.clone().lerp(foot, 0.5).add(new THREE.Vector3(1.5, -6, 0)), foot.clone().set(top.x + 3, top.y - 16, top.z + 1)]); // snapped
+      else rope([top, foot]);
+    }
+    for (const sx of [-1, 1]) rope([mtop(R.mast - 2), mtop(R.mast - 2).lerp(new THREE.Vector3(sx * 4, cab.y1 + 0.6, cab.z1 - 1), 0.5).add(new THREE.Vector3(0, -2.5, 0)), new THREE.Vector3(sx * 4, cab.y1 + 0.6, cab.z1 - 1)]);
+    const miz = (cab.z0 + cab.z1) / 2 + 1;
+    cyl(0.7, 0.9, 7, M.wood, 0, cab.y1 + 4, miz);
+    for (let k = 0; k < 5; k++) { const a = k * 1.25 + 0.4; box(0.4, 1.3 + (k % 3) * 0.6, 0.4, M.wood, Math.cos(a) * 0.45, cab.y1 + 7.7, miz + Math.sin(a) * 0.45, a, -0.2, 0.18); }
+    box(1.4, 2, 1.4, M.iron, 0, cab.y1 + 2.4, cab.z1 + 0.6);
+    { const o = new THREE.Mesh(new THREE.BoxGeometry(1, 1.4, 1), M.glow); geos.push(o.geometry); o.position.set(0, cab.y1 + 2.4, cab.z1 + 0.6); lamps.add(o); }
+    { const ax = -W - 7, az = -g2 - R.bowL + 6, ay = sandTop(ax, az) + 0.4, an = new THREE.Group();
+      an.position.set(ax, ay, az); an.rotation.set(0.25, 0.6, 1.15); g.add(an);
+      const part = (geo, px, py, pz, rz = 0) => { geos.push(geo); const o = new THREE.Mesh(geo, M.iron); o.position.set(px, py, pz); o.rotation.z = rz; an.add(o); };
+      part(new THREE.CylinderGeometry(0.45, 0.45, 8, 8), 0, 0, 0);
+      part(new THREE.BoxGeometry(5, 0.5, 0.5), 0, 3.2, 0);
+      for (const sx of [-1, 1]) part(new THREE.BoxGeometry(0.6, 3.2, 0.5), sx * 1.4, -3.4, 0, sx * 0.75);
+      part(new THREE.TorusGeometry(0.8, 0.22, 6, 12), 0, 4.6, 0);
+      an.updateMatrixWorld(true);
+      const ring = new THREE.Vector3(0, 4.6, 0).applyMatrix4(an.matrixWorld), haw = new THREE.Vector3(-W * 0.35, H - 2.5, -g2 - R.bowL + 4);
+      rope([haw, haw.clone().lerp(ring, 0.45).setY(sandTop(-W - 3, az - 2) + 0.4), ring], 0.3);
+    }
+    // The octopus, sprawled over the stern half: head and mantle mottled red, gold eyes with bar pupils that follow you.
+    const octo = new THREE.Group();
+    const skin = (geo, dark = 0) => {
+      const a = geo.attributes.position, col = [];
+      for (let i = 0; i < a.count; i++) {
+        const y = a.getY(i), n = Math.sin(a.getX(i) * 3.1 + a.getZ(i) * 2.3) * Math.sin(a.getY(i) * 2.7 + a.getX(i) * 1.3);
+        _col.set(y < -0.35 ? '#e48a64' : n > 0.55 ? '#7e2219' : n < -0.6 ? '#d4643f' : '#b33b29');
+        if (dark) _col.multiplyScalar(0.85);
+        col.push(_col.r, _col.g, _col.b);
+      }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      return geo;
+    };
+    const head = { c: new THREE.Vector3(0, H + 3, 20), m: new THREE.Vector3(0, H + 6.5, 26) };
+    const blob = (geo, mat = M.octo) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); octo.add(o); return o; };
+    blob(skin(new THREE.SphereGeometry(1, 22, 16)).scale(4.6, 3.8, 4.2).translate(head.c.x, head.c.y, head.c.z));
+    blob(skin(new THREE.SphereGeometry(1, 22, 16)).scale(5.2, 6.2, 6.2).rotateX(0.6).translate(head.m.x, head.m.y, head.m.z));
+    for (let k = 0; k < 14; k++) { const a = k * 2.4, b = 0.3 + (k % 5) * 0.22; blob(skin(new THREE.SphereGeometry(0.5 + (k % 3) * 0.2, 7, 5), 1).translate(head.m.x + Math.cos(a) * 5 * Math.cos(b), head.m.y + Math.sin(b) * 5.8, head.m.z + Math.sin(a) * 5.6 * Math.cos(b))); } // warts
+    const eyes = [];
+    for (const sx of [-1, 1]) {
+      const c = new THREE.Vector3(sx * 3.6, H + 4.6, 18), rest = new THREE.Vector3(sx, 0.25, -0.4).normalize();
+      blob(skin(new THREE.SphereGeometry(1.45, 12, 9), 1).translate(c.x, c.y, c.z)); // the socket, seen when it blinks
+      blob(skin(new THREE.SphereGeometry(1, 10, 6), 1).scale(1.9, 0.6, 1.3).rotateZ(-sx * 0.35).translate(c.x - sx * 0.2, c.y + 1.45, c.z + 0.2)); // the brow
+      const eg = new THREE.Group(); eg.position.copy(c); octo.add(eg);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), M.eye), pup = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.5), M.pupil);
+      pup.position.z = 1.3; geos.push(ball.geometry, pup.geometry); eg.add(ball, pup);
+      eyes.push({ g: eg, c, rest, look: rest.clone() });
+    }
+    g.add(octo); keep.push(octo);
+    // Its arms: chains of beads, thick at the root, fine at the tip, suckers underneath. Four wrapped over the rails
+    // and down the hull, one coiled up the mainmast, one round the chest, two reaching up into the water.
+    const st = halves[1], root = new THREE.Vector3(0, H + 1.4, 21.5), arms = [];
+    const wrap = (sx, zz) => {
+      const s = this.wreckSt(st, zz), sandY = (lx) => sandTop(lx, zz + 4) + 1;
+      return [root.clone().add(new THREE.Vector3(sx * 2.4, 0, (zz - 21.5) * 0.35)), new THREE.Vector3(sx * (W * s.w - 1.5), H + 0.9, zz),
+        new THREE.Vector3(sx * (W * s.w + 0.9), H + 0.4 + s.s, zz + 0.5), new THREE.Vector3(sx * (this.wreckHalfW(s, H * 0.62) + 1), H * 0.62, zz + 1.5),
+        new THREE.Vector3(sx * (this.wreckHalfW(s, H * 0.25) + 1.3), H * 0.25, zz + 2.5), new THREE.Vector3(sx * (W + 4), sandY(W + 4), zz + 4),
+        new THREE.Vector3(sx * (W + 8.5), sandY(W + 8.5) + 0.4, zz + 3)];
+    };
+    for (const [sx, zz] of [[-1, 16.5], [-1, 25.5], [1, 17.5], [1, 27]]) arms.push({ kind: 'wrap', sx, n: R.armN, len: 1, r0: 1.35, curve: new THREE.CatmullRomCurve3(wrap(sx, zz)) });
+    { const pts = [root.clone().add(new THREE.Vector3(1.5, 0, 3)), new THREE.Vector3(1.8, H - 0.4, 30), new THREE.Vector3(2.4, H - 0.2, 33.6)];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * 0.75, c = mtop(2 + i * 1.5); pts.push(c.add(new THREE.Vector3(Math.cos(a) * 2.4, 0, Math.sin(a) * 2.4))); }
+      arms.push({ kind: 'coil', sx: 1, n: 30, r0: 1.2, curve: new THREE.CatmullRomCurve3(pts) }); }
+    arms.push({ kind: 'chest', sx: -1, n: R.armN, r0: 1.3, curve: new THREE.CatmullRomCurve3([root.clone().add(new THREE.Vector3(-1.5, 0, -2.5)), new THREE.Vector3(-3.5, H + 0.8, 14.4),
+      new THREE.Vector3(-4.4, H * 0.55, 13.1), new THREE.Vector3(-4.8, cy + 2.6, 9), new THREE.Vector3(-4.6, cy + 1, 4), new THREE.Vector3(-3.4, cy + 1.2, 1.2),
+      new THREE.Vector3(-2.7, cy + 3, -0.2), new THREE.Vector3(-2.1, cy + 4.6, 0.9)]) });
+    for (const sx of [-1, 1]) arms.push({ kind: 'reach', sx, n: 24, r0: 1.5, len: 30, base: root.clone().add(new THREE.Vector3(sx * 2.2, 1, 2.5)), ph: sx > 0 ? 2.1 : 0, pts: [] });
+    arms.forEach((a, i) => { a.pts = Array.from({ length: a.n }, () => new THREE.Vector3()); a.ph ??= i * 1.37; a.free = a.kind === 'coil' ? 0.9 : a.kind === 'chest' ? 0.8 : 0.72; });
+    const nBeads = arms.reduce((t, a) => t + a.n, 0), beadGeo = new THREE.IcosahedronGeometry(1, 1), suckGeo = new THREE.SphereGeometry(1, 6, 4);
+    geos.push(beadGeo, suckGeo);
+    const beads = new THREE.InstancedMesh(beadGeo, M.arm, nBeads), suckers = new THREE.InstancedMesh(suckGeo, M.sucker, nBeads);
+    { let n = 0; for (const a of arms) for (let k = 0; k < a.n; k++, n++) beads.setColorAt(n, _col.set(k % 3 === 1 ? '#a8362a' : '#b9412e').lerp(_col2.set('#e7946f'), (k / (a.n - 1)) ** 1.5 * 0.7)); }
+    for (const im of [beads, suckers]) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); keep.push(im); }
+    // Shafts of light down from the surface, faint, swaying.
+    const top = (this.G.world.seaLevel - y) / R.scale, rays = []; // up to the surface
+    for (const [lx, lz, rb, k] of [[-14, -36, 7, 0.8], [6, -4, 9, 1], [-5, 24, 8, 0.9], [17, 44, 7, 0.7], [-21, 60, 6, 0.6]]) {
+      const ht = top + 4, geo = new THREE.CylinderGeometry(rb * 0.35, rb, ht, 14, 4, true), a = geo.attributes.position, col = [];
+      for (let i = 0; i < a.count; i++) { const v = ((a.getY(i) + ht / 2) / ht) ** 1.6 * k; col.push(0.62 * v, 0.86 * v, v); }
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      geos.push(geo);
+      const o = new THREE.Mesh(geo, M.ray); o.position.set(lx, ht / 2 - 4, lz); o.rotation.set(0.05, 0, 0.12); o.renderOrder = 2;
+      g.add(o); keep.push(o); rays.push({ mesh: o, ph: lx * 0.3 + lz * 0.1 });
+    }
     this.mergeStatic(g, keep, geos);
     g.position.set(x, y, z);
     g.rotation.y = yaw;
+    g.scale.setScalar(R.scale);
     this.G.scene.add(g);
     this.wreck = { group: g, geos, halves, cab, lamps, lid, sails, fishes, weeds, weedList, coins, chestY: cy, mz, fz, stump, yards, fall, bow,
-      pos: g.position, yaw, wt: 0, lidT: rand(2, R.open), lidA: 0, bumpT: 0, prevX: null, through: false, knocks: 0, knockT: -99, caught: 0, seen: false, spook: 0 };
+      pos: g.position, yaw, wt: 0, lidT: rand(2, R.open), lidA: 0, bumpT: 0, prevX: null, through: false, knocks: 0, knockT: -99, caught: 0, seen: false, spook: 0,
+      octo: { head, eyes, arms, beads, suckers, blink: 0, blinkT: rand(2, 5), flush: 0 }, rays };
     this.poseWreck(0);
     return this.wreck;
   }
@@ -4680,7 +4793,7 @@ export class SetPieces {
       const a = t * 0.32 + i * 0.075 + Math.sin(i * 2.1) * 0.08, rr = 22 + 5 * Math.sin(i * 1.7) + h.spook * (6 + (i % 5) * 2);
       const px = cx + Math.cos(a) * rr, pz = h.mz + Math.sin(a) * rr, py = cy + 5 * Math.sin(i * 0.9 + t * 0.4) + (i % 3) * 2;
       q.setFromAxisAngle(_Y, Math.atan2(-Math.sin(a), Math.cos(a)) + Math.sin(t * 9 + i) * 0.18);
-      m4.compose(_pos.set(px, py, pz), q, sc.setScalar(0.9 + (i % 4) * 0.12));
+      m4.compose(_pos.set(px, py, pz), q, sc.setScalar((0.9 + (i % 4) * 0.12) * 0.6));
       h.fishes.setMatrixAt(i, m4);
     }
     h.fishes.instanceMatrix.needsUpdate = true;
@@ -4705,11 +4818,73 @@ export class SetPieces {
       if (!c.group.visible) continue;
       this.wreckCoin(h, c, c.group.position);
       c.coin.rotation.z = t * 2.5 + c.ph;
+    }    // The light shafts sway and shimmer, faintly.
+    this.wreckMats.ray.opacity = 0.11 + 0.035 * Math.sin(t * 0.6) + 0.015 * Math.sin(t * 1.7);
+    for (const r of h.rays) { r.mesh.rotation.z = 0.12 + 0.03 * Math.sin(t * 0.25 + r.ph); r.mesh.scale.x = r.mesh.scale.z = 1 + 0.08 * Math.sin(t * 0.4 + r.ph * 2); }
+    this.poseOcto(h, dt);
+  }
+
+  // The octopus: its skin shimmers, and flushes dark when you buzz it; it blinks, its eyes follow you, and its arms
+  // writhe: the tips of those on the hull curl and uncurl, the two in the water reach and coil, and the one round the
+  // chest lifts its tip while the lid is open.
+  poseOcto(h, dt) {
+    const o = h.octo, R = WRECK, t = h.wt, fl = o.flush, M = this.wreckMats, m4 = _m4, q = _qb, sc = _q;
+    const sh = 0.5 + 0.5 * Math.sin(t * 1.7);
+    _col.setRGB(1 - 0.05 * sh, 1 - 0.09 * sh, 1 - 0.07 * sh).lerp(_col2.setRGB(0.6, 0.24, 0.32), fl * 0.8);
+    M.octo.color.copy(_col); M.arm.color.copy(_col);
+    if ((o.blinkT -= dt) <= 0) { o.blinkT = rand(2.5, 6); o.blink = 0.26; }
+    o.blink = Math.max(0, o.blink - dt);
+    const lid = o.blink > 0 ? 0.08 + 0.92 * Math.abs(o.blink / 0.13 - 1) : 1;
+    const L = this.archLocal(h, _b).divideScalar(R.scale);
+    for (const e of o.eyes) {
+      _dir.subVectors(L, e.c);
+      if (_dir.lengthSq() > 300 * 300) _dir.copy(e.rest); else _dir.normalize();
+      if (_dir.dot(e.rest) < 0.15) _dir.copy(e.rest); // it can't look back through its own head
+      e.look.lerp(_dir, Math.min(1, dt * 3)).normalize();
+      m4.lookAt(e.look, _pos.set(0, 0, 0), _Y);
+      e.g.quaternion.setFromRotationMatrix(m4);
+      e.g.scale.set(1, lid, 1);
     }
+    let n = 0;
+    for (const a of o.arms) {
+      const P = a.pts, N = a.n;
+      if (a.kind === 'reach') {
+        const th0 = 0.35 + 0.12 * Math.sin(t * 0.45 + a.ph), curl = 1.3 + 0.9 * Math.sin(t * 0.55 + a.ph) + fl * 1.6, seg = a.len / (N - 1);
+        P[0].copy(a.base);
+        for (let k = 1; k < N; k++) {
+          const u = k / (N - 1), th = th0 + u * 0.6 + curl * Math.max(0, u - 0.55) ** 2 * 4, sw = Math.sin(t * 0.7 + a.ph + u * 2.2) * 0.55 * u;
+          P[k].set(a.sx * Math.sin(th) * Math.cos(sw), Math.cos(th) * Math.cos(sw), Math.sin(sw)).multiplyScalar(seg).add(P[k - 1]);
+        }
+      } else {
+        for (let k = 0; k < N; k++) {
+          const u = k / (N - 1), w = Math.max(0, (u - a.free) / (1 - a.free)), lift = a.kind === 'chest' ? h.lidA : 0;
+          a.curve.getPoint(u, P[k]);
+          if (w > 0) P[k].add(_a.set(a.sx * Math.sin(t * 0.9 + a.ph) * 1.4 * w + lift * 1.4 * w, ((0.6 + Math.sin(t * 1.3 + a.ph)) * 1.4 + fl * 1.5) * w * w + lift * 3 * w, Math.cos(t * 0.8 + a.ph) * 1.6 * w * w));
+        }
+      }
+      for (let k = 0; k < N; k++, n++) {
+        const u = k / (N - 1), r = 0.14 + a.r0 * (1 - u) ** 0.9, A = P[Math.max(0, k - 1)], B = P[Math.min(N - 1, k + 1)];
+        _dir.subVectors(B, A);
+        const len = _dir.length() / (k > 0 && k < N - 1 ? 2 : 1) || 1;
+        _dir.normalize();
+        q.setFromUnitVectors(_Z, _dir);
+        m4.compose(P[k], q, sc.set(r, r, Math.max(r, len * 0.62)));
+        o.beads.setMatrixAt(n, m4);
+        // Suckers on the inside of each bend (toward the hull, the mast, the sand when it's straight).
+        _a.copy(A).add(B).sub(P[k]).sub(P[k]).multiplyScalar(30);
+        if (a.kind === 'wrap') _a.x -= a.sx; _a.y -= 0.6;
+        _a.addScaledVector(_dir, -_a.dot(_dir));
+        if (_a.lengthSq() < 1e-6) _a.set(0, -1, 0); else _a.normalize();
+        m4.compose(_pos.copy(P[k]).addScaledVector(_a, r * 0.78), q, sc.setScalar(r * 0.42));
+        o.suckers.setMatrixAt(n, m4);
+      }
+    }
+    o.beads.instanceMatrix.needsUpdate = true;
+    o.suckers.instanceMatrix.needsUpdate = true;
   }
 
   updateWreck(dt) {
-    const G = this.G, p = G.player, R = WRECK;
+    const G = this.G, p = G.player, R = WRECK, S = R.scale;
     if (this.wreck && Math.hypot(this.wreck.pos.x - p.pos.x, this.wreck.pos.z - p.pos.z) > R.drop) this.dropWreck();
     if (!this.wreck && !G.terrain.stale && (this.wreckT -= dt) <= 0) { this.wreckT = 0.5; this.placeWreck(); }
     const h = this.wreck;
@@ -4720,18 +4895,19 @@ export class SetPieces {
     if ((h.lidT += dt) >= R.open - R.openFor) this.wreckOpen(h); // open for openFor, shut for the rest of each open s
     for (const c of h.coins) if (c.group.visible && (c.age += dt) > c.delay + R.coinLife) c.group.visible = false;
     const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
-    if (!h.seen && dist < 320) {
+    if (!h.seen && dist < 520) {
       h.seen = true;
-      if (!this.wreckTip) { this.wreckTip = true; G.ui.notify('A sunken galleon, broken in two! Swim through the gap between its halves.', 'info', 4, 1); }
+      if (!this.wreckTip) { this.wreckTip = true; G.ui.notify('A giant sunken galleon, broken in two, and something lives in it! Swim through the gap between its halves.', 'info', 4, 1); }
     }
     if (Math.random() < dt * 1.2) { // bubbles from the broken hull
-      _pos.set(rand(-6, 6), R.H * 0.5, rand(-3, 3) + (Math.random() < 0.5 ? -1 : 1) * R.gap / 2);
-      G.fx.emit(_pos.set(h.pos.x + _pos.x * cs + _pos.z * sn, h.pos.y + _pos.y, h.pos.z - _pos.x * sn + _pos.z * cs), 3, { colors: ['#e8f8ff', '#bfe8ff'], speed: 1.5, life: 3, size: 1, gravity: 3, drag: 0.5 });
+      _pos.set(rand(-6, 6), R.H * 0.5, rand(-3, 3) + (Math.random() < 0.5 ? -1 : 1) * R.gap / 2).multiplyScalar(S);
+      G.fx.emit(_pos.set(h.pos.x + _pos.x * cs + _pos.z * sn, h.pos.y + _pos.y, h.pos.z - _pos.x * sn + _pos.z * cs), 4, { colors: ['#e8f8ff', '#bfe8ff'], speed: 1.5, life: 3, size: 1, gravity: 3, drag: 0.5 });
     }
     if (!p.dead) {
-      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1);
+      // All in its own units: you, and each shove, WRECK.scale times smaller.
+      const L = this.archLocal(h, _local).divideScalar(S), r = 2.5 * (p.sizeScale || 1) / S;
       let hit = false;
-      const push = (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; };
+      const push = (mx, my, mz) => { p.pos.x += (mx * cs + mz * sn) * S; p.pos.z += (-mx * sn + mz * cs) * S; p.pos.y += my * S; this.archLocal(h, L).divideScalar(S); hit = true; };
       const seg = (a, b, rad) => {
         const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, uu = ux * ux + uy * uy + uz * uz || 1;
         const k = Math.min(1, Math.max(0, ((L.x - a.x) * ux + (L.y - a.y) * uy + (L.z - a.z) * uz) / uu));
@@ -4769,6 +4945,16 @@ export class SetPieces {
       seg(h.fall.a, h.fall.b, 0.9);
       seg(h.bow.a, h.bow.b, 0.8);
       boxIn(-2.2, 2.2, h.chestY - 2, h.chestY + 2.8, -1.5, 1.5);
+      // The octopus: its head and mantle, and the two arms reaching up into the water. Knock it and it inks.
+      const o = h.octo, wood = hit;
+      seg(o.head.c, o.head.m, R.octoR);
+      for (const a of o.arms) if (a.kind === 'reach') for (let k = 0; k + 2 < a.n; k += 2) seg(a.pts[k], a.pts[k + 2], 0.14 + a.r0 * (1 - k / (a.n - 1)) ** 0.9);
+      if (hit && !wood) {
+        o.flush = 1;
+        if (h.bumpT <= 0) G.fx.emit(p.pos, 26, { colors: ['#1a1024', '#2c1838', '#120a18'], speed: 7, life: 2.2, size: 3.4, gravity: -0.5, drag: 0.8 });
+      }
+      const nearHead = Math.hypot(L.x - o.head.c.x, L.y - o.head.c.y, L.z - o.head.c.z) < R.flush;
+      o.flush += ((nearHead ? 1 : 0) - o.flush) * Math.min(1, dt * (nearHead ? 3 : 0.5));
       if (hit && h.bumpT <= 0) {
         h.bumpT = R.bumpEvery; h.knocks++; h.knockT = t;
         p.damage(R.dmg);
@@ -4804,6 +4990,6 @@ export class SetPieces {
       const near = Math.hypot(L.x - Math.sin(R.tilt) * 20, L.y - R.H - 18, L.z - h.mz) < 34;
       h.spook += ((near ? 1 : 0) - h.spook) * Math.min(1, dt * (near ? 2 : 0.4));
     }
-    if (dist < 1500) this.poseWreck(dt);
+    if (dist < R.drop) this.poseWreck(dt);
   }
 }
