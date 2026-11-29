@@ -6403,6 +6403,58 @@ try {
   }
   report.shop = shop;
 
+  // Daily Flight (daily.js): a fresh context whose save flew yesterday's flight. The title card's boarding pass names
+  // today's land, says it's not flown yet and shows a 2-day streak once flown; DAILY FLIGHT starts in today's land with
+  // the HUD pill; trying again gives the same landscape seed and the same objective order; the Game Over card keeps
+  // today's best (and says when a try beats it), hides Continue, and FREE FLIGHT goes back to zone 1 with a random world.
+  // Every try takes off from the same spot (0, 0) facing the day's heading.
+  const daily = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    await ctx.addInitScript(() => {
+      if (localStorage.getItem('landed-daily') === null) {
+        const d = new Date(); d.setDate(d.getDate() - 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        localStorage.setItem('landed-daily', JSON.stringify({ [key]: { best: 500, level: 3, runs: 1 }, 'not-a-date': { best: 9 } }));
+      }
+    });
+    const dp = await guard(await ctx.newPage());
+    await dp.goto(origin + '/');
+    await dp.waitForFunction(() => window.G && window.G.step && window.G.daily, null, { timeout: 30000 });
+    await dp.evaluate(() => { window.G.finds.off = true; });
+    daily.pass = await dp.evaluate(async () => {
+      const m = await import('./src/daily.js'), z = await import('./src/zones.js'), q = (c) => document.querySelector(`#daily ${c}`).textContent;
+      const lands = []; for (let k = 0; k < 60; k++) { const d = new Date(2027, 0, 1 + k); lands.push(m.landFor(m.dayKey(d))); }
+      return { land: q('.dp-land'), today: z.ZONES[m.landFor(m.dayKey())].name, best: q('.dp-best'), streak: q('.dp-streak'), next: q('.dp-next'), num: q('.dp-num'),
+        distinct: new Set(lands).size, repeats: lands.filter((l, k) => k && l === lands[k - 1]).length, siege: lands.some((l) => z.ZONES[l].siege), kept: Object.keys(window.G.daily.days).join() };
+    });
+    // Today's first objectives: the run's own picks, taken one after another without flying them.
+    const flight = () => dp.evaluate(() => {
+      const G = window.G, o = G.objectives, types = [];
+      for (let k = 0; k < 4; k++) { o.next(); types.push(o.recent[0]); o.current.dispose(G); o.current = null; G.ui.setObjective(null); o.completed++; }
+      o.completed = 0;
+      return { on: G.daily.on, started: G.started, zone: G.zones.index, spawn: [Math.round(G.player.pos.x), Math.round(G.player.pos.z), +Math.atan2(G.player.forward.x, G.player.forward.z).toFixed(3)].join(), land: G.daily.land, seed: G.world.seed, gap: o.nextBossAt, deck: o.bossDeck.join(), types: types.join(), recent: o.recent.join(),
+        badge: !document.getElementById('daily-badge').classList.contains('hidden') && document.getElementById('daily-badge').textContent };
+    });
+    await dp.click('#daily');
+    daily.first = await flight();
+    daily.first.steps = await dp.evaluate(() => { const G = window.G, p = G.player; for (let k = 0; k < 60; k++) G.step(1 / 30); return { finite: Number.isFinite(p.pos.x + p.pos.y + p.pos.z), dead: p.dead }; });
+    const over = (score) => dp.evaluate((s) => {
+      const G = window.G; G.score = s; G.endRun();
+      const txt = (id) => document.getElementById(id).textContent;
+      return { best: txt('go-best'), again: txt('again'), mode: txt('go-mode'), lines: txt('go-lines'), cont: document.getElementById('go-continue').classList.contains('hidden'),
+        saved: JSON.parse(localStorage.getItem('landed-daily'))[G.daily.key], streak: G.daily.streak() };
+    }, score);
+    daily.over1 = await over(777);
+    await dp.click('#again');
+    daily.second = await flight();
+    daily.over2 = await over(900);
+    await dp.click('#go-mode');
+    daily.free = await dp.evaluate(() => { const G = window.G; return { on: G.daily.on, zone: G.zones.index, over: G.gameOver, badge: document.getElementById('daily-badge').classList.contains('hidden'), seed: G.world.seed }; });
+    await ctx.close();
+  }
+  report.daily = daily;
+
   // Achievements and the Trophy Room (achievements.js): a fresh context with 1 hidden coin and an old save (Loop won,
   // 9 butter landings). The coin unlocks Finders Keepers quietly at boot; a 10th butter landing, a beaten King Drone and a
   // power-up unlock theirs through the same calls the game makes, each once, with a toast and a Steam bridge call; the
@@ -6909,6 +6961,11 @@ try {
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
     [shop.lore.open && shop.lore.n === 12 && shop.lore.sub.startsWith('1/12') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 11 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 12 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
     [shop.flight.started && shop.flight.kind === 'dart' && shop.flight.inScene && shop.flight.finite && !shop.flight.dead, `hangar: the picked plane takes off and flies (${JSON.stringify(shop.flight)})`],
+    [(({ pass: d }) => d.land === d.today && d.best === 'Not flown yet today' && d.streak === '🔥 1 day in a row' && /^New flight in \d+h \d\dm$/.test(d.next) && d.distinct >= 25 && d.repeats === 0 && !d.siege && !d.kept.includes('not-a-date'))(daily), `daily flight: the boarding pass names today's land, not flown yet, yesterday's streak and the countdown; lands don't repeat day to day and never open on Grumbleglobe (${JSON.stringify(daily.pass)})`],
+    [(({ first: f, pass: p }) => f.on && f.started && f.zone === f.land && f.badge && f.badge.startsWith('📅 DAILY') && f.types.startsWith('hoop,') && f.steps.finite && !f.steps.dead)(daily), `daily flight: DAILY FLIGHT takes off in today's land with the HUD pill, opens on a hoop, and flies (${JSON.stringify(daily.first)})`],
+    [(({ first: a, second: b }) => b.on && a.seed === b.seed && a.zone === b.zone && a.types === b.types && a.gap === b.gap && a.deck === b.deck && a.spawn === b.spawn)(daily), `daily flight: trying again gives the same landscape, objective order and boss pacing (${JSON.stringify({ a: daily.first, b: daily.second })})`],
+    [(({ over1: o }) => o.saved?.best === 777 && o.saved.runs === 1 && o.best.startsWith("Today's best: 777") && o.again === "FLY TODAY'S AGAIN" && o.mode.includes('FREE FLIGHT') && o.cont && o.lines.includes('Daily Flight') && o.streak === 2)(daily), `daily flight: Game Over keeps today's best, no Continue, FLY TODAY'S AGAIN and FREE FLIGHT, a 2-day streak (${JSON.stringify(daily.over1)})`],
+    [(({ over2: o, free: f }) => o.saved?.best === 900 && o.saved.runs === 2 && o.best === '🏆 New best today!' && !f.on && f.zone === 0 && !f.over && f.badge && f.seed !== daily.first.seed)(daily), `daily flight: a better second try is a new best today; FREE FLIGHT leaves the daily run for zone 1 (${JSON.stringify({ over: daily.over2, free: daily.free })})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/13`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],

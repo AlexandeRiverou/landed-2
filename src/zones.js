@@ -219,7 +219,13 @@ export class Zones {
     return [`New zone: ${z.name}${this.lap > 1 ? ` (lap ${this.lap})` : ''}!`, z.blurb];
   }
 
-  enter(i, { instant = false, keepSeed = false } = {}) {
+  // A Daily Flight (daily.js) rolls each visit from the day: the same land on the same lap looks the same for everyone.
+  enter(i, opts) {
+    const G = this.G;
+    return G.daily ? G.daily.roll(`zone:${i}:${this.lap}`, () => this.enterNow(i, opts)) : this.enterNow(i, opts);
+  }
+
+  enterNow(i, { instant = false, keepSeed = false } = {}) {
     const G = this.G;
     this.index = i;
     const z = this.current;

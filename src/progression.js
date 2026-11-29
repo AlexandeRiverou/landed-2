@@ -97,6 +97,7 @@ export class Progress {
 
   save() {
     const G = this.G;
+    G.daily?.record(G.score, this.level); // a Daily Flight keeps today's best as it goes (daily.js)
     if (G.score <= this.best.score && this.level <= this.best.level) return;
     this.best = { score: Math.max(G.score, this.best.score), level: Math.max(this.level, this.best.level) };
     try { localStorage.setItem(STORE_KEY, JSON.stringify(this.best)); } catch { /* private mode: no record, no problem */ }
