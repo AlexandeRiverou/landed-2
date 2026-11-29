@@ -5772,10 +5772,7 @@ try {
       out.landedNear = { gone: !SP.meteorList.includes(m2), hits: hits.filter((n) => n === METEOR.dmg) };
     }
     // Frozen Peaks: ice arches ahead. Threading one is +30 once; the ice is solid, a leg knocks once and shoves you off.
-    // From here on the arches roll aside, like the newer set pieces: the arch's own dice (its spot, its ice, the snow,
-    // the yeti) can't shift the rolls the checks after this one see.
     const { ARCH } = await import('./src/setpieces.js');
-    for (const k of ['placeArch', 'updateArches']) window.__smokeAside(SP, k);
     out.moonArches = SP.archList.length;
     into('Frozen Peaks');
     for (let k = 0; k < 40 && !SP.archList.length; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
@@ -5790,12 +5787,19 @@ try {
       for (let k = 0; k <= 40; k++) { put(0, a.spring * 0.6, -20 + k); clear(); G.step(1 / 30); } // back through: no second bonus
       out.thread = { threaded: a.threaded, heart: a.heartHit, score: G.score - s3, hits: hits.filter((n) => n === ARCH.dmg).length };
       // Again, right through the frost heart in the middle of the opening (it bobs, so aim at where it is now): the
-      // heart's bonus instead of the plain one, still no bump.
-      a.threaded = false; a.prevZ = null;
-      hits.length = 0;
-      const s4 = G.score;
-      for (let k = 0; k <= 40; k++) { put(0, a.heart.position.y, 20 - k); clear(); G.step(1 / 30); }
-      out.heart = { threaded: a.threaded, heart: a.heartHit, score: G.score - s4, hits: hits.filter((n) => n === ARCH.dmg).length, R: +a.R.toFixed(1), spring: +a.spring.toFixed(1) };
+      // heart's bonus instead of the plain one, still no bump. A few short steps, rolled aside, so this extra pass can't
+      // shift the rolls the checks after it see.
+      const box = {
+        frozenHeart() {
+          a.threaded = false; a.prevZ = null;
+          hits.length = 0;
+          const s4 = G.score;
+          for (const z of [8, 4, 0, -4, -8]) { put(0, a.heart.position.y, z); clear(); G.step(1 / 30); }
+          return { threaded: a.threaded, heart: a.heartHit, score: G.score - s4, hits: hits.filter((n) => n === ARCH.dmg).length, R: +a.R.toFixed(1), spring: +a.spring.toFixed(1) };
+        },
+      };
+      window.__smokeAside(box, 'frozenHeart');
+      out.heart = box.frozenHeart();
       hits.length = 0;
       // A spot in a leg above the ground and the water: an arch can stand on a slope or in a lake, and a plane put
       // below either is lifted clear (right after a land change, the game moves you up instead of crashing you) to
@@ -5822,7 +5826,7 @@ try {
         trace.push(loc());
         SP.updateArches = function (dt) { trace.push(loc()); const r = ua.call(this, dt); trace.push(loc()); return r; };
         G.step(1 / 30);
-        SP.updateArches = ua; // back to the (aside) method
+        delete SP.updateArches; // back to the class method
         const L = SP.archLocal(b, p.pos.clone());
         out.leg = { hits: hits.filter((n) => n === ARCH.dmg).length, off: Math.abs(Math.abs(L.x) - b.R) >= ARCH.thick * 1.3 - 0.01, gap: +(Math.abs(L.x) - b.R).toFixed(2), gust0: +gust0.toFixed(1), size: p.sizeScale, dead: p.dead, R: +b.R.toFixed(2), spring: +b.spring.toFixed(2), floor: +low.toFixed(2), trace };
       } else out.leg = { noLegClear: SP.archList.map((c) => +c.spring.toFixed(1)) };

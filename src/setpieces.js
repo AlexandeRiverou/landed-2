@@ -82,6 +82,9 @@ export const ARCH = {
   animate: 1100,         // the aurora, the yeti and the glints only move within this
   dmg: 6, bumpEvery: 1,  // x1.5 enemy damage = 9 hull, at most once a second
 };
+// A small seeded generator, for set pieces that roll their own dice.
+const ARCH_WORLD_ROLLS = 135; // what the old arch's build rolled: ids of its 27 meshes, geometries and group (4 each) and 27 icicle rolls
+const mulberry32 = (a) => () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const AURORA = ['#3affb0', '#4ae8ff', '#b07aff'].map((c) => new THREE.Color(c)); // bottom, middle, top hues (the top fades out)
 
 // Breaching whales (Tropical Archipelago): every so often the sea ahead froths white, then a great whale bursts out,
@@ -1118,10 +1121,22 @@ export class SetPieces {
   // height `spring` (above the higher leg's ground), radius R + t through the middle of the ice. Most of the ice is
   // merged into one mesh per material; the halo, the aurora, the frost heart, the glint and the yeti move.
   buildArch(x, z, yaw, span, rise) {
-    const G = this.G, t = ARCH.thick, R = span / 2 + t, cs = Math.cos(yaw), sn = Math.sin(yaw), M = this.archMats;
+    const G = this.G, t = ARCH.thick, R = span / 2 + t, cs = Math.cos(yaw), sn = Math.sin(yaw);
     const legGround = [-1, 1].map((k) => G.terrain.surfaceHeight(x + k * R * cs, z - k * R * sn));
     const base = Math.min(...legGround), spring = Math.max(...legGround) + rise - base; // local heights from `base`
     if (G.terrain.surfaceHeight(x, z) - base > spring - 15) return null; // a hill in the way: the opening would be buried
+    // The arch rolls its own dice: its ice, its snow, its yeti, and the ids Three.js gives every new mesh and material.
+    // It takes from the world only the rolls the old nine-icicle arch took (ARCH_WORLD_ROLLS), and seeds its own dice
+    // from them, so the rest of the world (a Daily Flight's sky, every later spawn) rolls just as it did before.
+    let seed = 0;
+    for (let k = 0; k < ARCH_WORLD_ROLLS; k++) seed = (Math.imul(seed, 31) + Math.floor(Math.random() * 2 ** 31)) >>> 0;
+    const world = Math.random, rng = mulberry32(seed);
+    Math.random = rng;
+    try { return this.makeArch(x, z, yaw, R, spring, base, legGround, rng); } finally { Math.random = world; }
+  }
+
+  makeArch(x, z, yaw, R, spring, base, legGround, rng) {
+    const G = this.G, t = ARCH.thick, M = this.archMats, rand = (a, b) => a + rng() * (b - a);
     const g = new THREE.Group(), geos = [], mats = [];
     const mesh = (geo, m, parent = g) => { geos.push(geo); const o = new THREE.Mesh(geo, m); parent.add(o); return o; };
     // Static ice, gathered per material and merged.
@@ -1197,21 +1212,21 @@ export class SetPieces {
     const glintMat = M.glint.clone(); mats.push(glintMat);
     const glint = mesh(new THREE.SphereGeometry(t * 1.15, 8, 6), glintMat);
     // The yeti on the crown.
-    const yeti = this.makeYeti(g, geos, M);
+    const yeti = this.makeYeti(g, geos, M, rand);
     yeti.root.position.set(0, spring + R + t * 0.75, 0);
     g.position.set(x, base, z);
     g.rotation.y = yaw;
     G.scene.add(g);
     this.arches.push({
       group: g, geos, mats, pos: g.position, yaw, R, spring, threaded: false, bumpT: 0, prevZ: null,
-      heart, heartY, aurora, auroraW: AW, auroraH: AH, cols, halo: haloMat, auroraMat, heartMat, glint, glintMat, yeti,
+      rng, rand, heart, heartY, aurora, auroraW: AW, auroraH: AH, cols, halo: haloMat, auroraMat, heartMat, glint, glintMat, yeti,
       seed: rand(0, 100), flare: 0, glintT: rand(1, 4),
     });
     return this.arches.at(-1);
   }
 
   // A sitting yeti, about 13 m tall: white fur, a blue face, two black eyes, little horns, arms that wave.
-  makeYeti(g, geos, M) {
+  makeYeti(g, geos, M, rand) {
     const root = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
     const mesh = (geo, m, parent, px = 0, py = 0, pz = 0, sx = 1, sy = 1, sz = 1) => {
       geos.push(geo); const o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); o.scale.set(sx, sy, sz); parent.add(o); return o;
@@ -1297,7 +1312,7 @@ export class SetPieces {
     // The glint: a gleam of light running over the curve from one foot to the other every few seconds.
     a.glintT -= dt;
     const run = 2.2, gk = -a.glintT / run;
-    if (a.glintT <= -run) a.glintT = rand(2.5, 6);
+    if (a.glintT <= -run) a.glintT = a.rand(2.5, 6);
     if (gk >= 0 && gk <= 1 && !still) {
       const ang = Math.PI * (1 - gk);
       a.glint.position.set(Math.cos(ang) * (a.R + t * 0.35), a.spring + Math.sin(ang) * (a.R + t * 0.35), t * 0.5);
@@ -1308,9 +1323,9 @@ export class SetPieces {
     // Snow swirling round the arch (when you're close enough to see the flakes).
     if (!still && L.lengthSq() < 700 * 700 && (a.snowAcc = (a.snowAcc || 0) + dt) > 0.07) {
       a.snowAcc = 0;
-      const ang = rand(-0.2, Math.PI + 0.2), r = a.R + t + rand(4, 22);
-      this.archWorld(a, Math.cos(ang) * r, Math.max(2, a.spring + Math.sin(ang) * r), rand(-16, 16), _q);
-      G.fx.emit(_q, 1, { colors: ['#ffffff', '#e8f6ff', '#cbeaff'], speed: 6, life: 3, size: 2.6, gravity: -3, drag: 0.4, vx: Math.cos(a.yaw) * 4, vz: -Math.sin(a.yaw) * 4 });
+      const ang = a.rand(-0.2, Math.PI + 0.2), r = a.R + t + a.rand(4, 22);
+      this.archWorld(a, Math.cos(ang) * r, Math.max(2, a.spring + Math.sin(ang) * r), a.rand(-16, 16), _q);
+      G.fx.emit(_q, 1, { colors: ['#ffffff', '#e8f6ff', '#cbeaff'], speed: 6, life: 3, size: 2.6, gravity: -3, drag: 0.4, vx: Math.cos(a.yaw) * 4, vz: -Math.sin(a.yaw) * 4, rng: a.rng });
     }
   }
 
@@ -1326,7 +1341,7 @@ export class SetPieces {
     y.head.rotation.x = -Math.max(-0.5, Math.min(0.5, Math.atan2(dy, Math.hypot(dx, dz)) * 0.6));
     y.stateT -= dt;
     if (y.state !== 'idle' && y.stateT <= 0) y.state = 'idle';
-    if (y.state === 'idle' && (y.waveT -= dt) <= 0) { y.waveT = rand(6, 10); y.state = 'wave'; y.stateT = 2.2; }
+    if (y.state === 'idle' && (y.waveT -= dt) <= 0) { y.waveT = a.rand(6, 10); y.state = 'wave'; y.stateT = 2.2; }
     const [lA, rA] = y.arms;
     let hop = 0, lz = -0.25, rz = 0.25, lx = 0, rx = 0;
     if (y.state === 'wave') { rz = 2.6 + Math.sin(T * 9) * 0.4; }
@@ -1367,12 +1382,16 @@ export class SetPieces {
         a.heartHit = heart;
         G.score += pts;
         G.fx.popText(p.pos.clone().setY(p.pos.y + 6), heart ? `+${pts} Frost heart!` : `+${pts} Ice threader!`);
-        G.fx.emit(p.pos, heart ? 90 : 40, { colors: ['#ffffff', '#cbeaff', '#9fd4f4', heart ? '#3affb0' : '#9fd4f4'], speed: heart ? 32 : 20, life: 1.4, size: 4, gravity: -6 });
-        if (heart) { G.fx.emit(this.archWorld(a, 0, a.heart.position.y, 0, _q), 60, { colors: ['#9ff0ff', '#ffffff', '#b07aff'], speed: 26, life: 1.6, size: 5, ring: true }); G.audio.sparkle(); }
+        G.fx.emit(p.pos, 40, { colors: ['#ffffff', '#cbeaff', '#9fd4f4'], speed: 20, life: 1.4, size: 4, gravity: -6 }); // the old arch's burst, rolled as it was
+        if (heart) { // the heart's extra sparkle rolls the arch's own dice
+          G.fx.emit(p.pos, 50, { colors: ['#ffffff', '#3affb0', '#9fd4f4'], speed: 32, life: 1.4, size: 4, gravity: -6, rng: a.rng });
+          G.fx.emit(this.archWorld(a, 0, a.heart.position.y, 0, _q), 60, { colors: ['#9ff0ff', '#ffffff', '#b07aff'], speed: 26, life: 1.6, size: 5, ring: true, rng: a.rng });
+          G.audio.sparkle();
+        }
         else G.audio.ding(1.2);
         a.flare = heart ? 1 : 0.6;
         this.yetiDoes(a, 'cheer', 2.6);
-        G.fx.emit(this.archWorld(a, a.yeti.root.position.x, a.yeti.root.position.y + 14, 0, _q), 40, { colors: ['#ffffff', '#e8f6ff'], speed: 24, life: 2, size: 5, gravity: -16, up: 18 }); // snowball confetti
+        G.fx.emit(this.archWorld(a, a.yeti.root.position.x, a.yeti.root.position.y + 14, 0, _q), 40, { colors: ['#ffffff', '#e8f6ff'], speed: 24, life: 2, size: 5, gravity: -16, up: 18, rng: a.rng }); // snowball confetti
       }
       a.prevZ = L.z;
       if (Math.abs(L.z) > t + r) continue; // nowhere near the ice
