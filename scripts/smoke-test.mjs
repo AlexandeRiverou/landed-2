@@ -3096,11 +3096,11 @@ try {
         }
         const tunnel = { len: Math.round(T.len), width: Math.round(T.hw * 2), height: Math.round(T.H), dead: p.dead, reason, through: t >= T.len, underSecs: +(under / 30).toFixed(1),
           boreSecs: +(bore / 30).toFixed(1), insideJob: A.has('hollow') };
-        // A Turbo dash mouth to mouth (92 m/s, off to one side of the centre line) counts too, and still does with the dev
-        // menu open (David, Nov 28: trophies stay on with it).
+        // A pass mouth to mouth at cruise speed (44 m/s, off to one side of the centre line) counts too, and still does with
+        // the dev menu open (David, Nov 28: trophies stay on with it).
         const dash = (devOpen) => {
           fresh(); if (devOpen) G.devmenu.open();
-          for (let u = -20; u <= T.len + 20; u += 92 * 0.25) {
+          for (let u = -20; u <= T.len + 20; u += 44 * 0.25) {
             const c = W.tunnelPoint(T, u);
             p.pos.set(c.x - T.dz * T.hw * 0.5, c.floor + T.H * 0.3, c.z + T.dx * T.hw * 0.5); p.dead = false; p.landed = false;
             A.pollT = 0; A.update(0.25);
@@ -6592,7 +6592,7 @@ try {
       try {
         for (let k = 0; k < 4; k++) A.update(0.26);
         out.early = A.has('hollow');
-        for (let k = 0; k < 8; k++) A.update(0.26);
+        for (let k = 0; k < 20; k++) A.update(0.26); // 6.2 s in all: Inside Job takes 5 s (David, Nov 28)
         out.hollow = A.has('hollow');
       } finally { T.ceilingHeight = ceil; G.world.tunnels = tun; }
       A.meteor();
@@ -6851,7 +6851,7 @@ try {
     [report.zones.filter((z, i) => z.name !== 'Ringworld' && report.zones[i - 1]?.name !== 'Ringworld').every((z) => Math.abs(z.axisCurve) < 0.05), 'no other zone bends across an axis'],
     [(({ tunnel: t }) => t && !t.dead && t.through && t.underSecs >= 2)(report), 'Hollow Peaks: the plane flies clean through a tunnel in the mountains'],
     [(({ tunnel: t }) => t && t.roofCrash === 'roof' && t.ghostInside)(report), 'Hollow Peaks: the tunnel roof is solid (Ghost Mode skims it instead)'],
-    [(({ tunnel: t }) => t && t.insideJob && t.insideJobDash && t.insideJobDev && t.boreSecs >= t.underSecs)(report), `Hollow Peaks: Inside Job unlocks flying through a real tunnel, and on a Turbo dash through it, dev menu open or not (${JSON.stringify(report.tunnel && { under: report.tunnel.underSecs, bore: report.tunnel.boreSecs, job: report.tunnel.insideJob, dash: report.tunnel.insideJobDash, dev: report.tunnel.insideJobDev })})`],
+    [(({ tunnel: t }) => t && t.insideJob && t.insideJobDash && t.insideJobDev && t.boreSecs >= t.underSecs)(report), `Hollow Peaks: Inside Job unlocks flying through a real tunnel, and on a cruise-speed pass through it, dev menu open or not (${JSON.stringify(report.tunnel && { under: report.tunnel.underSecs, bore: report.tunnel.boreSecs, job: report.tunnel.insideJob, dash: report.tunnel.insideJobDash, dev: report.tunnel.insideJobDev })})`],
     [(({ tunnel: t }) => t && t.rockAbove && t.openOnTop && t.hudToTop)(report), 'Hollow Peaks: above a tunnel, the mountain top is the ground (open sky, HUD altitude to the top)'],
     [report.zones.filter((z) => /Orbit|Meteor/.test(z.name)).every((z) => z.ground < -500), 'space zones put the ground far below'],
     [report.zones.find((z) => z.name === 'Meteor Belt').asteroids >= 30 && report.asteroidSplit, 'the meteor belt is full of asteroids that split when shot'],
@@ -7045,7 +7045,7 @@ try {
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/13`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
     [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/25', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
-    [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 2 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
+    [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 5 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
     [report.achDev.open && report.achDev.ok, `achievements: trophies still unlock with the dev menu open (${JSON.stringify(report.achDev)})`],

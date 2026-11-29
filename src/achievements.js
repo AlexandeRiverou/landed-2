@@ -35,7 +35,7 @@ export const ACHIEVEMENTS = [
   { id: 'airshow', steam: 'ACH_AIR_SHOW', stat: 'STAT_STUNTS', cat: 'flying', tier: 'silver', icon: '🎪', name: 'Air Show', desc: 'Pull off an Immelmann, a Split-S and a barrel roll.', goal: STUNTS.length, count: (s) => s.set.stunts.length },
   { id: 'par', steam: 'ACH_UNDER_PAR', stat: 'STAT_UNDER_PAR', cat: 'flying', tier: 'silver', icon: '⏱️', name: 'Under Par', desc: 'Beat the par time on 10 objectives.', goal: 10, count: (s) => s.n.par },
   { id: 'natural', steam: 'ACH_NATURAL_TALENT', cat: 'flying', tier: 'gold', icon: '🌟', name: 'Natural Talent', desc: 'Finish 5 objectives in a row in one flight, no hints needed.' },
-  { id: 'hollow', steam: 'ACH_HOLLOW_MOUNTAIN', cat: 'flying', tier: 'silver', icon: '⛰️', name: 'Inside Job', desc: 'Fly inside a hollow mountain (Hollow Peaks) for 2 seconds.' },
+  { id: 'hollow', steam: 'ACH_HOLLOW_MOUNTAIN', cat: 'flying', tier: 'silver', icon: '⛰️', name: 'Inside Job', desc: 'Fly inside a hollow mountain (Hollow Peaks) for 5 seconds.' },
   { id: 'splash', steam: 'ACH_SPLASH_ONE', cat: 'combat', tier: 'bronze', icon: '💥', name: 'Splash One', desc: 'Shoot down your first enemy.' },
   { id: 'ace', steam: 'ACH_ACE', stat: 'STAT_KILLS', cat: 'combat', tier: 'silver', icon: '🛩️', name: 'Ace', desc: 'Shoot down 100 enemies.', goal: 100, count: (s) => s.n.kills },
   { id: 'streak', steam: 'ACH_ON_A_ROLL', cat: 'combat', tier: 'silver', icon: '🔥', name: 'On a Roll', desc: 'Chain kills up to the top x3 streak.' },
@@ -58,7 +58,7 @@ const byId = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 const known = (id) => Object.hasOwn(byId, id);
 const SETS = { stunts: STUNTS, powerups: Object.keys(POWERUPS), bosses: BOSS_IDS, lands: ZONES.map((z) => z.name) }; // what each list may hold
 const TIERS = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', platinum: 'Platinum' };
-const HOLLOW_T = 2; // s inside a hollow mountain for Inside Job
+const HOLLOW_T = 5; // s inside (David, Nov 28: 5, not 2) a hollow mountain for Inside Job
 const HOLLOW_GAP = 1; // s out of the bore (a gap in the roof, a wobble past a wall) before that time starts over
 const TOAST_TIME = 4.2; // seconds a toast stays (real time), then the next one in the queue slides in
 const steam = () => window.landedDesktop?.steam || null;
@@ -151,6 +151,7 @@ export class Achievements {
     // Inside a hollow mountain: anywhere in one of Hollow Peaks' tunnels, mouth to mouth, or with its rock over you,
     // flying (not parked), for HOLLOW_T seconds. A short spell out (HOLLOW_GAP) doesn't start the count over: a
     // boosted plane crosses the roofed stretch of a short tunnel in about 2 s, so "rock over you" alone often missed.
+    // At 5 s, a pass at cruise speed makes it through nearly every tunnel; boosting all the way, only the longer ones.
     const r = this.run, at = p.pos;
     const inside = world.tunnels && !world.underwater && !p.dead && !p.landed &&
       (G.terrain.ceilingHeight(at.x, at.z, at.y) < Infinity || insideTunnel(at.x, at.z, at.y));
