@@ -141,7 +141,10 @@ export class PhotoMode {
     if (!G.paused) this.pause(true); // engine off, music ducked, as on the pause card
     document.getElementById('pause').classList.add('hidden');
     this.active = true;
-    this.enteredAt = performance.now(); // the key press that brought us here mustn't also leave
+    // The key press that brought us here (V) mustn't also leave: keys count from the next task on. (Not by the
+    // event's timeStamp: synthetic and some real key events carry a different clock.)
+    this.armed = false;
+    setTimeout(() => { this.armed = true; }, 0);
     this.saved = { pos: cam.position.clone(), quat: cam.quaternion.clone(), up: cam.up.clone(), fov: cam.fov };
     // Start from the chase view, levelled.
     const dir = cam.getWorldDirection(new THREE.Vector3());
@@ -186,7 +189,7 @@ export class PhotoMode {
 
   // Keyboard actions (held keys are read from Input in update).
   key(e) {
-    if (!this.active || e.timeStamp < this.enteredAt) return;
+    if (!this.active || !this.armed) return;
     const a = ACTION[e.code];
     if (a || HELD.includes(e.code)) e.preventDefault();
     if (!a || e.repeat) return;

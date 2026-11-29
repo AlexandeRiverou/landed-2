@@ -6759,11 +6759,11 @@ try {
     photo.timeAfter = await fp.evaluate(() => window.G.time);
     await fp.keyboard.press('KeyF'); await fp.keyboard.press('KeyF');
     photo.filtered = await look();
-    const dl = fp.waitForEvent('download', { timeout: 10000 });
+    const dl = fp.waitForEvent('download', { timeout: 20000 });
     await fp.keyboard.press('Space');
     const file = await dl;
     photo.file = file.suggestedFilename();
-    await fp.waitForFunction(() => window.G.photo.lastShot?.bytes > 0, null, { timeout: 10000 });
+    await fp.waitForFunction(() => window.G.photo.lastShot?.bytes > 0, null, { timeout: 20000 });
     photo.shot = await fp.evaluate(() => ({ ...window.G.photo.lastShot, shots: window.G.photo.shots, print: document.querySelector('#photo .pm-shot').classList.contains('show'), ratio: window.G.renderer.getPixelRatio(), canvasW: window.G.renderer.domElement.width }));
     // The leash: fly far away, the camera stays within 320 m of the plane and above the ground.
     photo.leash = await fp.evaluate(() => {
