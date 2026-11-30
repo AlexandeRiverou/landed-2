@@ -7624,6 +7624,7 @@ try {
     out.stillLesson = O.current === L;
     // Fly through each hoop: a short hop across its disc, along its axis.
     for (const r of L.rings) {
+      r.updateMatrixWorld(true); // no frame has rendered since it was placed (crossRing works in its local space)
       const n = r.position.clone().set(0, 0, 1).applyQuaternion(r.quaternion);
       p.prevPos.copy(r.position).addScaledVector(n, 3); p.pos.copy(r.position).addScaledVector(n, -3);
       O.update(1 / 30);
@@ -7631,7 +7632,7 @@ try {
     out.afterHoops = { beat: L.beat, balloon: !!L.balloon, say: document.getElementById('lesson-say').textContent };
     // Shoot the balloon: a real shot, moved onto it.
     p.fire();
-    for (const b of p.bullets) b.pos.copy(L.balloon.position);
+    for (const b of p.bullets) if (L.balloon) b.pos.copy(L.balloon.position);
     O.update(1 / 30);
     out.afterBalloon = { beat: L.beat, gone: !L.balloon };
     // The barrel roll: done once it has played out.
