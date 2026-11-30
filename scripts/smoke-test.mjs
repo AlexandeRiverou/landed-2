@@ -5597,16 +5597,18 @@ try {
   L.againByKey = await fresh();
   // Continue: a Game Over in zone 5 (index 4) offers to continue from it. Clicking starts the same fresh run as Fly
   // again, but in that zone; that run's Game Over card says where it continued from, and C (after the key lock) works too.
-  const zoneOver = () => page.evaluate(() => {
+  // pressC: C is pressed the moment the card is up (in the page, so a slow runner's render can't push it past the key lock).
+  const zoneOver = (pressC = false) => page.evaluate((pressC) => {
     const G = window.G, p = G.player;
     G.score = 321;
     G.devmenu.levelUp();
     G.objectives.completed = 2;
     p.lives = 1; p.invuln = 0; p.crash('ground');
     for (let i = 0; i < 90 && !G.gameOver; i++) G.step(1 / 30);
+    if (pressC) for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { code: 'KeyC', key: 'c', bubbles: true }));
     const btn = document.getElementById('continue');
     return { over: G.gameOver, shown: btn.checkVisibility(), label: btn.textContent, lines: document.getElementById('go-lines').textContent };
-  });
+  }, pressC);
   L.zone4 = await page.evaluate(async () => {
     const { ZONES } = await import('./src/zones.js');
     window.G.zones.enter(4);
@@ -5616,8 +5618,7 @@ try {
   L.continueCard = await zoneOver();
   await page.click('#continue');
   L.continued = await fresh();
-  L.continuedCard = await zoneOver();
-  await page.keyboard.press('KeyC');
+  L.continuedCard = await zoneOver(true);
   L.continueKeyLocked = await page.evaluate(() => window.G.gameOver);
   await page.waitForTimeout(1100);
   await page.keyboard.press('KeyC');
