@@ -1028,6 +1028,7 @@ export class Objectives {
     G.score += reward;
     this.completed++;
     G.achievements?.objective(obj, { forced, underPar, noHints: stage === 0 });
+    G.recap?.objective(obj, forced);
     G.persuasion.reset(null);
     obj.dispose(G);
     this.current = null;
