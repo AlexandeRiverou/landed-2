@@ -137,7 +137,7 @@ export const ZONES = [
   {
     name: 'Meteor Belt', blurb: 'Rocks. Everywhere. Shoot them apart or dodge. Preferably both.',
     world: { palette: 'lunar', floor: -900, seaLevel: -1000, floatingIslands: 0, propDensity: 0.3 },
-    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'space', decor: 'earthBelow', asteroids: 70, comets: true, noGround: true, lock: SPACE_LOCK,
+    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'space', decor: 'earthBelow', asteroids: 70, comets: true, noGround: true, setPiece: 'cafe', lock: SPACE_LOCK,
   },
   {
     name: 'Gas Giant', blurb: 'No ground. Just warm, stripy clouds all the way down. Do not look for a landing strip.',
