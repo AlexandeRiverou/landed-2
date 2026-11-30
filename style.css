@@ -163,7 +163,10 @@ html, body {
 @keyframes rc-pop { from { opacity: 0; transform: translateY(8px) scale(0.6); } to { opacity: 1; transform: none; } }
 @keyframes rc-badge { to { transform: rotate(8deg) scale(1); } }
 @keyframes rc-glow { to { box-shadow: 0 3px 0 var(--ink), 0 0 14px 2px rgba(255, 194, 58, 0.9); } }
-@media (max-width: 420px) { .rc-tile .rc-num { font-size: 16px; } .rc-tile .rc-label { font-size: 8.5px; } }
+@media (max-width: 420px) { .rc-tile .rc-num { font-size: 16px; } .rc-tile .rc-label { font-size: 10px; letter-spacing: 0; } }
+/* The recap makes the Game Over card taller: on a short screen it scrolls instead of hiding FLY AGAIN. */
+#gameover { align-items: flex-start; overflow-y: auto; touch-action: pan-y; }
+#gameover .card { margin: auto 0; }
 @media (prefers-reduced-motion: reduce) {
   .rc-tile, #go-recap.done .rc-tile.pb { animation: none; }
   .rc-tile .rc-pb, #go-recap.done .rc-tile.pb .rc-pb { animation: none; transform: rotate(8deg); }

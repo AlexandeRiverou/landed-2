@@ -16,8 +16,8 @@ export const STATS = [
   { id: 'kills', icon: '🎯', label: 'Kills', get: (r, G) => G.stats.kills },
   { id: 'bosses', icon: '👑', label: 'Bosses', get: (r) => r.bosses },
   { id: 'streak', icon: '🔥', label: 'Best streak', get: (r) => r.streak },
-  { id: 'near', icon: '💨', label: 'Near misses', get: (r, G) => Math.max(0, (G.enemies?.nearMisses || 0) - r.near0) },
-  { id: 'butter', icon: '🧈', label: 'Butter landings', get: (r) => r.butter },
+  { id: 'near', icon: '💨', label: 'Close calls', get: (r, G) => Math.max(0, (G.enemies?.nearMisses || 0) - r.near0) },
+  { id: 'butter', icon: '🧈', label: 'Butters', get: (r) => r.butter },
   { id: 'lands', icon: '🗺️', label: 'Lands', get: (r) => r.lands.size },
   { id: 'coins', icon: '🪙', label: 'Coins', get: (r, G) => G.finds?.runCoins || 0 },
   { id: 'km', icon: '✈️', label: 'Flown', get: (r) => Math.round(r.metres / 100) / 10, fmt: (v) => `${v.toFixed(1)} km` },
@@ -60,12 +60,14 @@ export class Recap {
   show() {
     const G = this.G, el = document.getElementById('go-recap');
     const vals = Object.fromEntries(STATS.map((s) => [s.id, s.get(this.run, G)]));
+    // Bests are free-flight records: a Boss Rush (bosses back to back) or a Daily Flight neither sets nor beats them.
+    const free = !G.rush?.on && !G.daily?.on;
     const hadBest = Object.keys(this.best).length > 0; // a first-ever run sets the bests quietly: no badge on every tile
     const beat = STATS.filter((s) => vals[s.id] > 0 && vals[s.id] > (Number(this.best[s.id]) || 0)).map((s) => s.id);
-    for (const s of STATS) this.best[s.id] = Math.max(Number(this.best[s.id]) || 0, vals[s.id]);
-    const shownPbs = this.pbs = hadBest ? beat : [];
+    if (free) for (const s of STATS) this.best[s.id] = Math.max(Number(this.best[s.id]) || 0, vals[s.id]);
+    const shownPbs = this.pbs = free && hadBest ? beat : [];
     this.last = vals;
-    save(this.best);
+    if (free) save(this.best);
     if (!el) return;
     el.replaceChildren(...STATS.map((s, i) => {
       const tile = document.createElement('div');

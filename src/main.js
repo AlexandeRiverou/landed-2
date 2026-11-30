@@ -229,7 +229,7 @@ function endRun() {
   $('go-score').textContent = G.score;
   $('go-lines').replaceChildren(...[
     `Level ${p.level} · ${p.rank}`,
-    `✔ ${plural(G.objectives.completed, 'objective')} · 🎯 ${plural(G.stats.kills, 'kill')}`,
+    `✔ ${plural(G.objectives.completed, 'objective')}`, // kills and the rest: the run recap tiles below
     ...(continuedFrom ? [`Continued from ${continuedFrom}`] : []),
     ...(G.daily.on ? [G.daily.summary().title] : []),
     ...(rush ? [rush.line] : []),
