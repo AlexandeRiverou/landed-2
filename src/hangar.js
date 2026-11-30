@@ -10,7 +10,7 @@
 import { LORE } from './finds.js';
 import { PLANE_KINDS, PLANE_SKINS } from './models.js';
 
-const OWN_KEY = 'landed.hangar', PLANE_KEY = 'landed.plane', PAINT_KEY = 'landed.paint';
+const OWN_KEY = 'landed.hangar', PLANE_KEY = 'landed.plane', PAINT_KEY = 'landed.paint', PAY_KEY = 'landed.rushpay';
 
 // mods multiply BASE_STATS (player.js); `speed` multiplies BASE_SPEED (the speed mutation still stacks on top),
 // `hull` replaces BASE_HEALTH (perks still add to it).
@@ -65,7 +65,18 @@ export class Hangar {
 
   // ---------- public API (also G.hangar in the console and tests) ----------
 
-  get coins() { return this.G.finds?.coins || 0; }
+  // Hidden coins found, plus what Boss Rush clears have paid (bossrush.js PAY).
+  get coins() { return (this.G.finds?.coins || 0) + this.rushPay; }
+  get rushPay() {
+    if (this.pay === undefined) { const n = Number(load(PAY_KEY)); this.pay = Number.isInteger(n) && n > 0 && n < 1e6 ? n : 0; }
+    return this.pay;
+  }
+  addRushPay(n) {
+    if (!Number.isInteger(n) || n <= 0) return;
+    this.pay = this.rushPay + n;
+    save(PAY_KEY, String(this.pay));
+    this.refresh();
+  }
   get spent() { return [...this.owned].reduce((a, id) => a + (byId(id)?.price || 0), 0); }
   get wallet() { return Math.max(0, this.coins - this.spent); }
   get bestLevel() { return this.G.progress?.best?.level || 1; }
@@ -120,6 +131,7 @@ export class Hangar {
   open(which) {
     this.close();
     this.G.postcards?.close?.();
+    this.G.bossbook?.close?.();
     this.opener = document.activeElement;
     this.refresh();
     this.panels[which].el.classList.remove('hidden');

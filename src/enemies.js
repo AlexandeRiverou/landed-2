@@ -1277,7 +1277,7 @@ export class Enemies {
 
   maybeSpawn(dt) {
     const G = this.G, p = G.player, F = this.frenzy;
-    if (this.calmTimer > 0 || p.dead || G.relax || this.planet() || G.objectives.current?.calm) return; // the planet fight brings its own company; Flight School none
+    if (this.calmTimer > 0 || p.dead || G.relax || G.rush?.on || this.planet() || G.objectives.current?.calm) return; // the planet fight (and a Boss Rush's bosses) bring their own company; Flight School none
     if (F && F.phase !== 'wave') return; // the countdown, a wave's result: a breather
     if (F) this.sweep();
     const W = F && WAVES[F.wave - 1], easier = F?.easier || 0;
