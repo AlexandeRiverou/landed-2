@@ -164,9 +164,38 @@ html, body {
 @keyframes rc-badge { to { transform: rotate(8deg) scale(1); } }
 @keyframes rc-glow { to { box-shadow: 0 3px 0 var(--ink), 0 0 14px 2px rgba(255, 194, 58, 0.9); } }
 @media (max-width: 420px) { .rc-tile .rc-num { font-size: 16px; } .rc-tile .rc-label { font-size: 10px; letter-spacing: 0; } }
-/* The recap makes the Game Over card taller: on a short screen it scrolls instead of hiding FLY AGAIN. */
-#gameover { align-items: flex-start; overflow-y: auto; touch-action: pan-y; }
-#gameover .card { margin: auto 0; }
+/* The Game Over card fits the screen: it never grows past the viewport, its body scrolls inside it, and FLY AGAIN
+   (with the mode button) stays pinned to its bottom edge until you scroll down to where it sits. */
+#gameover { padding: 10px; box-sizing: border-box; }
+#gameover .card {
+  max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); box-sizing: border-box;
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+}
+#gameover .go-actions {
+  position: sticky; bottom: 0; z-index: 2; margin: 0 -26px; padding: 2px 26px 10px;
+  background: #fff; box-shadow: 0 -10px 10px -10px rgba(30, 20, 60, 0.35);
+}
+#gameover .go-actions #again { margin-top: 10px; }
+#gameover .go-keys { margin-top: 8px; }
+/* Short or narrow screens (phones): everything on the card a notch tighter. */
+@media (max-height: 760px), (max-width: 480px) {
+  #gameover .card { padding: 12px 14px 14px; }
+  #gameover .go-actions { margin: 0 -14px; padding: 2px 14px 8px; }
+  #gameover .card h1 { font-size: clamp(28px, 8vw, 40px); margin-bottom: 2px; }
+  #gameover .card .tag { margin: 2px 0 8px; font-size: 14px; }
+  #gameover .controls { line-height: 1.4; padding: 6px; font-size: 13px; }
+  #go-score { font-size: 34px; }
+  #go-recap { gap: 4px; margin-top: 6px; }
+  .rc-tile { padding: 4px 1px 3px; border-radius: 10px; }
+  .rc-tile .rc-icon { font-size: 15px; }
+  .rc-tile .rc-num { font-size: 15px; }
+  #go-best { margin-top: 6px; font-size: 14px; }
+  #gameover .menu-row { gap: 6px; }
+  #gameover .menu-row .menu-btn { margin-top: 6px; font-size: 13px; padding: 5px 10px; min-height: 40px; }
+  #gameover .go-actions #again { margin-top: 8px; font-size: 19px; padding: 8px 28px; }
+  #gameover #go-mode.secondary { margin-top: 6px; font-size: 14px; }
+  #gameover #continue.secondary { margin-top: 8px; font-size: 15px; padding: 6px 16px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .rc-tile, #go-recap.done .rc-tile.pb { animation: none; }
   .rc-tile .rc-pb, #go-recap.done .rc-tile.pb .rc-pb { animation: none; transform: rotate(8deg); }

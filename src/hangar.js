@@ -171,7 +171,7 @@ export class Hangar {
       this.hangarBtns.push(h); this.loreBtns.push(l);
     };
     row(document.querySelector('#title .desktop-row'));
-    row(document.getElementById('again'));
+    row(document.querySelector('#gameover .go-actions') || document.getElementById('again')); // above the pinned FLY AGAIN row
   }
 
   panel(id, title) {
