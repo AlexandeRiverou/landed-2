@@ -7601,7 +7601,8 @@ try {
   // Flight School (D16): a first-ever flight gets the lesson (three hoops, a balloon to shoot, a barrel roll) with no
   // enemies, power-ups or nags; finishing pays +100 outside the objective count and saves it as seen; skipping saves
   // it too; a Daily Flight never gets it; afterwards the first real objective is still a hoop.
-  const LESSON = await page.evaluate(() => {
+  const LESSON = await page.evaluate(async () => {
+    const { crossRing } = await import('./src/objectives.js');
     const G = window.G, O = G.objectives, p = G.player, out = {};
     const drop = () => { if (O.current) { O.current.dispose(G); O.current = null; } };
     const keep = { completed: O.completed, score: G.score, cooldown: O.cooldown, offered: O.lessonOffered, god: p.god, dead: p.dead, paused: G.paused, over: G.gameOver, relax: G.relax };
@@ -7623,11 +7624,14 @@ try {
     out.calm = G.enemies.list.length === n0 && G.powerups.pickups.length === pu0 && G.persuasion.neglect === 0 && G.persuasion.stage === 0;
     out.stillLesson = O.current === L;
     // Fly through each hoop: a short hop across its disc, along its axis.
+    // (Each hop is made in the hoop's own space, so it crosses the disc whatever the hoop's matrix says.)
+    out.hops = [];
     for (const r of L.rings) {
-      r.updateMatrixWorld(true); // no frame has rendered since it was placed (crossRing works in its local space)
-      const n = r.position.clone().set(0, 0, 1).applyQuaternion(r.quaternion);
-      p.prevPos.copy(r.position).addScaledVector(n, 3); p.pos.copy(r.position).addScaledVector(n, -3);
+      r.updateMatrixWorld(true);
+      p.prevPos.copy(r.localToWorld(new p.pos.constructor(0, 0, 3))); p.pos.copy(r.localToWorld(new p.pos.constructor(0, 0, -3)));
+      const pre = crossRing(r, p.prevPos, p.pos, 22);
       O.update(1 / 30);
+      out.hops.push({ at: r.position.toArray().map((v) => +v.toFixed(1)), scale: +r.scale.x.toFixed(2), pre, progress: L.progress, shown: r.visible, cur: O.current === L });
     }
     out.afterHoops = { beat: L.beat, balloon: !!L.balloon, say: document.getElementById('lesson-say').textContent };
     // Shoot the balloon: a real shot, moved onto it.
@@ -7690,7 +7694,7 @@ try {
     [report.firstObjective === 'hoop', 'first objective is a hoop'],
     [LESSON.type === 'lesson' && LESSON.card && LESSON.hoops === 3 && /hoops/i.test(LESSON.say), `a first-ever flight opens Flight School with its card and three hoops (${JSON.stringify(LESSON)})`],
     [LESSON.calm && LESSON.stillLesson, 'Flight School is calm: no enemies, power-ups or nags while it runs'],
-    [LESSON.afterHoops.beat === 1 && LESSON.afterHoops.balloon && /balloon/i.test(LESSON.afterHoops.say), 'three hoops lead to the balloon'],
+    [LESSON.afterHoops.beat === 1 && LESSON.afterHoops.balloon && /balloon/i.test(LESSON.afterHoops.say), `three hoops lead to the balloon (${JSON.stringify({ hops: LESSON.hops, after: LESSON.afterHoops })})`],
     [LESSON.afterBalloon.beat === 2 && LESSON.afterBalloon.gone, 'shooting the balloon leads to the barrel roll'],
     [LESSON.rolling && LESSON.finished && LESSON.reward === 100 && LESSON.cardHidden && /GRADUATE/.test(LESSON.bannerTitle), 'a barrel roll finishes Flight School: +100, graduation banner, card gone'],
     [LESSON.seen === '1' && LESSON.countKept && LESSON.nextType === 'hoop', 'Flight School is saved as seen, outside the objective count, and the first real objective is a hoop'],
