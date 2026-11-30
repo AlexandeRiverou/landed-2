@@ -295,7 +295,7 @@ export class Persuasion {
       const e = this.effects[i];
       if (e.update && e.update(dt) === false) { e.dispose?.(); this.effects.splice(i, 1); }
     }
-    if (!obj || obj !== G.objectives.current || G.player.dead) return;
+    if (!obj || obj !== G.objectives.current || G.player.dead || obj.calm) return; // calm: Flight School never nags
     this.time += dt;
     let rate = 1;
     const t = obj.target();
