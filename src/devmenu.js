@@ -133,6 +133,17 @@ export class DevMenu {
     for (const [kind, def] of Object.entries(BOSSES)) button(bosses, def.short, () => this.startBoss(kind), def.desc).dataset.boss = kind;
     // The world boss: its own zone, its own fight (no modifiers, no twins).
     button(bosses, 'Grumbleglobe', () => this.startSiege(), 'Jump to its zone and start the planet fight').dataset.boss = 'grumbleglobe';
+    // The Boss Book and Boss Rush unlock from the bosses beaten (achievements.js): fill or empty it for testing.
+    const book = (kinds, text) => {
+      G.achievements.state.set.bosses = kinds;
+      G.achievements.save();
+      G.achievements.check(true);
+      G.bossbook.refresh(); G.rush.refresh(); G.achievements.refresh();
+      G.ui.notify(text, 'info', 3, 2);
+    };
+    button(bosses, '📖 Book: first 10 beaten', () => book(Object.keys(BOSSES).slice(0, 10), 'Boss Book: 10 pages filled. Boss Rush Sprint unlocked.'), 'Marks the first 10 bosses beaten (unlocks Sprint)');
+    button(bosses, '📖 Book: all beaten', () => book(Object.keys(BOSSES), 'Boss Book: every page filled.'), 'Marks every boss beaten (unlocks Marathon, top rush pay)');
+    button(bosses, '📖 Forget the Boss Book', () => book([], 'Boss Book emptied. Go beat them again.'), 'Bosses beaten forgotten (trophies won stay won)');
 
     const objectives = section('Objectives');
     for (const type of OBJECTIVE_TYPES) {

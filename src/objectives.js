@@ -654,7 +654,7 @@ function shuffle(list) {
 }
 
 // Where a boss appears: in the air ahead, or (for the fort) on flat, dry land ahead. Null when there's none.
-function bossSpot(G, def) {
+export function bossSpot(G, def) {
   if (!def.ground) return pointAhead(G, 420, 560, 0.4, 70, 110);
   if (G.zones.current.noGround) return null;
   if (def.swim) { const s = seaSpot(G, LAVA_CLEAR); return s && s.setY(waterLine() - 30); } // Magmadora, under the lava
@@ -858,6 +858,7 @@ export class Objectives {
 
   next() {
     const G = this.G;
+    if (G.rush?.on) return G.rush.start(); // a Boss Rush brings only its own bosses (bossrush.js)
     if (this.held) return this.resume();
     if (G.zones.current.siege && !G.zones.siegeDone) return this.startSiege();
     // In a Daily Flight each roll here comes from the day's stream for this point in the run (daily.js).
@@ -956,6 +957,7 @@ export class Objectives {
 
   update(dt) {
     if (this.G.relax) return;
+    if (this.G.rush?.on) this.G.rush.update(dt);
     if (!this.current) {
       if (this.G.player.dead) return;
       this.cooldown -= dt;
@@ -997,14 +999,17 @@ export class Objectives {
     this.current = null;
     this.cooldown = 4;
     G.ui.setObjective(null);
-    const changes = roll(G, `mut:${this.completed}`, () => G.mutations.celebrate(forced)); // a Daily Flight's mutations come from the day
+    // A Boss Rush has no world changes: its banner gives the split and the next boss instead (bossrush.js).
+    const rush = G.rush?.on && obj.type === 'boss' ? G.rush.cleared() : null;
+    const changes = rush || roll(G, `mut:${this.completed}`, () => G.mutations.celebrate(forced)); // a Daily Flight's mutations come from the day
     // At most 4 lines: points, one detail line, the headline change, and how many more. A new zone (it has its own
     // title card) keeps only its name, and of the details only the spare plane.
     const zone = G.zones.sinceZone === 0 && changes.length > 0;
     const info = zone ? (spare ? [spare] : []) : detail;
-    const lines = [`+${reward} points`, ...(info.length ? [info.join(' · ')] : []), ...changes.slice(0, 1)];
+    const lines = rush ? [`+${reward} points`, ...(spare ? [spare] : []), ...rush]
+      : [`+${reward} points`, ...(info.length ? [info.join(' · ')] : []), ...changes.slice(0, 1)];
     const more = changes.length - 1;
-    if (!zone && more > 0) lines.push(`+${more} more world change${more > 1 ? 's' : ''}. Look around!`);
+    if (!rush && !zone && more > 0) lines.push(`+${more} more world change${more > 1 ? 's' : ''}. Look around!`);
     const title = forced ? 'PARTICIPATION TROPHY!' : obj.type === 'boss' ? 'BOSS DEFEATED!' : underPar ? 'UNDER PAR!' : obj.type === 'loop' && Math.random() < 0.5 ? 'LOOP-TASTIC!' : pick(T.successTitle);
     G.ui.banner(title, lines, 3.5);
     if (underPar) G.ui.underPar(); // gold flash, glow, sparkle, chime and banner frame (after banner(), which clears it)

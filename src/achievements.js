@@ -121,8 +121,10 @@ export class Achievements {
     if (this.run.clean >= 5) this.unlock('natural');
     if (obj.type === 'boss') {
       this.unlock('crown');
-      if (obj.siege) this.unlock('planet');
-      else if (obj.boss && BOSS_IDS.includes(obj.boss)) this.add('bosses', obj.boss);
+      if (obj.siege) { const fresh = !this.has('planet'); this.unlock('planet'); if (fresh) this.G.bossbook?.met('grumbleglobe'); }
+      // A boss beaten for the first time fills a page of the Boss Book (bossbook.js). A Boss Rush only flies bosses
+      // already in the book, so it never adds one.
+      else if (obj.boss && BOSS_IDS.includes(obj.boss) && !this.G.rush?.on && this.add('bosses', obj.boss)) this.G.bossbook?.met(obj.boss);
     }
     this.check();
   }
@@ -190,9 +192,10 @@ export class Achievements {
 
   add(list, v) {
     const set = this.state.set[list];
-    if (set.includes(v) || !SETS[list].includes(v)) return;
+    if (set.includes(v) || !SETS[list].includes(v)) return false;
     set.push(v);
     this.save();
+    return true;
   }
 
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.state)); } catch { /* storage unavailable: kept for this session */ } }
@@ -263,6 +266,7 @@ export class Achievements {
   open() {
     this.G.hangar?.close?.();
     this.G.postcards?.close?.();
+    this.G.bossbook?.close?.();
     this.opener = document.activeElement;
     this.fill();
     this.panel.classList.remove('hidden');

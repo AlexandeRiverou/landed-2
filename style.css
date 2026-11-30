@@ -684,6 +684,31 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
   display: inline-block; margin-top: 4px; padding: 1px 8px; font-size: 10px; font-weight: 700; letter-spacing: 1px;
   color: #fff; background: linear-gradient(90deg, var(--persuade), #ff5ab4); border: 2px solid var(--ink); border-radius: 999px;
 }
+/* Boss Rush (src/bossrush.js): the title card's row and the HUD pill (boss count and fight clock) while a rush runs. */
+.rush-row { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 12px auto 0; max-width: 360px; padding: 8px 10px;
+  background: rgba(20, 14, 30, 0.08); border: 2px dashed var(--ink); border-radius: 14px; }
+.rush-head { font-weight: 700; letter-spacing: 1px; }
+.rush-sub { display: block; font-size: 11px; font-weight: 400; letter-spacing: 0; opacity: 0.75; }
+.rush-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.rush-btns button { font-size: 15px; padding: 6px 14px; border-radius: 12px; background: linear-gradient(135deg, #fff1f1, #ffd6d6); box-shadow: 0 4px 0 var(--ink); }
+.rush-btns button:hover, .rush-btns button:focus-visible { background: linear-gradient(135deg, #ffe4e4, #ffbcbc); }
+#rush-best { margin: 0; }
+#rush-pay { margin: 0; font-size: 11px; }
+#boss-book .rush-row { margin: 4px auto 10px; }
+.rush-row.locked .rush-sub { opacity: 1; font-weight: 600; }
+.rush-btns button:disabled { background: #e6e1ee; color: #6a6478; box-shadow: 0 2px 0 var(--ink); cursor: not-allowed; }
+/* The Boss Book (src/bossbook.js): its menu button and its pages. */
+.menu-row .book-btn { background: linear-gradient(180deg, #ffecec, #ffc8c8); }
+.menu-row .book-btn:hover { background: linear-gradient(180deg, #fff4f4, #ffb4b4); }
+.boss-page .boss-where { display: block; font-size: 12px; font-weight: 700; opacity: 0.7; margin-top: 2px; }
+.boss-page p { font-style: normal; }
+.boss-page p.boss-lore { font-style: italic; }
+.boss-page p.boss-quote { font-size: 12px; opacity: 0.8; }
+.boss-page.locked p { font-style: italic; }
+#rush-badge {
+  display: inline-block; margin-top: 4px; padding: 1px 8px; font-size: 10px; font-weight: 700; letter-spacing: 1px;
+  color: #fff; background: linear-gradient(90deg, #5a1a2a, #d83a3a); border: 2px solid var(--ink); border-radius: 999px;
+}
 #go-mode.secondary { display: block; margin: 10px auto 0; font-size: 15px; padding: 6px 18px; border-radius: 12px; background: #f4f0ff; box-shadow: 0 4px 0 var(--ink); }
 #go-mode.secondary:hover { background: #e9dbff; }
 #go-best.daily-best { color: #c0400a; font-size: 18px; }
