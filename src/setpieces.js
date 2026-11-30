@@ -613,6 +613,35 @@ const CLOCK_STONE = ['#e8d9b8', '#e2d1ae', '#ecdfc2', '#dccaa4'], CLOCK_TRIM = '
 const CLOCK_GREEN = '#5fae9a', CLOCK_NAVY = '#24305e', CLOCK_CREAM = '#fff4d8', CLOCK_BRASS = ['#c8963a', '#d8a84a', '#b8862c'];
 const CLOCK_CHIME = [523, 659, 784, 587]; // C E G D: an original little four-note call
 
+// Meteor Belt: Cosmo's Comet Café. A chrome roadside diner on the flat top of a big asteroid, out among the drifting
+// rocks. A giant frosted donut sign sways on its pole, its ring of bulbs chasing; a giant coffee cup on the roof puffs
+// steam rings that rise and turn to face you; a little rocket lifts off its pad, loops round the café and lands again;
+// a radar dish turns and a neon comet flickers over the door. Through the donut is +30 once; through a steam ring is
+// +10, up to three. The rock, the diner, its cup and dish, the sign, the pad, the rocket and the rim's boulders and
+// lamps are solid, and the belt's rocks bounce off them.
+export const CAFE = {
+  near: 600, far: 950, side: 0.3, drop: 1500, below: 78, // ahead in the haze, its top 78 m under you (its donut at your height)
+  rock: [70, 40, 10],         // the asteroid: its half-width, its half-height and how far its middle sits under its flat top
+  rim: [61, 12],              // boulders and lamps round the top's rim: how far out, how many of each
+  diner: [-30, 6, -26, -12, 8, 7], // the diner car: x from/to, z from/to, its walls' height and its barrel roof's radius
+  cup: [-8, -19, 13, 23, 5.6, 4.6], // the giant coffee cup on its roof: x, z, bottom, top, top and bottom radius
+  dish: [-24, -19, 3.2],      // the radar dish on its roof: x, z and its radius
+  pole: [34, -6, 53.6, 1.4],  // the donut sign's pole: x, z, its top and its radius
+  donut: [78, 16, 6.5, 6.9],  // the donut: its middle's height, its ring's radius, the dough's and the frosting's thickness
+  frame: [24.2, 0.8, 0.3, 14], // the ring of lights round it: radius, thickness; how far it sways (rad), and how slowly (s)
+  pad: [-30, 28, 13, 1.2],    // the landing pad: x, z, radius and height
+  ship: [3.2, 18, 125],       // the rocket: its radius and height, and its loop's height (round the café, through the pad's spot)
+  shipCycle: [30, 9, 11, 15, 23, 27], // parked; fires up at 9 s; lifts off at 11, up by 15; round the loop until 23; down by 27
+  ring: [3, 9, 7, 4, 2.5, 9, 0.14], // a steam ring every 3 s, lasting 9 s, rising 7 m/s (up to your height) and drifting 4 m/s your way, 2.5 to 9 m across its middle, its puff that thick
+  rover: [-46, -6],           // the parked bubble car
+  donutScore: 30, ringScore: 10, ringsMost: 3,
+  tip: 400, collide: 300, dmg: 6, bumpEvery: 1,
+};
+const CAFE_ROCK = ['#8a7a6c', '#7a6e64', '#968676', '#6e6560'], CAFE_DUST = ['#cbb89c', '#c4b294', '#d2c0a4'];
+const CAFE_CHROME = '#dfe6ee', CAFE_TEAL = '#3cc8c8', CAFE_RED = '#e8434f', CAFE_PINK = '#ff7fb8', CAFE_DOUGH = '#e2a35a';
+const CAFE_SPRINKLES = ['#fff27a', '#7ad8ff', '#ffffff', '#8aff8a', '#ff9a3a', '#c98aff'];
+const CAFE_DING = [784, 988, 1175, 1568]; // G B D G: a bright little diner bell
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -707,6 +736,8 @@ export class SetPieces {
     this.geodeMats = null; // made with the first geode
     this.clock = null; this.clockT = 0; this.clockMiss = 0; this.clockTip = false;
     this.clockMats = null; // made with the first clock tower
+    this.cafe = null; this.cafeT = 0; this.cafeTip = false; this.cafeLandTip = false;
+    this.cafeMats = null; // made with the first café
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -790,6 +821,7 @@ export class SetPieces {
     this.dropGiant(); this.giantT = 0; this.giantMiss = 0; this.giantBest = null;
     this.dropGeode(); this.geodeT = 0; this.geodeMiss = 0;
     this.dropClock(); this.clockT = 0; this.clockMiss = 0;
+    this.dropCafe(); this.cafeT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -892,6 +924,7 @@ export class SetPieces {
     if (this.kind === 'giant') { this.updateGiant(dt); return; }
     if (this.kind === 'geode') { this.updateGeode(dt); return; }
     if (this.kind === 'clock') { this.updateClock(dt); return; }
+    if (this.kind === 'cafe') { this.updateCafe(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -9117,5 +9150,480 @@ export class SetPieces {
       }
     } else { h.inArch = false; h.inBel = false; }
     if (dist < C.drop) this.poseClock(dt);
+  }
+
+  // ----- Meteor Belt: Cosmo's Comet Café -----
+  get cafeInfo() { return this.cafe; }
+
+  dropCafe() {
+    if (!this.cafe) return;
+    this.G.scene.remove(this.cafe.group);
+    for (const geo of new Set(this.cafe.geos)) geo.dispose();
+    for (const m of this.cafe.mats) m.dispose(); // its blinking lights' and flame's own
+    this.cafe = null;
+  }
+
+  // Ahead of you in the haze, its front (and its donut) facing you, its top well under you.
+  placeCafe() {
+    const G = this.G, p = G.player, C = CAFE, f = p.forward.clone().setY(0), [A, B, c] = C.rock;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 12; tries++) {
+      const dd = rand(C.near, C.far), s = rand(-C.side, C.side) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const y = p.pos.y - C.below + rand(-6, 6);
+      if (!Number.isFinite(x + y + z) || G.terrain.surfaceHeight(x, z) > y - B - c - 40) continue;
+      return this.buildCafe(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
+    }
+    return null;
+  }
+
+  buildCafe(x, y, z, yaw) {
+    const G = this.G, C = CAFE, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.cafeMats ||= {
+      paint: lam(), // rock, chrome, frosting and all: coloured per piece
+      lit: new THREE.MeshBasicMaterial({ vertexColors: true }), // its windows and portholes, lit
+      dish: lam({ side: THREE.DoubleSide }), // the radar dish (you can see into it)
+      steam: new THREE.MeshLambertMaterial({ color: '#fffaf2', emissive: '#6a5a50', emissiveIntensity: 0.35, flatShading: true }),
+    });
+    const basic = (color) => new THREE.MeshBasicMaterial({ color });
+    const bulbA = basic('#fff3b0'), bulbB = basic('#ff9ad0'), padMat = basic('#3aff8a'), lampMat = basic('#ffb84a'), flameMat = basic('#ff8a2a'), coreMat = basic('#fff2a0');
+    const neon = [basic(CAFE_PINK), basic('#5ae8ff'), basic('#fff27a')], headMat = basic('#ffffff');
+    const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, padMat, lampMat, flameMat, coreMat, ...neon, headMat];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const box = (list, color, x0, x1, y0, y1, z0, z1) => part(list, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), color, mat((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    const S = [], LT = [];
+    // ----- the asteroid: an egg of stone, dented with craters, its top sliced flat and dusty -----
+    {
+      const [A, B, c] = C.rock, geo = new THREE.IcosahedronGeometry(1, 4), P = geo.attributes.position;
+      if (geo.attributes.uv) geo.deleteAttribute('uv');
+      if (geo.attributes.normal) geo.deleteAttribute('normal');
+      const craters = [[0.9, -0.3, 0.3], [-0.6, -0.5, 0.62], [0.2, -0.8, -0.56], [-0.8, -0.1, -0.6], [0.35, -0.35, 0.87], [0.6, -0.7, -0.4]].map((v) => new THREE.Vector3(...v).normalize());
+      const n = P.count, col = new Float32Array(n * 3), dent = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        _a.fromBufferAttribute(P, i);
+        let k = 1 - 0.05 * (0.5 + 0.5 * Math.sin(_a.x * 5.1 + _a.z * 3.7) * Math.cos(_a.y * 4.3 - _a.x * 2.2)) - 0.02 * (0.5 + 0.5 * Math.sin(_a.x * 13 + _a.y * 11 - _a.z * 9));
+        let d = 0;
+        for (const cv of craters) { const ang = Math.acos(Math.min(1, _a.dot(cv))); if (ang < 0.24) { const u = ang / 0.24; d = Math.max(d, u < 0.75 ? 1 - u / 0.75 * 0.35 : 0.2); k -= (u < 0.75 ? 0.05 * (1 - (u / 0.75) ** 2) : 0) ; } }
+        dent[i] = d;
+        P.setXYZ(i, _a.x * A * k, Math.min(0, _a.y * B * k - c), _a.z * A * k); // (the cap over the top, flattened onto it)
+      }
+      for (let t = 0; t < n; t += 3) {
+        const top = P.getY(t) === 0 && P.getY(t + 1) === 0 && P.getY(t + 2) === 0, hsh = ghash(P.getX(t), P.getZ(t), 7);
+        _col.set(top ? CAFE_DUST[Math.floor(hsh * CAFE_DUST.length)] : CAFE_ROCK[Math.floor(hsh * CAFE_ROCK.length)]);
+        const dk = Math.max(dent[t], dent[t + 1], dent[t + 2]);
+        if (!top && dk > 0) _col.multiplyScalar(1 - 0.35 * dk);
+        for (let j = 0; j < 3; j++) { col[(t + j) * 3] = _col.r; col[(t + j) * 3 + 1] = _col.g; col[(t + j) * 3 + 2] = _col.b; }
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.push(geo);
+      // the top's dressing: little craters, and stepping stones from the pad to the door
+      for (const [cx, cz, cr] of [[18, 34, 4], [-8, 46, 3], [52, 18, 3.5], [4, 20, 2.5]]) part(S, new THREE.TorusGeometry(cr, 0.6, 5, 18), '#b6a488', mat(cx, 0, cz, 0, Math.PI / 2));
+      const [px, pz] = C.pad, ex = -12, ez = C.diner[3] + 2.5;
+      const sd = Math.hypot(ex - px, ez - pz), sx = px + (ex - px) / sd * (C.pad[2] + 1.5), sz = pz + (ez - pz) / sd * (C.pad[2] + 1.5);
+      for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7; part(S, new THREE.CylinderGeometry(1.4, 1.5, 0.24, 9), '#e8dcc4', mat(sx + (ex - sx) * u, 0, sz + (ez - sz) * u, k)); }
+    }
+    // ----- the diner car: chrome, a teal skirt and a red stripe, a cream barrel roof with red ribs -----
+    const [x0, x1, z0, z1, wh, rr] = C.diner, zc = (z0 + z1) / 2;
+    box(S, CAFE_CHROME, x0, x1, 0, wh, z0, z1);
+    box(S, CAFE_TEAL, x0 - 0.15, x1 + 0.15, 0, 1.8, z0 - 0.15, z1 + 0.15);
+    box(S, CAFE_RED, x0 - 0.2, x1 + 0.2, 6, 6.6, z0 - 0.2, z1 + 0.2);
+    part(S, new THREE.CylinderGeometry(rr, rr, x1 - x0 + 0.4, 28), '#f3ede2', mat((x0 + x1) / 2, wh, zc, 0, 0, Math.PI / 2));
+    for (let k = 0; k < 6; k++) part(S, new THREE.TorusGeometry(rr + 0.1, 0.28, 5, 24, Math.PI), CAFE_RED, mat(x0 + 2 + k * (x1 - x0 - 4) / 5, wh, zc, Math.PI / 2));
+    for (let xw = x0 + 3; xw <= x1 - 2.5; xw += 4) {
+      if (Math.abs(xw + 12) < 3) continue; // the door
+      box(LT, '#ffe3a0', xw - 1.4, xw + 1.4, 3.1, 5.6, z1, z1 + 0.12); // its windows, front and back, warm and lit
+      box(LT, '#ffe3a0', xw - 1.4, xw + 1.4, 3.1, 5.6, z0 - 0.12, z0);
+      box(S, '#9aa4b2', xw - 1.6, xw + 1.6, 2.9, 3.1, z1, z1 + 0.25); // their sills
+      box(S, '#9aa4b2', xw - 1.6, xw + 1.6, 2.9, 3.1, z0 - 0.25, z0);
+    }
+    for (const ex of [x0, x1]) { const s = ex === x0 ? -1 : 1; part(LT, new THREE.CylinderGeometry(1.5, 1.5, 0.2, 16), '#ffe3a0', mat(ex + s * 0.1, 4.4, zc, 0, 0, Math.PI / 2)); part(S, new THREE.TorusGeometry(1.6, 0.25, 5, 16), CAFE_CHROME, mat(ex + s * 0.15, 4.4, zc, Math.PI / 2)); }
+    box(S, '#2b7f86', -13.5, -10.5, 0.6, 6, z1, z1 + 0.15); // the door, a porthole in it
+    part(LT, new THREE.CylinderGeometry(0.7, 0.7, 0.12, 12), '#bff4ff', mat(-12, 4.4, z1 + 0.2, 0, Math.PI / 2));
+    box(S, CAFE_CHROME, -14, -10, 0, 0.6, z1, z1 + 1.4); // its step
+    // the neon comet over the door, on a navy board standing on the wall's top
+    box(S, '#1d2350', -22, -2, wh, wh + 6, z1 - 0.5, z1 + 0.1);
+    box(S, CAFE_CHROME, -22.2, -1.8, wh + 5.8, wh + 6.2, z1 - 0.6, z1 + 0.2);
+    const neonGeo = (fn) => { const L2 = []; fn(L2); const q = mergeGeometries(L2); for (const e of L2) e.dispose(); if (q) geos.push(q); return q; };
+    const tails = neon.map((m, k) => new THREE.Mesh(neonGeo((L2) => part(L2, new THREE.CylinderGeometry(0.24, 0.24, 12 - k * 1.5, 6), '#ffffff', mat(-6 - 2.4 - (12 - k * 1.5) / 2, wh + 2.2 + k * 0.8, z1 + 0.3, 0, 0, Math.PI / 2 + (k - 1) * 0.08))), m));
+    const head = new THREE.Mesh(neonGeo((L2) => { part(L2, new THREE.TorusGeometry(1.6, 0.28, 6, 20), '#ffffff', mat(-6, wh + 3, z1 + 0.3)); part(L2, new THREE.SphereGeometry(0.7, 8, 6), '#ffffff', mat(-6, wh + 3, z1 + 0.3)); }), headMat);
+    for (const m of [...tails, head]) g.add(m);
+    // ----- the giant coffee cup on the roof, its coffee to the brim -----
+    const [cx, cz, cy0, cy1, cr0, cr1] = C.cup, crAt = (yy) => cr1 + (cr0 - cr1) * (yy - cy0) / (cy1 - cy0);
+    part(S, new THREE.CylinderGeometry(cr0, cr1, cy1 - cy0, 22), '#fbf6ee', mat(cx, (cy0 + cy1) / 2, cz));
+    part(S, new THREE.CylinderGeometry(crAt(cy0 + 7.5) + 0.12, crAt(cy0 + 6.5) + 0.12, 1, 22), CAFE_RED, mat(cx, cy0 + 7, cz));
+    part(S, new THREE.CylinderGeometry(cr0 - 0.45, cr0 - 0.45, 0.3, 22), '#5a3418', mat(cx, cy1 + 0.05, cz));
+    part(S, new THREE.TorusGeometry(2.2, 0.6, 6, 14, Math.PI), '#fbf6ee', mat(cx + crAt((cy0 + cy1) / 2) - 0.2, (cy0 + cy1) / 2, cz, 0, 0, -Math.PI / 2));
+    // ----- the radar dish, turning on its mast -----
+    const dishY = wh + rr + 6;
+    part(S, new THREE.CylinderGeometry(0.45, 0.6, 6, 8), '#9aa4b2', mat(C.dish[0], wh + rr + 1.5, C.dish[1]));
+    const dish = new THREE.Group();
+    dish.position.set(C.dish[0], dishY, C.dish[1]);
+    {
+      const L2 = [], dr = C.dish[2];
+      part(L2, new THREE.ConeGeometry(dr, 1.3, 18, 1, true), '#e8edf2', mat(0, 0, 0, 0, -Math.PI / 2 - 0.55));
+      part(L2, new THREE.CylinderGeometry(0.12, 0.12, 2.6, 5), '#9aa4b2', mat(0, 0.75, 1.1, 0, Math.PI / 2 - 0.55));
+      part(L2, new THREE.SphereGeometry(0.4, 6, 4), CAFE_RED, mat(0, 1.4, 2.2));
+      part(L2, new THREE.CylinderGeometry(0.6, 0.6, 1.5, 8), '#9aa4b2', mat(0, -1.4, 0)); // its swivel, on the mast
+      merged(L2, M.dish, dish);
+    }
+    g.add(dish);
+    // ----- the donut sign: a candy-striped pole, and on it a ring of bulbs holding a giant frosted donut -----
+    const [px, pz, ptop, prad] = C.pole, [Dy, R, dough, frost] = C.donut, [FR, ft] = C.frame;
+    for (let k = 0; k < 9; k++) part(S, new THREE.CylinderGeometry(prad, prad, ptop / 9, 10), k % 2 ? '#ffffff' : CAFE_RED, mat(px, (k + 0.5) * ptop / 9, pz));
+    box(S, CAFE_CHROME, px - 2.5, px + 2.5, 0, 1.2, pz - 2.5, pz + 2.5);
+    part(S, new THREE.CylinderGeometry(1.9, 1.9, Dy - FR + 0.6 - (ptop - 0.6), 12), '#ffc83a', mat(px, (ptop - 0.6 + Dy - FR + 0.6) / 2, pz));
+    const sign = new THREE.Group();
+    sign.position.set(px, Dy, pz);
+    {
+      const L2 = [];
+      part(L2, new THREE.TorusGeometry(R, dough, 14, 44), CAFE_DOUGH, null);
+      part(L2, new THREE.TorusGeometry(R, frost, 14, 44), CAFE_PINK, mat(0, 0, 1.9, 0, 0, 0, 1, 1, 0.7));
+      for (let k = 0; k < 90; k++) { // its sprinkles, on the frosting
+        const a = ghash(k, 1, 33) * Math.PI * 2, ph = (0.3 + 1.1 * ghash(k, 2, 33)), q = R + (frost + 0.15) * Math.cos(ph), zz = 1.9 + (frost * 0.7 + 0.15) * Math.sin(ph);
+        part(L2, new THREE.BoxGeometry(0.4, 1.3, 0.4), CAFE_SPRINKLES[k % CAFE_SPRINKLES.length], mat(Math.cos(a) * q, Math.sin(a) * q, zz, 0, 0, ghash(k, 3, 33) * Math.PI));
+      }
+      part(L2, new THREE.TorusGeometry(FR, ft, 6, 56), '#ffc83a', null);
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; part(L2, new THREE.BoxGeometry(FR - ft - (R + frost) + 1.4, 1.4, 1.6), '#ffc83a', mat(Math.cos(a) * (R + frost + FR - ft) / 2, Math.sin(a) * (R + frost + FR - ft) / 2, 0, 0, 0, a)); }
+      merged(L2, M.paint, sign);
+      for (const [mt, off] of [[bulbA, 0], [bulbB, 1]]) {
+        const L3 = [];
+        for (let k = off; k < 28; k += 2) { const a = k / 28 * Math.PI * 2; part(L3, new THREE.SphereGeometry(0.7, 8, 6), '#ffffff', mat(Math.cos(a) * FR, Math.sin(a) * FR, ft + 0.3)); }
+        merged(L3, mt, sign);
+      }
+    }
+    g.add(sign);
+    // ----- the landing pad and its rocket -----
+    const [ppx, ppz, pr, ph] = C.pad;
+    part(S, new THREE.CylinderGeometry(pr, pr + 0.6, ph + 1, 30), '#4a4e5a', mat(ppx, (ph - 1) / 2, ppz));
+    part(S, new THREE.RingGeometry(pr - 3.5, pr - 2.4, 36), '#ffd23a', mat(ppx, ph + 0.03, ppz, 0, -Math.PI / 2));
+    { const L3 = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; part(L3, new THREE.SphereGeometry(0.45, 6, 4), '#ffffff', mat(ppx + Math.cos(a) * (pr - 0.9), ph + 0.25, ppz + Math.sin(a) * (pr - 0.9))); } merged(L3, padMat, g); }
+    const ship = new THREE.Group();
+    {
+      const L2 = [], [sr] = C.ship;
+      part(L2, new THREE.CylinderGeometry(1.4, 2.2, 2, 12), '#6a7080', mat(0, 1, 0));
+      part(L2, new THREE.CylinderGeometry(sr, sr - 0.2, 11, 18), '#f4f4f6', mat(0, 7.5, 0));
+      for (const yy of [4, 11]) part(L2, new THREE.CylinderGeometry(sr + 0.06, sr + 0.06, 0.8, 18), CAFE_RED, mat(0, yy, 0));
+      part(L2, new THREE.ConeGeometry(sr, 5, 18), CAFE_RED, mat(0, 15.5, 0));
+      for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 + Math.PI / 6; part(L2, new THREE.BoxGeometry(2.2, 5, 0.5), CAFE_RED, mat(Math.cos(a) * 3.9, 2.5, Math.sin(a) * 3.9, -a)); }
+      merged(L2, M.paint, ship);
+      const L3 = [];
+      part(L3, new THREE.CylinderGeometry(1.1, 1.1, 0.3, 14), '#bff4ff', mat(0, 9.5, sr - 0.05, 0, Math.PI / 2));
+      merged(L3, M.lit, ship);
+      const fl = (r0, h0, m) => { const geo = new THREE.ConeGeometry(r0, h0, 12).rotateX(Math.PI).translate(0, -h0 / 2, 0); geos.push(geo); const f = new THREE.Mesh(geo, m); ship.add(f); return f; };
+      ship.userData.flames = [fl(1.8, 7, flameMat), fl(1, 4.5, coreMat)];
+    }
+    g.add(ship);
+    // ----- the bubble car parked by the diner -----
+    {
+      const [rx, rz] = C.rover;
+      box(S, CAFE_TEAL, rx - 3.2, rx + 3.2, 0.9, 2.6, rz - 2.2, rz + 2.2);
+      for (const [wx, wz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) part(S, new THREE.CylinderGeometry(0.9, 0.9, 0.6, 10), '#3a3e48', mat(rx + wx, 0.9, rz + wz, 0, Math.PI / 2));
+      part(LT, new THREE.SphereGeometry(2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#a8f0ff', mat(rx, 2.6, rz));
+    }
+    // ----- the rim: boulders and blinking lamps in turn -----
+    const rimList = [], L4 = [];
+    for (let k = 0; k < C.rim[1] * 2; k++) {
+      const a = k / (C.rim[1] * 2) * Math.PI * 2 + 0.13, bx = Math.cos(a) * C.rim[0], bz = Math.sin(a) * C.rim[0];
+      if (k % 2) {
+        part(S, new THREE.CylinderGeometry(0.25, 0.35, 4.2, 6), '#9aa4b2', mat(bx, 2.1, bz));
+        part(L4, new THREE.SphereGeometry(0.6, 8, 6), '#ffffff', mat(bx, 4.6, bz));
+        rimList.push({ x: bx, z: bz, lamp: true });
+      } else {
+        const s = 2.2 + 1.6 * ghash(k, 5, 33), yy = s * 0.35;
+        part(S, new THREE.DodecahedronGeometry(s, 0), CAFE_ROCK[k % CAFE_ROCK.length], mat(bx, yy, bz, ghash(k, 6, 33) * 6, ghash(k, 7, 33) * 6));
+        rimList.push({ x: bx, y: yy, z: bz, s });
+      }
+    }
+    merged(L4, lampMat, g);
+    merged(S, M.paint, g);
+    merged(LT, M.lit, g);
+    // ----- the steam rings the cup puffs -----
+    const ringGeo = new THREE.TorusGeometry(1, C.ring[6], 8, 30);
+    geos.push(ringGeo);
+    const rings = Array.from({ length: Math.ceil(C.ring[1] / C.ring[0]) }, () => {
+      const m = new THREE.Mesh(ringGeo, M.steam);
+      m.visible = false;
+      g.add(m);
+      return { m, on: false, age: 0, got: false, prev: null, c: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0), R: 1, a: 0 };
+    });
+    G.scene.add(g);
+    this.cafe = {
+      group: g, geos, mats, pos: g.position, yaw, gy: y, sign, dish, ship, rings, rimList, bulbA, bulbB, padMat, lampMat, neon, headMat,
+      t: 0, ct: 0, sway: 0, thr: 0, shipBase: new THREE.Vector3(ppx, ph, ppz), shipAx: new THREE.Vector3(0, 1, 0),
+      ringT: 0.5, ringsGot: 0, donutGot: false, throughs: 0, prevW: null, bumpT: 0, knocks: 0, seen: false, fxT: 0,
+    };
+    this.cafeShip(this.cafe);
+    return this.cafe;
+  }
+
+  // Where its rocket is in its cycle (in the café's frame): its base and which way it points; returns its throttle.
+  cafeShip(h) {
+    const C = CAFE, [, ign, lift, up, loop, down] = C.shipCycle, t = h.ct, [px, pz, , ph] = C.pad, ly = C.ship[2];
+    const B = h.shipBase, A = h.shipAx, ease = (u) => u * u * (3 - 2 * u), th0 = Math.atan2(pz, px), R0 = Math.hypot(px, pz);
+    A.set(0, 1, 0); B.set(px, ph, pz);
+    let thr = 0;
+    if (t >= ign && t < lift) thr = 0.35 + 0.15 * Math.sin(t * 40); // firing up on the pad
+    else if (t >= lift && t < up) { B.y = ph + (ly - ph) * ease((t - lift) / (up - lift)); thr = 1; }
+    else if (t >= up && t < loop) { // once round the café, tipping over to fly nose first and back up again
+      const u = (t - up) / (loop - up), a = th0 + Math.PI * 2 * ease(u), ph2 = Math.PI / 2 * Math.min(1, 3 * u, 3 * (1 - u));
+      B.set(Math.cos(a) * R0, ly, Math.sin(a) * R0);
+      A.set(-Math.sin(a) * Math.sin(ph2), Math.cos(ph2), Math.cos(a) * Math.sin(ph2));
+      thr = 0.75;
+    } else if (t >= loop && t < down) { const u = (t - loop) / (down - loop); B.y = ph + (ly - ph) * (1 - ease(u)); thr = 0.5 + 0.4 * u; }
+    h.thr = thr;
+    return thr;
+  }
+
+  // How much room its flame has under it: down to the pad while it's on or over it.
+  cafeRoom(h) { return h.shipAx.y > 0.9 ? Math.max(0, h.shipBase.y - CAFE.pad[3]) : 99; }
+
+  // A steam ring at its age (in the café's frame): rising and drifting your way, turning from flat to face you, widening.
+  cafeRing(rg) {
+    const C = CAFE, [, , rise, drift, R0, R1] = C.ring, a = -Math.PI / 2 * (1 - Math.min(1, rg.age / 2.5));
+    rg.c.set(C.cup[0], C.cup[3] + 0.8 + rise * rg.age, C.cup[1] + drift * rg.age);
+    rg.n.set(0, -Math.sin(a), Math.cos(a));
+    rg.a = a;
+    rg.R = R0 + (R1 - R0) * Math.min(1, rg.age / 4);
+  }
+
+  // Everything solid about it, for a ball of radius r at L (in its frame): each overlap is handed to push(mx, my, mz).
+  cafeSolid(h, L, r, push) {
+    const C = CAFE;
+    const seg = (ax, ay, az, bx, by, bz, rad) => {
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu)) : 0;
+      const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz), R = rad + r;
+      if (d < R) { if (d > 1e-3) { const m = (R - d) / d; push(dx * m, dy * m, dz * m); } else push(0, R, 0); }
+    };
+    const box = (x0, x1, y0, y1, z0, z1) => {
+      const a = L.x - (x0 - r), b = x1 + r - L.x, c = L.y - (y0 - r), d = y1 + r - L.y, e = L.z - (z0 - r), f = z1 + r - L.z;
+      if (a <= 0 || b <= 0 || c <= 0 || d <= 0 || e <= 0 || f <= 0) return;
+      const m = Math.min(a, b, c, d, e, f);
+      if (m === d) push(0, d, 0); else if (m === a) push(-a, 0, 0); else if (m === b) push(b, 0, 0); else if (m === e) push(0, 0, -e); else if (m === f) push(0, 0, f); else push(0, -c, 0);
+    };
+    const drum = (cx, cz, y0, y1, rad) => { // a standing drum
+      const dx = L.x - cx, dz = L.z - cz, dh = Math.hypot(dx, dz), R = rad + r;
+      if (dh >= R || L.y <= y0 - r || L.y >= y1 + r) return;
+      const up = y1 + r - L.y, down = L.y - (y0 - r), side = R - dh;
+      if (up <= side && up <= down) push(0, up, 0); else if (down <= side) push(0, -down, 0); else if (dh > 1e-3) push(dx / dh * side, 0, dz / dh * side); else push(side, 0, 0);
+    };
+    { // the rock: an egg of stone with its top sliced flat
+      const [A, B, c] = C.rock, e = Math.hypot(L.x / (A + r), (L.y + c) / (B + r), L.z / (A + r));
+      if (e < 1 && L.y < r) {
+        const k = 1 / Math.max(e, 1e-3) - 1, ox = L.x * k, oy = (L.y + c) * k, oz = L.z * k, out = Math.hypot(ox, oy, oz), up = r - L.y;
+        if (up <= out || out < 1e-3) push(0, up, 0); else push(ox, oy, oz); // (dead in its middle: straight up)
+      }
+    }
+    const [x0, x1, z0, z1, wh, rr] = C.diner, zc = (z0 + z1) / 2;
+    box(x0 - 0.2, x1 + 0.2, 0, wh, z0 - 0.25, z1 + 0.25); // the car, sills and all
+    if (L.x > x0 - 0.2 - r && L.x < x1 + 0.2 + r) { // its barrel roof, flat-ended
+      const dy = L.y - wh, dz = L.z - zc, d = Math.hypot(dy, dz), R = rr + 0.3 + r;
+      if (d < R && dy > -r) {
+        const side = R - d, end = Math.min(L.x - (x0 - 0.2 - r), x1 + 0.2 + r - L.x);
+        if (end < side) push(L.x < (x0 + x1) / 2 ? -end : end, 0, 0); else if (d > 1e-3) push(0, dy / d * side, dz / d * side); else push(0, side, 0);
+      }
+    }
+    box(-22.2, -1.8, wh, wh + 6.2, z1 - 0.6, z1 + 0.4); // the neon board
+    box(-14, -10, 0, 0.6, z1, z1 + 1.4); // the door's step
+    const [cx, cz, cy0, cy1, cr0, cr1] = C.cup;
+    drum(cx, cz, cy0, cy1 + 0.2, Math.max(cr0, cr1));
+    seg(cx + cr0 + 1.2, cy0 + 2.6, cz, cx + cr0 + 1.2, cy1 - 2.6, cz, 1.3); // its handle
+    seg(C.dish[0], wh + rr - 1, C.dish[1], C.dish[0], wh + rr + 4.5, C.dish[1], 0.7); // the dish's mast
+    seg(C.dish[0], wh + rr + 6, C.dish[1], C.dish[0], wh + rr + 6, C.dish[1], C.dish[2] + 0.3); // and the dish, as it turns
+    const [px, pz, ptop, prad] = C.pole, [Dy, R, , frost] = C.donut, [FR, ft] = C.frame;
+    seg(px, 0, pz, px, Dy - FR + 0.6, pz, Math.max(prad, 1.9) - (L.y < ptop - 0.6 ? 1.9 - prad : 0)); // the pole and its bearing
+    box(px - 2.5, px + 2.5, 0, 1.2, pz - 2.5, pz + 2.5); // its footing
+    { // the sign, as it sways: the donut, frosting and all, and its ring of bulbs
+      const s = h.sway, cs = Math.cos(s), sn = Math.sin(s), rx = L.x - px, ry = L.y - Dy, rz = L.z - pz, u = rx * cs - rz * sn, w = rx * sn + rz * cs;
+      const ring = (Rm, tube, zOff) => {
+        const q = Math.hypot(u, ry), ww = w - zOff, d = Math.hypot(q - Rm, ww), T = tube + r;
+        if (d >= T) return;
+        let pu, pv, pw;
+        if (d > 1e-3) { const m = (T - d) / d, kq = q > 1e-3 ? (q - Rm) / q : 0; pu = u * kq * m; pv = ry * kq * m; pw = ww * m; } else { pu = 0; pv = 0; pw = T; }
+        push(pu * cs + pw * sn, pv, -pu * sn + pw * cs);
+      };
+      ring(R, frost, 0.6);
+      ring(FR, ft + 0.6, 0.3);
+    }
+    drum(C.pad[0], C.pad[1], -1, C.pad[3], C.pad[2] + 0.6);
+    { // the rocket, wherever it is
+      const B = h.shipBase, A = h.shipAx, [sr, sl] = C.ship;
+      seg(B.x + A.x * 0.4, B.y + A.y * 0.4, B.z + A.z * 0.4, B.x + A.x * 4.6, B.y + A.y * 4.6, B.z + A.z * 4.6, 4.8); // its fins
+      seg(B.x + A.x * 4.6, B.y + A.y * 4.6, B.z + A.z * 4.6, B.x + A.x * (sl - sr), B.y + A.y * (sl - sr), B.z + A.z * (sl - sr), sr);
+    }
+    const [vx, vz] = C.rover;
+    box(vx - 3.2, vx + 3.2, 0, 2.6, vz - 2.6, vz + 2.6);
+    seg(vx, 2.6, vz, vx, 2.6, vz, 2.1);
+    for (const b of h.rimList) { if (b.lamp) seg(b.x, 0, b.z, b.x, 4.6, b.z, 0.65); else seg(b.x, b.y, b.z, b.x, b.y, b.z, b.s); }
+  }
+
+  // Everything that moves, posed once a frame while you're in sight of it.
+  poseCafe(dt) {
+    const h = this.cafe, C = CAFE, t = h.t;
+    h.sign.rotation.y = h.sway;
+    const chase = Math.floor(t * 3.2) % 2;
+    h.bulbA.color.set(chase ? '#fff3b0' : '#7a5a40');
+    h.bulbB.color.set(chase ? '#6a3a50' : '#ff9ad0');
+    const k = Math.floor(t * 2.5) % 4; // the neon comet: its tails light one by one, then its head flashes
+    const cols = [CAFE_PINK, '#5ae8ff', '#fff27a'];
+    h.neon.forEach((m, j) => m.color.set(k === 3 || j <= k ? cols[j] : '#2a2450'));
+    h.headMat.color.set(k === 3 && (t * 3) % 1 < 0.5 ? '#ffffff' : '#ffe08a');
+    h.dish.rotation.y = (t * 0.9) % (Math.PI * 2);
+    h.padMat.color.set((t % 1) < 0.5 || h.thr > 0 ? '#3aff8a' : '#155a30');
+    h.lampMat.color.set((t * 0.8) % 1 < 0.7 ? '#ffb84a' : '#5a3a10');
+    h.ship.position.copy(h.shipBase);
+    h.ship.quaternion.setFromUnitVectors(_Y, h.shipAx);
+    const fl = h.thr > 0 ? h.thr * (0.85 + 0.15 * Math.sin(t * 47)) : 0, len = Math.min(7 * fl, this.cafeRoom(h)); // (never down through its pad)
+    for (const f of h.ship.userData.flames) { f.visible = len > 0.15; f.scale.set(1, Math.max(0.01, len / 7), 1); }
+    for (const rg of h.rings) {
+      rg.m.visible = rg.on;
+      if (!rg.on) continue;
+      rg.m.position.copy(rg.c);
+      rg.m.rotation.set(rg.a, 0, 0);
+      rg.m.scale.setScalar(rg.R);
+    }
+  }
+
+  updateCafe(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = CAFE;
+    if (this.cafe && Math.hypot(this.cafe.pos.x - p.pos.x, this.cafe.pos.z - p.pos.z) > C.drop) this.dropCafe();
+    if (!this.cafe && !G.terrain.stale && (this.cafeT -= dt) <= 0) { this.cafeT = 0.5; this.placeCafe(); }
+    const h = this.cafe;
+    if (!h) return;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), vol = Math.max(0, 1 - dist / 700);
+    h.t += dt;
+    h.sway = C.frame[2] * Math.sin(Math.PI * 2 * h.t / C.frame[3]);
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    // The rocket's cycle, with its rumble, its roar and an order-up ding as it lands.
+    const was = h.ct, T = C.shipCycle[0];
+    h.ct = (h.ct + dt) % T;
+    const crossed = (x) => (h.ct >= was ? was < x && h.ct >= x : was < x || h.ct >= x);
+    this.cafeShip(h);
+    if (vol > 0) {
+      if (crossed(C.shipCycle[1])) G.audio?.tone?.(55, 2, { type: 'sawtooth', vol: 0.03 * vol, slide: 30 });
+      if (crossed(C.shipCycle[2])) { G.audio?.tone?.(80, 2.2, { type: 'sawtooth', vol: 0.05 * vol, slide: 260 }); G.fx.emit(this.archWorld(h, C.pad[0], C.pad[3] + 1, C.pad[1], _pos), 30, { colors: ['#ffffff', '#e8e0d8', '#ffb060'], speed: 16, life: 1.4, size: 3, gravity: 0, drag: 0.7 }); }
+      if (crossed(C.shipCycle[5])) { G.audio?.tone?.(70, 0.4, { type: 'sine', vol: 0.06 * vol }); for (let k = 0; k < 4; k++) G.audio?.tone?.(CAFE_DING[k], 0.5, { type: 'triangle', vol: 0.03 * vol, delay: 0.3 + k * 0.1 }); }
+    }
+    if (h.thr > 0 && dist < 900 && (h.fxT -= dt) <= 0) { // its exhaust: billowing off the pad as it fires up, a trail once it's up
+      const B = h.shipBase, A = h.shipAx;
+      if (this.cafeRoom(h) < 7) { h.fxT = 0.1; G.fx.emit(this.archWorld(h, B.x, C.pad[3] + 0.6, B.z, _pos), 6, { colors: ['#ffffff', '#ffb060', '#e8e0d8'], speed: 12, life: 0.9, size: 2.4, gravity: 0, drag: 0.7 }); }
+      else if (h.thr > 0.4) { h.fxT = 0.12; G.fx.emit(this.archWorld(h, B.x - A.x * 2, B.y - A.y * 2, B.z - A.z * 2, _pos), 3, { colors: ['#ffb060', '#fff2a0', '#ffffff'], speed: 6, life: 0.6, size: 1.8, gravity: 0, drag: 0.8 }); }
+      else h.fxT = 0.12;
+    }
+    // The cup puffs a steam ring every few seconds; each rises and widens, then puffs apart.
+    if ((h.ringT -= dt) <= 0) {
+      h.ringT += C.ring[0];
+      let rg = h.rings[0];
+      for (const q of h.rings) if (!q.on || (rg.on && q.age > rg.age)) { rg = q; if (!q.on) break; }
+      rg.on = true; rg.age = 0; rg.got = false; rg.prev = null;
+      if (vol > 0) G.audio?.tone?.(180, 0.35, { type: 'sine', vol: 0.02 * vol, slide: -80 });
+    }
+    for (const rg of h.rings) {
+      if (!rg.on) continue;
+      rg.age += dt;
+      if (rg.age >= C.ring[1] - 0.1) { // it puffs apart at the top
+        rg.on = false;
+        if (dist < 900) G.fx.emit(this.archWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 18, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 7, life: 1, size: 2.4, gravity: 0, drag: 0.7 });
+        continue;
+      }
+      this.cafeRing(rg);
+    }
+    if (!h.seen && dist < C.tip) {
+      h.seen = true;
+      if (!this.cafeTip) { this.cafeTip = true; G.ui.notify("Cosmo's Comet Café! Fly through its giant donut, and through the steam rings its coffee puffs.", 'info', 4, 1); }
+    }
+    const near = !p.dead && dist < C.collide;
+    if (near) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      let hit = false, allUp = true;
+      this.cafeSolid(h, L, r, (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; if (mx || mz || my <= 0) allUp = false; });
+      const soft = hit && allUp && !!p.canLandOn?.(p.pos.y, dt); // a gentle, level touch on its top or pad: no knock
+      // Through the donut's hole, either way: a sweet chime every time, +30 the first.
+      const [Dy, R, , frost] = C.donut, s = h.sway, rx = L.x - C.pole[0], ry = L.y - Dy, rz = L.z - C.pole[1];
+      const u = rx * Math.cos(s) - rz * Math.sin(s), w = rx * Math.sin(s) + rz * Math.cos(s);
+      if (!hit && h.prevW !== null && (w > 0) !== (h.prevW > 0) && Math.abs(w - h.prevW) < 30 && Math.hypot(u, ry) < R - frost - r) {
+        h.throughs++;
+        G.audio?.sparkle?.();
+        for (let k = 0; k < 4; k++) G.audio?.tone?.(CAFE_DING[k], 0.6, { type: 'sine', vol: 0.035, delay: k * 0.08 });
+        G.fx.emit(p.pos, 34, { colors: CAFE_SPRINKLES, speed: 14, life: 1.3, size: 1.8, gravity: 0, drag: 0.6 });
+        if (!h.donutGot) { h.donutGot = true; G.score += C.donutScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.donutScore} Through the donut!`); }
+        else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Sweet!');
+      }
+      h.prevW = w;
+      // Through a steam ring, as it rises: it puffs apart, +10 each up to three.
+      for (const rg of h.rings) {
+        if (!rg.on) { rg.prev = null; continue; }
+        const dx = L.x - rg.c.x, dy = L.y - rg.c.y, dz = L.z - rg.c.z, side = dx * rg.n.x + dy * rg.n.y + dz * rg.n.z;
+        if (!hit && rg.prev !== null && (side > 0) !== (rg.prev > 0) && Math.abs(side - rg.prev) < 30
+          && Math.hypot(dx - rg.n.x * side, dy - rg.n.y * side, dz - rg.n.z * side) < rg.R * (1 - C.ring[6])) { // (steam isn't solid: inside it is through it)
+          rg.on = false;
+          G.audio?.tone?.(660, 0.25, { type: 'sine', vol: 0.03, slide: 220 });
+          G.fx.emit(this.archWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 26, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 10, life: 1.2, size: 2.6, gravity: 0, drag: 0.7 });
+          if (!rg.got && h.ringsGot < C.ringsMost) {
+            rg.got = true; h.ringsGot++;
+            G.score += C.ringScore;
+            G.fx.popText(p.pos.clone().setY(p.pos.y + 6), h.ringsGot < C.ringsMost ? `+${C.ringScore} Steam ring!` : `+${C.ringScore} Bottomless cup!`);
+          }
+          continue;
+        }
+        rg.prev = side;
+      }
+      if (soft && !this.cafeLandTip) { this.cafeLandTip = true; G.ui.notify("Cosmo's: the kitchen's open, the pad's not. Grab a donut!", 'info', 4, 1); }
+      if (hit && !soft && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(150, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+        G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
+        G.fx.emit(p.pos, 14, { colors: ['#dfe6ee', '#cbb89c', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else { h.prevW = null; for (const rg of h.rings) rg.prev = null; }
+    // The belt's rocks bounce off it, with a puff of dust.
+    const rocks = G.zones?.asteroids?.list;
+    if (rocks && dist < 1200) {
+      const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      for (const a of rocks) {
+        const dx = a.pos.x - h.pos.x, dz = a.pos.z - h.pos.z;
+        _q.set(dx * cs - dz * sn, a.pos.y - h.pos.y, dx * sn + dz * cs);
+        if (Math.hypot(_q.x, _q.y - 30, _q.z) > 140 + a.size) continue;
+        let nx = 0, ny = 0, nz = 0;
+        this.cafeSolid(h, _q, a.size * 0.9, (mx, my, mz) => { _q.x += mx; _q.y += my; _q.z += mz; nx += mx; ny += my; nz += mz; });
+        if (!nx && !ny && !nz) continue;
+        const wx = nx * cs + nz * sn, wz = -nx * sn + nz * cs, nl = Math.hypot(wx, ny, wz) || 1, ux = wx / nl, uy = ny / nl, uz = wz / nl;
+        a.pos.x += wx; a.pos.y += ny; a.pos.z += wz;
+        const vn = a.vel.x * ux + a.vel.y * uy + a.vel.z * uz;
+        if (vn < 0) {
+          a.vel.x -= 2 * vn * ux; a.vel.y -= 2 * vn * uy; a.vel.z -= 2 * vn * uz;
+          if (dist < 900) G.fx.emit(a.pos, 6, { colors: ['#b8b0a4', '#cbb89c'], speed: 5, life: 0.8, size: 2.5, gravity: 0, drag: 0.6 });
+        }
+      }
+    }
+    if (dist < C.drop) this.poseCafe(dt);
   }
 }
