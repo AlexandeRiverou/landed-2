@@ -613,33 +613,39 @@ const CLOCK_STONE = ['#e8d9b8', '#e2d1ae', '#ecdfc2', '#dccaa4'], CLOCK_TRIM = '
 const CLOCK_GREEN = '#5fae9a', CLOCK_NAVY = '#24305e', CLOCK_CREAM = '#fff4d8', CLOCK_BRASS = ['#c8963a', '#d8a84a', '#b8862c'];
 const CLOCK_CHIME = [523, 659, 784, 587]; // C E G D: an original little four-note call
 
-// Meteor Belt: Cosmo's Comet Café. A chrome roadside diner on the flat top of a big asteroid, out among the drifting
-// rocks. A giant frosted donut sign sways on its pole, its ring of bulbs chasing; a giant coffee cup on the roof puffs
-// steam rings that rise and turn to face you; a little rocket lifts off its pad, loops round the café and lands again;
-// a radar dish turns and a neon comet flickers over the door. Through the donut is +30 once; through a steam ring is
-// +10, up to three. The rock, the diner, its cup and dish, the sign, the pad, the rocket and the rim's boulders and
-// lamps are solid, and the belt's rocks bounce off them.
+// Meteor Belt: Cosmo's Comet Café. A chrome roadside diner on the flat top of a huge asteroid (about 250 m across), out
+// among the drifting rocks. A giant frosted donut sign sways on its pole, its ring of bulbs chasing; party lights are
+// strung from the diner to the pole; a giant coffee cup on the roof puffs steam rings that rise and turn to face you; a
+// little rocket lifts off its pad, loops round the café and lands again; bubble cars drive round the rim road; seven
+// moonlets (rocks with blinking beacons, and two tumbling mini donuts) orbit it; glowing crystals stud its flanks; a
+// radar dish turns and a neon comet flickers over the door. Through the donut is +30 once; through a steam ring is +10,
+// up to three. All of it is solid but the steam, and the belt's rocks bounce off it.
 export const CAFE = {
-  near: 600, far: 950, side: 0.3, drop: 1500, below: 78, // ahead in the haze, its top 78 m under you (its donut at your height)
+  scale: 1.8,                 // everything below is in its own units, built and solid at this scale (so 140 m of rock is 252 m)
+  near: 750, far: 1050, side: 0.3, drop: 1900, below: 78, // ahead in the haze (metres), its top 78 units under you (its donut at your height)
   rock: [70, 40, 10],         // the asteroid: its half-width, its half-height and how far its middle sits under its flat top
   rim: [61, 12],              // boulders and lamps round the top's rim: how far out, how many of each
+  road: [50, 55, 10, 3],      // the rim road: inner and outer edge, its cars' speed (units/s) and how many
+  moons: [100, 14, 0.1, 7],   // the moonlets orbiting it: how far out, how high, how fast (rad/s), how many
   diner: [-30, 6, -26, -12, 8, 7], // the diner car: x from/to, z from/to, its walls' height and its barrel roof's radius
   cup: [-8, -19, 13, 23, 5.6, 4.6], // the giant coffee cup on its roof: x, z, bottom, top, top and bottom radius
   dish: [-24, -19, 3.2],      // the radar dish on its roof: x, z and its radius
   pole: [34, -6, 53.6, 1.4],  // the donut sign's pole: x, z, its top and its radius
   donut: [78, 16, 6.5, 6.9],  // the donut: its middle's height, its ring's radius, the dough's and the frosting's thickness
   frame: [24.2, 0.8, 0.3, 14], // the ring of lights round it: radius, thickness; how far it sways (rad), and how slowly (s)
-  pad: [-30, 28, 13, 1.2],    // the landing pad: x, z, radius and height
+  pad: [-24, 22, 13, 1.2],    // the landing pad: x, z, radius and height
   ship: [3.2, 18, 125],       // the rocket: its radius and height, and its loop's height (round the café, through the pad's spot)
   shipCycle: [30, 9, 11, 15, 23, 27], // parked; fires up at 9 s; lifts off at 11, up by 15; round the loop until 23; down by 27
   ring: [3, 9, 7, 4, 2.5, 9, 0.14], // a steam ring every 3 s, lasting 9 s, rising 7 m/s (up to your height) and drifting 4 m/s your way, 2.5 to 9 m across its middle, its puff that thick
-  rover: [-46, -6],           // the parked bubble car
-  donutScore: 30, ringScore: 10, ringsMost: 3,
-  tip: 400, collide: 300, dmg: 6, bumpEvery: 1,
+  rover: [-42, -4],           // the parked bubble car
+  donutScore: 30, ringScore: 10, ringsMost: 3, moonScore: 5, // (+5 once through each little donut moonlet)
+  minis: [6, 1.9],            // the little donut moonlets: ring radius and tube (a hole you can fly through)
+  tip: 330, collide: 300, dmg: 6, bumpEvery: 1, // (tip and collide in its own units)
 };
 const CAFE_ROCK = ['#8a7a6c', '#7a6e64', '#968676', '#6e6560'], CAFE_DUST = ['#cbb89c', '#c4b294', '#d2c0a4'];
 const CAFE_CHROME = '#dfe6ee', CAFE_TEAL = '#3cc8c8', CAFE_RED = '#e8434f', CAFE_PINK = '#ff7fb8', CAFE_DOUGH = '#e2a35a';
 const CAFE_SPRINKLES = ['#fff27a', '#7ad8ff', '#ffffff', '#8aff8a', '#ff9a3a', '#c98aff'];
+const CAFE_BLINK = ['#ff5a5a', '#5a1a1a', '#ffffff', '#2a8a6a'].map((c) => new THREE.Color(c)); // the cars' and beacons' lights, on and off
 const CAFE_DING = [784, 988, 1175, 1568]; // G B D G: a bright little diner bell
 
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
@@ -9170,8 +9176,8 @@ export class SetPieces {
     f.normalize();
     for (let tries = 0; tries < 12; tries++) {
       const dd = rand(C.near, C.far), s = rand(-C.side, C.side) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
-      const y = p.pos.y - C.below + rand(-6, 6);
-      if (!Number.isFinite(x + y + z) || G.terrain.surfaceHeight(x, z) > y - B - c - 40) continue;
+      const y = p.pos.y - (C.below + rand(-6, 6)) * C.scale;
+      if (!Number.isFinite(x + y + z) || G.terrain.surfaceHeight(x, z) > y - (B + c + 40) * C.scale) continue;
       return this.buildCafe(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
     }
     return null;
@@ -9191,6 +9197,7 @@ export class SetPieces {
     const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, padMat, lampMat, flameMat, coreMat, ...neon, headMat];
     g.position.set(x, y, z);
     g.rotation.y = yaw;
+    g.scale.setScalar(C.scale);
     const part = (list, geo, color, m) => {
       const q = geo.index ? geo.toNonIndexed() : geo;
       if (q !== geo) geo.dispose();
@@ -9243,7 +9250,7 @@ export class SetPieces {
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       S.push(geo);
       // the top's dressing: little craters, and stepping stones from the pad to the door
-      for (const [cx, cz, cr] of [[18, 34, 4], [-8, 46, 3], [52, 18, 3.5], [4, 20, 2.5]]) part(S, new THREE.TorusGeometry(cr, 0.6, 5, 18), '#b6a488', mat(cx, 0, cz, 0, Math.PI / 2));
+      for (const [cx, cz, cr] of [[18, 34, 4], [-8, 43, 3], [38, 20, 3.5], [4, 20, 2.5]]) part(S, new THREE.TorusGeometry(cr, 0.6, 5, 18), '#b6a488', mat(cx, 0, cz, 0, Math.PI / 2));
       const [px, pz] = C.pad, ex = -12, ez = C.diner[3] + 2.5;
       const sd = Math.hypot(ex - px, ez - pz), sx = px + (ex - px) / sd * (C.pad[2] + 1.5), sz = pz + (ez - pz) / sd * (C.pad[2] + 1.5);
       for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7; part(S, new THREE.CylinderGeometry(1.4, 1.5, 0.24, 9), '#e8dcc4', mat(sx + (ex - sx) * u, 0, sz + (ez - sz) * u, k)); }
@@ -9346,6 +9353,98 @@ export class SetPieces {
       for (const [wx, wz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) part(S, new THREE.CylinderGeometry(0.9, 0.9, 0.6, 10), '#3a3e48', mat(rx + wx, 0.9, rz + wz, 0, Math.PI / 2));
       part(LT, new THREE.SphereGeometry(2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#a8f0ff', mat(rx, 2.6, rz));
     }
+    // ----- the rim road, its centre line dashed, and the bubble cars that drive round it -----
+    const [rd0, rd1, , nCars] = C.road, rdm = (rd0 + rd1) / 2;
+    part(S, new THREE.RingGeometry(rd0, rd1, 72), '#4a4e5a', mat(0, 0.15, 0, 0, -Math.PI / 2));
+    for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2; part(S, new THREE.BoxGeometry(0.5, 0.08, 3.2), '#ffd23a', mat(Math.cos(a) * rdm, 0.2, Math.sin(a) * rdm, -a)); }
+    const carLight = basic('#ff5a5a');
+    mats.push(carLight);
+    const cars = [];
+    for (let k = 0; k < nCars; k++) {
+      const cg = new THREE.Group(), L2 = [], L3 = [], col = [CAFE_TEAL, CAFE_RED, '#ffc83a'][k % 3];
+      part(L2, new THREE.BoxGeometry(3.6, 1.6, 6), col, mat(0, 1.7, 0));
+      part(L2, new THREE.BoxGeometry(3.8, 0.4, 6.2), CAFE_CHROME, mat(0, 1, 0));
+      for (const [wx, wz] of [[-1.8, -2], [1.8, -2], [-1.8, 2], [1.8, 2]]) part(L2, new THREE.CylinderGeometry(0.9, 0.9, 0.5, 10), '#2e3240', mat(wx, 0.9, wz, 0, 0, Math.PI / 2));
+      part(L2, new THREE.CylinderGeometry(0.06, 0.06, 2.4, 4), '#9aa4b2', mat(1.1, 3.6, -2.2));
+      merged(L2, M.paint, cg);
+      part(L3, new THREE.SphereGeometry(1.7, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#a8f0ff', mat(0, 2.5, 0.2));
+      for (const hx of [-1.1, 1.1]) part(L3, new THREE.CylinderGeometry(0.4, 0.4, 0.12, 8), '#fff6c0', mat(hx, 1.8, 3.05, 0, Math.PI / 2));
+      merged(L3, M.lit, cg);
+      const bl = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), carLight);
+      geos.push(bl.geometry);
+      bl.position.set(1.1, 4.9, -2.2);
+      cg.add(bl);
+      g.add(cg);
+      cars.push({ g: cg, a0: k / nCars * Math.PI * 2, x: 0, z: 0, dx: 0, dz: 1 });
+    }
+    // ----- crystals glowing on the rock's flanks -----
+    const crys = [];
+    {
+      const [A, B, c] = C.rock, L3 = [];
+      for (let k = 0; k < 8; k++) {
+        const th = k / 8 * Math.PI * 2 + 0.4, ph = 0.02 + 0.12 * ghash(k, 8, 33), dx = Math.cos(th) * Math.cos(ph), dy = Math.sin(ph), dz = Math.sin(th) * Math.cos(ph);
+        const bx = A * dx * 0.85, by = B * dy * 0.85 - c, bz = A * dz * 0.85; // (well inside it, even over a crater)
+        _a.set(dx / A, dy / B, dz / A).normalize();
+        const colr = ['#7af0ff', '#c98aff', '#ff9ad0'][k % 3];
+        for (let j = 0; j < 4; j++) {
+          _b.set(_a.x + (ghash(k, j, 34) - 0.5) * 0.7, _a.y + (ghash(k, j, 35) - 0.5) * 0.7, _a.z + (ghash(k, j, 36) - 0.5) * 0.7).normalize();
+          const len = 16 + 8 * ghash(k, j, 37), rad = 1.7 + 1 * ghash(k, j, 38); // (about half of it out of the rock)
+          _qa.setFromUnitVectors(_Y, _b);
+          _m4.compose(_pos.set(bx + _b.x * len * 0.5, by + _b.y * len * 0.5, bz + _b.z * len * 0.5), _qa, _s3.set(1, 1, 1));
+          part(L3, new THREE.CylinderGeometry(0, rad, len, 6), colr, _m4);
+          crys.push([bx, by, bz, bx + _b.x * len, by + _b.y * len, bz + _b.z * len, rad * 0.6]);
+        }
+      }
+      merged(L3, M.lit, g);
+    }
+    // ----- party lights strung from the diner to the donut's pole -----
+    const strings = [];
+    {
+      const [px, pz] = C.pole, W2 = [], LA = [], LB = [];
+      part(S, new THREE.CylinderGeometry(0.2, 0.25, 5.2, 6), '#9aa4b2', mat(4, C.diner[4] + C.diner[5] + 2.2, (C.diner[2] + C.diner[3]) / 2));
+      part(S, new THREE.SphereGeometry(0.4, 8, 6), CAFE_RED, mat(4, C.diner[4] + C.diner[5] + 4.9, (C.diner[2] + C.diner[3]) / 2));
+      for (const [a, b, sag] of [[[4, C.diner[4] + C.diner[5] + 4.5, (C.diner[2] + C.diner[3]) / 2], [px - 1.5, 36, pz - 0.5], 4], [[C.diner[1] + 0.05, C.diner[4] - 0.2, C.diner[3] + 0.05], [px - 1.5, 28, pz + 0.5], 3]]) {
+        const pts = [];
+        for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u]); }
+        for (let k = 0; k < 16; k++) {
+          const [ax, ay, az] = pts[k], [bx, by, bz] = pts[k + 1], len = Math.hypot(bx - ax, by - ay, bz - az);
+          _b.set(bx - ax, by - ay, bz - az).normalize();
+          _qa.setFromUnitVectors(_Y, _b);
+          _m4.compose(_pos.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), _qa, _s3.set(1, 1, 1));
+          part(W2, new THREE.CylinderGeometry(0.15, 0.15, len, 5), '#2a2e38', _m4);
+          if (k) part(k % 2 ? LA : LB, new THREE.SphereGeometry(0.42, 8, 6), '#ffffff', mat(ax, ay - 0.35, az));
+          strings.push([ax, ay, az, bx, by, bz]);
+        }
+      }
+      merged(W2, M.paint, g);
+      merged(LA, bulbA, g);
+      merged(LB, bulbB, g);
+    }
+    // ----- the moonlets orbiting it: little rocks with blinking beacons, and two tumbling mini donuts -----
+    const beaconMat = basic('#7affc8');
+    mats.push(beaconMat);
+    const moons = [];
+    for (let k = 0; k < C.moons[3]; k++) {
+      const mg = new THREE.Group(), L2 = [], donut = k % 3 === 1, sz = donut ? 5 : 4 + 3 * ghash(k, 9, 33);
+      if (donut) {
+        const [mR, mT] = C.minis;
+        part(L2, new THREE.TorusGeometry(mR, mT - 0.1, 10, 28), CAFE_DOUGH, null);
+        part(L2, new THREE.TorusGeometry(mR, mT, 10, 28), k % 2 ? '#8a5a3a' : CAFE_PINK, mat(0, 0, 0.55, 0, 0, 0, 1, 1, 0.65));
+        for (let j = 0; j < 18; j++) { const a = j / 18 * Math.PI * 2, rr2 = mR + (j % 3 - 1) * 0.7; part(L2, new THREE.BoxGeometry(0.35, 1, 0.35), CAFE_SPRINKLES[j % CAFE_SPRINKLES.length], mat(Math.cos(a) * rr2, Math.sin(a) * rr2, 0.55 + mT * 0.65 * Math.sqrt(1 - ((rr2 - mR) / mT) ** 2), 0, 0, a + j)); }
+        mg.rotation.order = 'YXZ'; // (it faces out from the café and turns like a wheel, its hole always open to you)
+        merged(L2, M.paint, mg);
+      } else {
+        part(L2, new THREE.DodecahedronGeometry(sz, 1), CAFE_ROCK[k % CAFE_ROCK.length], mat(0, 0, 0, k, k * 0.7, 0, 1, 0.8, 1.1));
+        part(L2, new THREE.CylinderGeometry(0.15, 0.2, 3.5, 5), '#9aa4b2', mat(0, sz * 0.6 + 1.75, 0));
+        merged(L2, M.paint, mg);
+        const bc = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), beaconMat);
+        geos.push(bc.geometry);
+        bc.position.set(0, sz * 0.6 + 3.7, 0);
+        mg.add(bc);
+      }
+      g.add(mg);
+      moons.push({ g: mg, a0: k / C.moons[3] * Math.PI * 2, r: donut ? C.minis[0] + C.minis[1] : sz * 1.1, donut, x: 0, y: 0, z: 0, ph: ghash(k, 10, 33) * 6, a: 0, prev: null, got: false });
+    }
     // ----- the rim: boulders and blinking lamps in turn -----
     const rimList = [], L4 = [];
     for (let k = 0; k < C.rim[1] * 2; k++) {
@@ -9375,10 +9474,12 @@ export class SetPieces {
     G.scene.add(g);
     this.cafe = {
       group: g, geos, mats, pos: g.position, yaw, gy: y, sign, dish, ship, rings, rimList, bulbA, bulbB, padMat, lampMat, neon, headMat,
+      cars, moons, crys, strings, carLight, beaconMat,
       t: 0, ct: 0, sway: 0, thr: 0, shipBase: new THREE.Vector3(ppx, ph, ppz), shipAx: new THREE.Vector3(0, 1, 0),
       ringT: 0.5, ringsGot: 0, donutGot: false, throughs: 0, prevW: null, bumpT: 0, knocks: 0, seen: false, fxT: 0,
     };
     this.cafeShip(this.cafe);
+    this.cafeMove(this.cafe);
     return this.cafe;
   }
 
@@ -9399,6 +9500,17 @@ export class SetPieces {
     h.thr = thr;
     return thr;
   }
+
+  // Where its cars and moonlets are now (in its frame).
+  cafeMove(h) {
+    const C = CAFE, rdm = (C.road[0] + C.road[1]) / 2, wc = C.road[2] / rdm, [mr, my, mw] = C.moons;
+    for (const c of h.cars) { const a = c.a0 + wc * h.t; c.x = Math.cos(a) * rdm; c.z = Math.sin(a) * rdm; c.dx = -Math.sin(a); c.dz = Math.cos(a); }
+    for (const m of h.moons) { const a = m.a = m.a0 + mw * h.t; m.x = Math.cos(a) * mr; m.z = Math.sin(a) * mr; m.y = my + 6 * Math.sin(h.t * 0.35 + m.ph); }
+  }
+
+  // You, in its own units and frame; and a point of it back in the world.
+  cafeLocal(h, out) { return this.archLocal(h, out).divideScalar(CAFE.scale); }
+  cafeWorld(h, lx, ly, lz, out) { const S = CAFE.scale; return this.archWorld(h, lx * S, ly * S, lz * S, out); }
 
   // How much room its flame has under it: down to the pad while it's on or over it.
   cafeRoom(h) { return h.shipAx.y > 0.9 ? Math.max(0, h.shipBase.y - CAFE.pad[3]) : 99; }
@@ -9481,6 +9593,19 @@ export class SetPieces {
     box(vx - 3.2, vx + 3.2, 0, 2.6, vz - 2.6, vz + 2.6);
     seg(vx, 2.6, vz, vx, 2.6, vz, 2.1);
     for (const b of h.rimList) { if (b.lamp) seg(b.x, 0, b.z, b.x, 4.6, b.z, 0.65); else seg(b.x, b.y, b.z, b.x, b.y, b.z, b.s); }
+    for (const c of h.cars) seg(c.x - c.dx * 2.2, 2, c.z - c.dz * 2.2, c.x + c.dx * 2.2, 2, c.z + c.dz * 2.2, 2.2);
+    const out = Math.hypot(L.x, L.z);
+    if (out > C.moons[0] - 12 - r) for (const m of h.moons) {
+      if (!m.donut) { seg(m.x, m.y, m.z, m.x, m.y, m.z, m.r); continue; }
+      // a little donut: a torus facing out from the café, its hole open
+      const [mR, mT] = C.minis, nx = Math.cos(m.a), nz = Math.sin(m.a), dx = L.x - m.x, dy = L.y - m.y, dz = L.z - m.z, w = dx * nx + dz * nz;
+      const ux = dx - nx * w, uz = dz - nz * w, q = Math.hypot(ux, dy, uz), d = Math.hypot(q - mR, w), T = mT + r;
+      if (d >= T || q < 1e-3) continue;
+      const k = (T - d) / Math.max(d, 1e-3), g = (q - mR) / q;
+      push((ux * g + nx * w) * k, dy * g * k, (uz * g + nz * w) * k);
+    }
+    if (out > 45 - r && L.y < 6 + r) for (const q of h.crys) seg(q[0], q[1], q[2], q[3], q[4], q[5], q[6]);
+    seg(4, C.diner[4] + C.diner[5] - 0.5, (C.diner[2] + C.diner[3]) / 2, 4, C.diner[4] + C.diner[5] + 4.9, (C.diner[2] + C.diner[3]) / 2, 0.45); // the lights' mast
   }
 
   // Everything that moves, posed once a frame while you're in sight of it.
@@ -9495,6 +9620,14 @@ export class SetPieces {
     h.neon.forEach((m, j) => m.color.set(k === 3 || j <= k ? cols[j] : '#2a2450'));
     h.headMat.color.set(k === 3 && (t * 3) % 1 < 0.5 ? '#ffffff' : '#ffe08a');
     h.dish.rotation.y = (t * 0.9) % (Math.PI * 2);
+    for (const c of h.cars) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = Math.atan2(c.dx, c.dz); }
+    for (const m of h.moons) {
+      m.g.position.set(m.x, m.y, m.z);
+      if (m.donut) m.g.rotation.set(0, Math.atan2(Math.cos(m.a), Math.sin(m.a)), t * 0.6 + m.ph); // facing out, rolling round
+      else m.g.rotation.set(0.25 * Math.sin(t * 0.5 + m.ph), t * 0.3 + m.ph, 0.2 * Math.cos(t * 0.4 + m.ph)); // turning, its beacon kept up
+    }
+    h.carLight.color.copy((t * 1.5) % 1 < 0.5 ? CAFE_BLINK[0] : CAFE_BLINK[1]);
+    h.beaconMat.color.copy((t * 0.7 + 0.3) % 1 < 0.25 ? CAFE_BLINK[2] : CAFE_BLINK[3]);
     h.padMat.color.set((t % 1) < 0.5 || h.thr > 0 ? '#3aff8a' : '#155a30');
     h.lampMat.color.set((t * 0.8) % 1 < 0.7 ? '#ffb84a' : '#5a3a10');
     h.ship.position.copy(h.shipBase);
@@ -9517,8 +9650,9 @@ export class SetPieces {
     if (!this.cafe && !G.terrain.stale && (this.cafeT -= dt) <= 0) { this.cafeT = 0.5; this.placeCafe(); }
     const h = this.cafe;
     if (!h) return;
-    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), vol = Math.max(0, 1 - dist / 700);
+    const S = C.scale, dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), dm = dist / S, vol = Math.max(0, 1 - dist / 1100); // (dm: in its own units)
     h.t += dt;
+    this.cafeMove(h);
     h.sway = C.frame[2] * Math.sin(Math.PI * 2 * h.t / C.frame[3]);
     h.bumpT = Math.max(0, h.bumpT - dt);
     // The rocket's cycle, with its rumble, its roar and an order-up ding as it lands.
@@ -9528,13 +9662,13 @@ export class SetPieces {
     this.cafeShip(h);
     if (vol > 0) {
       if (crossed(C.shipCycle[1])) G.audio?.tone?.(55, 2, { type: 'sawtooth', vol: 0.03 * vol, slide: 30 });
-      if (crossed(C.shipCycle[2])) { G.audio?.tone?.(80, 2.2, { type: 'sawtooth', vol: 0.05 * vol, slide: 260 }); G.fx.emit(this.archWorld(h, C.pad[0], C.pad[3] + 1, C.pad[1], _pos), 30, { colors: ['#ffffff', '#e8e0d8', '#ffb060'], speed: 16, life: 1.4, size: 3, gravity: 0, drag: 0.7 }); }
+      if (crossed(C.shipCycle[2])) { G.audio?.tone?.(80, 2.2, { type: 'sawtooth', vol: 0.05 * vol, slide: 260 }); G.fx.emit(this.cafeWorld(h, C.pad[0], C.pad[3] + 1, C.pad[1], _pos), 30, { colors: ['#ffffff', '#e8e0d8', '#ffb060'], speed: 16, life: 1.4, size: 3, gravity: 0, drag: 0.7 }); }
       if (crossed(C.shipCycle[5])) { G.audio?.tone?.(70, 0.4, { type: 'sine', vol: 0.06 * vol }); for (let k = 0; k < 4; k++) G.audio?.tone?.(CAFE_DING[k], 0.5, { type: 'triangle', vol: 0.03 * vol, delay: 0.3 + k * 0.1 }); }
     }
-    if (h.thr > 0 && dist < 900 && (h.fxT -= dt) <= 0) { // its exhaust: billowing off the pad as it fires up, a trail once it's up
+    if (h.thr > 0 && dm < 900 && (h.fxT -= dt) <= 0) { // its exhaust: billowing off the pad as it fires up, a trail once it's up
       const B = h.shipBase, A = h.shipAx;
-      if (this.cafeRoom(h) < 7) { h.fxT = 0.1; G.fx.emit(this.archWorld(h, B.x, C.pad[3] + 0.6, B.z, _pos), 6, { colors: ['#ffffff', '#ffb060', '#e8e0d8'], speed: 12, life: 0.9, size: 2.4, gravity: 0, drag: 0.7 }); }
-      else if (h.thr > 0.4) { h.fxT = 0.12; G.fx.emit(this.archWorld(h, B.x - A.x * 2, B.y - A.y * 2, B.z - A.z * 2, _pos), 3, { colors: ['#ffb060', '#fff2a0', '#ffffff'], speed: 6, life: 0.6, size: 1.8, gravity: 0, drag: 0.8 }); }
+      if (this.cafeRoom(h) < 7) { h.fxT = 0.1; G.fx.emit(this.cafeWorld(h, B.x, C.pad[3] + 0.6, B.z, _pos), 6, { colors: ['#ffffff', '#ffb060', '#e8e0d8'], speed: 12, life: 0.9, size: 2.4, gravity: 0, drag: 0.7 }); }
+      else if (h.thr > 0.4) { h.fxT = 0.12; G.fx.emit(this.cafeWorld(h, B.x - A.x * 2, B.y - A.y * 2, B.z - A.z * 2, _pos), 3, { colors: ['#ffb060', '#fff2a0', '#ffffff'], speed: 6, life: 0.6, size: 1.8, gravity: 0, drag: 0.8 }); }
       else h.fxT = 0.12;
     }
     // The cup puffs a steam ring every few seconds; each rises and widens, then puffs apart.
@@ -9550,20 +9684,20 @@ export class SetPieces {
       rg.age += dt;
       if (rg.age >= C.ring[1] - 0.1) { // it puffs apart at the top
         rg.on = false;
-        if (dist < 900) G.fx.emit(this.archWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 18, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 7, life: 1, size: 2.4, gravity: 0, drag: 0.7 });
+        if (dm < 900) G.fx.emit(this.cafeWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 18, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 7, life: 1, size: 2.4, gravity: 0, drag: 0.7 });
         continue;
       }
       this.cafeRing(rg);
     }
-    if (!h.seen && dist < C.tip) {
+    if (!h.seen && dm < C.tip) {
       h.seen = true;
       if (!this.cafeTip) { this.cafeTip = true; G.ui.notify("Cosmo's Comet Café! Fly through its giant donut, and through the steam rings its coffee puffs.", 'info', 4, 1); }
     }
-    const near = !p.dead && dist < C.collide;
+    const near = !p.dead && dm < C.collide;
     if (near) {
-      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      const L = this.cafeLocal(h, _local), r = 2.5 * (p.sizeScale || 1) / S, cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
       let hit = false, allUp = true;
-      this.cafeSolid(h, L, r, (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; if (mx || mz || my <= 0) allUp = false; });
+      this.cafeSolid(h, L, r, (mx, my, mz) => { p.pos.x += (mx * cs + mz * sn) * S; p.pos.z += (-mx * sn + mz * cs) * S; p.pos.y += my * S; this.cafeLocal(h, L); hit = true; if (mx || mz || my <= 0) allUp = false; });
       const soft = hit && allUp && !!p.canLandOn?.(p.pos.y, dt); // a gentle, level touch on its top or pad: no knock
       // Through the donut's hole, either way: a sweet chime every time, +30 the first.
       const [Dy, R, , frost] = C.donut, s = h.sway, rx = L.x - C.pole[0], ry = L.y - Dy, rz = L.z - C.pole[1];
@@ -9585,7 +9719,7 @@ export class SetPieces {
           && Math.hypot(dx - rg.n.x * side, dy - rg.n.y * side, dz - rg.n.z * side) < rg.R * (1 - C.ring[6])) { // (steam isn't solid: inside it is through it)
           rg.on = false;
           G.audio?.tone?.(660, 0.25, { type: 'sine', vol: 0.03, slide: 220 });
-          G.fx.emit(this.archWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 26, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 10, life: 1.2, size: 2.6, gravity: 0, drag: 0.7 });
+          G.fx.emit(this.cafeWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 26, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 10, life: 1.2, size: 2.6, gravity: 0, drag: 0.7 });
           if (!rg.got && h.ringsGot < C.ringsMost) {
             rg.got = true; h.ringsGot++;
             G.score += C.ringScore;
@@ -9595,6 +9729,18 @@ export class SetPieces {
         }
         rg.prev = side;
       }
+      // Through a little donut moonlet's hole: a chime every time, +5 the first through each.
+      for (const m of h.moons) {
+        if (!m.donut) continue;
+        const nx = Math.cos(m.a), nz = Math.sin(m.a), dx = L.x - m.x, dy = L.y - m.y, dz = L.z - m.z, w = dx * nx + dz * nz;
+        if (!hit && m.prev !== null && (w > 0) !== (m.prev > 0) && Math.abs(w - m.prev) < 30 && Math.hypot(dx - nx * w, dy, dz - nz * w) < C.minis[0] - C.minis[1] - r) {
+          for (let k = 0; k < 3; k++) G.audio?.tone?.(CAFE_DING[k + 1], 0.5, { type: 'sine', vol: 0.03, delay: k * 0.07 });
+          G.fx.emit(p.pos, 22, { colors: CAFE_SPRINKLES, speed: 10, life: 1.1, size: 1.6, gravity: 0, drag: 0.6 });
+          if (!m.got) { m.got = true; G.score += C.moonScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.moonScore} Donut hole!`); }
+          else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Sweet!');
+        }
+        m.prev = w;
+      }
       if (soft && !this.cafeLandTip) { this.cafeLandTip = true; G.ui.notify("Cosmo's: the kitchen's open, the pad's not. Grab a donut!", 'info', 4, 1); }
       if (hit && !soft && h.bumpT <= 0) {
         h.bumpT = C.bumpEvery; h.knocks++;
@@ -9603,24 +9749,25 @@ export class SetPieces {
         G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
         G.fx.emit(p.pos, 14, { colors: ['#dfe6ee', '#cbb89c', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
       }
-    } else { h.prevW = null; for (const rg of h.rings) rg.prev = null; }
+    } else { h.prevW = null; for (const rg of h.rings) rg.prev = null; for (const m of h.moons) m.prev = null; }
     // The belt's rocks bounce off it, with a puff of dust.
     const rocks = G.zones?.asteroids?.list;
-    if (rocks && dist < 1200) {
+    if (rocks && dm < 1200) {
       const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
       for (const a of rocks) {
         const dx = a.pos.x - h.pos.x, dz = a.pos.z - h.pos.z;
-        _q.set(dx * cs - dz * sn, a.pos.y - h.pos.y, dx * sn + dz * cs);
-        if (Math.hypot(_q.x, _q.y - 30, _q.z) > 140 + a.size) continue;
+        _q.set((dx * cs - dz * sn) / S, (a.pos.y - h.pos.y) / S, (dx * sn + dz * cs) / S);
+        if (Math.hypot(_q.x, _q.y - 30, _q.z) > 140 + a.size / S) continue;
         let nx = 0, ny = 0, nz = 0;
-        this.cafeSolid(h, _q, a.size * 0.9, (mx, my, mz) => { _q.x += mx; _q.y += my; _q.z += mz; nx += mx; ny += my; nz += mz; });
+        this.cafeSolid(h, _q, a.size * 0.9 / S, (mx, my, mz) => { _q.x += mx; _q.y += my; _q.z += mz; nx += mx; ny += my; nz += mz; });
         if (!nx && !ny && !nz) continue;
+        nx *= S; ny *= S; nz *= S;
         const wx = nx * cs + nz * sn, wz = -nx * sn + nz * cs, nl = Math.hypot(wx, ny, wz) || 1, ux = wx / nl, uy = ny / nl, uz = wz / nl;
         a.pos.x += wx; a.pos.y += ny; a.pos.z += wz;
         const vn = a.vel.x * ux + a.vel.y * uy + a.vel.z * uz;
         if (vn < 0) {
           a.vel.x -= 2 * vn * ux; a.vel.y -= 2 * vn * uy; a.vel.z -= 2 * vn * uz;
-          if (dist < 900) G.fx.emit(a.pos, 6, { colors: ['#b8b0a4', '#cbb89c'], speed: 5, life: 0.8, size: 2.5, gravity: 0, drag: 0.6 });
+          if (dm < 900) G.fx.emit(a.pos, 6, { colors: ['#b8b0a4', '#cbb89c'], speed: 5, life: 0.8, size: 2.5, gravity: 0, drag: 0.6 });
         }
       }
     }
