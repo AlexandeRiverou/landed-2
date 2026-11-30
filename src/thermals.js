@@ -1,9 +1,13 @@
 // Thermals: columns of warm air rising off the hot ground of Canyon Country and Volcano Land. Each one shows as a
 // slow spiral of dust motes (ash flecks and a few dim embers over the volcanoes) that starts tight at a little dust
 // devil on the ground and widens into a loose funnel as it climbs, wrapped in two faint shimmer ribbons, with a
-// pair of hawks circling at the top in the canyons. Fly into one and the warm air carries you up: a gentle lift
-// that eases in and out (strongest at the core, nothing at the edge or near the top), never a launch and never
-// touching the controls. Stay in for a moment and it's "+10 Riding the thermal!", once per column.
+// pair of hawks circling at the top in the canyons. Fly into one and the warm air carries you up hard: a strong lift
+// that eases in and out (strongest at the core, nothing at the edge or near the top), never touching the controls.
+// Stay in for a moment and it's "+10 Riding the thermal!", once per column.
+//
+// Each thermal lives a while: it's born as a small, faint dust devil, grows into a full tall column (its lift
+// growing with it), wanders slowly across the ground, then thins out and fades away (its lift with it), and another
+// is born somewhere ahead. The hawks glide in once it has grown and drift off high as it fades.
 //
 // Kept apart from the volcano's fire geysers: a thermal never goes up near a vent, and one a new vent appears beside
 // fades out of the list (another rises elsewhere). The vents are never moved for it, and everything here rolls its own
@@ -14,20 +18,24 @@ import * as THREE from 'three';
 
 export const THERMAL = {
   count: 3,               // kept around you at once
-  near: 300, far: 800,    // a new one rises this far ahead
+  near: 250, far: 750,    // a new one is born this far ahead
   drop: 1100,             // and goes once it's this far away
   apart: 220,             // from each other
   clear: 120,             // from a fire geyser (both ways)
   dry: 6,                 // Volcano Land: only on rock at least this high above the lava (as the geysers)
-  radius: 26,             // the lifting core's radius (m)
-  height: 260,            // how high the warm air rises above its ground
-  rise: 20,               // m/s up at the core, falling off as 1 - (r/R)², and over the top `fade` of the column
+  radius: 36,             // the lifting core's radius (m), full grown
+  height: 420,            // how high the warm air rises above its ground, full grown
+  rise: 55,               // m/s up at the core, falling off as sqrt(1 - (r/R)²), and over the top `fade` of the column
   fade: 0.3,
-  ease: 0.4,              // s for the lift to ease in or out
+  ease: 0.35,             // s for the lift to ease in or out
   ride: 1.2,              // s inside (with real lift) before it counts as riding
-  minLift: 4,             // m/s: what counts as real lift for riding
+  minLift: 8,             // m/s: what counts as real lift for riding
   score: 10,
-  motes: 90,              // dust or ash per column (Volcano Land: `embers` of them are dim embers)
+  grow: 9,                // s from a small dust devil to a full column
+  life: [35, 70],         // s from birth until it starts to fade
+  fadeOut: 9,             // s to thin out and vanish
+  drift: [3, 7],          // m/s it wanders across the ground
+  motes: 120,             // dust or ash per column (Volcano Land: `embers` of them are dim embers)
   embers: 18,
   hawks: 2,               // Canyon Country only
 };
@@ -224,17 +232,18 @@ export class Thermals {
     g.add(points);
     geos.push(mg);
     // Two faint shimmer ribbons, turning slowly in opposite directions, and the dust devil at the foot.
-    const veils = [];
+    const veils = [], veil = M.veil.clone(); // its own, so it fades on its own
+    veil.opacity = 0;
     for (let k = 0; k < 2; k++) {
       const geo = this.ribbon(H, Rad, k ? 2.2 : 1.6, k ? 7 : 9, L.shimmer, L.shimmerA, R(0, 6));
-      const m = new THREE.Mesh(geo, M.veil);
+      const m = new THREE.Mesh(geo, veil);
       m.rotation.order = 'XZY'; // spin first, then the lean, so the lean doesn't turn with the spin
       m.renderOrder = 2;
       g.add(m);
       geos.push(geo);
       veils.push({ mesh: m, spin: (k ? -1 : 1) * R(0.12, 0.2) });
     }
-    const dg = this.devil(Rad, L.devil, L.devilA), devil = new THREE.Mesh(dg, M.veil);
+    const dg = this.devil(Rad, L.devil, L.devilA), devil = new THREE.Mesh(dg, veil);
     g.add(devil);
     geos.push(dg);
     // Hawks circling high up (the canyons only).
@@ -244,11 +253,15 @@ export class Thermals {
         const h = this.hawk();
         g.add(h.group);
         geos.push(...h.geos);
-        hawks.push({ ...h, a: R(0, 6), r: R(28, 46), y: H * R(0.78, 0.92), w: R(0.22, 0.32) * (k ? 1.1 : 1), flap: R(4, 12), t0: R(0, 6) });
+        h.group.visible = false; // they glide in once it has grown
+        hawks.push({ ...h, a: R(0, 6), r: R(34, 56), y: H * R(0.78, 0.92), w: R(0.22, 0.32) * (k ? 1.1 : 1), flap: R(4, 12), t0: R(0, 6) });
       }
     }
     G.scene.add(g);
-    const c = { x, y, z, top: y + H, group: g, points, motes, n, veils, devil, hawks, geos, t0: R(0, 10), lean: R(0, 6), ride: 0, scored: false };
+    const c = {
+      x, y, z, top: y + H * 0.25, group: g, points, motes, n, veils, veil, devil, hawks, geos, t0: R(0, 10), lean: R(0, 6), ride: 0, scored: false,
+      age: 0, life: R(...THERMAL.life), size: 0, fade: 0, vis: 0, head: R(0, Math.PI * 2), speed: R(...THERMAL.drift),
+    };
     this.list.push(c);
     return c;
   }
@@ -257,6 +270,7 @@ export class Thermals {
     const c = this.list[i];
     this.G.scene.remove(c.group);
     for (const geo of c.geos) geo.dispose();
+    c.veil.dispose();
     this.list.splice(i, 1);
   }
 
@@ -295,14 +309,43 @@ export class Thermals {
     return _l;
   }
 
-  // How hard the air at (x, y, z) lifts (m/s), from column c (0 outside it).
+  // How tall column c is now (m): it rises as it grows.
+  tall(c) { return THERMAL.height * (0.25 + 0.75 * c.size); }
+
+  // How hard the air at (x, y, z) lifts (m/s), from column c (0 outside it). A young column is narrow and weak, a
+  // fading one weakens to nothing.
   liftAt(c, x, y, z) {
-    if (y < c.y - 5 || y > c.top) return 0;
-    const h = (y - c.y) / THERMAL.height, l = this.lean(c, this.G.time), k = Math.max(0, h) ** 2; // follows the column's lean
-    const r2 = ((x - c.x - l.x * k) ** 2 + (z - c.z - l.z * k) ** 2) / THERMAL.radius ** 2;
+    if (y < c.y - 5 || y > c.top || c.size <= 0) return 0;
+    const Hc = this.tall(c), h = (y - c.y) / Hc, l = this.lean(c, this.G.time), k = Math.max(0, h) ** 2 * (0.25 + 0.75 * c.size); // follows the column's lean, as the motes
+    const r2 = ((x - c.x - l.x * k) ** 2 + (z - c.z - l.z * k) ** 2) / (THERMAL.radius * c.size) ** 2;
     if (r2 >= 1) return 0;
-    const v = Math.min(1, (c.top - y) / (THERMAL.height * THERMAL.fade));
-    return THERMAL.rise * (1 - r2) * v;
+    const v = Math.min(1, (c.top - y) / (Hc * THERMAL.fade));
+    return THERMAL.rise * Math.sqrt(1 - r2) * v * c.size * c.size * (1 - c.fade);
+  }
+
+  // A column's life: born small, grows, wanders, fades. It steers clear of the fire geysers and turns back from the
+  // edge of dry ground; if it ends up off dry ground anyway it starts to fade. Returns false once it's gone.
+  live(c, dt, T, vents) {
+    c.age += dt;
+    const g = Math.min(1, c.age / THERMAL.grow);
+    c.size = g * g * (3 - 2 * g); // smoothstep: a small devil first, then it fills out
+    c.fade = Math.max(0, Math.min(1, (c.age - c.life) / THERMAL.fadeOut));
+    c.vis = Math.min(1, c.age / 2.5) * (1 - c.fade);
+    if (c.fade >= 1) return false;
+    // Wander: the heading turns slowly back and forth.
+    c.head += Math.sin(T * 0.07 + c.t0) * 0.25 * dt;
+    const nx = c.x + Math.cos(c.head) * c.speed * dt, nz = c.z + Math.sin(c.head) * c.speed * dt;
+    const look = THERMAL.clear + 20, ahead = (x, z) => vents.some((v) => (v.mouth.x - x) ** 2 + (v.mouth.z - z) ** 2 < look * look);
+    const h = this.ground(nx, nz);
+    if (h === null || ahead(nx, nz)) c.head += Math.PI * 0.6 * Math.min(1, dt * 4); // turn away
+    else {
+      c.x = nx; c.z = nz;
+      c.y += (h - 2 - c.y) * Math.min(1, dt * 0.8); // follows the ground, gently
+    }
+    if (this.ground(c.x, c.z) === null && c.age < c.life) c.life = c.age; // stranded: fade out
+    c.top = c.y + this.tall(c);
+    c.group.position.set(c.x, c.y, c.z);
+    return true;
   }
 
   update(dt) {
@@ -313,6 +356,7 @@ export class Thermals {
       const c = this.list[i];
       if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > THERMAL.drop) this.drop(i);
       else if (vents.some((v) => (v.mouth.x - c.x) ** 2 + (v.mouth.z - c.z) ** 2 < THERMAL.clear ** 2)) this.drop(i); // a vent came up beside it
+      else if (!this.live(c, dt, T, vents)) this.drop(i); // faded away
     }
     if (this.list.length < THERMAL.count && !G.terrain.stale && (this.placeT -= dt) <= 0) { this.placeT = 0.5; this.place(); }
     // The lift: from the strongest column you're in, eased in and out. Not while landed, wrecked, mid-stunt or in a boss fight.
@@ -343,7 +387,9 @@ export class Thermals {
   // Keep it all moving: the motes spiral up and wrap round, the column leans and sways, the ribbons turn and breathe,
   // the dust devil spins, the hawks circle, banked, gliding with now and then a few wingbeats.
   animate(c, dt, T) {
-    const H = THERMAL.height, Rad = THERMAL.radius, m = c.motes, pos = c.points.geometry.attributes.position, col = c.points.geometry.attributes.pcolor;
+    const H = THERMAL.height, m = c.motes, pos = c.points.geometry.attributes.position, col = c.points.geometry.attributes.pcolor;
+    const sy = 0.25 + 0.75 * c.size, sx = (0.12 + 0.88 * c.size) * (1 + 0.35 * c.fade); // grows; spreads thin as it fades
+    const Rad = THERMAL.radius * sx, Hc = H * sy, vis = c.vis;
     const { x: lx, z: lz } = this.lean(c, T); // where the top of the column has drifted to
     for (let i = 0; i < c.n; i++) {
       m.h[i] += (m.up[i] / H) * dt;
@@ -351,24 +397,30 @@ export class Thermals {
       const h = m.h[i];
       m.a[i] += m.w[i] * (1.6 - h) * dt * 2;
       const r = Rad * (0.25 + 0.95 * h) * m.rj[i] * (1 + 0.08 * Math.sin(T * 1.3 + i));
-      pos.setXYZ(i, Math.cos(m.a[i]) * r + lx * h * h, h * H, Math.sin(m.a[i]) * r + lz * h * h);
-      col.setW(i, m.base[i] * Math.min(1, h / 0.06) * Math.min(1, (1 - h) / 0.12)); // in from the ground, out near the top (some reach the hawks)
+      pos.setXYZ(i, Math.cos(m.a[i]) * r + lx * h * h * sy, h * Hc, Math.sin(m.a[i]) * r + lz * h * h * sy);
+      col.setW(i, vis * m.base[i] * Math.min(1, h / 0.06) * Math.min(1, (1 - h) / 0.12)); // in from the ground, out near the top (some reach the hawks)
     }
     pos.needsUpdate = true;
     col.needsUpdate = true;
+    c.veil.opacity = vis;
     for (const [k, v] of c.veils.entries()) {
       v.mesh.rotation.y += v.spin * dt;
       v.mesh.rotation.x = (lz / H) * 0.9 + 0.015 * Math.sin(T * 0.4 + k);
       v.mesh.rotation.z = -(lx / H) * 0.9;
-      v.mesh.scale.set(1 + 0.05 * Math.sin(T * 0.7 + k * 2), 1, 1 + 0.05 * Math.cos(T * 0.6 + k));
+      v.mesh.scale.set(sx * (1 + 0.05 * Math.sin(T * 0.7 + k * 2)), sy, sx * (1 + 0.05 * Math.cos(T * 0.6 + k)));
     }
-    c.devil.rotation.y += dt * 1.6;
-    c.devil.scale.set(1 + 0.12 * Math.sin(T * 1.9 + c.t0), 1 + 0.15 * Math.sin(T * 1.3 + c.t0), 1 + 0.12 * Math.cos(T * 1.7 + c.t0));
+    c.devil.rotation.y += dt * (1.6 + 1.4 * (1 - c.size)); // a young devil spins fast and tight
+    const ds = 0.3 + 0.7 * c.size;
+    c.devil.scale.set(ds * (1 + 0.12 * Math.sin(T * 1.9 + c.t0)), ds * (1 + 0.15 * Math.sin(T * 1.3 + c.t0)), ds * (1 + 0.12 * Math.cos(T * 1.7 + c.t0)));
     for (const h of c.hawks) {
-      h.a += h.w * dt;
-      const y = h.y + 4 * Math.sin(T * 0.3 + h.t0);
-      const k = (y / THERMAL.height) ** 2;
-      h.group.position.set(Math.cos(h.a) * h.r + lx * k, y, Math.sin(h.a) * h.r + lz * k);
+      // They glide in from far off once it has grown, and drift off high as it fades.
+      const here = Math.max(0, Math.min(1, (c.size - 0.6) / 0.4)) * (1 - c.fade), away = 1 - here;
+      h.group.visible = here > 0.02;
+      if (!h.group.visible) continue;
+      h.a += h.w * dt * (1 - 0.6 * away);
+      const y = h.y * sy + 4 * Math.sin(T * 0.3 + h.t0) + away * 140;
+      const k = (Math.min(y, Hc) / H) ** 2, r = h.r * (1 + 4 * away);
+      h.group.position.set(Math.cos(h.a) * r + lx * k, y, Math.sin(h.a) * r + lz * k);
       h.group.rotation.set(0, Math.PI - h.a, 0, 'YXZ'); // nose along the circle's tangent
       h.group.rotateZ(-0.35); // banked into the turn (local +x points at the column's middle, so that wing dips)
       const beat = ((T + h.t0) % h.flap) < 1.2; // mostly gliding, now and then a few wingbeats
