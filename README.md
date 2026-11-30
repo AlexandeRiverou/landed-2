@@ -152,6 +152,12 @@ nearest-first and stream in as you fly.
 are scorched brown, trees and props in them get blown away, and a pit dug below sea level fills with water. In Crystal
 Caverns the roof stays where it is, however deep you dig.
 
+**Thermals** (`src/thermals.js`, `THERMAL`): in Canyon Country and Volcano Land, columns of warm air rise off the hot
+ground, shown by a slow spiral of dust (ash and dim embers over the volcanoes) widening from a little dust devil into a
+loose funnel, two faint shimmer ribbons and, in the canyons, hawks circling at the top. Fly in and the air carries you
+up (20 m/s at the core, easing in and out, nothing at the edge or near the top); stay in 1.2 s for "+10 Riding the
+thermal!", once per column. They never stand within 120 m of a fire geyser.
+
 **Assets** (`src/models.js`): 80+ low-poly props built from primitives and drawn with one `InstancedMesh` per type per chunk.
 They include pines, round trees, birches, palms, dead trees, cacti, bushes, rocks, houses, windmills, lighthouses, castle
 towers, moai heads, pyramids, boats, buoys, floating islands, hot-air balloons, plus the themed ones: mushrooms,

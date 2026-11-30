@@ -863,6 +863,7 @@ export class SetPieces {
       const h = this.ground(x, z);
       if (h === null) continue;
       if (this.list.some((v) => (v.mouth.x - x) ** 2 + (v.mouth.z - z) ** 2 < 140 ** 2)) continue; // keep them apart
+      if (this.G.zones?.thermals?.near(x, z)) continue; // and clear of the rising warm air (thermals.js)
       this.spawnGeyser(x, z, h);
     }
   }

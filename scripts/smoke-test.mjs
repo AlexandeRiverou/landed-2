@@ -7129,6 +7129,53 @@ try {
     return out;
   });
 
+  // Thermals: rising warm air over Canyon Country and Volcano Land (no other land). A column on dry ground lifts you,
+  // eased in (strongest at the core, nothing outside it), "+10 Riding the thermal!" once per column after 1.2 s;
+  // over the volcanoes a column never stands within 120 m of a fire geyser.
+  await probe('thermals');
+  report.thermals = await page.evaluate(async () => {
+    const G = window.G, p = G.player, E = G.enemies, TH = G.zones.thermals, out = {};
+    const { ZONES } = await import('./src/zones.js');
+    const { THERMAL } = await import('./src/thermals.js');
+    const zi = (n) => ZONES.findIndex((z) => z.name === n);
+    const god = p.god, timer = E.spawnTimer;
+    E.spawnTimer = 1e9;
+    G.powerups.active.clear();
+    const clear = () => { E.list.slice().forEach((x) => E.removeEnemy(x)); E.shots.splice(0).forEach((s) => G.scene.remove(s.mesh)); };
+    const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.step(1 / 30); } };
+    const into = (name) => { G.zones.enter(zi(name)); G.objectives.cooldown = 1e9; clear(); p.god = true; };
+    const seek = () => { for (let k = 0; k < 40 && TH.columns.length < 2; k++) { step(15); p.pos.addScaledVector(p.forward, 40); } };
+    into('Meadowlands'); step(60); out.meadow = TH.columns.length;
+    into('Volcano Land'); seek();
+    const vents = G.zones.setPieces.geysers;
+    out.ash = TH.columns.length;
+    out.ashDry = TH.columns.every((c) => c.y + 2 >= G.world.seaLevel + THERMAL.dry - 0.01);
+    out.ventGap = Math.min(1e9, ...TH.columns.flatMap((c) => vents.map((v) => Math.hypot(v.mouth.x - c.x, v.mouth.z - c.z))));
+    into('Canyon Country'); seek();
+    out.canyon = TH.columns.length;
+    out.hawks = TH.columns[0]?.hawks.length ?? 0;
+    const c = TH.columns[0];
+    if (c) {
+      // Park the plane in the core, level, 60 m up: the lift eases in, then carries it; +10 once after 1.2 s.
+      const y0 = c.y + 60, s0 = G.score;
+      p.landed = null; p.maneuver = null;
+      p.pos.set(c.x, y0, c.z);
+      const park = () => { p.pos.x = c.x; p.pos.z = c.z; clear(); };
+      step(3, park); out.early = TH.lift;
+      step(27, park); out.full = TH.lift; out.score1s = G.score - s0;
+      step(30, park); out.score = G.score - s0;
+      out.rise = p.pos.y - y0;
+      c.ride = 0; step(60, park); out.again = G.score - s0; // once per column
+      // Beside the column: the lift eases away to nothing.
+      const park2 = () => { p.pos.x = c.x + THERMAL.radius + 6; p.pos.z = c.z; p.pos.y = y0; clear(); };
+      step(45, park2); out.outside = TH.lift;
+      out.moving = (() => { const a = c.points.geometry.attributes.position.getY(5); step(3, park2); return Math.abs(c.points.geometry.attributes.position.getY(5) - a) > 0.01; })();
+    }
+    p.god = god; E.spawnTimer = timer;
+    G.zones.enter(0);
+    return out;
+  });
+
   // A clock that jumps back mid-flight (the fake April-1 clock below sets performance.now() back to about 0): live
   // frames keep running across it, never step time backwards, and the plane stays finite. Two frames always run
   // after the jump, so this doesn't depend on whether the reload wins the race.
@@ -8079,6 +8126,7 @@ try {
     [(({ landEnemies: { perLand: q, stray } }) => Object.keys(q).length === 29 && Object.values(q).every((t) => t.length >= 1) && stray.length === 0 && q['Frozen Peaks'].length >= 2 && q['Alien World'].length >= 2)(report), `land enemies: every land (but Grumbleglobe, which has its Grumblings) spawns at least one enemy of its own, none outside its lands (${JSON.stringify(report.landEnemies && { perLand: report.landEnemies.perLand, stray: report.landEnemies.stray })})`],
     [(({ landEnemies: { moves: m } }) => Object.keys(m).length === 10 && Object.values(m).every((v) => (v.act === 'swoop' && v.states.includes('flare')) || (v.act === 'ambush' && v.states.includes('rise') && v.states.includes('up') && v.shieldUp === 1) || (v.act === 'charge' && v.states.includes('wind') && v.states.includes('dash'))))(report), `land enemies: each new land enemy goes through its move in its own land (${JSON.stringify(report.landEnemies?.moves)})`],
     [(({ setPieces: q }) => q.meadow === 0 && q.count >= 3 && q.dry && q.belt === 0)(report), `set pieces: Volcano Land keeps 3+ fire geysers on dry rock, other lands none (${JSON.stringify(report.setPieces && { meadow: report.setPieces.meadow, count: report.setPieces.count, dry: report.setPieces.dry, belt: report.setPieces.belt })})`],
+    [(({ thermals: q }) => q && q.meadow === 0 && q.ash >= 1 && q.ashDry && q.ventGap >= 120 && q.canyon >= 1 && q.hawks === 2 && q.early > 0 && q.early < 15 && q.full > 15 && q.score1s === 0 && q.score === 10 && q.again === 10 && q.rise > 15 && q.outside < 0.5 && q.moving)(report), `thermals: Canyon Country (with circling hawks) and Volcano Land (on dry rock, 120 m+ from any fire geyser) have rising warm air, other lands none; it lifts you, eased in, nothing beside it, +10 once per column after 1.2 s riding (${JSON.stringify(report.thermals)})`],
     [(({ setPieces: q }) => q.moonMeteors >= 1 && q.volcanoMeteorsAll === 0 && q.beltMeteors === 0 && q.shot?.gone && q.shot.score >= 20 && q.landedFar?.gone && q.landedFar.hits === 0 && q.landedNear?.gone && q.landedNear.hits.length === 1 && q.landedNear.hits[0] === 8)(report), `set pieces: meteors fall on the Moon (not elsewhere); one shot down is +20, one landing far off doesn't touch you, one landing beside you knocks once (${JSON.stringify(report.setPieces && { moon: report.setPieces.moonMeteors, volcano: report.setPieces.volcanoMeteorsAll, belt: report.setPieces.beltMeteors, shot: report.setPieces.shot, far: report.setPieces.landedFar, near: report.setPieces.landedNear })})`],
     [(({ setPieces: q }) => q.caravan && !q.gumCaravan && !q.beltCaravan && q.caravanGrounded && q.caravanWalk?.moved > 1 && q.caravanWalk.walking && q.caravanWalk.grounded && q.buzz?.buzzed && q.buzz.score >= 25 && q.buzz.score < 50 && q.buzz.hits === 0 && q.camelBump?.hits === 1 && q.camelBump.off)(report), `set pieces: the Dune Sea has its camel caravan (no other land does), every camel on the ground underfoot; it walks on across the dunes, still on the ground; buzzing the lead camel is +25 once with no bump; the camels are solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { caravan: report.setPieces.caravan, gumball: report.setPieces.gumCaravan, belt: report.setPieces.beltCaravan, grounded: report.setPieces.caravanGrounded, gaps: report.setPieces.hoofGaps, walk: report.setPieces.caravanWalk, buzz: report.setPieces.buzz, bump: report.setPieces.camelBump })})`],
     [(({ setPieces: q }) => q.barn && !q.duneBarn && !q.beltBarn && q.barnLater && q.barnGrounded && q.storm?.stormed && q.storm.score >= q.storm.need && q.storm.score < q.storm.need + 15 && q.storm.again < q.storm.need && q.storm.hits === 0 && q.barnWall?.hits === 1 && q.barnWall.off && q.barnFloor?.hits === 0 && q.hens?.fled && q.hens.pecking)(report), `set pieces: the Meadowlands have their big red barn (no other land does), not in the first seconds of a flight, standing level on the ground; flying in one door and out the other is +40 once with no bump; its walls are solid: one knock and you're shoved clear; skimming its floor is no knock; the hens scatter when buzzed and later peck again (${JSON.stringify(report.setPieces && { barn: report.setPieces.barn, dune: report.setPieces.duneBarn, belt: report.setPieces.beltBarn, later: report.setPieces.barnLater, grounded: report.setPieces.barnGrounded, storm: report.setPieces.storm, wall: report.setPieces.barnWall, floor: report.setPieces.barnFloor, hens: report.setPieces.hens })})`],
