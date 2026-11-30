@@ -74,7 +74,7 @@ export function mkLesson(G) {
     void el.card.offsetWidth;
     el.card.classList.add('next');
   };
-  const nextBeat = () => { beat++; beatT = 0; G.audio.success(); if (beat === 1) spawnBalloon(); };
+  const nextBeat = () => { beat++; beatT = 0; G.audio.success(); if (beat === 1) spawnBalloon(); if (beat < BEATS.length) show(); };
   const spawnBalloon = () => {
     balloon = makeBalloon('#ff4d6d', { glow: true });
     balloon.position.copy(inFront(G, LESSON.balloonAt, 30));
