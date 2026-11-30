@@ -7157,14 +7157,22 @@ try {
     const c = TH.columns[0];
     if (c) {
       // Park the plane in the core, level, 60 m up: the lift eases in, then carries it; +10 once after 1.2 s.
-      const y0 = c.y + 60, s0 = G.score;
+      // The same 2 s parked well clear of it first, from the same attitude: how far the plane goes up or down on its
+      // own, so the rise below is what the thermal adds.
+      const y0 = c.y + 60;
       p.landed = null; p.maneuver = null;
+      const q0 = p.quat.clone(), v0 = p.speed;
+      p.pos.set(c.x + THERMAL.radius + 60, y0, c.z);
+      step(60, () => { p.pos.x = c.x + THERMAL.radius + 60; p.pos.z = c.z; clear(); });
+      out.own = p.pos.y - y0;
+      p.quat.copy(q0); p.updateAxes(); p.speed = v0;
+      const s0 = G.score;
       p.pos.set(c.x, y0, c.z);
       const park = () => { p.pos.x = c.x; p.pos.z = c.z; clear(); };
       step(3, park); out.early = TH.lift;
       step(27, park); out.full = TH.lift; out.score1s = G.score - s0;
       step(30, park); out.score = G.score - s0;
-      out.rise = p.pos.y - y0;
+      out.rise = p.pos.y - y0 - out.own;
       c.ride = 0; step(60, park); out.again = G.score - s0; // once per column
       // Beside the column: the lift eases away to nothing.
       const park2 = () => { p.pos.x = c.x + THERMAL.radius + 6; p.pos.z = c.z; p.pos.y = y0; clear(); };
