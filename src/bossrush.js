@@ -1,6 +1,8 @@
 // Boss Rush (the title card's 💀 BOSS RUSH row, or the Game Over card's mode button during a rush): the bosses back to
-// back, against the clock. SPRINT flies 10 (the two openers, then 8 more mixing sky, sea and land bosses), MARATHON
-// every boss in BOSSES. The openers always come first, the rest are shuffled per run. Each land boss is fought in its own
+// back, against the clock, but only bosses already beaten in a normal flight (the Boss Book, bossbook.js), so a rush
+// never spoils one. SPRINT unlocks at 10 bosses beaten and flies 10 (the openers, then sky, sea and land bosses mixed);
+// MARATHON unlocks at 15 and flies every boss in the book. The openers come first, the rest are shuffled per run. A
+// clear pays hangar coins, more as the book fills (PAY). Each land boss is fought in its own
 // land and the sea bosses on open sea: during the breather between fights the game flies you there (the zone change
 // and its fog hide the jump). No objectives, no zone progression and no regular enemies in a rush; the bosses bring
 // their own company. The clock only runs while a boss is up; the best time per length is saved locally.
@@ -16,7 +18,22 @@ const OPENERS = ['kingDrone', 'gooseQueen'];
 // after); levelCap: the boss level (HP +20 a level) climbs one per fight up to this; retry: s between tries at a spot,
 // reroll: s of failed tries before the land is rolled afresh; finish: s the last BOSS DEFEATED banner shows before the card.
 export const RUSH = { breather: 6, jump: 2.5, levelCap: 6, retry: 0.5, reroll: 8, finish: 3.5 };
-export const RUSH_LENGTHS = { sprint: { label: 'Sprint', count: 10 }, marathon: { label: 'Marathon', count: Object.keys(BOSSES).length } };
+export const RUSH_LENGTHS = { sprint: { label: 'Sprint', count: 10 }, marathon: { label: 'Marathon' } };
+// Bosses beaten (in normal flights) that unlock each length.
+export const RUSH_UNLOCK = { sprint: 10, marathon: 15 };
+// The bounty tiers, by bosses beaten: the first clear of each length at each tier pays its coins once (a Marathon
+// double), saved as hangar coins. Kept small: the whole set is about one Hangar's worth (planes cost 3, 7 and 12).
+export const PAY = [
+  { at: 10, name: 'Bronze', coins: 1 },
+  { at: 15, name: 'Silver', coins: 1 },
+  { at: 20, name: 'Gold', coins: 2 },
+  { at: 25, name: 'Platinum', coins: 2 },
+  { at: Object.keys(BOSSES).length, name: 'Legend', coins: 3 },
+];
+export const rushTier = (n) => [...PAY].reverse().find((t) => n >= t.at) || null;
+export const nextTier = (n) => PAY.find((t) => n < t.at) || null;
+// The bosses beaten in normal flights (the Trophy Room's list, achievements.js), in BOSSES order.
+export const beatenBosses = (G) => { const set = G.achievements?.state?.set?.bosses || []; return Object.keys(BOSSES).filter((k) => set.includes(k)); };
 
 const shuffle = (list) => {
   for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
@@ -27,16 +44,18 @@ const isLand = (k) => !!BOSSES[k].lands;
 // m:ss
 export const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-// The run's bosses: the openers, then the rest shuffled. A sprint takes one sea boss, three land bosses and four more.
-export function lineup(length) {
-  const rest = shuffle(Object.keys(BOSSES).filter((k) => !OPENERS.includes(k)));
-  if (length !== 'sprint') return [...OPENERS, ...rest];
-  const n = RUSH_LENGTHS.sprint.count - OPENERS.length, take = [];
+// The run's bosses, from `pool` (the bosses beaten): the openers, then the rest shuffled. A sprint takes one sea boss,
+// three land bosses and fills up to 10.
+export function lineup(length, pool = Object.keys(BOSSES)) {
+  const open = OPENERS.filter((k) => pool.includes(k));
+  const rest = shuffle(pool.filter((k) => BOSSES[k] && !OPENERS.includes(k)));
+  if (length !== 'sprint') return [...open, ...rest];
+  const n = RUSH_LENGTHS.sprint.count - open.length, take = [];
   const grab = (fits, max) => { for (const k of rest) if (take.length < n && max > 0 && !take.includes(k) && fits(k)) { take.push(k); max--; } };
   grab(isSea, 1);
   grab((k) => isLand(k) && !isSea(k), 3);
   grab(() => true, n);
-  return [...OPENERS, ...shuffle(take)];
+  return [...open, ...shuffle(take)];
 }
 
 export class BossRush {
@@ -44,16 +63,22 @@ export class BossRush {
     this.G = G;
     this.on = false;
     this.records = load(); // { sprint: { best, runs }, marathon: { best, runs } }
-    this.el = { badge: document.getElementById('rush-badge'), best: document.getElementById('rush-best') };
+    const $ = (id) => document.getElementById(id);
+    this.el = { badge: $('rush-badge'), best: $('rush-best'), pay: $('rush-pay'), sub: document.querySelector('#rush .rush-sub'), sprint: $('rush-sprint'), marathon: $('rush-marathon') };
     this.badgeT = 0;
     this.refresh();
   }
 
-  // A fresh rush of `length` (called after the run reset: lives, score and zone are fresh).
+  get beaten() { return beatenBosses(this.G); }
+  // Is this length open (enough bosses beaten)?
+  unlocked(length = 'sprint') { return this.beaten.length >= (RUSH_UNLOCK[length] ?? Infinity); }
+
+  // A fresh rush of `length` (called after the run reset: lives, score and zone are fresh). False if it's still locked.
   begin(length = 'sprint') {
+    if (!this.unlocked(length)) return false;
     this.on = true;
-    this.length = RUSH_LENGTHS[length] ? length : 'sprint';
-    this.list = lineup(this.length);
+    this.length = length;
+    this.list = lineup(this.length, this.beaten);
     this.index = 0;     // the boss being fought (or next up)
     this.clock = 0;     // fight time so far (s)
     this.split = 0;     // this fight's time
@@ -69,6 +94,7 @@ export class BossRush {
     this.plan();
     this.prepare();
     this.badge(true);
+    return true;
   }
 
   end() { this.on = false; this.badge(true); }
@@ -172,29 +198,65 @@ export class BossRush {
     return lines;
   }
 
-  // The run is over (main.js endRun): a cleared rush may set a new best. Lines for the Game Over card.
+  // The run is over (main.js endRun): a cleared rush pays its coins and may set a new best (a Marathon's best is per
+  // book size: a longer Marathon always beats a shorter one). Lines for the Game Over card.
   record() {
     if (!this.recorded) {
       this.recorded = true;
       const r = (this.records[this.length] ??= { best: 0, runs: 0 });
       r.runs++;
-      if (this.won && (!r.best || this.clock < r.best)) { r.best = Math.round(this.clock * 10) / 10; this.newBest = true; }
+      const n = this.total, longer = this.length === 'marathon' && n > (r.n || 0);
+      if (this.won && (!r.best || longer || (n >= (r.n || 0) && this.clock < r.best))) {
+        r.best = Math.round(this.clock * 10) / 10; this.newBest = true;
+        if (this.length === 'marathon') r.n = n;
+      }
+      this.paid = 0;
+      const tier = rushTier(this.beaten.length), claimed = (r.paid ??= []);
+      if (this.won && tier && !claimed.includes(tier.name)) { // each tier's bounty once per length
+        claimed.push(tier.name);
+        this.paid = tier.coins * (this.length === 'marathon' ? 2 : 1);
+        this.G.hangar?.addRushPay?.(this.paid);
+      }
+      this.tierName = tier?.name || '';
       save(this.records);
       this.refresh();
     }
     const r = this.records[this.length], L = RUSH_LENGTHS[this.length].label;
+    const pay = this.paid ? ` · 🪙 +${this.paid} coin${this.paid === 1 ? '' : 's'} (${this.tierName} bounty)` : '';
     return {
       title: this.won ? 'Boss Rush Clear!' : 'Game Over',
-      line: `💀 Boss Rush ${L}: ${this.won ? `all ${this.total} bosses in ${fmtTime(this.clock)}` : `reached boss ${Math.min(this.index + 1, this.total)}/${this.total} · ${fmtTime(this.clock)}`}`,
+      line: `💀 Boss Rush ${L}: ${this.won ? `all ${this.total} bosses in ${fmtTime(this.clock)}${pay}` : `reached boss ${Math.min(this.index + 1, this.total)}/${this.total} · ${fmtTime(this.clock)}`}`,
       best: this.newBest ? `🏆 New best ${L} time: ${fmtTime(this.clock)}!` : r.best ? `Best ${L} time: ${fmtTime(r.best)}` : `No ${L} cleared yet`,
     };
   }
 
-  // The title card's best times, and the HUD pill while a rush runs ("💀 Boss 3/10 · 4:12").
+  // The title card's rush row (locked until 10 bosses are beaten, Marathon until 15), best times and pay, and the HUD
+  // pill while a rush runs ("💀 Boss 3/10 · 4:12").
   refresh() {
-    if (!this.el.best) return;
-    const t = (k) => (this.records[k]?.best ? fmtTime(this.records[k].best) : '—');
-    this.el.best.textContent = `Best: Sprint ${t('sprint')} · Marathon ${t('marathon')}`;
+    const E = this.el, n = this.beaten.length, open = n >= RUSH_UNLOCK.sprint, tier = rushTier(n), up = nextTier(n);
+    if (E.sub) E.sub.textContent = open ? 'the bosses you\'ve beaten, back to back, on the clock'
+      : `🔒 beat ${RUSH_UNLOCK.sprint} different bosses in normal flights to unlock · ${n}/${RUSH_UNLOCK.sprint}`;
+    const lock = (b, length, label) => {
+      if (!b) return;
+      const ok = n >= RUSH_UNLOCK[length];
+      b.disabled = !ok;
+      b.textContent = ok ? label : `${label.split(' · ')[0]} · 🔒 ${RUSH_UNLOCK[length]}`;
+      b.title = ok ? (length === 'sprint' ? '10 of the bosses you\'ve beaten' : 'Every boss you\'ve beaten, one after another')
+        : `Unlocks once you've beaten ${RUSH_UNLOCK[length]} different bosses (${n} so far)`;
+    };
+    lock(E.sprint, 'sprint', 'SPRINT · 10');
+    lock(E.marathon, 'marathon', `MARATHON · ${n}`);
+    document.getElementById('rush')?.classList.toggle('locked', !open);
+    if (E.best) {
+      const t = (k) => (this.records[k]?.best ? fmtTime(this.records[k].best) : '—');
+      const mn = this.records.marathon?.n;
+      E.best.textContent = open ? `Best: Sprint ${t('sprint')} · Marathon ${t('marathon')}${this.records.marathon?.best && mn ? ` (${mn})` : ''}` : '';
+    }
+    if (E.pay) {
+      const left = (k) => !(this.records[k]?.paid || []).includes(tier?.name) && n >= RUSH_UNLOCK[k];
+      const owed = tier ? ['sprint', 'marathon'].filter(left).map((k) => `${RUSH_LENGTHS[k].label} 🪙 ${tier.coins * (k === 'marathon' ? 2 : 1)}`) : [];
+      E.pay.textContent = !open || !tier ? '' : `${tier.name} bounty: ${owed.length ? `${owed.join(', ')} for a first clear` : 'claimed'}${up ? ` · beat ${up.at - n} more bosses for ${up.name}` : ''}`;
+    }
   }
 
   badge(now) {
@@ -213,7 +275,12 @@ function load() {
     const out = {};
     for (const k of Object.keys(RUSH_LENGTHS)) {
       const r = d && d[k];
-      if (r && Number.isFinite(r.best) && r.best >= 0 && r.best < 86400) out[k] = { best: r.best, runs: Number.isFinite(r.runs) ? r.runs : 0 };
+      if (r && Number.isFinite(r.best) && r.best >= 0 && r.best < 86400) {
+        out[k] = { best: r.best, runs: Number.isFinite(r.runs) ? r.runs : 0 };
+        if (Number.isInteger(r.n) && r.n > 0 && r.n <= Object.keys(BOSSES).length) out[k].n = r.n;
+      }
+      // Bounties claimed: kept even without a best time (a record is made on the first run).
+      if (r && Array.isArray(r.paid)) { out[k] ??= { best: 0, runs: Number.isFinite(r.runs) ? r.runs : 0 }; out[k].paid = PAY.map((t) => t.name).filter((x) => r.paid.includes(x)); }
     }
     return out;
   } catch { return {}; }

@@ -22,7 +22,8 @@ import { Hangar } from './hangar.js';
 import { Achievements } from './achievements.js';
 import { Postcards } from './postcards.js';
 import { Daily } from './daily.js';
-import { BossRush, fmtTime } from './bossrush.js';
+import { BossRush, fmtTime, RUSH_UNLOCK } from './bossrush.js';
+import { BossBook } from './bossbook.js';
 import { PullUp } from './pullup.js';
 import { PhotoMode } from './photomode.js';
 import { ControlsMenu } from './controls.js';
@@ -74,6 +75,8 @@ G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
+G.bossbook = new BossBook(G); // the Boss Book: a page per boss, locked until it's beaten in a normal flight
+G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Room's list, loaded just now)
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
@@ -162,7 +165,7 @@ fetch('VERSION.json')
   .catch(() => {});
 
 function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which greet you themselves
-  G.hangar.close(); G.achievements.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); // a pad's A or Start can take off with a panel open
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
@@ -238,6 +241,8 @@ function endRun() {
   $('continue').textContent = `CONTINUE FROM ${G.zones.current.name.toUpperCase()}`;
   G.hangar.refresh(); // coins and notes found this flight
   G.achievements.refresh();
+  G.bossbook.refresh();
+  G.rush.refresh();
   G.postcards.refresh();
   $('gameover').classList.remove('hidden');
   G.audio.setEngine(0, false);
@@ -247,7 +252,7 @@ function endRun() {
 // A fresh run in place, no reload: lives, score, level and perks, power-ups, enemies, the objective and the journey
 // all start over, in zone `zone`. With `keepZone` ("Continue") the journey stays on the lap it reached.
 function resetRun(zone, keepZone = false) {
-  G.hangar.close(); G.achievements.close(); G.postcards.close(); G.gallery.close(); G.controls.close();
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
   G.stats.crashes = G.stats.kills = 0;
@@ -305,6 +310,10 @@ function flyDaily() {
 // that flies only bosses (bossrush.js). No Continue: like a Daily Flight it's one fair try.
 function flyRush(length = 'sprint') {
   if (G.started && !G.gameOver) return;
+  if (!G.rush.unlocked(length)) { // the title card's buttons are disabled until then; this is for keys and pads
+    G.ui.notify(`🔒 Boss Rush ${length === 'marathon' ? 'Marathon ' : ''}unlocks once you've beaten ${RUSH_UNLOCK[length]} different bosses in normal flights (${G.rush.beaten.length} so far).`, 'warn', 4, 2);
+    return;
+  }
   if (!G.started) start(true);
   G.daily.end();
   resetRun(0);
