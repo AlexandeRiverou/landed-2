@@ -156,7 +156,7 @@ Caverns the roof stays where it is, however deep you dig.
 ground, shown by a slow spiral of dust (ash and dim embers over the volcanoes) widening from a little dust devil into a
 loose funnel, two faint shimmer ribbons and, in the canyons, hawks circling at the top. Fly in and the air carries you
 up (20 m/s at the core, easing in and out, nothing at the edge or near the top); stay in 1.2 s for "+10 Riding the
-thermal!", once per column. They never stand within 120 m of a fire geyser.
+thermal!", once per column. They never stand within 120 m of a fire geyser, and the air goes still during a boss fight.
 
 **Assets** (`src/models.js`): 80+ low-poly props built from primitives and drawn with one `InstancedMesh` per type per chunk.
 They include pines, round trees, birches, palms, dead trees, cacti, bushes, rocks, houses, windmills, lighthouses, castle

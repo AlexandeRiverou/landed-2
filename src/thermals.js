@@ -5,9 +5,11 @@
 // that eases in and out (strongest at the core, nothing at the edge or near the top), never a launch and never
 // touching the controls. Stay in for a moment and it's "+10 Riding the thermal!", once per column.
 //
-// Kept apart from the volcano's fire geysers (setpieces.js checks `near` before it places a vent, and a thermal
-// never goes up near a vent). Everything here rolls its own dice (a small seeded generator, also for its sparkle),
-// so the land's own rolls and the smoke test's seeded worlds stay the same.
+// Kept apart from the volcano's fire geysers: a thermal never goes up near a vent, and one a new vent appears beside
+// fades out of the list (another rises elsewhere). The vents are never moved for it, and everything here rolls its own
+// dice (a small seeded generator, also for its sparkle), so the land's own rolls and the smoke test's seeded worlds
+// stay the same. While a boss is up the air goes still (the columns keep swirling, but nothing lifts you), so a
+// thermal never carries you over a boss's wall or out of its reach.
 import * as THREE from 'three';
 
 export const THERMAL = {
@@ -97,7 +99,7 @@ export class Thermals {
 
   get columns() { return this.list; }
 
-  // Is (x, z) within `d` m of a thermal? (The fire geysers ask before they place a vent.)
+  // Is (x, z) within `d` m of a thermal?
   near(x, z, d = THERMAL.clear) {
     return this.list.some((c) => (c.x - x) ** 2 + (c.z - z) ** 2 < d * d);
   }
@@ -276,7 +278,11 @@ export class Thermals {
       if (vents.some((v) => (v.mouth.x - x) ** 2 + (v.mouth.z - z) ** 2 < THERMAL.clear ** 2)) continue;
       const h = this.ground(x, z);
       if (h === null) continue;
-      return this.build(x, h - 2, z);
+      // three gives every new mesh, geometry and material a random id from Math.random: roll those from our own dice
+      // too, so building a thermal never shifts the world's rolls.
+      const keep = Math.random;
+      Math.random = this.rng;
+      try { return this.build(x, h - 2, z); } finally { Math.random = keep; }
     }
     return null;
   }
@@ -302,12 +308,16 @@ export class Thermals {
   update(dt) {
     if (!this.kind) return;
     const G = this.G, p = G.player, T = G.time;
+    const vents = G.zones?.setPieces?.geysers || [];
     for (let i = this.list.length - 1; i >= 0; i--) {
-      if (Math.hypot(this.list[i].x - p.pos.x, this.list[i].z - p.pos.z) > THERMAL.drop) this.drop(i);
+      const c = this.list[i];
+      if (Math.hypot(c.x - p.pos.x, c.z - p.pos.z) > THERMAL.drop) this.drop(i);
+      else if (vents.some((v) => (v.mouth.x - c.x) ** 2 + (v.mouth.z - c.z) ** 2 < THERMAL.clear ** 2)) this.drop(i); // a vent came up beside it
     }
     if (this.list.length < THERMAL.count && !G.terrain.stale && (this.placeT -= dt) <= 0) { this.placeT = 0.5; this.place(); }
-    // The lift: from the strongest column you're in, eased in and out. Not while landed, wrecked or mid-stunt.
-    const flying = !p.dead && !p.landed && !p.maneuver;
+    // The lift: from the strongest column you're in, eased in and out. Not while landed, wrecked, mid-stunt or in a boss fight.
+    const boss = G.enemies?.list?.some((e) => e.boss && !e.dead);
+    const flying = !p.dead && !p.landed && !p.maneuver && !boss;
     let target = 0, inside = null;
     if (flying) {
       for (const c of this.list) {
