@@ -613,6 +613,112 @@ const CLOCK_STONE = ['#e8d9b8', '#e2d1ae', '#ecdfc2', '#dccaa4'], CLOCK_TRIM = '
 const CLOCK_GREEN = '#5fae9a', CLOCK_NAVY = '#24305e', CLOCK_CREAM = '#fff4d8', CLOCK_BRASS = ['#c8963a', '#d8a84a', '#b8862c'];
 const CLOCK_CHIME = [523, 659, 784, 587]; // C E G D: an original little four-note call
 
+// Meteor Belt: Cosmo's Comet Café. A chrome roadside diner on the flat top of a huge asteroid (about 250 m across), out
+// among the drifting rocks. A giant frosted donut sign sways on its pole, its ring of bulbs chasing; party lights are
+// strung from the diner to the pole; a giant coffee cup on the roof puffs steam rings that rise and turn to face you; a
+// little rocket lifts off its pad, loops round the café and lands again; bubble cars drive round the rim road; seven
+// moonlets (rocks with blinking beacons, and two tumbling mini donuts) orbit it; glowing crystals stud its flanks; a
+// radar dish turns and a neon comet flickers over the door. Through the donut is +30 once; through a steam ring is +10,
+// up to three. All of it is solid but the steam, and the belt's rocks bounce off it.
+export const CAFE = {
+  scale: 1.8,                 // everything below is in its own units, built and solid at this scale (so 140 m of rock is 252 m)
+  near: 750, far: 1050, side: 0.3, drop: 1900, below: 78, // ahead in the haze (metres), its top 78 units under you (its donut at your height)
+  rock: [70, 40, 10],         // the asteroid: its half-width, its half-height and how far its middle sits under its flat top
+  rim: [61, 12],              // boulders and lamps round the top's rim: how far out, how many of each
+  road: [50, 55, 10, 3],      // the rim road: inner and outer edge, its cars' speed (units/s) and how many
+  moons: [100, 14, 0.1, 7],   // the moonlets orbiting it: how far out, how high, how fast (rad/s), how many
+  diner: [-30, 6, -26, -12, 8, 7], // the diner car: x from/to, z from/to, its walls' height and its barrel roof's radius
+  cup: [-8, -19, 13, 23, 5.6, 4.6], // the giant coffee cup on its roof: x, z, bottom, top, top and bottom radius
+  dish: [-24, -19, 3.2],      // the radar dish on its roof: x, z and its radius
+  pole: [34, -6, 53.6, 1.4],  // the donut sign's pole: x, z, its top and its radius
+  donut: [78, 16, 6.5, 6.9],  // the donut: its middle's height, its ring's radius, the dough's and the frosting's thickness
+  frame: [24.2, 0.8, 0.3, 14], // the ring of lights round it: radius, thickness; how far it sways (rad), and how slowly (s)
+  pad: [-24, 22, 13, 1.2],    // the landing pad: x, z, radius and height
+  ship: [3.2, 18, 125],       // the rocket: its radius and height, and its loop's height (round the café, through the pad's spot)
+  shipCycle: [30, 9, 11, 15, 23, 27], // parked; fires up at 9 s; lifts off at 11, up by 15; round the loop until 23; down by 27
+  ring: [3, 9, 7, 4, 2.5, 9, 0.14], // a steam ring every 3 s, lasting 9 s, rising 7 m/s (up to your height) and drifting 4 m/s your way, 2.5 to 9 m across its middle, its puff that thick
+  rover: [-42, -4],           // the parked bubble car
+  donutScore: 30, ringScore: 10, ringsMost: 3, moonScore: 5, // (+5 once through each little donut moonlet)
+  minis: [6, 1.9],            // the little donut moonlets: ring radius and tube (a hole you can fly through)
+  tip: 330, collide: 300, dmg: 6, bumpEvery: 1, // (tip and collide in its own units)
+};
+const CAFE_ROCK = ['#8a7a6c', '#7a6e64', '#968676', '#6e6560'], CAFE_DUST = ['#cbb89c', '#c4b294', '#d2c0a4'];
+const CAFE_CHROME = '#dfe6ee', CAFE_TEAL = '#3cc8c8', CAFE_RED = '#e8434f', CAFE_PINK = '#ff7fb8', CAFE_DOUGH = '#e2a35a';
+const CAFE_SPRINKLES = ['#fff27a', '#7ad8ff', '#ffffff', '#8aff8a', '#ff9a3a', '#c98aff'];
+const CAFE_BLINK = ['#ff5a5a', '#5a1a1a', '#ffffff', '#2a8a6a'].map((c) => new THREE.Color(c)); // the cars' and beacons' lights, on and off
+const CAFE_DING = [784, 988, 1175, 1568]; // G B D G: a bright little diner bell
+
+// Grumbleglobe: the Grumble Bowl. A big stadium on a flat-topped rock, out in the sky to one side of the planet,
+// packed with hundreds of little round star-folk who came to watch you take it on. Its horseshoe of bleachers opens
+// toward the planet; the crowd bobs and does the wave; a scoreboard at the back shows the planet's frowning face and
+// its health bar draining as you fight; four light towers sweep their lamps; a striped blimp trails a banner round
+// over the stands; a giant golden trophy turns in the middle. Every gadget you break sets off fireworks, a cheer and a
+// wave, and when the planet bursts the whole bowl goes wild. Buzz low over the crowd: +20 once (a cheer every time);
+// fly under the scoreboard between its legs: +30 once (a fanfare every time). The rock, the stands, the board, the
+// towers, the blimp and the trophy are solid.
+export const BOWL = {
+  off: 600, below: 70,        // with the planet up: 600 m out to its side, its top 70 m under the planet's middle
+  near: 700, far: 1000, side: 0.3, drop: 1900, // with no planet: ahead of you in the haze, its top 70 m under you
+  rock: [125, 60, 15],        // the rock: its half-width, its half-height and how far its middle sits under its flat top
+  stand: [50, 8, 4, 2.6, 60], // the bleachers: inner radius, tiers, each tier's depth and rise; the open side's half-angle (°)
+  wall: [1.5, 3],             // the back wall: its thickness, and how far it stands over the top tier
+  fans: 3.6, sections: 12,    // a fan every 3.6 m along each tier; the stands in this many sections (they do the wave)
+  board: [-97, 18, 40, 46, 24, 2.5], // the scoreboard: z, its legs' x (±), the board's bottom, width, height and depth
+  towers: [100, 155, 98, 56], // the light towers: two angles from the open side's middle (° each side), how far out, how high
+  blimp: [62, 72, 0.12, 13, 6.5], // the blimp: its loop's radius and height, speed (rad/s), half-length and radius
+  trophy: 0.25,               // the trophy in the middle turns this fast (rad/s)
+  mortars: [8, 92],           // firework mortars round the rim: how many, how far out
+  crowdScore: 20, boardScore: 30, buzzCd: 6, waveEvery: 11,
+  tip: 520, collide: 340, dmg: 6, bumpEvery: 1,
+};
+const BOWL_ROCK = ['#8a7f9a', '#7a7090', '#958aa6', '#6e6684'], BOWL_DUST = ['#c9bfd6', '#c2b8d0', '#d0c6dc'];
+const BOWL_SEATS = ['#ff7fb8', '#3cc8c8', '#ffd23a', '#9a7aff', '#ff9a3a', '#5ad87a'];
+const BOWL_FANS = ['#ff9ad0', '#7ad8ff', '#ffe27a', '#b89aff', '#8aff9a', '#ffb07a', '#ff7a7a', '#7affe0'];
+const BOWL_GOLD = '#ffc83a', BOWL_PINK = '#ff7fb8', BOWL_WHITE = '#f4f2fa';
+const BOWL_BLINK = ['#fff3b0', '#6a5a40', '#ff9ad0', '#5a3048'].map((c) => new THREE.Color(c)); // the board's bulbs, on and off
+const BOWL_LIT = ['#7ad8ff', '#2a2a40', '#ff9a3a', '#7a7a92', '#ffffff', '#ffe9a0'].map((c) => new THREE.Color(c)); // the moon dots, the planet's icon and the lamps
+const BOWL_FANFARE = [523, 659, 784, 1047]; // C E G C: ta-da
+const BOWL_DUSTPUFF = { colors: ['#c9bfd6', '#b8afc8'], speed: 5, life: 0.8, size: 2.5, gravity: 0, drag: 0.6 }; // a rock bouncing off it
+const BOWL_TRAIL = { colors: ['#fff2a0', '#ffb060'], speed: 3, life: 0.5, size: 1.6, gravity: -4, drag: 1 }; // a rising firework's sparks
+const BOWL_POPS = [['#ff7fb8', '#ffffff', '#ffd23a'], ['#7ad8ff', '#ffffff', '#b89aff'], ['#ffd23a', '#ff9a3a', '#ffffff'], ['#8aff9a', '#7affe0', '#ffffff']];
+
+
+// Planet Pebble: the Pebble Carousel. A giant merry-go-round on a stone plinth in the meadow, rising over the little
+// planet's close horizon as you come. Under a striped canopy with a scalloped, bulb-lit valance, twenty-six big friendly
+// riders (flying pigs, ducks, snails and frogs) go round on candy-striped poles, bobbing up and down; a pipe organ on
+// the centre column puffs as it plays a little waltz; pennants fly round the rim, and a tiny copy of the planet turns on
+// the crown. Fly under the canopy, between the riders, in one side and out the other: +30 once (a toot every time).
+// A brass ring hangs from a post at its front, its hole facing the way you come: fly through it for +20 once (a chime
+// every time; a new one a few seconds later), and on under the canopy. Bumping a pole, a rider or the ceiling under the
+// canopy is a soft boing (no harm): the riders are friendly. The plinth, the deck, the column, the canopy, the poles, the riders, the crown, the lamp posts and the
+// ring post are solid. Trees and props under its footprint are cleared away while it stands.
+export const CAROUSEL = {
+  near: 500, far: 800, side: 0.35, drop: 1400, wait: 15, // ahead of you once you've been flying 15 s (the runway's clear)
+  slope: 10, base: 12,        // the ground may rise and fall this much under it; its plinth reaches this far down
+  plinth: [62, 2.5, 59, 4],   // the stone plinth: radius and top, then its upper step's radius and top
+  deck: [56, 5.5],            // the turning deck: radius and top
+  core: 14,                   // the centre column (and its organ pipes) within this radius
+  rings: [[44, 16, 1], [30, 10, 0.8]], // riders: how far out, how many, how big
+  ride: [10, 15, 3.4],         // a rider's middle bobs between these heights, once every 3.4 s
+  ceil: 32, rim: [60, 40], peak: 62, // the canopy: the bottom of its scallops, its rim's radius and height, its peak
+  crown: [6, 58, 66], globe: [5, 75], // the crown's drum (radius, bottom, top); the little planet on top (radius, height)
+  spin: 0.12,                 // the deck turns this fast (rad/s)
+  ring: [0.4, 66, 27, 6, 0.8, 4, 8], // the brass ring: its angle off your side, how far out and how high, its radius and thickness; a new one after 4 s; its post this far beside it
+  lamps: [70, 10],            // lamp posts round it: how far out, how many
+  hide: 80,                   // props within this of its middle are cleared while it stands
+  underScore: 30, ringScore: 20,
+  tune: 0.34, hear: 450,      // the waltz: a note this often (s), heard within 450 m (in D, the planet's key)
+  tip: 600, collide: 300, dmg: 6, bumpEvery: 1,
+};
+const CAR_STONE = ['#c9c2d6', '#bdb5cc', '#d4cde0'], CAR_GOLD = '#ffc83a', CAR_PINK = '#ff7fb8', CAR_CREAM = '#fff0c8';
+const CAR_TEAL = '#3cc8c8', CAR_RED = '#e8484a', CAR_DARK = '#2a2236';
+const CAR_BLINK = ['#fff3b0', '#6a5a40', '#ff9ad0', '#5a3048'].map((c) => new THREE.Color(c)); // the valance bulbs, on and off
+// An original little waltz in C (0 is a rest), three notes a bar, with an oom-pah bass on each bar's first beat.
+const CAR_TUNE = [392, 523, 659, 784, 659, 523, 587, 698, 880, 784, 0, 0, 698, 587, 494, 523, 659, 784, 698, 587, 494, 523, 0, 0].map((f) => f * 1.1225); // (up a tone: D, the planet's own key)
+const CAR_BASS = [131, 131, 147, 196, 196, 131, 196, 131].map((f) => f * 1.1225);
+const CAR_PUFF = { colors: ['#ffd6ec', '#d6f4ff', '#fff3b0'], speed: 2.5, life: 0.9, size: 1.4, gravity: 1.5, drag: 1 };
+const CAR_TOOT = [523, 659, 784, 1047, 784, 1047];
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -707,6 +813,12 @@ export class SetPieces {
     this.geodeMats = null; // made with the first geode
     this.clock = null; this.clockT = 0; this.clockMiss = 0; this.clockTip = false;
     this.clockMats = null; // made with the first clock tower
+    this.cafe = null; this.cafeT = 0; this.cafeTip = false; this.cafeLandTip = false;
+    this.cafeMats = null; // made with the first café
+    this.bowl = null; this.bowlT = 0; this.bowlTip = false; this.bowlLandTip = false;
+    this.bowlMats = null; // made with the first bowl
+    this.carousel = null; this.carT = 0; this.carWait = 0; this.carouselTip = false;
+    this.carMats = null; // made with the first carousel
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -790,6 +902,9 @@ export class SetPieces {
     this.dropGiant(); this.giantT = 0; this.giantMiss = 0; this.giantBest = null;
     this.dropGeode(); this.geodeT = 0; this.geodeMiss = 0;
     this.dropClock(); this.clockT = 0; this.clockMiss = 0;
+    this.dropCafe(); this.cafeT = 0;
+    this.dropBowl(); this.bowlT = 0;
+    this.dropCarousel(); this.carT = 0; this.carWait = CAROUSEL.wait;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -892,6 +1007,9 @@ export class SetPieces {
     if (this.kind === 'giant') { this.updateGiant(dt); return; }
     if (this.kind === 'geode') { this.updateGeode(dt); return; }
     if (this.kind === 'clock') { this.updateClock(dt); return; }
+    if (this.kind === 'cafe') { this.updateCafe(dt); return; }
+    if (this.kind === 'bowl') { this.updateBowl(dt); return; }
+    if (this.kind === 'carousel') { this.updateCarousel(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -9117,5 +9235,1646 @@ export class SetPieces {
       }
     } else { h.inArch = false; h.inBel = false; }
     if (dist < C.drop) this.poseClock(dt);
+  }
+
+  // ----- Meteor Belt: Cosmo's Comet Café -----
+  get cafeInfo() { return this.cafe; }
+
+  dropCafe() {
+    if (!this.cafe) return;
+    this.G.scene.remove(this.cafe.group);
+    for (const geo of new Set(this.cafe.geos)) geo.dispose();
+    for (const m of this.cafe.mats) m.dispose(); // its blinking lights' and flame's own
+    this.cafe = null;
+  }
+
+  // Ahead of you in the haze, its front (and its donut) facing you, its top well under you.
+  placeCafe() {
+    const G = this.G, p = G.player, C = CAFE, f = p.forward.clone().setY(0), [A, B, c] = C.rock;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 12; tries++) {
+      const dd = rand(C.near, C.far), s = rand(-C.side, C.side) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const y = p.pos.y - (C.below + rand(-6, 6)) * C.scale;
+      if (!Number.isFinite(x + y + z) || G.terrain.surfaceHeight(x, z) > y - (B + c + 40) * C.scale) continue;
+      return this.buildCafe(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
+    }
+    return null;
+  }
+
+  buildCafe(x, y, z, yaw) {
+    const G = this.G, C = CAFE, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.cafeMats ||= {
+      paint: lam(), // rock, chrome, frosting and all: coloured per piece
+      lit: new THREE.MeshBasicMaterial({ vertexColors: true }), // its windows and portholes, lit
+      dish: lam({ side: THREE.DoubleSide }), // the radar dish (you can see into it)
+      steam: new THREE.MeshLambertMaterial({ color: '#fffaf2', emissive: '#6a5a50', emissiveIntensity: 0.35, flatShading: true }),
+    });
+    const basic = (color) => new THREE.MeshBasicMaterial({ color });
+    const bulbA = basic('#fff3b0'), bulbB = basic('#ff9ad0'), padMat = basic('#3aff8a'), lampMat = basic('#ffb84a'), flameMat = basic('#ff8a2a'), coreMat = basic('#fff2a0');
+    const neon = [basic(CAFE_PINK), basic('#5ae8ff'), basic('#fff27a')], headMat = basic('#ffffff');
+    const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, padMat, lampMat, flameMat, coreMat, ...neon, headMat];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    g.scale.setScalar(C.scale);
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const box = (list, color, x0, x1, y0, y1, z0, z1) => part(list, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), color, mat((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    const S = [], LT = [];
+    // ----- the asteroid: an egg of stone, dented with craters, its top sliced flat and dusty -----
+    {
+      const [A, B, c] = C.rock, geo = new THREE.IcosahedronGeometry(1, 4), P = geo.attributes.position;
+      if (geo.attributes.uv) geo.deleteAttribute('uv');
+      if (geo.attributes.normal) geo.deleteAttribute('normal');
+      const craters = [[0.9, -0.3, 0.3], [-0.6, -0.5, 0.62], [0.2, -0.8, -0.56], [-0.8, -0.1, -0.6], [0.35, -0.35, 0.87], [0.6, -0.7, -0.4]].map((v) => new THREE.Vector3(...v).normalize());
+      const n = P.count, col = new Float32Array(n * 3), dent = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        _a.fromBufferAttribute(P, i);
+        let k = 1 - 0.05 * (0.5 + 0.5 * Math.sin(_a.x * 5.1 + _a.z * 3.7) * Math.cos(_a.y * 4.3 - _a.x * 2.2)) - 0.02 * (0.5 + 0.5 * Math.sin(_a.x * 13 + _a.y * 11 - _a.z * 9));
+        let d = 0;
+        for (const cv of craters) { const ang = Math.acos(Math.min(1, _a.dot(cv))); if (ang < 0.24) { const u = ang / 0.24; d = Math.max(d, u < 0.75 ? 1 - u / 0.75 * 0.35 : 0.2); k -= (u < 0.75 ? 0.05 * (1 - (u / 0.75) ** 2) : 0) ; } }
+        dent[i] = d;
+        P.setXYZ(i, _a.x * A * k, Math.min(0, _a.y * B * k - c), _a.z * A * k); // (the cap over the top, flattened onto it)
+      }
+      for (let t = 0; t < n; t += 3) {
+        const top = P.getY(t) === 0 && P.getY(t + 1) === 0 && P.getY(t + 2) === 0, hsh = ghash(P.getX(t), P.getZ(t), 7);
+        _col.set(top ? CAFE_DUST[Math.floor(hsh * CAFE_DUST.length)] : CAFE_ROCK[Math.floor(hsh * CAFE_ROCK.length)]);
+        const dk = Math.max(dent[t], dent[t + 1], dent[t + 2]);
+        if (!top && dk > 0) _col.multiplyScalar(1 - 0.35 * dk);
+        for (let j = 0; j < 3; j++) { col[(t + j) * 3] = _col.r; col[(t + j) * 3 + 1] = _col.g; col[(t + j) * 3 + 2] = _col.b; }
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.push(geo);
+      // the top's dressing: little craters, and stepping stones from the pad to the door
+      for (const [cx, cz, cr] of [[18, 34, 4], [-8, 43, 3], [38, 20, 3.5], [4, 20, 2.5]]) part(S, new THREE.TorusGeometry(cr, 0.6, 5, 18), '#b6a488', mat(cx, 0, cz, 0, Math.PI / 2));
+      const [px, pz] = C.pad, ex = -12, ez = C.diner[3] + 2.5;
+      const sd = Math.hypot(ex - px, ez - pz), sx = px + (ex - px) / sd * (C.pad[2] + 1.5), sz = pz + (ez - pz) / sd * (C.pad[2] + 1.5);
+      for (let k = 0; k < 7; k++) { const u = (k + 0.5) / 7; part(S, new THREE.CylinderGeometry(1.4, 1.5, 0.24, 9), '#e8dcc4', mat(sx + (ex - sx) * u, 0, sz + (ez - sz) * u, k)); }
+    }
+    // ----- the diner car: chrome, a teal skirt and a red stripe, a cream barrel roof with red ribs -----
+    const [x0, x1, z0, z1, wh, rr] = C.diner, zc = (z0 + z1) / 2;
+    box(S, CAFE_CHROME, x0, x1, 0, wh, z0, z1);
+    box(S, CAFE_TEAL, x0 - 0.15, x1 + 0.15, 0, 1.8, z0 - 0.15, z1 + 0.15);
+    box(S, CAFE_RED, x0 - 0.2, x1 + 0.2, 6, 6.6, z0 - 0.2, z1 + 0.2);
+    part(S, new THREE.CylinderGeometry(rr, rr, x1 - x0 + 0.4, 28), '#f3ede2', mat((x0 + x1) / 2, wh, zc, 0, 0, Math.PI / 2));
+    for (let k = 0; k < 6; k++) part(S, new THREE.TorusGeometry(rr + 0.1, 0.28, 5, 24, Math.PI), CAFE_RED, mat(x0 + 2 + k * (x1 - x0 - 4) / 5, wh, zc, Math.PI / 2));
+    for (let xw = x0 + 3; xw <= x1 - 2.5; xw += 4) {
+      if (Math.abs(xw + 12) < 3) continue; // the door
+      box(LT, '#ffe3a0', xw - 1.4, xw + 1.4, 3.1, 5.6, z1, z1 + 0.12); // its windows, front and back, warm and lit
+      box(LT, '#ffe3a0', xw - 1.4, xw + 1.4, 3.1, 5.6, z0 - 0.12, z0);
+      box(S, '#9aa4b2', xw - 1.6, xw + 1.6, 2.9, 3.1, z1, z1 + 0.25); // their sills
+      box(S, '#9aa4b2', xw - 1.6, xw + 1.6, 2.9, 3.1, z0 - 0.25, z0);
+    }
+    for (const ex of [x0, x1]) { const s = ex === x0 ? -1 : 1; part(LT, new THREE.CylinderGeometry(1.5, 1.5, 0.2, 16), '#ffe3a0', mat(ex + s * 0.1, 4.4, zc, 0, 0, Math.PI / 2)); part(S, new THREE.TorusGeometry(1.6, 0.25, 5, 16), CAFE_CHROME, mat(ex + s * 0.15, 4.4, zc, Math.PI / 2)); }
+    box(S, '#2b7f86', -13.5, -10.5, 0.6, 6, z1, z1 + 0.15); // the door, a porthole in it
+    part(LT, new THREE.CylinderGeometry(0.7, 0.7, 0.12, 12), '#bff4ff', mat(-12, 4.4, z1 + 0.2, 0, Math.PI / 2));
+    box(S, CAFE_CHROME, -14, -10, 0, 0.6, z1, z1 + 1.4); // its step
+    // the neon comet over the door, on a navy board standing on the wall's top
+    box(S, '#1d2350', -22, -2, wh, wh + 6, z1 - 0.5, z1 + 0.1);
+    box(S, CAFE_CHROME, -22.2, -1.8, wh + 5.8, wh + 6.2, z1 - 0.6, z1 + 0.2);
+    const neonGeo = (fn) => { const L2 = []; fn(L2); const q = mergeGeometries(L2); for (const e of L2) e.dispose(); if (q) geos.push(q); return q; };
+    const tails = neon.map((m, k) => new THREE.Mesh(neonGeo((L2) => part(L2, new THREE.CylinderGeometry(0.24, 0.24, 12 - k * 1.5, 6), '#ffffff', mat(-6 - 2.4 - (12 - k * 1.5) / 2, wh + 2.2 + k * 0.8, z1 + 0.3, 0, 0, Math.PI / 2 + (k - 1) * 0.08))), m));
+    const head = new THREE.Mesh(neonGeo((L2) => { part(L2, new THREE.TorusGeometry(1.6, 0.28, 6, 20), '#ffffff', mat(-6, wh + 3, z1 + 0.3)); part(L2, new THREE.SphereGeometry(0.7, 8, 6), '#ffffff', mat(-6, wh + 3, z1 + 0.3)); }), headMat);
+    for (const m of [...tails, head]) g.add(m);
+    // ----- the giant coffee cup on the roof, its coffee to the brim -----
+    const [cx, cz, cy0, cy1, cr0, cr1] = C.cup, crAt = (yy) => cr1 + (cr0 - cr1) * (yy - cy0) / (cy1 - cy0);
+    part(S, new THREE.CylinderGeometry(cr0, cr1, cy1 - cy0, 22), '#fbf6ee', mat(cx, (cy0 + cy1) / 2, cz));
+    part(S, new THREE.CylinderGeometry(crAt(cy0 + 7.5) + 0.12, crAt(cy0 + 6.5) + 0.12, 1, 22), CAFE_RED, mat(cx, cy0 + 7, cz));
+    part(S, new THREE.CylinderGeometry(cr0 - 0.45, cr0 - 0.45, 0.3, 22), '#5a3418', mat(cx, cy1 + 0.05, cz));
+    part(S, new THREE.TorusGeometry(2.2, 0.6, 6, 14, Math.PI), '#fbf6ee', mat(cx + crAt((cy0 + cy1) / 2) - 0.2, (cy0 + cy1) / 2, cz, 0, 0, -Math.PI / 2));
+    // ----- the radar dish, turning on its mast -----
+    const dishY = wh + rr + 6;
+    part(S, new THREE.CylinderGeometry(0.45, 0.6, 6, 8), '#9aa4b2', mat(C.dish[0], wh + rr + 1.5, C.dish[1]));
+    const dish = new THREE.Group();
+    dish.position.set(C.dish[0], dishY, C.dish[1]);
+    {
+      const L2 = [], dr = C.dish[2];
+      part(L2, new THREE.ConeGeometry(dr, 1.3, 18, 1, true), '#e8edf2', mat(0, 0, 0, 0, -Math.PI / 2 - 0.55));
+      part(L2, new THREE.CylinderGeometry(0.12, 0.12, 2.6, 5), '#9aa4b2', mat(0, 0.75, 1.1, 0, Math.PI / 2 - 0.55));
+      part(L2, new THREE.SphereGeometry(0.4, 6, 4), CAFE_RED, mat(0, 1.4, 2.2));
+      part(L2, new THREE.CylinderGeometry(0.6, 0.6, 1.5, 8), '#9aa4b2', mat(0, -1.4, 0)); // its swivel, on the mast
+      merged(L2, M.dish, dish);
+    }
+    g.add(dish);
+    // ----- the donut sign: a candy-striped pole, and on it a ring of bulbs holding a giant frosted donut -----
+    const [px, pz, ptop, prad] = C.pole, [Dy, R, dough, frost] = C.donut, [FR, ft] = C.frame;
+    for (let k = 0; k < 9; k++) part(S, new THREE.CylinderGeometry(prad, prad, ptop / 9, 10), k % 2 ? '#ffffff' : CAFE_RED, mat(px, (k + 0.5) * ptop / 9, pz));
+    box(S, CAFE_CHROME, px - 2.5, px + 2.5, 0, 1.2, pz - 2.5, pz + 2.5);
+    part(S, new THREE.CylinderGeometry(1.9, 1.9, Dy - FR + 0.6 - (ptop - 0.6), 12), '#ffc83a', mat(px, (ptop - 0.6 + Dy - FR + 0.6) / 2, pz));
+    const sign = new THREE.Group();
+    sign.position.set(px, Dy, pz);
+    {
+      const L2 = [];
+      part(L2, new THREE.TorusGeometry(R, dough, 14, 44), CAFE_DOUGH, null);
+      part(L2, new THREE.TorusGeometry(R, frost, 14, 44), CAFE_PINK, mat(0, 0, 1.9, 0, 0, 0, 1, 1, 0.7));
+      for (let k = 0; k < 90; k++) { // its sprinkles, on the frosting
+        const a = ghash(k, 1, 33) * Math.PI * 2, ph = (0.3 + 1.1 * ghash(k, 2, 33)), q = R + (frost + 0.15) * Math.cos(ph), zz = 1.9 + (frost * 0.7 + 0.15) * Math.sin(ph);
+        part(L2, new THREE.BoxGeometry(0.4, 1.3, 0.4), CAFE_SPRINKLES[k % CAFE_SPRINKLES.length], mat(Math.cos(a) * q, Math.sin(a) * q, zz, 0, 0, ghash(k, 3, 33) * Math.PI));
+      }
+      part(L2, new THREE.TorusGeometry(FR, ft, 6, 56), '#ffc83a', null);
+      for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; part(L2, new THREE.BoxGeometry(FR - ft - (R + frost) + 1.4, 1.4, 1.6), '#ffc83a', mat(Math.cos(a) * (R + frost + FR - ft) / 2, Math.sin(a) * (R + frost + FR - ft) / 2, 0, 0, 0, a)); }
+      merged(L2, M.paint, sign);
+      for (const [mt, off] of [[bulbA, 0], [bulbB, 1]]) {
+        const L3 = [];
+        for (let k = off; k < 28; k += 2) { const a = k / 28 * Math.PI * 2; part(L3, new THREE.SphereGeometry(0.7, 8, 6), '#ffffff', mat(Math.cos(a) * FR, Math.sin(a) * FR, ft + 0.3)); }
+        merged(L3, mt, sign);
+      }
+    }
+    g.add(sign);
+    // ----- the landing pad and its rocket -----
+    const [ppx, ppz, pr, ph] = C.pad;
+    part(S, new THREE.CylinderGeometry(pr, pr + 0.6, ph + 1, 30), '#4a4e5a', mat(ppx, (ph - 1) / 2, ppz));
+    part(S, new THREE.RingGeometry(pr - 3.5, pr - 2.4, 36), '#ffd23a', mat(ppx, ph + 0.03, ppz, 0, -Math.PI / 2));
+    { const L3 = []; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; part(L3, new THREE.SphereGeometry(0.45, 6, 4), '#ffffff', mat(ppx + Math.cos(a) * (pr - 0.9), ph + 0.25, ppz + Math.sin(a) * (pr - 0.9))); } merged(L3, padMat, g); }
+    const ship = new THREE.Group();
+    {
+      const L2 = [], [sr] = C.ship;
+      part(L2, new THREE.CylinderGeometry(1.4, 2.2, 2, 12), '#6a7080', mat(0, 1, 0));
+      part(L2, new THREE.CylinderGeometry(sr, sr - 0.2, 11, 18), '#f4f4f6', mat(0, 7.5, 0));
+      for (const yy of [4, 11]) part(L2, new THREE.CylinderGeometry(sr + 0.06, sr + 0.06, 0.8, 18), CAFE_RED, mat(0, yy, 0));
+      part(L2, new THREE.ConeGeometry(sr, 5, 18), CAFE_RED, mat(0, 15.5, 0));
+      for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3 + Math.PI / 6; part(L2, new THREE.BoxGeometry(2.2, 5, 0.5), CAFE_RED, mat(Math.cos(a) * 3.9, 2.5, Math.sin(a) * 3.9, -a)); }
+      merged(L2, M.paint, ship);
+      const L3 = [];
+      part(L3, new THREE.CylinderGeometry(1.1, 1.1, 0.3, 14), '#bff4ff', mat(0, 9.5, sr - 0.05, 0, Math.PI / 2));
+      merged(L3, M.lit, ship);
+      const fl = (r0, h0, m) => { const geo = new THREE.ConeGeometry(r0, h0, 12).rotateX(Math.PI).translate(0, -h0 / 2, 0); geos.push(geo); const f = new THREE.Mesh(geo, m); ship.add(f); return f; };
+      ship.userData.flames = [fl(1.8, 7, flameMat), fl(1, 4.5, coreMat)];
+    }
+    g.add(ship);
+    // ----- the bubble car parked by the diner -----
+    {
+      const [rx, rz] = C.rover;
+      box(S, CAFE_TEAL, rx - 3.2, rx + 3.2, 0.9, 2.6, rz - 2.2, rz + 2.2);
+      for (const [wx, wz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) part(S, new THREE.CylinderGeometry(0.9, 0.9, 0.6, 10), '#3a3e48', mat(rx + wx, 0.9, rz + wz, 0, Math.PI / 2));
+      part(LT, new THREE.SphereGeometry(2, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#a8f0ff', mat(rx, 2.6, rz));
+    }
+    // ----- the rim road, its centre line dashed, and the bubble cars that drive round it -----
+    const [rd0, rd1, , nCars] = C.road, rdm = (rd0 + rd1) / 2;
+    part(S, new THREE.RingGeometry(rd0, rd1, 72), '#4a4e5a', mat(0, 0.15, 0, 0, -Math.PI / 2));
+    for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2; part(S, new THREE.BoxGeometry(0.5, 0.08, 3.2), '#ffd23a', mat(Math.cos(a) * rdm, 0.2, Math.sin(a) * rdm, -a)); }
+    const carLight = basic('#ff5a5a');
+    mats.push(carLight);
+    const cars = [];
+    for (let k = 0; k < nCars; k++) {
+      const cg = new THREE.Group(), L2 = [], L3 = [], col = [CAFE_TEAL, CAFE_RED, '#ffc83a'][k % 3];
+      part(L2, new THREE.BoxGeometry(3.6, 1.6, 6), col, mat(0, 1.7, 0));
+      part(L2, new THREE.BoxGeometry(3.8, 0.4, 6.2), CAFE_CHROME, mat(0, 1, 0));
+      for (const [wx, wz] of [[-1.8, -2], [1.8, -2], [-1.8, 2], [1.8, 2]]) part(L2, new THREE.CylinderGeometry(0.9, 0.9, 0.5, 10), '#2e3240', mat(wx, 0.9, wz, 0, 0, Math.PI / 2));
+      part(L2, new THREE.CylinderGeometry(0.06, 0.06, 2.4, 4), '#9aa4b2', mat(1.1, 3.6, -2.2));
+      merged(L2, M.paint, cg);
+      part(L3, new THREE.SphereGeometry(1.7, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#a8f0ff', mat(0, 2.5, 0.2));
+      for (const hx of [-1.1, 1.1]) part(L3, new THREE.CylinderGeometry(0.4, 0.4, 0.12, 8), '#fff6c0', mat(hx, 1.8, 3.05, 0, Math.PI / 2));
+      merged(L3, M.lit, cg);
+      const bl = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), carLight);
+      geos.push(bl.geometry);
+      bl.position.set(1.1, 4.9, -2.2);
+      cg.add(bl);
+      g.add(cg);
+      cars.push({ g: cg, a0: k / nCars * Math.PI * 2, x: 0, z: 0, dx: 0, dz: 1 });
+    }
+    // ----- crystals glowing on the rock's flanks -----
+    const crys = [];
+    {
+      const [A, B, c] = C.rock, L3 = [];
+      for (let k = 0; k < 8; k++) {
+        const th = k / 8 * Math.PI * 2 + 0.4, ph = 0.02 + 0.12 * ghash(k, 8, 33), dx = Math.cos(th) * Math.cos(ph), dy = Math.sin(ph), dz = Math.sin(th) * Math.cos(ph);
+        const bx = A * dx * 0.85, by = B * dy * 0.85 - c, bz = A * dz * 0.85; // (well inside it, even over a crater)
+        _a.set(dx / A, dy / B, dz / A).normalize();
+        const colr = ['#7af0ff', '#c98aff', '#ff9ad0'][k % 3];
+        for (let j = 0; j < 4; j++) {
+          _b.set(_a.x + (ghash(k, j, 34) - 0.5) * 0.7, _a.y + (ghash(k, j, 35) - 0.5) * 0.7, _a.z + (ghash(k, j, 36) - 0.5) * 0.7).normalize();
+          const len = 16 + 8 * ghash(k, j, 37), rad = 1.7 + 1 * ghash(k, j, 38); // (about half of it out of the rock)
+          _qa.setFromUnitVectors(_Y, _b);
+          _m4.compose(_pos.set(bx + _b.x * len * 0.5, by + _b.y * len * 0.5, bz + _b.z * len * 0.5), _qa, _s3.set(1, 1, 1));
+          part(L3, new THREE.CylinderGeometry(0, rad, len, 6), colr, _m4);
+          crys.push([bx, by, bz, bx + _b.x * len, by + _b.y * len, bz + _b.z * len, rad * 0.6]);
+        }
+      }
+      merged(L3, M.lit, g);
+    }
+    // ----- party lights strung from the diner to the donut's pole -----
+    const strings = [];
+    {
+      const [px, pz] = C.pole, W2 = [], LA = [], LB = [];
+      part(S, new THREE.CylinderGeometry(0.2, 0.25, 5.2, 6), '#9aa4b2', mat(4, C.diner[4] + C.diner[5] + 2.2, (C.diner[2] + C.diner[3]) / 2));
+      part(S, new THREE.SphereGeometry(0.4, 8, 6), CAFE_RED, mat(4, C.diner[4] + C.diner[5] + 4.9, (C.diner[2] + C.diner[3]) / 2));
+      for (const [a, b, sag] of [[[4, C.diner[4] + C.diner[5] + 4.5, (C.diner[2] + C.diner[3]) / 2], [px - 1.5, 36, pz - 0.5], 4], [[C.diner[1] + 0.05, C.diner[4] - 0.2, C.diner[3] + 0.05], [px - 1.5, 28, pz + 0.5], 3]]) {
+        const pts = [];
+        for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u]); }
+        for (let k = 0; k < 16; k++) {
+          const [ax, ay, az] = pts[k], [bx, by, bz] = pts[k + 1], len = Math.hypot(bx - ax, by - ay, bz - az);
+          _b.set(bx - ax, by - ay, bz - az).normalize();
+          _qa.setFromUnitVectors(_Y, _b);
+          _m4.compose(_pos.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), _qa, _s3.set(1, 1, 1));
+          part(W2, new THREE.CylinderGeometry(0.15, 0.15, len, 5), '#2a2e38', _m4);
+          if (k) part(k % 2 ? LA : LB, new THREE.SphereGeometry(0.42, 8, 6), '#ffffff', mat(ax, ay - 0.35, az));
+          strings.push([ax, ay, az, bx, by, bz]);
+        }
+      }
+      merged(W2, M.paint, g);
+      merged(LA, bulbA, g);
+      merged(LB, bulbB, g);
+    }
+    // ----- the moonlets orbiting it: little rocks with blinking beacons, and two tumbling mini donuts -----
+    const beaconMat = basic('#7affc8');
+    mats.push(beaconMat);
+    const moons = [];
+    for (let k = 0; k < C.moons[3]; k++) {
+      const mg = new THREE.Group(), L2 = [], donut = k % 3 === 1, sz = donut ? 5 : 4 + 3 * ghash(k, 9, 33);
+      if (donut) {
+        const [mR, mT] = C.minis;
+        part(L2, new THREE.TorusGeometry(mR, mT - 0.1, 10, 28), CAFE_DOUGH, null);
+        part(L2, new THREE.TorusGeometry(mR, mT, 10, 28), k % 2 ? '#8a5a3a' : CAFE_PINK, mat(0, 0, 0.55, 0, 0, 0, 1, 1, 0.65));
+        for (let j = 0; j < 18; j++) { const a = j / 18 * Math.PI * 2, rr2 = mR + (j % 3 - 1) * 0.7; part(L2, new THREE.BoxGeometry(0.35, 1, 0.35), CAFE_SPRINKLES[j % CAFE_SPRINKLES.length], mat(Math.cos(a) * rr2, Math.sin(a) * rr2, 0.55 + mT * 0.65 * Math.sqrt(1 - ((rr2 - mR) / mT) ** 2), 0, 0, a + j)); }
+        mg.rotation.order = 'YXZ'; // (it faces out from the café and turns like a wheel, its hole always open to you)
+        merged(L2, M.paint, mg);
+      } else {
+        part(L2, new THREE.DodecahedronGeometry(sz, 1), CAFE_ROCK[k % CAFE_ROCK.length], mat(0, 0, 0, k, k * 0.7, 0, 1, 0.8, 1.1));
+        part(L2, new THREE.CylinderGeometry(0.15, 0.2, 3.5, 5), '#9aa4b2', mat(0, sz * 0.6 + 1.75, 0));
+        merged(L2, M.paint, mg);
+        const bc = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), beaconMat);
+        geos.push(bc.geometry);
+        bc.position.set(0, sz * 0.6 + 3.7, 0);
+        mg.add(bc);
+      }
+      g.add(mg);
+      moons.push({ g: mg, a0: k / C.moons[3] * Math.PI * 2, r: donut ? C.minis[0] + C.minis[1] : sz * 1.1, donut, x: 0, y: 0, z: 0, ph: ghash(k, 10, 33) * 6, a: 0, prev: null, got: false });
+    }
+    // ----- the rim: boulders and blinking lamps in turn -----
+    const rimList = [], L4 = [];
+    for (let k = 0; k < C.rim[1] * 2; k++) {
+      const a = k / (C.rim[1] * 2) * Math.PI * 2 + 0.13, bx = Math.cos(a) * C.rim[0], bz = Math.sin(a) * C.rim[0];
+      if (k % 2) {
+        part(S, new THREE.CylinderGeometry(0.25, 0.35, 4.2, 6), '#9aa4b2', mat(bx, 2.1, bz));
+        part(L4, new THREE.SphereGeometry(0.6, 8, 6), '#ffffff', mat(bx, 4.6, bz));
+        rimList.push({ x: bx, z: bz, lamp: true });
+      } else {
+        const s = 2.2 + 1.6 * ghash(k, 5, 33), yy = s * 0.35;
+        part(S, new THREE.DodecahedronGeometry(s, 0), CAFE_ROCK[k % CAFE_ROCK.length], mat(bx, yy, bz, ghash(k, 6, 33) * 6, ghash(k, 7, 33) * 6));
+        rimList.push({ x: bx, y: yy, z: bz, s });
+      }
+    }
+    merged(L4, lampMat, g);
+    merged(S, M.paint, g);
+    merged(LT, M.lit, g);
+    // ----- the steam rings the cup puffs -----
+    const ringGeo = new THREE.TorusGeometry(1, C.ring[6], 8, 30);
+    geos.push(ringGeo);
+    const rings = Array.from({ length: Math.ceil(C.ring[1] / C.ring[0]) }, () => {
+      const m = new THREE.Mesh(ringGeo, M.steam);
+      m.visible = false;
+      g.add(m);
+      return { m, on: false, age: 0, got: false, prev: null, c: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0), R: 1, a: 0 };
+    });
+    G.scene.add(g);
+    this.cafe = {
+      group: g, geos, mats, pos: g.position, yaw, gy: y, sign, dish, ship, rings, rimList, bulbA, bulbB, padMat, lampMat, neon, headMat,
+      cars, moons, crys, strings, carLight, beaconMat,
+      t: 0, ct: 0, sway: 0, thr: 0, shipBase: new THREE.Vector3(ppx, ph, ppz), shipAx: new THREE.Vector3(0, 1, 0),
+      ringT: 0.5, ringsGot: 0, donutGot: false, throughs: 0, prevW: null, bumpT: 0, knocks: 0, seen: false, fxT: 0,
+    };
+    this.cafeShip(this.cafe);
+    this.cafeMove(this.cafe);
+    return this.cafe;
+  }
+
+  // Where its rocket is in its cycle (in the café's frame): its base and which way it points; returns its throttle.
+  cafeShip(h) {
+    const C = CAFE, [, ign, lift, up, loop, down] = C.shipCycle, t = h.ct, [px, pz, , ph] = C.pad, ly = C.ship[2];
+    const B = h.shipBase, A = h.shipAx, ease = (u) => u * u * (3 - 2 * u), th0 = Math.atan2(pz, px), R0 = Math.hypot(px, pz);
+    A.set(0, 1, 0); B.set(px, ph, pz);
+    let thr = 0;
+    if (t >= ign && t < lift) thr = 0.35 + 0.15 * Math.sin(t * 40); // firing up on the pad
+    else if (t >= lift && t < up) { B.y = ph + (ly - ph) * ease((t - lift) / (up - lift)); thr = 1; }
+    else if (t >= up && t < loop) { // once round the café, tipping over to fly nose first and back up again
+      const u = (t - up) / (loop - up), a = th0 + Math.PI * 2 * ease(u), ph2 = Math.PI / 2 * Math.min(1, 3 * u, 3 * (1 - u));
+      B.set(Math.cos(a) * R0, ly, Math.sin(a) * R0);
+      A.set(-Math.sin(a) * Math.sin(ph2), Math.cos(ph2), Math.cos(a) * Math.sin(ph2));
+      thr = 0.75;
+    } else if (t >= loop && t < down) { const u = (t - loop) / (down - loop); B.y = ph + (ly - ph) * (1 - ease(u)); thr = 0.5 + 0.4 * u; }
+    h.thr = thr;
+    return thr;
+  }
+
+  // Where its cars and moonlets are now (in its frame).
+  cafeMove(h) {
+    const C = CAFE, rdm = (C.road[0] + C.road[1]) / 2, wc = C.road[2] / rdm, [mr, my, mw] = C.moons;
+    for (const c of h.cars) { const a = c.a0 + wc * h.t; c.x = Math.cos(a) * rdm; c.z = Math.sin(a) * rdm; c.dx = -Math.sin(a); c.dz = Math.cos(a); }
+    for (const m of h.moons) { const a = m.a = m.a0 + mw * h.t; m.x = Math.cos(a) * mr; m.z = Math.sin(a) * mr; m.y = my + 6 * Math.sin(h.t * 0.35 + m.ph); }
+  }
+
+  // You, in its own units and frame; and a point of it back in the world.
+  cafeLocal(h, out) { return this.archLocal(h, out).divideScalar(CAFE.scale); }
+  cafeWorld(h, lx, ly, lz, out) { const S = CAFE.scale; return this.archWorld(h, lx * S, ly * S, lz * S, out); }
+
+  // How much room its flame has under it: down to the pad while it's on or over it.
+  cafeRoom(h) { return h.shipAx.y > 0.9 ? Math.max(0, h.shipBase.y - CAFE.pad[3]) : 99; }
+
+  // A steam ring at its age (in the café's frame): rising and drifting your way, turning from flat to face you, widening.
+  cafeRing(rg) {
+    const C = CAFE, [, , rise, drift, R0, R1] = C.ring, a = -Math.PI / 2 * (1 - Math.min(1, rg.age / 2.5));
+    rg.c.set(C.cup[0], C.cup[3] + 0.8 + rise * rg.age, C.cup[1] + drift * rg.age);
+    rg.n.set(0, -Math.sin(a), Math.cos(a));
+    rg.a = a;
+    rg.R = R0 + (R1 - R0) * Math.min(1, rg.age / 4);
+  }
+
+  // Everything solid about it, for a ball of radius r at L (in its frame): each overlap is handed to push(mx, my, mz).
+  cafeSolid(h, L, r, push) {
+    const C = CAFE;
+    const seg = (ax, ay, az, bx, by, bz, rad) => {
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu)) : 0;
+      const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz), R = rad + r;
+      if (d < R) { if (d > 1e-3) { const m = (R - d) / d; push(dx * m, dy * m, dz * m); } else push(0, R, 0); }
+    };
+    const box = (x0, x1, y0, y1, z0, z1) => {
+      const a = L.x - (x0 - r), b = x1 + r - L.x, c = L.y - (y0 - r), d = y1 + r - L.y, e = L.z - (z0 - r), f = z1 + r - L.z;
+      if (a <= 0 || b <= 0 || c <= 0 || d <= 0 || e <= 0 || f <= 0) return;
+      const m = Math.min(a, b, c, d, e, f);
+      if (m === d) push(0, d, 0); else if (m === a) push(-a, 0, 0); else if (m === b) push(b, 0, 0); else if (m === e) push(0, 0, -e); else if (m === f) push(0, 0, f); else push(0, -c, 0);
+    };
+    const drum = (cx, cz, y0, y1, rad) => { // a standing drum
+      const dx = L.x - cx, dz = L.z - cz, dh = Math.hypot(dx, dz), R = rad + r;
+      if (dh >= R || L.y <= y0 - r || L.y >= y1 + r) return;
+      const up = y1 + r - L.y, down = L.y - (y0 - r), side = R - dh;
+      if (up <= side && up <= down) push(0, up, 0); else if (down <= side) push(0, -down, 0); else if (dh > 1e-3) push(dx / dh * side, 0, dz / dh * side); else push(side, 0, 0);
+    };
+    { // the rock: an egg of stone with its top sliced flat
+      const [A, B, c] = C.rock, e = Math.hypot(L.x / (A + r), (L.y + c) / (B + r), L.z / (A + r));
+      if (e < 1 && L.y < r) {
+        const k = 1 / Math.max(e, 1e-3) - 1, ox = L.x * k, oy = (L.y + c) * k, oz = L.z * k, out = Math.hypot(ox, oy, oz), up = r - L.y;
+        if (up <= out || out < 1e-3) push(0, up, 0); else push(ox, oy, oz); // (dead in its middle: straight up)
+      }
+    }
+    const [x0, x1, z0, z1, wh, rr] = C.diner, zc = (z0 + z1) / 2;
+    box(x0 - 0.2, x1 + 0.2, 0, wh, z0 - 0.25, z1 + 0.25); // the car, sills and all
+    if (L.x > x0 - 0.2 - r && L.x < x1 + 0.2 + r) { // its barrel roof, flat-ended
+      const dy = L.y - wh, dz = L.z - zc, d = Math.hypot(dy, dz), R = rr + 0.3 + r;
+      if (d < R && dy > -r) {
+        const side = R - d, end = Math.min(L.x - (x0 - 0.2 - r), x1 + 0.2 + r - L.x);
+        if (end < side) push(L.x < (x0 + x1) / 2 ? -end : end, 0, 0); else if (d > 1e-3) push(0, dy / d * side, dz / d * side); else push(0, side, 0);
+      }
+    }
+    box(-22.2, -1.8, wh, wh + 6.2, z1 - 0.6, z1 + 0.4); // the neon board
+    box(-14, -10, 0, 0.6, z1, z1 + 1.4); // the door's step
+    const [cx, cz, cy0, cy1, cr0, cr1] = C.cup;
+    drum(cx, cz, cy0, cy1 + 0.2, Math.max(cr0, cr1));
+    seg(cx + cr0 + 1.2, cy0 + 2.6, cz, cx + cr0 + 1.2, cy1 - 2.6, cz, 1.3); // its handle
+    seg(C.dish[0], wh + rr - 1, C.dish[1], C.dish[0], wh + rr + 4.5, C.dish[1], 0.7); // the dish's mast
+    seg(C.dish[0], wh + rr + 6, C.dish[1], C.dish[0], wh + rr + 6, C.dish[1], C.dish[2] + 0.3); // and the dish, as it turns
+    const [px, pz, ptop, prad] = C.pole, [Dy, R, , frost] = C.donut, [FR, ft] = C.frame;
+    seg(px, 0, pz, px, Dy - FR + 0.6, pz, Math.max(prad, 1.9) - (L.y < ptop - 0.6 ? 1.9 - prad : 0)); // the pole and its bearing
+    box(px - 2.5, px + 2.5, 0, 1.2, pz - 2.5, pz + 2.5); // its footing
+    { // the sign, as it sways: the donut, frosting and all, and its ring of bulbs
+      const s = h.sway, cs = Math.cos(s), sn = Math.sin(s), rx = L.x - px, ry = L.y - Dy, rz = L.z - pz, u = rx * cs - rz * sn, w = rx * sn + rz * cs;
+      const ring = (Rm, tube, zOff) => {
+        const q = Math.hypot(u, ry), ww = w - zOff, d = Math.hypot(q - Rm, ww), T = tube + r;
+        if (d >= T) return;
+        let pu, pv, pw;
+        if (d > 1e-3) { const m = (T - d) / d, kq = q > 1e-3 ? (q - Rm) / q : 0; pu = u * kq * m; pv = ry * kq * m; pw = ww * m; } else { pu = 0; pv = 0; pw = T; }
+        push(pu * cs + pw * sn, pv, -pu * sn + pw * cs);
+      };
+      ring(R, frost, 0.6);
+      ring(FR, ft + 0.6, 0.3);
+    }
+    drum(C.pad[0], C.pad[1], -1, C.pad[3], C.pad[2] + 0.6);
+    { // the rocket, wherever it is
+      const B = h.shipBase, A = h.shipAx, [sr, sl] = C.ship;
+      seg(B.x + A.x * 0.4, B.y + A.y * 0.4, B.z + A.z * 0.4, B.x + A.x * 4.6, B.y + A.y * 4.6, B.z + A.z * 4.6, 4.8); // its fins
+      seg(B.x + A.x * 4.6, B.y + A.y * 4.6, B.z + A.z * 4.6, B.x + A.x * (sl - sr), B.y + A.y * (sl - sr), B.z + A.z * (sl - sr), sr);
+    }
+    const [vx, vz] = C.rover;
+    box(vx - 3.2, vx + 3.2, 0, 2.6, vz - 2.6, vz + 2.6);
+    seg(vx, 2.6, vz, vx, 2.6, vz, 2.1);
+    for (const b of h.rimList) { if (b.lamp) seg(b.x, 0, b.z, b.x, 4.6, b.z, 0.65); else seg(b.x, b.y, b.z, b.x, b.y, b.z, b.s); }
+    for (const c of h.cars) seg(c.x - c.dx * 2.2, 2, c.z - c.dz * 2.2, c.x + c.dx * 2.2, 2, c.z + c.dz * 2.2, 2.2);
+    const out = Math.hypot(L.x, L.z);
+    if (out > C.moons[0] - 12 - r) for (const m of h.moons) {
+      if (!m.donut) { seg(m.x, m.y, m.z, m.x, m.y, m.z, m.r); continue; }
+      // a little donut: a torus facing out from the café, its hole open
+      const [mR, mT] = C.minis, nx = Math.cos(m.a), nz = Math.sin(m.a), dx = L.x - m.x, dy = L.y - m.y, dz = L.z - m.z, w = dx * nx + dz * nz;
+      const ux = dx - nx * w, uz = dz - nz * w, q = Math.hypot(ux, dy, uz), d = Math.hypot(q - mR, w), T = mT + r;
+      if (d >= T || q < 1e-3) continue;
+      const k = (T - d) / Math.max(d, 1e-3), g = (q - mR) / q;
+      push((ux * g + nx * w) * k, dy * g * k, (uz * g + nz * w) * k);
+    }
+    if (out > 45 - r && L.y < 6 + r) for (const q of h.crys) seg(q[0], q[1], q[2], q[3], q[4], q[5], q[6]);
+    seg(4, C.diner[4] + C.diner[5] - 0.5, (C.diner[2] + C.diner[3]) / 2, 4, C.diner[4] + C.diner[5] + 4.9, (C.diner[2] + C.diner[3]) / 2, 0.45); // the lights' mast
+  }
+
+  // Everything that moves, posed once a frame while you're in sight of it.
+  poseCafe(dt) {
+    const h = this.cafe, C = CAFE, t = h.t;
+    h.sign.rotation.y = h.sway;
+    const chase = Math.floor(t * 3.2) % 2;
+    h.bulbA.color.set(chase ? '#fff3b0' : '#7a5a40');
+    h.bulbB.color.set(chase ? '#6a3a50' : '#ff9ad0');
+    const k = Math.floor(t * 2.5) % 4; // the neon comet: its tails light one by one, then its head flashes
+    const cols = [CAFE_PINK, '#5ae8ff', '#fff27a'];
+    h.neon.forEach((m, j) => m.color.set(k === 3 || j <= k ? cols[j] : '#2a2450'));
+    h.headMat.color.set(k === 3 && (t * 3) % 1 < 0.5 ? '#ffffff' : '#ffe08a');
+    h.dish.rotation.y = (t * 0.9) % (Math.PI * 2);
+    for (const c of h.cars) { c.g.position.set(c.x, 0, c.z); c.g.rotation.y = Math.atan2(c.dx, c.dz); }
+    for (const m of h.moons) {
+      m.g.position.set(m.x, m.y, m.z);
+      if (m.donut) m.g.rotation.set(0, Math.atan2(Math.cos(m.a), Math.sin(m.a)), t * 0.6 + m.ph); // facing out, rolling round
+      else m.g.rotation.set(0.25 * Math.sin(t * 0.5 + m.ph), t * 0.3 + m.ph, 0.2 * Math.cos(t * 0.4 + m.ph)); // turning, its beacon kept up
+    }
+    h.carLight.color.copy((t * 1.5) % 1 < 0.5 ? CAFE_BLINK[0] : CAFE_BLINK[1]);
+    h.beaconMat.color.copy((t * 0.7 + 0.3) % 1 < 0.25 ? CAFE_BLINK[2] : CAFE_BLINK[3]);
+    h.padMat.color.set((t % 1) < 0.5 || h.thr > 0 ? '#3aff8a' : '#155a30');
+    h.lampMat.color.set((t * 0.8) % 1 < 0.7 ? '#ffb84a' : '#5a3a10');
+    h.ship.position.copy(h.shipBase);
+    h.ship.quaternion.setFromUnitVectors(_Y, h.shipAx);
+    const fl = h.thr > 0 ? h.thr * (0.85 + 0.15 * Math.sin(t * 47)) : 0, len = Math.min(7 * fl, this.cafeRoom(h)); // (never down through its pad)
+    for (const f of h.ship.userData.flames) { f.visible = len > 0.15; f.scale.set(1, Math.max(0.01, len / 7), 1); }
+    for (const rg of h.rings) {
+      rg.m.visible = rg.on;
+      if (!rg.on) continue;
+      rg.m.position.copy(rg.c);
+      rg.m.rotation.set(rg.a, 0, 0);
+      rg.m.scale.setScalar(rg.R);
+    }
+  }
+
+  updateCafe(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = CAFE;
+    if (this.cafe && Math.hypot(this.cafe.pos.x - p.pos.x, this.cafe.pos.z - p.pos.z) > C.drop) this.dropCafe();
+    if (!this.cafe && !G.terrain.stale && (this.cafeT -= dt) <= 0) { this.cafeT = 0.5; this.placeCafe(); }
+    const h = this.cafe;
+    if (!h) return;
+    const S = C.scale, dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), dm = dist / S, vol = Math.max(0, 1 - dist / 1100); // (dm: in its own units)
+    h.t += dt;
+    this.cafeMove(h);
+    h.sway = C.frame[2] * Math.sin(Math.PI * 2 * h.t / C.frame[3]);
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    // The rocket's cycle, with its rumble, its roar and an order-up ding as it lands.
+    const was = h.ct, T = C.shipCycle[0];
+    h.ct = (h.ct + dt) % T;
+    const crossed = (x) => (h.ct >= was ? was < x && h.ct >= x : was < x || h.ct >= x);
+    this.cafeShip(h);
+    if (vol > 0) {
+      if (crossed(C.shipCycle[1])) G.audio?.tone?.(55, 2, { type: 'sawtooth', vol: 0.03 * vol, slide: 30 });
+      if (crossed(C.shipCycle[2])) { G.audio?.tone?.(80, 2.2, { type: 'sawtooth', vol: 0.05 * vol, slide: 260 }); G.fx.emit(this.cafeWorld(h, C.pad[0], C.pad[3] + 1, C.pad[1], _pos), 30, { colors: ['#ffffff', '#e8e0d8', '#ffb060'], speed: 16, life: 1.4, size: 3, gravity: 0, drag: 0.7 }); }
+      if (crossed(C.shipCycle[5])) { G.audio?.tone?.(70, 0.4, { type: 'sine', vol: 0.06 * vol }); for (let k = 0; k < 4; k++) G.audio?.tone?.(CAFE_DING[k], 0.5, { type: 'triangle', vol: 0.03 * vol, delay: 0.3 + k * 0.1 }); }
+    }
+    if (h.thr > 0 && dm < 900 && (h.fxT -= dt) <= 0) { // its exhaust: billowing off the pad as it fires up, a trail once it's up
+      const B = h.shipBase, A = h.shipAx;
+      if (this.cafeRoom(h) < 7) { h.fxT = 0.1; G.fx.emit(this.cafeWorld(h, B.x, C.pad[3] + 0.6, B.z, _pos), 6, { colors: ['#ffffff', '#ffb060', '#e8e0d8'], speed: 12, life: 0.9, size: 2.4, gravity: 0, drag: 0.7 }); }
+      else if (h.thr > 0.4) { h.fxT = 0.12; G.fx.emit(this.cafeWorld(h, B.x - A.x * 2, B.y - A.y * 2, B.z - A.z * 2, _pos), 3, { colors: ['#ffb060', '#fff2a0', '#ffffff'], speed: 6, life: 0.6, size: 1.8, gravity: 0, drag: 0.8 }); }
+      else h.fxT = 0.12;
+    }
+    // The cup puffs a steam ring every few seconds; each rises and widens, then puffs apart.
+    if ((h.ringT -= dt) <= 0) {
+      h.ringT += C.ring[0];
+      let rg = h.rings[0];
+      for (const q of h.rings) if (!q.on || (rg.on && q.age > rg.age)) { rg = q; if (!q.on) break; }
+      rg.on = true; rg.age = 0; rg.got = false; rg.prev = null;
+      if (vol > 0) G.audio?.tone?.(180, 0.35, { type: 'sine', vol: 0.02 * vol, slide: -80 });
+    }
+    for (const rg of h.rings) {
+      if (!rg.on) continue;
+      rg.age += dt;
+      if (rg.age >= C.ring[1] - 0.1) { // it puffs apart at the top
+        rg.on = false;
+        if (dm < 900) G.fx.emit(this.cafeWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 18, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 7, life: 1, size: 2.4, gravity: 0, drag: 0.7 });
+        continue;
+      }
+      this.cafeRing(rg);
+    }
+    if (!h.seen && dm < C.tip) {
+      h.seen = true;
+      if (!this.cafeTip) { this.cafeTip = true; G.ui.notify("Cosmo's Comet Café! Fly through its giant donut, and through the steam rings its coffee puffs.", 'info', 4, 1); }
+    }
+    const near = !p.dead && dm < C.collide;
+    if (near) {
+      const L = this.cafeLocal(h, _local), r = 2.5 * (p.sizeScale || 1) / S, cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      let hit = false, allUp = true;
+      this.cafeSolid(h, L, r, (mx, my, mz) => { p.pos.x += (mx * cs + mz * sn) * S; p.pos.z += (-mx * sn + mz * cs) * S; p.pos.y += my * S; this.cafeLocal(h, L); hit = true; if (mx || mz || my <= 0) allUp = false; });
+      const soft = hit && allUp && !!p.canLandOn?.(p.pos.y, dt); // a gentle, level touch on its top or pad: no knock
+      // Through the donut's hole, either way: a sweet chime every time, +30 the first.
+      const [Dy, R, , frost] = C.donut, s = h.sway, rx = L.x - C.pole[0], ry = L.y - Dy, rz = L.z - C.pole[1];
+      const u = rx * Math.cos(s) - rz * Math.sin(s), w = rx * Math.sin(s) + rz * Math.cos(s);
+      if (!hit && h.prevW !== null && (w > 0) !== (h.prevW > 0) && Math.abs(w - h.prevW) < 30 && Math.hypot(u, ry) < R - frost - r) {
+        h.throughs++;
+        G.audio?.sparkle?.();
+        for (let k = 0; k < 4; k++) G.audio?.tone?.(CAFE_DING[k], 0.6, { type: 'sine', vol: 0.035, delay: k * 0.08 });
+        G.fx.emit(p.pos, 34, { colors: CAFE_SPRINKLES, speed: 14, life: 1.3, size: 1.8, gravity: 0, drag: 0.6 });
+        if (!h.donutGot) { h.donutGot = true; G.score += C.donutScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.donutScore} Through the donut!`); }
+        else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Sweet!');
+      }
+      h.prevW = w;
+      // Through a steam ring, as it rises: it puffs apart, +10 each up to three.
+      for (const rg of h.rings) {
+        if (!rg.on) { rg.prev = null; continue; }
+        const dx = L.x - rg.c.x, dy = L.y - rg.c.y, dz = L.z - rg.c.z, side = dx * rg.n.x + dy * rg.n.y + dz * rg.n.z;
+        if (!hit && rg.prev !== null && (side > 0) !== (rg.prev > 0) && Math.abs(side - rg.prev) < 30
+          && Math.hypot(dx - rg.n.x * side, dy - rg.n.y * side, dz - rg.n.z * side) < rg.R * (1 - C.ring[6])) { // (steam isn't solid: inside it is through it)
+          rg.on = false;
+          G.audio?.tone?.(660, 0.25, { type: 'sine', vol: 0.03, slide: 220 });
+          G.fx.emit(this.cafeWorld(h, rg.c.x, rg.c.y, rg.c.z, _pos), 26, { colors: ['#ffffff', '#fff4e4', '#ffe8d0'], speed: 10, life: 1.2, size: 2.6, gravity: 0, drag: 0.7 });
+          if (!rg.got && h.ringsGot < C.ringsMost) {
+            rg.got = true; h.ringsGot++;
+            G.score += C.ringScore;
+            G.fx.popText(p.pos.clone().setY(p.pos.y + 6), h.ringsGot < C.ringsMost ? `+${C.ringScore} Steam ring!` : `+${C.ringScore} Bottomless cup!`);
+          }
+          continue;
+        }
+        rg.prev = side;
+      }
+      // Through a little donut moonlet's hole: a chime every time, +5 the first through each.
+      for (const m of h.moons) {
+        if (!m.donut) continue;
+        const nx = Math.cos(m.a), nz = Math.sin(m.a), dx = L.x - m.x, dy = L.y - m.y, dz = L.z - m.z, w = dx * nx + dz * nz;
+        if (!hit && m.prev !== null && (w > 0) !== (m.prev > 0) && Math.abs(w - m.prev) < 30 && Math.hypot(dx - nx * w, dy, dz - nz * w) < C.minis[0] - C.minis[1] - r) {
+          for (let k = 0; k < 3; k++) G.audio?.tone?.(CAFE_DING[k + 1], 0.5, { type: 'sine', vol: 0.03, delay: k * 0.07 });
+          G.fx.emit(p.pos, 22, { colors: CAFE_SPRINKLES, speed: 10, life: 1.1, size: 1.6, gravity: 0, drag: 0.6 });
+          if (!m.got) { m.got = true; G.score += C.moonScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.moonScore} Donut hole!`); }
+          else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Sweet!');
+        }
+        m.prev = w;
+      }
+      if (soft && !this.cafeLandTip) { this.cafeLandTip = true; G.ui.notify("Cosmo's: the kitchen's open, the pad's not. Grab a donut!", 'info', 4, 1); }
+      if (hit && !soft && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(150, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+        G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
+        G.fx.emit(p.pos, 14, { colors: ['#dfe6ee', '#cbb89c', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else { h.prevW = null; for (const rg of h.rings) rg.prev = null; for (const m of h.moons) m.prev = null; }
+    // The belt's rocks bounce off it, with a puff of dust.
+    const rocks = G.zones?.asteroids?.list;
+    if (rocks && dm < 1200) {
+      const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      for (const a of rocks) {
+        const dx = a.pos.x - h.pos.x, dz = a.pos.z - h.pos.z;
+        _q.set((dx * cs - dz * sn) / S, (a.pos.y - h.pos.y) / S, (dx * sn + dz * cs) / S);
+        if (Math.hypot(_q.x, _q.y - 30, _q.z) > 140 + a.size / S) continue;
+        let nx = 0, ny = 0, nz = 0;
+        this.cafeSolid(h, _q, a.size * 0.9 / S, (mx, my, mz) => { _q.x += mx; _q.y += my; _q.z += mz; nx += mx; ny += my; nz += mz; });
+        if (!nx && !ny && !nz) continue;
+        nx *= S; ny *= S; nz *= S;
+        const wx = nx * cs + nz * sn, wz = -nx * sn + nz * cs, nl = Math.hypot(wx, ny, wz) || 1, ux = wx / nl, uy = ny / nl, uz = wz / nl;
+        a.pos.x += wx; a.pos.y += ny; a.pos.z += wz;
+        const vn = a.vel.x * ux + a.vel.y * uy + a.vel.z * uz;
+        if (vn < 0) {
+          a.vel.x -= 2 * vn * ux; a.vel.y -= 2 * vn * uy; a.vel.z -= 2 * vn * uz;
+          if (dm < 900) G.fx.emit(a.pos, 6, { colors: ['#b8b0a4', '#cbb89c'], speed: 5, life: 0.8, size: 2.5, gravity: 0, drag: 0.6 });
+        }
+      }
+    }
+    if (dist < C.drop) this.poseCafe(dt);
+  }
+
+  // ----- Grumbleglobe: the Grumble Bowl -----
+  get bowlInfo() { return this.bowl; }
+
+  dropBowl() {
+    if (!this.bowl) return;
+    this.G.scene.remove(this.bowl.group);
+    for (const geo of new Set(this.bowl.geos)) geo.dispose();
+    for (const m of this.bowl.mats) m.dispose(); // its board's, bulbs' and lamps' own
+    this.bowl = null;
+  }
+
+  // The planet, if it's here (awake or dozing).
+  bowlGlobe() {
+    const l = this.G.enemies?.list;
+    if (l) for (const e of l) if (e.planet) return e.planet;
+    return null;
+  }
+
+  // Out to one side of the planet, its open end facing it; while the planet is still to come, it waits for it; with no
+  // planet about (it's beaten), ahead of you in the haze, facing you.
+  placeBowl() {
+    const G = this.G, p = G.player, C = BOWL, [A, B, c] = C.rock, gl = this.bowlGlobe();
+    const fits = (x, y, z) => Number.isFinite(x + y + z) && G.terrain.surfaceHeight(x, z) <= y - (B + c + 40) && Math.hypot(x - p.pos.x, z - p.pos.z) > A + 140;
+    if (gl) {
+      const P = gl.C;
+      let dx = p.pos.x - P.x, dz = p.pos.z - P.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1) { dx = 0; dz = 1; } else { dx /= d; dz /= d; }
+      const s0 = Math.random() < 0.5 ? 1 : -1;
+      for (const s of [s0, -s0]) {
+        const x = P.x - dz * s * C.off, z = P.z + dx * s * C.off, y = P.y - C.below;
+        if (fits(x, y, z)) return this.buildBowl(x, y, z, Math.atan2(P.x - x, P.z - z));
+      }
+      return null;
+    }
+    if (G.zones?.current?.siege && !G.zones.siegeDone) return null; // the planet's still to come: wait for it
+    const f = p.forward.clone().setY(0);
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 12; tries++) {
+      const dd = rand(C.near, C.far), s = rand(-C.side, C.side) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const y = p.pos.y - C.below;
+      if (!fits(x, y, z)) continue;
+      return this.buildBowl(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
+    }
+    return null;
+  }
+
+  buildBowl(x, y, z, yaw) {
+    const G = this.G, C = BOWL, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.bowlMats ||= {
+      paint: lam(), // rock, fans, board and all: coloured per piece
+      stand: lam({ side: THREE.DoubleSide }), // the stands' turned shells and the banner (seen from either side)
+      lit: new THREE.MeshBasicMaterial({ vertexColors: true }), // the board's screen, the gondola's windows
+    });
+    const basic = (color) => new THREE.MeshBasicMaterial({ color });
+    const bulbA = basic('#fff3b0'), bulbB = basic('#ff9ad0'), lampMat = basic('#fff6d0'), fillMat = basic('#ff4d6a'), iconMat = basic('#ff9a3a');
+    const moonMats = [0, 1, 2].map(() => basic('#7ad8ff'));
+    const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, lampMat, fillMat, iconMat, ...moonMats];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const box = (list, color, x0, x1, y0, y1, z0, z1) => part(list, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), color, mat((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    const lathe = (list, color, pts, a0, a1, segs) => part(list, new THREE.LatheGeometry(pts.map(([u, v]) => new THREE.Vector2(u, v)), segs, a0, a1 - a0), color, null);
+    const S = [], ST = [], LT = [], D = Math.PI / 180;
+    // ----- the rock: an egg of stone, dented with craters, its top sliced flat and dusty -----
+    {
+      const [A, B, c] = C.rock, geo = new THREE.IcosahedronGeometry(1, 4), P = geo.attributes.position;
+      if (geo.attributes.uv) geo.deleteAttribute('uv');
+      if (geo.attributes.normal) geo.deleteAttribute('normal');
+      const craters = [[0.9, -0.3, 0.3], [-0.6, -0.5, 0.62], [0.2, -0.8, -0.56], [-0.8, -0.1, -0.6], [0.35, -0.35, 0.87], [0.6, -0.7, -0.4]].map((v) => new THREE.Vector3(...v).normalize());
+      const n = P.count, col = new Float32Array(n * 3), dent = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        _a.fromBufferAttribute(P, i);
+        let k = 1 - 0.05 * (0.5 + 0.5 * Math.sin(_a.x * 5.1 + _a.z * 3.7) * Math.cos(_a.y * 4.3 - _a.x * 2.2)) - 0.02 * (0.5 + 0.5 * Math.sin(_a.x * 13 + _a.y * 11 - _a.z * 9));
+        let d = 0;
+        for (const cv of craters) { const ang = Math.acos(Math.min(1, _a.dot(cv))); if (ang < 0.24) { const u = ang / 0.24; d = Math.max(d, u < 0.75 ? 1 - u / 0.75 * 0.35 : 0.2); k -= (u < 0.75 ? 0.05 * (1 - (u / 0.75) ** 2) : 0); } }
+        dent[i] = d;
+        P.setXYZ(i, _a.x * A * k, Math.min(0, _a.y * B * k - c), _a.z * A * k); // (the cap over the top, flattened onto it)
+      }
+      for (let t = 0; t < n; t += 3) {
+        const top = P.getY(t) === 0 && P.getY(t + 1) === 0 && P.getY(t + 2) === 0, hsh = ghash(P.getX(t), P.getZ(t), 7);
+        _col.set(top ? BOWL_DUST[Math.floor(hsh * BOWL_DUST.length)] : BOWL_ROCK[Math.floor(hsh * BOWL_ROCK.length)]);
+        const dk = Math.max(dent[t], dent[t + 1], dent[t + 2]);
+        if (!top && dk > 0) _col.multiplyScalar(1 - 0.35 * dk);
+        for (let j = 0; j < 3; j++) { col[(t + j) * 3] = _col.r; col[(t + j) * 3 + 1] = _col.g; col[(t + j) * 3 + 2] = _col.b; }
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.push(geo);
+    }
+    // ----- the field: a running track round a green, its lines painted on -----
+    part(S, new THREE.CylinderGeometry(49.6, 49.6, 0.24, 64), '#d8704a', mat(0, 0.12, 0));
+    part(S, new THREE.CylinderGeometry(43.4, 43.4, 0.36, 64), '#5ad87a', mat(0, 0.18, 0));
+    for (const rr of [44.9, 46.4, 47.9]) part(S, new THREE.TorusGeometry(rr, 0.16, 3, 72), '#ffffff', mat(0, 0.25, 0, 0, Math.PI / 2, 0, 1, 1, 0.4));
+    part(S, new THREE.TorusGeometry(14, 0.3, 3, 48), '#ffffff', mat(0, 0.37, 0, 0, Math.PI / 2, 0, 1, 1, 0.4));
+    box(S, '#ffffff', -0.3, 0.3, 0.3, 0.42, -43, -14.3);
+    box(S, '#ffffff', -0.3, 0.3, 0.3, 0.42, 14.3, 43);
+    // ----- the stands: a horseshoe of tiers, each section its own colour, white aisles between, a white back wall -----
+    const [r0, tiers, dep, rise, half] = C.stand, A0 = half * D, nS = C.sections, sw = (2 * Math.PI - 2 * A0) / nS, [wt, wo] = C.wall;
+    const rOut = r0 + tiers * dep, top = tiers * rise, wTop = top + wo;
+    const prof = [[r0, 0]];
+    for (let k = 0; k < tiers; k++) prof.push([r0 + k * dep, (k + 1) * rise], [r0 + (k + 1) * dep, (k + 1) * rise]);
+    for (let i = 0; i < nS; i++) {
+      const a = A0 + i * sw, b = a + sw, ea = i ? 0.6 * D : 0, eb = i < nS - 1 ? 0.6 * D : 0;
+      lathe(ST, BOWL_SEATS[i % BOWL_SEATS.length], prof, a + ea, b - eb, 5);
+      if (i) lathe(ST, BOWL_WHITE, prof.map(([u, v]) => [u, v + 0.04]), a - 0.6 * D, a + 0.6 * D, 1); // an aisle
+    }
+    lathe(ST, BOWL_WHITE, [[rOut, top], [rOut, wTop], [rOut + wt, wTop], [rOut + wt, 0]], A0, 2 * Math.PI - A0, 60); // the back wall
+    lathe(ST, BOWL_PINK, [[rOut - 0.05, wTop + 0.05], [rOut + wt + 0.05, wTop + 0.05]], A0, 2 * Math.PI - A0, 60); // its pink cap
+    lathe(ST, '#e8434f', [[rOut + wt + 0.06, wTop - 6], [rOut + wt + 0.06, wTop - 3.5]], A0, 2 * Math.PI - A0, 60); // and red stripe
+    { // its two ends, capped
+      const sh = new THREE.Shape();
+      sh.moveTo(r0, 0);
+      for (const [u, v] of prof.slice(1)) sh.lineTo(u, v);
+      sh.lineTo(rOut, wTop); sh.lineTo(rOut + wt, wTop); sh.lineTo(rOut + wt, 0); sh.lineTo(r0, 0);
+      for (const a of [A0, 2 * Math.PI - A0]) part(ST, new THREE.ShapeGeometry(sh), BOWL_WHITE, mat(0, 0, 0, a - Math.PI / 2));
+    }
+    for (let k = 0; k <= 24; k++) { // pennants along the wall's top
+      const a = A0 + k * (2 * Math.PI - 2 * A0) / 24, rp = rOut + wt / 2, px = Math.sin(a) * rp, pz = Math.cos(a) * rp;
+      part(S, new THREE.CylinderGeometry(0.14, 0.14, 4.2, 5), '#dfe6ee', mat(px, wTop + 2.1, pz));
+      part(S, new THREE.CylinderGeometry(1.1, 1.1, 0.12, 3), BOWL_SEATS[k % BOWL_SEATS.length], mat(px, wTop + 3.2, pz, a, Math.PI / 2, 0, 1, 1, 1));
+    }
+    // ----- the crowd: hundreds of round little star-folk, in sections that bob, cheer and do the wave -----
+    const secs = [], faces = [], secL = Array.from({ length: nS }, () => []), secF = Array.from({ length: nS }, () => []);
+    let fans = 0;
+    for (let k = 0; k < tiers; k++) {
+      const rk = r0 + k * dep + dep / 2, yk = (k + 1) * rise, step = C.fans / rk;
+      for (let a = A0 + step / 2; a < 2 * Math.PI - A0; a += step) {
+        const i = Math.min(nS - 1, Math.floor((a - A0) / sw)), off = (a - A0) - i * sw;
+        if ((i && off * rk < 1.3) || (i < nS - 1 && (sw - off) * rk < 1.3)) continue; // (the aisles stay clear)
+        const hs = ghash(k, Math.round(a * 1000), 61), s = 0.85 + 0.3 * hs, sa = Math.sin(a), ca = Math.cos(a);
+        const fr = rk + (ghash(k, Math.round(a * 1000), 62) - 0.5) * 0.8, fx = sa * fr, fz = ca * fr, fy = yk + 1.05 * s;
+        const L = secL[i], F = secF[i]; // (their bodies, and their faces and pennants, seen only up close)
+        part(L, new THREE.IcosahedronGeometry(1, 1), BOWL_FANS[Math.floor(hs * 997) % BOWL_FANS.length], mat(fx, fy, fz, 0, 0, 0, 0.95 * s, 1.05 * s, 0.95 * s));
+        for (const sd of [-1, 1]) { // eyes, looking in at the field
+          const ex = fx - sa * 0.78 * s + ca * sd * 0.36 * s, ez = fz - ca * 0.78 * s - sa * sd * 0.36 * s, ey = fy + 0.28 * s;
+          part(F, new THREE.SphereGeometry(0.3 * s, 5, 3), '#ffffff', mat(ex, ey, ez));
+          part(F, new THREE.OctahedronGeometry(0.15 * s), '#1d1d2a', mat(ex - sa * 0.22 * s, ey, ez - ca * 0.22 * s));
+        }
+        if (fans % 3 === 0) { // a pennant on a stick
+          const sx = fx + ca * 0.95 * s, sz = fz - sa * 0.95 * s;
+          part(F, new THREE.CylinderGeometry(0.07, 0.07, 2.4, 4), '#f4f2fa', mat(sx, fy + 0.9, sz));
+          part(F, new THREE.BoxGeometry(1.1, 0.65, 0.06), BOWL_SEATS[(i + fans) % BOWL_SEATS.length], mat(sx + ca * 0.55, fy + 1.75, sz - sa * 0.55, a));
+        }
+        fans++;
+      }
+    }
+    for (let i = 0; i < nS; i++) { const sg = new THREE.Group(); merged(secL[i], M.paint, sg); const fm = merged(secF[i], M.paint, sg); if (fm) faces.push(fm); g.add(sg); secs.push(sg); }
+    // ----- the scoreboard, on two legs behind the back of the stands: the planet's face and its health draining -----
+    const [bz, lx, by0, bw, bh, bd] = C.board, by1 = by0 + bh, fz = bz + bd / 2;
+    for (const s of [-1, 1]) { box(S, '#9aa4b2', s * lx - 1.5, s * lx + 1.5, 0, by0, bz - 1.5, bz + 1.5); box(S, '#6a7080', s * lx - 2.5, s * lx + 2.5, 0, 1, bz - 2.5, bz + 2.5); }
+    box(S, '#2a2f4a', -bw / 2, bw / 2, by0, by1, bz - bd / 2, bz + bd / 2);
+    for (const [x0, x1, y0, y1] of [[-bw / 2 - 0.5, bw / 2 + 0.5, by1 - 0.9, by1 + 0.5], [-bw / 2 - 0.5, bw / 2 + 0.5, by0 - 0.5, by0 + 0.9], [-bw / 2 - 0.5, -bw / 2 + 0.9, by0, by1], [bw / 2 - 0.9, bw / 2 + 0.5, by0, by1]]) box(S, BOWL_GOLD, x0, x1, y0, y1, bz - bd / 2 - 0.2, fz + 0.2);
+    box(S, BOWL_PINK, -10, 10, by1 + 0.5, by1 + 3.5, bz - 1, bz + 1); // its crest
+    part(S, new THREE.OctahedronGeometry(2.6), BOWL_GOLD, mat(0, by1 + 5.6, bz, 0, 0, 0, 1, 1.1, 0.35)); // and star
+    box(LT, '#141830', -bw / 2 + 1.2, bw / 2 - 1.2, by0 + 1.2, by1 - 1.2, fz, fz + 0.1); // the screen
+    const icon = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.2, 28), iconMat); // the planet, frowning
+    geos.push(icon.geometry);
+    icon.position.set(-13, by0 + 12, fz + 0.25);
+    icon.rotation.x = Math.PI / 2;
+    g.add(icon);
+    part(LT, new THREE.CylinderGeometry(2.1, 2.1, 0.1, 16), '#ffffff', mat(-13, by0 + 13.4, fz + 0.4, 0, Math.PI / 2));
+    part(LT, new THREE.CylinderGeometry(0.95, 0.95, 0.1, 12), '#1d1d2a', mat(-13, by0 + 13.1, fz + 0.5, 0, Math.PI / 2));
+    part(LT, new THREE.BoxGeometry(4.4, 0.7, 0.1), '#1d1d2a', mat(-13, by0 + 16.2, fz + 0.45, 0, 0, -0.25)); // a cross brow
+    part(LT, new THREE.TorusGeometry(2.4, 0.42, 4, 14, Math.PI), '#1d1d2a', mat(-13, by0 + 7.6, fz + 0.4)); // the frown
+    for (let k = -1; k <= 1; k++) part(LT, new THREE.ConeGeometry(1, 2.4, 4), BOWL_GOLD, mat(-13 + k * 2.4, by0 + 18.7, fz + 0.3, Math.PI / 4)); // its crown
+    box(LT, '#4a1424', -4, bw / 2 - 3, by0 + 9, by0 + 15, fz + 0.1, fz + 0.2); // the health bar's slot
+    const fillGeo = new THREE.BoxGeometry(1, 4.6, 0.2).translate(0.5, 0, 0);
+    geos.push(fillGeo);
+    const fill = new THREE.Mesh(fillGeo, fillMat);
+    fill.position.set(-3.7, by0 + 12, fz + 0.3);
+    g.add(fill);
+    const dotGeo = new THREE.CylinderGeometry(1.4, 1.4, 0.2, 14).rotateX(Math.PI / 2);
+    geos.push(dotGeo);
+    const dots = moonMats.map((m, k) => { const d = new THREE.Mesh(dotGeo, m); d.position.set(-1.5 + k * 4.6, by0 + 4.5, fz + 0.3); g.add(d); return d; });
+    box(LT, '#ffffff', 11, 18.5, by0 + 4.1, by0 + 4.9, fz + 0.1, fz + 0.25); // and you: a little plane, three moons to beat
+    box(LT, '#ffffff', 14.6, 15.6, by0 + 2.4, by0 + 6.6, fz + 0.1, fz + 0.25);
+    box(LT, '#ffffff', 11, 11.8, by0 + 4.1, by0 + 6.2, fz + 0.1, fz + 0.25);
+    for (const [mt, off] of [[bulbA, 0], [bulbB, 1]]) { // chasing bulbs round its frame
+      const L2 = [], W = bw + 1.6, H = bh + 1.6, per = 2 * (W + H), n = 60;
+      for (let k = off; k < n; k += 2) {
+        let u = k / n * per, px, py;
+        if (u < W) { px = -W / 2 + u; py = by0 - 0.8; } else if ((u -= W) < H) { px = W / 2; py = by0 - 0.8 + u; } else if ((u -= H) < W) { px = W / 2 - u; py = by1 + 0.8; } else { u -= W; px = -W / 2; py = by1 + 0.8 - u; }
+        part(L2, new THREE.SphereGeometry(0.55, 6, 4), '#ffffff', mat(px, py, fz + 0.45));
+      }
+      merged(L2, mt, g);
+    }
+    // ----- four light towers, their lamp racks sweeping over the field -----
+    const [ta, tb, tr, th] = C.towers, heads = [], towerList = [];
+    for (const a of [ta * D, -ta * D, tb * D, -tb * D]) {
+      const tx = Math.sin(a) * tr, tz = Math.cos(a) * tr;
+      part(S, new THREE.CylinderGeometry(0.9, 1.6, th, 8), '#c8ced8', mat(tx, th / 2, tz));
+      box(S, '#6a7080', tx - 2, tx + 2, 0, 1.2, tz - 2, tz + 2);
+      for (let k = 1; k < 5; k++) part(S, new THREE.TorusGeometry(1.6 - 0.7 * k / 5 + 0.15, 0.18, 4, 10), BOWL_PINK, mat(tx, k * th / 5, tz, 0, Math.PI / 2));
+      part(S, new THREE.CylinderGeometry(1.3, 1.3, 1.2, 10), '#6a7080', mat(tx, th - 0.3, tz)); // its swivel, just under its rack
+      const hd = new THREE.Group();
+      hd.position.set(tx, th, tz);
+      const L2 = [], L3 = [];
+      box(L2, '#4a5060', -5, 5, 0.3, 6.3, -0.6, 0.6);
+      box(L2, BOWL_GOLD, -5.3, 5.3, 6.3, 6.8, -0.8, 0.8);
+      for (const lx2 of [-3.3, 0, 3.3]) for (const ly of [1.8, 4.8]) part(L3, new THREE.CylinderGeometry(1.15, 1.15, 0.4, 12), '#ffffff', mat(lx2, ly, 0.75, 0, Math.PI / 2));
+      merged(L2, M.paint, hd);
+      merged(L3, lampMat, hd);
+      g.add(hd);
+      heads.push({ g: hd, yaw: a + Math.PI, ph: a * 3 });
+      towerList.push([tx, tz]);
+    }
+    // ----- firework mortars round the rim -----
+    const mortars = [];
+    for (const a of [15, 50, 80, 128].flatMap((v) => [v * D, -v * D])) {
+      const mx = Math.sin(a) * C.mortars[1], mz = Math.cos(a) * C.mortars[1];
+      part(S, new THREE.CylinderGeometry(2, 2.4, 4, 12), '#3a3f55', mat(mx, 2, mz));
+      part(S, new THREE.CylinderGeometry(2.45, 2.45, 0.7, 12), BOWL_GOLD, mat(mx, 1.2, mz));
+      part(S, new THREE.CylinderGeometry(1.5, 1.5, 0.1, 10), '#14141c', mat(mx, 4.02, mz));
+      mortars.push([mx, mz]);
+    }
+    // ----- the trophy in the middle, turning on its plinth -----
+    part(S, new THREE.CylinderGeometry(7, 7.6, 3, 28), BOWL_WHITE, mat(0, 1.5, 0));
+    part(S, new THREE.TorusGeometry(7.3, 0.35, 4, 32), BOWL_PINK, mat(0, 2.2, 0, 0, Math.PI / 2));
+    const trophy = new THREE.Group();
+    {
+      const L2 = [];
+      part(L2, new THREE.CylinderGeometry(4.6, 5, 2, 22), BOWL_GOLD, mat(0, 4, 0));
+      part(L2, new THREE.CylinderGeometry(1.4, 2, 6, 12), BOWL_GOLD, mat(0, 8, 0));
+      part(L2, new THREE.SphereGeometry(2, 10, 7), BOWL_GOLD, mat(0, 8, 0));
+      part(L2, new THREE.TorusGeometry(1.95, 0.45, 5, 14), BOWL_PINK, mat(0, 10, 0, 0, Math.PI / 2));
+      part(L2, new THREE.LatheGeometry([[1.4, 10.6], [3.2, 12], [4.6, 13.8], [5.4, 16], [5.8, 18.4], [6, 19.4]].map(([u, v]) => new THREE.Vector2(u, v)), 26), BOWL_GOLD, null);
+      part(L2, new THREE.CylinderGeometry(6, 6, 0.6, 26), '#e0a82a', mat(0, 19.7, 0));
+      part(L2, new THREE.SphereGeometry(1.2, 8, 6), BOWL_GOLD, mat(0, 21, 0));
+      part(L2, new THREE.OctahedronGeometry(2.6), '#fff27a', mat(0, 23.6, 0, 0, 0, 0, 1, 1.1, 0.35));
+      for (const s of [-1, 1]) part(L2, new THREE.TorusGeometry(2.8, 0.6, 6, 14, Math.PI), BOWL_GOLD, mat(s * 5.1, 16, 0, 0, 0, -s * Math.PI / 2));
+      merged(L2, M.stand, trophy); // (the lathe's cup, seen from inside too)
+    }
+    g.add(trophy);
+    // ----- the blimp: pink, white-banded, towing a banner round over the stands -----
+    const [, , , bl, brd] = C.blimp, blimp = new THREE.Group(), prop = new THREE.Group();
+    {
+      const L2 = [], L3 = [], L4 = [];
+      part(L2, new THREE.SphereGeometry(1, 18, 12), BOWL_PINK, mat(0, 0, 0, 0, 0, 0, brd, brd, bl));
+      for (const zz of [-5, 5]) part(L2, new THREE.TorusGeometry(brd * Math.sqrt(1 - (zz / bl) ** 2), 0.45, 5, 26), '#ffffff', mat(0, 0, zz));
+      for (const [fx2, fy2, w, hh] of [[0, 1, 0.4, 5], [0, -1, 0.4, 5], [1, 0, 5, 0.4], [-1, 0, 5, 0.4]]) box(L2, BOWL_GOLD, fx2 * 5 - w / 2, fx2 * 5 + w / 2, fy2 * 5 - hh / 2, fy2 * 5 + hh / 2, -bl, -bl + 4);
+      box(L2, '#ffffff', -1.8, 1.8, -brd - 1.9, -brd + 0.9, -3.5, 3.5); // its gondola
+      box(L3, '#ffe3a0', -1.85, 1.85, -brd - 1.1, -brd - 0.1, -2.6, 2.6);
+      part(L2, new THREE.SphereGeometry(0.8, 8, 6), '#9aa4b2', mat(0, 0, -bl - 0.4));
+      box(L2, '#4a5060', -0.08, 0.08, -1.6, -1.4, -bl - 5.6, -bl + 0.6); // the tow bar
+      box(L4, '#ffe27a', -0.1, 0.1, -5, 1, -bl - 29.4, -bl - 5.4); // the banner
+      for (const yy of [-5, 1]) box(L4, BOWL_PINK, -0.16, 0.16, yy - 0.35, yy + 0.35, -bl - 29.6, -bl - 5.2);
+      for (let k = 0; k < 5; k++) part(L4, new THREE.OctahedronGeometry(1.9), BOWL_SEATS[k], mat(0, -2, -bl - 9 - k * 4.6, 0, 0, 0, 0.25, 1, 1));
+      merged(L2, M.paint, blimp);
+      merged(L3, M.lit, blimp);
+      merged(L4, M.stand, blimp);
+      const L5 = [];
+      for (const r of [0, Math.PI / 2]) box(L5, '#4a5060', -0.25, 0.25, -3, 3, -0.08, 0.08).rotateZ(r);
+      merged(L5, M.paint, prop);
+      prop.position.set(0, 0, -bl - 1);
+      blimp.add(prop);
+    }
+    g.add(blimp);
+    merged(S, M.paint, g);
+    merged(ST, M.stand, g);
+    merged(LT, M.lit, g);
+    G.scene.add(g);
+    this.bowl = {
+      group: g, geos, mats, pos: g.position, yaw, secs, heads, towerList, mortars, trophy, blimp, prop, fill, icon, iconMat, dots, moonMats,
+      bulbA, bulbB, lampMat, fans, faces, grow: 0,
+      t: 0, frac: 1, moons: 3, beaten: false, broken: -1, cheerT: 0, wave: null, waveT: C.waveEvery * 0.5, finaleT: 0, finale: false,
+      fw: [], fwT: 0, fanfareT: 0, buzzCd: 0, crowdGot: false, boardGot: false, buzzes: 0, unders: 0, cheers: 0, launches: 0,
+      bx: 0, by: 0, bz: 0, bpsi: 0, troA: 0, prevB: null, bumpT: 0, knocks: 0, seen: false,
+    };
+    this.bowlMove(this.bowl);
+    return this.bowl;
+  }
+
+  // Where its blimp and trophy are now (in its frame).
+  bowlMove(h) {
+    const [R, Hb, w] = BOWL.blimp, a = h.t * w + 0.7;
+    h.bx = Math.sin(a) * R; h.bz = Math.cos(a) * R; h.by = Hb + 1.5 * Math.sin(h.t * 0.4);
+    h.bpsi = a + Math.PI / 2; // nose along the loop, the banner trailing
+    h.troA = (h.t * BOWL.trophy) % (Math.PI * 2);
+  }
+
+  // The crowd goes up: a cheer, a wave out from section o (or a random one), and n fireworks.
+  bowlCheer(h, n, o = -1, vol = 1) {
+    const G = this.G, C = BOWL;
+    h.cheerT = 1.6; h.cheers++;
+    h.wave = { o: o >= 0 ? o : Math.floor(Math.random() * C.sections), a: 0 };
+    for (let k = 0; k < n; k++) this.bowlLaunch(h, k * 0.25);
+    if (vol > 0) {
+      G.audio?.noise?.(1.1, { vol: 0.05 * vol, freq: 1500 });
+      G.audio?.noise?.(0.7, { vol: 0.035 * vol, freq: 2600, delay: 0.25 });
+      for (let k = 0; k < 3; k++) G.audio?.tone?.(BOWL_FANFARE[k], 0.3, { type: 'triangle', vol: 0.015 * vol, delay: 0.1 + k * 0.12 });
+    }
+  }
+
+  // A firework up from one of the mortars (after a little wait), bursting high over the bowl.
+  bowlLaunch(h, wait = 0) {
+    if (h.fw.length >= 24) return;
+    const k = Math.floor(Math.random() * h.mortars.length), [mx, mz] = h.mortars[k];
+    h.fw.push({ x: mx, z: mz, y1: rand(70, 110), t: -wait, T: 1.1, c: BOWL_POPS[k % BOWL_POPS.length], trail: 0 });
+    h.launches++;
+  }
+
+  // Everything solid about it, for a ball of radius r at L (in its frame): each overlap is handed to push(mx, my, mz).
+  bowlSolid(h, L, r, push) {
+    const C = BOWL;
+    const seg = (ax, ay, az, bx, by, bz, rad) => {
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu)) : 0;
+      const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz), R = rad + r;
+      if (d < R) { if (d > 1e-3) { const m = (R - d) / d; push(dx * m, dy * m, dz * m); } else push(R, 0, 0); }
+    };
+    const box = (x0, x1, y0, y1, z0, z1) => {
+      const a = L.x - (x0 - r), b = x1 + r - L.x, c = L.y - (y0 - r), d = y1 + r - L.y, e = L.z - (z0 - r), f = z1 + r - L.z;
+      if (a <= 0 || b <= 0 || c <= 0 || d <= 0 || e <= 0 || f <= 0) return;
+      const m = Math.min(a, b, c, d, e, f);
+      if (m === d) push(0, d, 0); else if (m === a) push(-a, 0, 0); else if (m === b) push(b, 0, 0); else if (m === e) push(0, 0, -e); else if (m === f) push(0, 0, f); else push(0, -c, 0);
+    };
+    const drum = (cx, cz, y0, y1, rad) => { // a standing drum
+      const dx = L.x - cx, dz = L.z - cz, dh = Math.hypot(dx, dz), R = rad + r;
+      if (dh >= R || L.y <= y0 - r || L.y >= y1 + r) return;
+      const up = y1 + r - L.y, down = L.y - (y0 - r), side = R - dh;
+      if (up <= side && up <= down) push(0, up, 0); else if (down <= side) push(0, -down, 0); else if (dh > 1e-3) push(dx / dh * side, 0, dz / dh * side); else push(side, 0, 0);
+    };
+    { // the rock: an egg of stone with its top sliced flat
+      const [A, B, c] = C.rock, e = Math.hypot(L.x / (A + r), (L.y + c) / (B + r), L.z / (A + r));
+      if (e < 1 && L.y < r) {
+        const k = 1 / Math.max(e, 1e-3) - 1, ox = L.x * k, oy = (L.y + c) * k, oz = L.z * k, out = Math.hypot(ox, oy, oz), up = r - L.y;
+        if (up <= out || out < 1e-3) push(0, up, 0); else push(ox, oy, oz); // (dead in its middle: straight up)
+      }
+    }
+    if (L.y > 120 + r) return; // (nothing up there)
+    const out = Math.hypot(L.x, L.z);
+    { // the stands: each tier a block from its front edge back to the wall (the crowd on it counted in), the wall over them
+      const [r0, tiers, dep, rise, half] = C.stand, A0 = half * Math.PI / 180, rOut = r0 + tiers * dep, [wt, wo] = C.wall;
+      if (out > r0 - r && out < rOut + wt + r && L.y < tiers * rise + wo + r) {
+        const u = Math.abs(L.x), s = u * Math.cos(A0) - L.z * Math.sin(A0); // (how far into the stands' arc; below 0 is the open side)
+        if (s > -r) {
+          const sector = (d0, d1, hh) => {
+            const d = Math.hypot(L.x, L.z);
+            if (d <= d0 - r || d >= d1 + r || L.y >= hh + r) return;
+            const up = hh + r - L.y, o = d1 + r - d, i = d - (d0 - r), sd = s + r, m = Math.min(up, o, i, sd), kx = d > 1e-3 ? L.x / d : 0, kz = d > 1e-3 ? L.z / d : 1;
+            if (m === up) push(0, up, 0);
+            else if (m === o) push(kx * o, 0, kz * o);
+            else if (m === i) push(-kx * i, 0, -kz * i);
+            else push(-Math.sign(L.x || 1) * Math.cos(A0) * sd, 0, Math.sin(A0) * sd);
+          };
+          for (let k = 0; k < tiers; k++) sector(r0 + k * dep, rOut, (k + 1) * rise + 2.2);
+          sector(rOut, rOut + wt, tiers * rise + wo);
+        }
+      }
+    }
+    const [bz, lx, by0, bw, bh, bd] = C.board;
+    if (L.z < bz + 12 + r) {
+      for (const s of [-1, 1]) { box(s * lx - 1.5, s * lx + 1.5, 0, by0, bz - 1.5, bz + 1.5); box(s * lx - 2.5, s * lx + 2.5, 0, 1, bz - 2.5, bz + 2.5); }
+      box(-bw / 2 - 0.9, bw / 2 + 0.9, by0 - 1.4, by0 + bh + 1.4, bz - bd / 2 - 0.2, bz + bd / 2 + 1.05); // the board, frame and bulbs
+      box(-10, 10, by0 + bh, by0 + bh + 3.5, bz - 1, bz + 1); // its crest
+      seg(0, by0 + bh + 3.8, bz, 0, by0 + bh + 7.4, bz, 1.6); // and star
+    }
+    if (out > 88 - r) {
+      for (const [tx, tz] of h.towerList) { seg(tx, 0, tz, tx, C.towers[3], tz, 1.7); seg(tx, C.towers[3] + 3.4, tz, tx, C.towers[3] + 3.4, tz, 6.4); }
+      for (const [mx, mz] of h.mortars) drum(mx, mz, 0, 4, 2.45);
+    }
+    // A segment in a frame turned by ang about the upright through (ox, oy, oz) (recomputed from L each time: a push moves L).
+    const tseg = (ox, oy, oz, ang, ax, ay, az, bx, by, bz, rad) => {
+      const cs = Math.cos(ang), sn = Math.sin(ang), dx = L.x - ox, dz = L.z - oz, qx = dx * cs - dz * sn, qy = L.y - oy, qz = dx * sn + dz * cs;
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((qx - ax) * ux + (qy - ay) * uy + (qz - az) * uz) / uu)) : 0;
+      const ex = qx - (ax + ux * k), ey = qy - (ay + uy * k), ez = qz - (az + uz * k), d = Math.hypot(ex, ey, ez), R = rad + r;
+      if (d >= R) return;
+      if (d > 1e-3) { const m = (R - d) / d; push((ex * cs + ez * sn) * m, ey * m, (-ex * sn + ez * cs) * m); } else push(R, 0, 0);
+    };
+    if (out < 10 + r && L.y < 27 + r) { // the trophy, as it turns
+      drum(0, 0, 0, 3, 7.6);
+      drum(0, 0, 3, 5, 5);
+      seg(0, 5, 0, 0, 11, 0, 2.1);
+      drum(0, 0, 11, 20, 6.05);
+      seg(0, 21, 0, 0, 25.4, 0, 2.6);
+      for (const s of [-1, 1]) tseg(0, 0, 0, h.troA, s * 7.6, 14, 0, s * 7.6, 18, 0, 1.8); // its handles
+    }
+    { // the blimp and its banner, wherever they are
+      const dx = L.x - h.bx, dy = L.y - h.by, dz = L.z - h.bz;
+      if (dx * dx + dy * dy + dz * dz < (48 + r) ** 2) {
+        const [, , , bl, brd] = C.blimp, ps = h.bpsi;
+        tseg(h.bx, h.by, h.bz, ps, 0, 0, -(bl - brd), 0, 0, bl - brd, brd); // its body
+        tseg(h.bx, h.by, h.bz, ps, 0, 0, -bl + 2, 0, 0, -bl - 1, 5.2); // its fins and propeller
+        tseg(h.bx, h.by, h.bz, ps, 0, -brd - 0.5, -3, 0, -brd - 0.5, 3, 2.2); // its gondola
+        tseg(h.bx, h.by, h.bz, ps, 0, -2, -bl - 6, 0, -2, -bl - 28.8, 3.2); // the banner
+      }
+    }
+  }
+
+  // Everything that moves, posed once a frame while you're in sight of it.
+  poseBowl(dt, dist) {
+    const h = this.bowl, C = BOWL, t = h.t, nS = C.sections, p = this.G.player;
+    h.grow = Math.min(1, h.grow + dt / 1.5); // it swells in from the haze rather than popping in
+    h.group.scale.setScalar(h.grow < 1 ? 0.6 + 0.4 * (1 - (1 - h.grow) ** 3) : 1);
+    const close = dist < 300;
+    for (const fm of h.faces) fm.visible = close; // faces and pennants only up close
+    // While you're low over them, the fans under you stay put: they never jump up through your plane.
+    const [r0, tiers, dep, rise, half] = C.stand, A0 = half * Math.PI / 180, sw = (2 * Math.PI - 2 * A0) / nS;
+    let L = null, d = 0, phi = 0, top = 0;
+    if (!p.dead && dist < C.collide) {
+      L = this.archLocal(h, _local); d = Math.hypot(L.x, L.z); phi = Math.atan2(L.x, L.z) + (L.x < 0 ? Math.PI * 2 : 0);
+      top = (Math.min(tiers - 1, Math.max(0, Math.floor((d + 4 - r0) / dep))) + 1) * rise + 2.2; // (the highest seats near you)
+    }
+    for (let i = 0; i < nS; i++) {
+      let y = 0.25 * (0.5 + 0.5 * Math.sin(t * 3 + i * 1.3)); // (never down into their seats)
+      if (h.wave) { const q = Math.abs(i - h.wave.o) - 3 * h.wave.a; y += 2.2 * Math.exp(-q * q / 2.5); }
+      if (h.cheerT > 0) y += Math.min(1, h.cheerT) * 1.1 * Math.abs(Math.sin(t * 11 + i * 2.1));
+      if (L) {
+        const a0 = A0 + i * sw, pc = Math.min(a0 + sw, Math.max(a0, phi)), dr = d < r0 ? r0 - d : d > r0 + tiers * dep ? d - r0 - tiers * dep : 0;
+        if (Math.hypot(Math.abs(phi - pc) * d, dr) < 15) y *= Math.min(1, Math.max(0, (L.y - top - 6) / 6));
+      }
+      h.secs[i].position.y = y;
+    }
+    for (const hd of h.heads) hd.g.rotation.y = hd.yaw + 0.35 * Math.sin(t * 0.5 + hd.ph);
+    h.lampMat.color.copy(h.cheerT > 0 && (t * 8) % 1 < 0.5 ? BOWL_LIT[4] : BOWL_LIT[5]);
+    h.blimp.position.set(h.bx, h.by, h.bz);
+    h.blimp.rotation.set(0.03 * Math.sin(t * 0.7), h.bpsi, 0);
+    h.prop.rotation.z = (t * 9) % (Math.PI * 2);
+    h.trophy.rotation.y = h.troA;
+    const chase = Math.floor(t * (h.fanfareT > 0 ? 6 : 3.2)) % 2;
+    h.bulbA.color.copy(chase ? BOWL_BLINK[0] : BOWL_BLINK[1]);
+    h.bulbB.color.copy(chase ? BOWL_BLINK[3] : BOWL_BLINK[2]);
+    h.fill.scale.x = Math.max(0.001, (C.board[3] / 2 + 0.4) * h.frac);
+    h.fill.visible = h.frac > 0.002;
+    h.iconMat.color.copy(h.beaten ? BOWL_LIT[3] : BOWL_LIT[2]);
+    h.dots.forEach((d, k) => { d.material.color.copy(k < h.moons ? BOWL_LIT[0] : BOWL_LIT[1]); });
+  }
+
+  updateBowl(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = BOWL;
+    if (this.bowl && Math.hypot(this.bowl.pos.x - p.pos.x, this.bowl.pos.z - p.pos.z) > C.drop) this.dropBowl();
+    if (!this.bowl && !G.terrain.stale && (this.bowlT -= dt) <= 0) { this.bowlT = 0.5; this.placeBowl(); }
+    const h = this.bowl;
+    if (!h) return;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), vol = Math.max(0, 1 - dist / 1400);
+    h.t += dt;
+    this.bowlMove(h);
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.buzzCd = Math.max(0, h.buzzCd - dt);
+    h.cheerT = Math.max(0, h.cheerT - dt);
+    h.fanfareT = Math.max(0, h.fanfareT - dt);
+    if (h.wave && (h.wave.a += dt) * 3 > C.sections + 3) h.wave = null; // (3 sections a second: slow enough to see)
+    // The fight: the board follows the planet; each gadget broken sets the crowd off; its end sets off the finale.
+    const gl = this.bowlGlobe();
+    if (gl) {
+      let n = 0, m = 0;
+      for (const x of gl.parts) { if (x.broken) n++; else if (x.kind === 'moon') m++; }
+      if (gl.dying >= 0) {
+        h.frac = 0; h.moons = 0;
+        if (!h.finale) {
+          h.finale = true; h.beaten = true; h.finaleT = 12;
+          if (dist < C.drop) G.ui.notify('The Grumble Bowl goes wild!', 'info', 4, 1);
+        }
+      } else {
+        const f = gl.e.hp / gl.e.maxHp; h.frac = Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0; h.moons = m;
+        if (h.broken >= 0 && n > h.broken) this.bowlCheer(h, 3, -1, vol);
+      }
+      h.broken = n;
+    }
+    if (h.finaleT > 0) {
+      h.finaleT -= dt;
+      h.cheerT = Math.max(h.cheerT, 0.6);
+      if (!h.wave) h.wave = { o: Math.random() < 0.5 ? 0 : C.sections - 1, a: 0 };
+      if ((h.fwT -= dt) <= 0) { h.fwT = 0.35; this.bowlLaunch(h); }
+      if (vol > 0 && Math.random() < dt * 0.8) G.audio?.noise?.(0.9, { vol: 0.04 * vol, freq: 1500 });
+    } else if (dist < 1600 && (h.waveT -= dt) <= 0) {
+      h.waveT = C.waveEvery;
+      if (!h.wave) h.wave = { o: Math.random() < 0.5 ? 0 : C.sections - 1, a: 0 };
+      if (gl && !h.beaten) this.bowlLaunch(h); // and one firework, so it reads from the fight
+    }
+    // Fireworks: up from a mortar on a sparkling trail, then a big round burst.
+    for (let i = h.fw.length - 1; i >= 0; i--) {
+      const f = h.fw[i];
+      const was = f.t;
+      f.t += dt;
+      if (f.t < 0) continue;
+      if (was < 0 && vol > 0) G.audio?.tone?.(320, 0.7, { type: 'sine', vol: 0.02 * vol, slide: 700 });
+      const u = Math.min(1, f.t / f.T), yy = 4 + (f.y1 - 4) * (1 - (1 - u) ** 2);
+      if (dist < 2200 && (f.trail -= dt) <= 0) { f.trail = 0.07; G.fx.emit(this.archWorld(h, f.x, yy, f.z, _pos), 2, BOWL_TRAIL); }
+      if (u >= 1) {
+        if (dist < 2200) G.fx.emit(this.archWorld(h, f.x, f.y1, f.z, _pos), 90, { colors: f.c, speed: 40, life: 1.8, size: 5, gravity: -12, drag: 1.4, uniform: true });
+        if (vol > 0) { G.audio?.noise?.(0.4, { vol: 0.06 * vol, freq: 900 }); G.audio?.tone?.(90, 0.3, { type: 'sine', vol: 0.04 * vol }); }
+        h.fw.splice(i, 1);
+      }
+    }
+    if (!h.seen && dist < C.tip) {
+      h.seen = true;
+      if (!this.bowlTip) { this.bowlTip = true; G.ui.notify(h.beaten || !gl ? 'The Grumble Bowl! Buzz the crowd, and fly under the scoreboard.' : 'The Grumble Bowl! The crowd came to watch you take on Grumbleglobe. Buzz the stands, and fly under the scoreboard.', 'info', 4, 1); }
+    }
+    const near = !p.dead && dist < C.collide;
+    if (near) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      let hit = false, allUp = true;
+      this.bowlSolid(h, L, r, (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; if (mx || mz || my <= 0) allUp = false; });
+      const soft = hit && allUp && !!p.canLandOn?.(p.pos.y, dt); // a gentle, level touch on its top: no knock
+      // Low over the crowd: they cheer and start a wave from where you are, +20 the first time.
+      const [r0, tiers, dep, rise, half] = C.stand, d = Math.hypot(L.x, L.z), ang = Math.atan2(Math.abs(L.x), L.z), A0 = half * Math.PI / 180;
+      if (!hit && h.buzzCd <= 0 && ang > A0 && d > r0 && d < r0 + tiers * dep) {
+        const k = Math.min(tiers - 1, Math.floor((d - r0) / dep)), over = L.y - ((k + 1) * rise + 2.2);
+        if (over > r && over < 30) {
+          h.buzzCd = C.buzzCd; h.buzzes++;
+          const phi = Math.atan2(L.x, L.z) + (L.x < 0 ? Math.PI * 2 : 0); // (the sections run from +x round the back to -x)
+          this.bowlCheer(h, 1, Math.max(0, Math.min(C.sections - 1, Math.floor((phi - A0) / ((Math.PI - A0) * 2 / C.sections)))), 1);
+          if (!h.crowdGot) { h.crowdGot = true; G.score += C.crowdScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.crowdScore} Crowd goes wild!`); }
+          else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Wooo!');
+        }
+      }
+      // Under the scoreboard, between its legs: a fanfare every time, +30 the first.
+      const [bz, lx, by0] = C.board, w = L.z - bz;
+      if (!hit && h.prevB !== null && (w > 0) !== (h.prevB > 0) && Math.abs(w - h.prevB) < 30 && Math.abs(L.x) < lx - 1.5 - r && L.y > 1 + r && L.y < by0 - 1.4 - r) {
+        h.unders++; h.fanfareT = 2.5;
+        G.audio?.sparkle?.();
+        for (let k = 0; k < 4; k++) G.audio?.tone?.(BOWL_FANFARE[k], k === 3 ? 0.9 : 0.25, { type: 'triangle', vol: 0.035, delay: k * 0.13 });
+        G.fx.emit(p.pos, 40, { colors: BOWL_POPS[h.unders % BOWL_POPS.length], speed: 16, life: 1.3, size: 2, gravity: -4, drag: 0.6 });
+        this.bowlCheer(h, 2, C.sections >> 1, 0);
+        if (!h.boardGot) { h.boardGot = true; G.score += C.boardScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.boardScore} Under the scoreboard!`); }
+        else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Ta-da!');
+      }
+      h.prevB = w;
+      if (soft && !this.bowlLandTip) { this.bowlLandTip = true; G.ui.notify('The Grumble Bowl: the crowd loves a visitor. Wave on your way out!', 'info', 4, 1); }
+      if (hit && !soft && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        if (gl) { const n = Math.min(C.dmg * 1.5, p.health - 1); if (n > 0) p.damage(n, true); } // (mid-fight it never takes your last hull)
+        else p.damage(C.dmg);
+        G.audio?.tone?.(150, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+        G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
+        G.fx.emit(p.pos, 14, { colors: ['#f4f2fa', '#c9bfd6', '#ffd23a'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else h.prevB = null;
+    // Rocks (the planet's rubble) bounce off it, with a puff of dust.
+    const rocks = G.zones?.asteroids?.list;
+    if (rocks && dist < 1200) {
+      const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      for (const a of rocks) {
+        const dx = a.pos.x - h.pos.x, dz = a.pos.z - h.pos.z;
+        _q.set(dx * cs - dz * sn, a.pos.y - h.pos.y, dx * sn + dz * cs);
+        if (Math.hypot(_q.x, _q.z) > 140 + a.size || _q.y > 130 + a.size || _q.y < -140 - a.size) continue;
+        let nx = 0, ny = 0, nz = 0;
+        this.bowlSolid(h, _q, a.size * 0.9, (mx, my, mz) => { _q.x += mx; _q.y += my; _q.z += mz; nx += mx; ny += my; nz += mz; });
+        if (!nx && !ny && !nz) continue;
+        const wx = nx * cs + nz * sn, wz = -nx * sn + nz * cs, nl = Math.hypot(wx, ny, wz) || 1, ux = wx / nl, uy = ny / nl, uz = wz / nl;
+        a.pos.x += wx; a.pos.y += ny; a.pos.z += wz;
+        const vn = a.vel.x * ux + a.vel.y * uy + a.vel.z * uz;
+        if (vn < 0) {
+          a.vel.x -= 2 * vn * ux; a.vel.y -= 2 * vn * uy; a.vel.z -= 2 * vn * uz;
+          if (dist < 900) G.fx.emit(a.pos, 6, BOWL_DUSTPUFF);
+        }
+      }
+    }
+    if (dist < C.drop) this.poseBowl(dt, dist);
+  }
+
+  // ---- Planet Pebble: the Pebble Carousel ----------------------------------------------------------------------------
+  get carouselInfo() { return this.carousel; }
+
+  dropCarousel() {
+    const h = this.carousel;
+    if (!h) return;
+    this.G.scene.remove(h.group);
+    for (const geo of new Set(h.geos)) geo.dispose();
+    for (const m of h.mats) m.dispose(); // its bulbs' and lamps' own
+    for (const [im, i, m] of h.hidden) if (im.parent?.parent) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } // the props come back (those still about)
+    this.carousel = null;
+  }
+
+  // Ground under it, from its middle (lx, lz in its own frame).
+  carGround(x, z, yaw, lx, lz) {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw);
+    return this.G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+  }
+
+  // Dry, gently rolling meadow out ahead, its rim not rising over the plinth.
+  placeCarousel() {
+    const G = this.G, p = G.player, C = CAROUSEL, f = p.forward.clone().setY(0), sea = G.world.seaLevel;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 30; tries++) {
+      const d = rand(C.near, C.far), s = rand(-C.side, C.side) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z); // its +z toward you
+      let hi = -Infinity, lo = Infinity, ok = true;
+      for (const R of [0, 20, 40, C.plinth[0]]) for (let k = 0; k < (R ? 12 : 1); k++) {
+        const a = k * Math.PI / 6, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
+        hi = Math.max(hi, g); lo = Math.min(lo, g);
+      }
+      if (!Number.isFinite(hi) || hi - lo > C.slope || lo < sea + 2) continue;
+      // The lamps and the ring post stand on the meadow round it: not under water, not up over the plinth, not down a dip.
+      for (const R of [C.lamps[0], C.lamps[0] + 4]) for (let k = 0; k < 16 && ok; k++) {
+        const a = k * Math.PI / 8, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
+        if (g < sea + 1 || g > hi + 2 || g < hi - C.base + 2) ok = false;
+      }
+      if (ok) return this.buildCarousel(x, hi, z, yaw);
+    }
+    return null;
+  }
+
+  buildCarousel(x, y, z, yaw) {
+    const G = this.G, C = CAROUSEL, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.carMats ||= { paint: lam(), cloth: lam({ side: THREE.DoubleSide }) });
+    const basic = (c) => new THREE.MeshBasicMaterial({ color: c });
+    const bulbA = basic('#fff3b0'), bulbB = basic('#ff9ad0'), lampMat = basic('#ffe9a0'), ringMat = new THREE.MeshLambertMaterial({ color: CAR_GOLD, emissive: '#6a4a00' });
+    const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, lampMat, ringMat];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const merge = (list) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      list.length = 0;
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      return geo;
+    };
+    const merged = (list, material, parent) => { const geo = merge(list); if (!geo) return null; const m = new THREE.Mesh(geo, material); parent.add(m); return m; };
+    const ball = (L, r, color, px, py, pz, sx = 1, sy = 1, sz = 1, seg = 10) => part(L, new THREE.SphereGeometry(r, seg, Math.max(4, seg * 0.7 | 0)), color, mat(px, py, pz, 0, 0, 0, sx, sy, sz));
+    const cyl = (L, r0, r1, len, color, px, py, pz, ry = 0, rx = 0, rz = 0, seg = 10) => part(L, new THREE.CylinderGeometry(r0, r1, len, seg), color, mat(px, py, pz, ry, rx, rz));
+    const box = (L, w, hh, d, color, px, py, pz, ry = 0, rx = 0, rz = 0) => part(L, new THREE.BoxGeometry(w, hh, d), color, mat(px, py, pz, ry, rx, rz));
+    const eyes = (L, ex, ey, ez, r) => { for (const s of [-1, 1]) { ball(L, r, '#ffffff', s * ex, ey, ez, 1, 1, 1, 8); ball(L, r * 0.5, CAR_DARK, s * ex * 1.04, ey + r * 0.1, ez + r * 0.75, 1, 1, 1, 6); } };
+    const saddle = (L, py, pz, color) => { cyl(L, 1.5, 1.5, 0.5, color, 0, py, pz); box(L, 3.6, 0.2, 2.8, CAR_GOLD, 0, py - 0.25, pz); };
+    // ----- the riders, each built once, facing +z, the pole through its middle -----
+    const R = [];
+    { const L = []; // a flying pig
+      ball(L, 1, '#ffb3c8', 0, 0, 0, 2.6, 2.3, 3.6, 12); ball(L, 1, '#ffb3c8', 0, 1, 3.6, 2.1, 2, 2.1, 12);
+      cyl(L, 0.9, 1, 0.9, '#f08aa8', 0, 0.6, 5.7, 0, Math.PI / 2, 0, 12);
+      for (const s of [-1, 1]) {
+        ball(L, 0.18, CAR_DARK, s * 0.35, 0.65, 6.17, 1, 1, 1, 6);
+        part(L, new THREE.ConeGeometry(0.7, 1.4, 6), '#f08aa8', mat(s * 1.2, 2.8, 3.3, 0, 0, -s * 0.5));
+        cyl(L, 0.55, 0.5, 2.6, '#ffb3c8', s * 1.2, -2.2, 2.3, 0, -0.7, 0, 8); ball(L, 0.6, '#8a5a6a', s * 1.2, -3.2, 3.2, 1, 1, 1, 6);
+        cyl(L, 0.55, 0.5, 2.6, '#ffb3c8', s * 1.2, -2.2, -2.3, 0, 0.7, 0, 8); ball(L, 0.6, '#8a5a6a', s * 1.2, -3.2, -3.2, 1, 1, 1, 6);
+        ball(L, 1, '#e8e4ff', s * 2.9, 1.5, 0.2, 0.25, 1.1, 2.4, 8); ball(L, 1, '#d6d0ff', s * 3.3, 2.3, -0.4, 0.2, 0.8, 1.8, 8); // feathery wings
+      }
+      eyes(L, 0.9, 1.6, 5.1, 0.42);
+      part(L, new THREE.TorusGeometry(0.5, 0.16, 4, 10), '#f08aa8', mat(0, 0.6, -3.7));
+      saddle(L, 2.35, -0.2, CAR_RED);
+      R.push(merge(L)); }
+    { const L = []; // a duck
+      ball(L, 1, '#ffd83a', 0, 0, 0, 2.6, 2.2, 3.8, 12);
+      part(L, new THREE.ConeGeometry(1.2, 2.4, 8), '#ffd83a', mat(0, 1.3, -3.9, 0, -2.3));
+      cyl(L, 1.1, 1.3, 2.6, '#ffd83a', 0, 2.1, 2.6, 0, 0.3, 0, 10); ball(L, 1.8, '#ffd83a', 0, 3.6, 3.2, 1, 1, 1, 12);
+      box(L, 1.6, 0.5, 2, '#ff9a3a', 0, 3.3, 5); box(L, 1.4, 0.35, 1.6, '#ff8a2a', 0, 2.95, 4.8);
+      eyes(L, 1.05, 4.1, 4.2, 0.4);
+      for (const s of [-1, 1]) { ball(L, 1, '#fff2b0', s * 2.5, 0.4, -0.2, 0.5, 1.4, 2.6, 8); box(L, 1.2, 0.25, 1.6, '#ff9a3a', s * 1, -2.4, 1); }
+      saddle(L, 2.2, -0.8, CAR_TEAL);
+      R.push(merge(L)); }
+    { const L = []; // a snail, its saddle on its shell
+      part(L, new THREE.CapsuleGeometry(1.4, 6, 4, 10), '#9ad86a', mat(0, -1.6, 0.5, 0, Math.PI / 2));
+      ball(L, 1.7, '#9ad86a', 0, -0.6, 4, 1, 1, 1, 10);
+      for (const s of [-1, 1]) { cyl(L, 0.25, 0.25, 2.4, '#8ac85a', s * 0.6, 1.4, 4.4, 0, 0, -s * 0.25, 6); }
+      eyes(L, 0.9, 2.6, 4.5, 0.6);
+      part(L, new THREE.TorusGeometry(0.6, 0.12, 4, 10, Math.PI), CAR_DARK, mat(0, -0.75, 5.6, 0, 0, Math.PI));
+      ball(L, 2.8, '#ff9a3a', 0, 1.2, -1.2, 0.9, 1, 1, 12);
+      for (const s of [-1, 1]) { part(L, new THREE.TorusGeometry(1.8, 0.3, 6, 18), '#ffd23a', mat(s * 2.15, 1.2, -1.2, Math.PI / 2)); part(L, new THREE.TorusGeometry(0.9, 0.3, 6, 12), '#ffd23a', mat(s * 2.45, 1.2, -1.2, Math.PI / 2)); }
+      saddle(L, 4.1, -1.2, '#9a7aff');
+      R.push(merge(L)); }
+    { const L = []; // a frog
+      ball(L, 1, '#5acc6a', 0, -0.4, 0, 2.8, 2, 3.2, 12); ball(L, 1, '#c8f08a', 0, -0.9, 1.4, 2.2, 1.6, 2.4, 10);
+      ball(L, 1, '#5acc6a', 0, 0.8, 2.8, 2.4, 1.7, 2.2, 12);
+      for (const s of [-1, 1]) {
+        ball(L, 1, '#5acc6a', s * 1.3, 2.4, 3.4, 1, 1, 1, 10); ball(L, 0.45, '#ff9ad0', s * 1.7, 0.6, 4.2, 1, 1, 1, 6);
+        ball(L, 1, '#4ab85a', s * 2.4, -1.6, -1.6, 1.2, 0.9, 2.2, 8); box(L, 1.6, 0.25, 1.4, '#4ab85a', s * 2.6, -2.5, -0.2);
+        cyl(L, 0.45, 0.4, 2, '#5acc6a', s * 1.6, -2, 2.6, 0, 0, 0, 8); box(L, 1.3, 0.25, 1.2, '#4ab85a', s * 1.7, -2.95, 3.2);
+      }
+      eyes(L, 1.35, 2.55, 3.95, 0.75);
+      part(L, new THREE.TorusGeometry(1.4, 0.15, 4, 14, Math.PI), CAR_DARK, mat(0, 0.35, 4.75, 0, 0, Math.PI));
+      saddle(L, 1.7, -0.4, CAR_PINK);
+      R.push(merge(L)); }
+    // ----- the stone plinth, its step and a ring of flowers -----
+    const S = [], top = new THREE.Group();
+    g.add(top);
+    const [pR, pY, sR, sY] = C.plinth;
+    part(S, new THREE.CylinderGeometry(pR, pR + 1, C.base + pY, 48), CAR_STONE[0], mat(0, (pY - C.base) / 2, 0));
+    part(S, new THREE.CylinderGeometry(pR + 0.4, pR + 0.4, 0.6, 48), CAR_STONE[2], mat(0, pY - 0.3, 0));
+    part(S, new THREE.CylinderGeometry(sR, sR, sY - pY, 48), CAR_CREAM, mat(0, (pY + sY) / 2, 0));
+    for (let k = 0; k < 48; k++) { // a ring of flower clumps on the plinth's lower step
+      const a = (k + 0.5) * Math.PI / 24, fr = (sR + pR) / 2, fx = Math.sin(a) * fr, fz = Math.cos(a) * fr;
+      ball(S, 0.9, '#4aa84a', fx, pY + 0.4, fz, 1.2, 0.6, 1.2, 6);
+      for (let j = 0; j < 3; j++) ball(S, 0.38, ['#ff7fb8', '#ffd23a', '#9a7aff', '#ff9a3a', '#ffffff'][(k + j) % 5], fx + Math.cos(a + j * 2.1) * 0.6, pY + 0.95, fz - Math.sin(a + j * 2.1) * 0.6, 1, 1, 1, 5);
+    }
+    // ----- round it on the meadow: lamp posts, and the brass ring's post -----
+    const ground = (lx, lz) => this.carGround(x, z, yaw, lx, lz) - y;
+    const LMP = [], lampList = [];
+    for (let k = 0; k < C.lamps[1]; k++) {
+      const a = (k + 0.5) * Math.PI * 2 / C.lamps[1], lr = C.lamps[0], lx = Math.sin(a) * lr, lz = Math.cos(a) * lr, gy = ground(lx, lz);
+      cyl(S, 0.45, 0.6, 11.5, '#3a4a6a', lx, gy + 5.5, lz, 0, 0, 0, 8);
+      cyl(S, 1.1, 1.3, 0.8, '#3a4a6a', lx, gy + 0.2, lz, 0, 0, 0, 8);
+      part(S, new THREE.ConeGeometry(1.6, 1.4, 8), CAR_GOLD, mat(lx, gy + 13.4, lz));
+      ball(LMP, 1.3, '#ffffff', lx, gy + 12, lz, 1, 1, 1, 10);
+      lampList.push([lx, gy, lz]);
+    }
+    merged(LMP, lampMat, top);
+    const [ra, ringR, ringY, ringRad, ringT, , postOff] = C.ring, rcx = Math.sin(ra) * ringR, rcz = Math.cos(ra) * ringR;
+    const rpx = rcx + postOff, rpz = rcz, rgy = ground(rpx, rpz), armY = ringY + ringRad + 0.6; // the post stands beside it, its arm over it
+    for (let k = 0; k < 8; k++) { const y0 = rgy + k * (armY + 2.5 - rgy) / 8, y1 = rgy + (k + 1) * (armY + 2.5 - rgy) / 8; cyl(S, 1.1, 1.1, y1 - y0, k % 2 ? CAR_GOLD : CAR_RED, rpx, (y0 + y1) / 2, rpz, 0, 0, 0, 10); }
+    cyl(S, 2, 2.4, 1.2, CAR_RED, rpx, rgy + 0.6, rpz, 0, 0, 0, 10);
+    part(S, new THREE.OctahedronGeometry(1.8), CAR_GOLD, mat(rpx, armY + 4.4, rpz, 0, 0, 0, 1, 1.2, 0.4));
+    const arm = Math.hypot(rpx - rcx, rpz - rcz);
+    cyl(S, 0.5, 0.5, arm, CAR_GOLD, (rpx + rcx) / 2, armY, (rpz + rcz) / 2, 0, 0, Math.PI / 2, 8);
+    box(S, 2.4, 1.8, 2.4, CAR_RED, rcx, armY, rcz);
+    merged(S, M.paint, top);
+    const clip = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(ringRad, ringT, 8, 32), ringMat); // (its hole along z: toward you as you come)
+    geos.push(ring.geometry);
+    clip.position.set(rcx, armY - 0.9, rcz);
+    ring.position.set(0, ringY - armY + 0.9, 0);
+    clip.add(ring);
+    top.add(clip);
+    // ----- the turning part: deck, column, organ, poles, riders, canopy and crown -----
+    const spin = new THREE.Group(), D = [], CL = [];
+    top.add(spin);
+    const [dR, dY] = C.deck, ceil = C.ceil, [rimR, rimY] = C.rim;
+    part(D, new THREE.CylinderGeometry(dR, dR, dY - sY, 48), '#c89a6a', mat(0, (sY + dY) / 2, 0));
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; box(D, 0.25, 0.1, dR - 15, '#a87a4a', Math.sin(a) * (dR + 15) / 2, dY + 0.03, Math.cos(a) * (dR + 15) / 2, a); } // its boards
+    part(D, new THREE.CylinderGeometry(dR + 0.2, dR + 0.2, 0.5, 48), CAR_GOLD, mat(0, dY - 0.1, 0));
+    // The column: painted panels and little mirrors, gold bands, up to the canopy.
+    part(D, new THREE.CylinderGeometry(12, 12, ceil + 2 - dY, 24), '#7a5aa8', mat(0, (ceil + 2 + dY) / 2, 0));
+    for (let k = 0; k < 12; k++) {
+      const a = (k + 0.5) * Math.PI / 6;
+      box(D, 5.4, 14, 0.4, k % 2 ? CAR_PINK : CAR_TEAL, Math.sin(a) * 12.1, 19, Math.cos(a) * 12.1, a);
+      part(D, new THREE.OctahedronGeometry(1.6), '#bfefff', mat(Math.sin(a) * 12.4, 28.5, Math.cos(a) * 12.4, a, 0, 0, 1, 1.3, 0.25));
+    }
+    for (const by of [dY + 2, 25, ceil + 1]) part(D, new THREE.TorusGeometry(12.3, 0.5, 6, 32), CAR_GOLD, mat(0, by, 0, 0, Math.PI / 2));
+    // The organ, on the column's front: a painted case and nine gold pipes.
+    box(D, 12, 5, 2, '#5a3a7a', 0, dY + 2.5, 12.6);
+    const pipes = [];
+    for (let k = 0; k < 9; k++) {
+      const px = (k - 4) * 1.3, ph = 6 + 7 * (1 - Math.abs(k - 4) / 4), pz = 13.2 - 0.15 * Math.abs(k - 4);
+      cyl(D, 0.55, 0.55, ph, CAR_GOLD, px, dY + 5 + ph / 2, pz, 0, 0, 0, 8);
+      box(D, 0.6, 0.5, 0.2, CAR_DARK, px, dY + 6, pz + 0.5);
+      pipes.push([px, dY + 5 + ph, pz]);
+    }
+    // The poles: candy-striped, brass-capped.
+    const riders = [];
+    let ri = 0;
+    for (const [rr, n, sc] of C.rings) {
+      for (let k = 0; k < n; k++) {
+        const a = (k + (rr < 40 ? 0.5 : 0)) * Math.PI * 2 / n, px = Math.sin(a) * rr, pz = Math.cos(a) * rr;
+        const segs = 13;
+        const sl = (ceil + 2 - dY) / segs; // up to the ceiling
+        for (let j = 0; j < segs; j++) cyl(D, 0.7, 0.7, sl, j % 2 ? CAR_GOLD : CAR_RED, px, dY + (j + 0.5) * sl, pz, 0, 0, 0, 6);
+        cyl(D, 1.2, 1.4, 1, CAR_GOLD, px, dY + 0.5, pz, 0, 0, 0, 8);
+        ball(D, 1.1, CAR_GOLD, px, ceil + 1.4, pz, 1, 1, 1, 8);
+        const m = new THREE.Mesh(R[ri % 4], M.paint);
+        m.scale.setScalar(sc);
+        m.rotation.order = 'YXZ';
+        m.rotation.y = a + Math.PI / 2; // facing the way it goes round
+        m.position.set(px, 0, pz);
+        spin.add(m);
+        riders.push({ m, a, R: rr, s: sc, ph: (ri % 2) * Math.PI + ghash(ri, 3, 7) * 0.6, y: C.ride[0] });
+        ri++;
+      }
+    }
+    // The canopy: a striped cone over a sunburst ceiling, a scalloped valance with bulbs, pennants round its rim.
+    const peak = C.peak, segs = 24;
+    for (let k = 0; k < segs; k++) {
+      const t0 = k * Math.PI * 2 / segs, tl = Math.PI * 2 / segs;
+      part(CL, new THREE.ConeGeometry(rimR, peak - rimY, 2, 1, true, t0, tl), k % 2 ? CAR_CREAM : CAR_PINK, mat(0, (peak + rimY) / 2, 0));
+      part(CL, new THREE.CircleGeometry(rimR, 2, t0, tl), k % 2 ? '#ffe2a0' : '#ffb0d0', mat(0, ceil + 2, 0, 0, Math.PI / 2));
+      part(CL, new THREE.CylinderGeometry(rimR, rimR, rimY - ceil - 2, 2, 1, true, t0, tl), k % 2 ? CAR_TEAL : CAR_GOLD, mat(0, (rimY + ceil + 2) / 2, 0));
+    }
+    for (let k = 0; k < 48; k++) { // the scallops under the valance
+      const a = (k + 0.5) * Math.PI / 24;
+      part(CL, new THREE.CircleGeometry(1.6, 8, Math.PI, Math.PI), k % 2 ? CAR_PINK : CAR_TEAL, mat(Math.sin(a) * (rimR + 0.05), ceil + 2, Math.cos(a) * (rimR + 0.05), a, 0, 0, 1, 1.25, 1));
+    }
+    merged(CL, M.cloth, spin);
+    const BA = [], BB = [];
+    for (let k = 0; k < 48; k++) { const a = k * Math.PI / 24; ball(k % 2 ? BB : BA, 0.55, '#ffffff', Math.sin(a) * (rimR + 0.4), (rimY + ceil + 2) / 2, Math.cos(a) * (rimR + 0.4), 1, 1, 1, 6); }
+    merged(BA, bulbA, spin); merged(BB, bulbB, spin);
+    for (let k = 0; k < 24; k++) { // pennants on the canopy's rim
+      const a = (k + 0.25) * Math.PI / 12, pr = rimR - 1.2, py = rimY + (peak - rimY) * (1 - pr / rimR), px = Math.sin(a) * pr, pz = Math.cos(a) * pr;
+      cyl(D, 0.12, 0.12, 4, '#dfe6ee', px, py + 2, pz, 0, 0, 0, 4);
+      part(D, new THREE.CylinderGeometry(1.3, 1.3, 0.1, 3), ['#ff7fb8', '#ffd23a', '#3cc8c8', '#9a7aff'][k % 4], mat(px, py + 3.4, pz, a + Math.PI / 2, Math.PI / 2, 0, 1, 1, 1));
+    }
+    // The crown on top, with its gold points.
+    const [cR, cY0, cY1] = C.crown;
+    part(D, new THREE.CylinderGeometry(cR, cR, cY1 - cY0, 16), '#7a5aa8', mat(0, (cY0 + cY1) / 2, 0));
+    part(D, new THREE.TorusGeometry(cR + 0.2, 0.45, 6, 20), CAR_GOLD, mat(0, cY1, 0, 0, Math.PI / 2));
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; part(D, new THREE.ConeGeometry(0.8, 2.4, 5), CAR_GOLD, mat(Math.sin(a) * cR, cY1 + 1.4, Math.cos(a) * cR)); }
+    cyl(D, 0.6, 0.8, C.globe[1] - C.globe[0] - cY1, CAR_GOLD, 0, (cY1 + C.globe[1] - C.globe[0]) / 2, 0, 0, 0, 0, 8);
+    merged(D, M.paint, spin);
+    // The little planet on top, turning the other way, with its own tiny flag.
+    const globe = new THREE.Group(), GL = [];
+    globe.position.set(0, C.globe[1], 0);
+    spin.add(globe);
+    const gr = C.globe[0];
+    ball(GL, gr, '#4f9ee8', 0, 0, 0, 1, 1, 1, 16);
+    for (let k = 0; k < 9; k++) { const a = k * 2.4, b = (ghash(k, 1, 2) - 0.5) * 2.2; ball(GL, 1, '#5aaa3a', Math.cos(b) * Math.sin(a) * gr * 0.82, Math.sin(b) * gr * 0.82, Math.cos(b) * Math.cos(a) * gr * 0.82, 1.9, 1.3, 1.9, 8); }
+    cyl(GL, 0.15, 0.15, 5, '#dfe6ee', 0, gr + 2.5, 0, 0, 0, 0, 4);
+    box(GL, 0.1, 1.6, 2.6, CAR_RED, 0, gr + 4.2, 1.3);
+    merged(GL, M.paint, globe);
+    G.scene.add(g);
+    return (this.carousel = {
+      group: g, geos, mats, pos: g.position, yaw, spin, globe, ring, clip, riders, pipes, lampList, bulbA, bulbB,
+      ringPost: [rpx, rgy, rpz, armY], ringC: [rcx, ringY, rcz], ra,
+      t: 0, ang: 0, hidden: [], seenProps: new WeakSet(), hideT: 0, noteT: 0.5, note: 0, notes: 0,
+      ringOn: true, ringT: 0, ringGrow: 1, rings: 0, ringGot: false, prevW: null,
+      inside: null, unders: 0, underGot: false, tootT: 0, bumpT: 0, knocks: 0, boings: 0, boingT: 0, seen: false,
+    });
+  }
+
+  // Trees, houses and the like standing where it stands are cleared (and come back when it goes).
+  carHideProps(h) {
+    const T = this.G.terrain, C = CAROUSEL, ox = h.pos.x, oz = h.pos.z;
+    if (!T?.chunks) return;
+    if (h.hidden.some(([im]) => !im.parent?.parent)) h.hidden = h.hidden.filter(([im]) => im.parent?.parent); // (chunks rebuilt since: theirs are gone)
+    for (const c of T.chunks.values()) {
+      const kids = c.props?.children;
+      if (!kids) continue;
+      for (const im of kids) {
+        if (!im.isInstancedMesh || h.seenProps.has(im)) continue;
+        const bs = im.geometry.boundingSphere || (im.geometry.computeBoundingSphere(), im.geometry.boundingSphere);
+        let touched = false;
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, _m4);
+          const e = _m4.elements, px = e[12], py = e[13], pz = e[14], s = Math.hypot(e[0], e[1], e[2]);
+          if (s < 1e-6 || py > h.pos.y + 80 || py < h.pos.y - 200) continue; // (already gone, or up in the sky)
+          if (Math.hypot(px - ox, pz - oz) - (bs ? bs.radius * s : 0) > C.hide) continue;
+          h.hidden.push([im, i, _m4.clone()]);
+          im.setMatrixAt(i, _m4.makeScale(0, 0, 0));
+          touched = true;
+        }
+        if (touched) im.instanceMatrix.needsUpdate = true;
+        h.seenProps.add(im);
+      }
+    }
+  }
+
+  // Solid: plinth, deck, column, canopy, crown and globe, poles, riders, lamp posts and the ring's post. L is in its frame.
+  carSolid(h, L, r, push) {
+    const C = CAROUSEL, dRad = Math.hypot(L.x, L.z);
+    if (dRad > C.hide + 6 + r || L.y > C.globe[1] + 12 + r) return;
+    const drum = (R, y0, y1) => { // an upright cylinder about its middle
+      const d = Math.hypot(L.x, L.z);
+      if (d >= R + r || L.y <= y0 - r || L.y >= y1 + r) return;
+      const up = y1 + r - L.y, down = L.y - (y0 - r), out = R + r - d;
+      if (up <= out && up <= down) push(0, up, 0);
+      else if (out <= down && d > 1e-3) push(L.x / d * out, 0, L.z / d * out);
+      else if (out <= down) push(out, 0, 0);
+      else push(0, -down, 0);
+    };
+    const seg = (ax, ay, az, bx, by, bz, rad, soft = false) => {
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu)) : 0;
+      const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz), R = rad + r;
+      if (d < R) { if (d > 1e-3) { const m = (R - d) / d; push(dx * m, dy * m, dz * m, soft); } else push(R, 0, 0, soft); }
+    };
+    const [pR, pY, sR, sY] = C.plinth, [dR, dY] = C.deck, [rimR, rimY] = C.rim;
+    drum(pR, -C.base, pY); drum(sR, pY, sY); drum(dR, sY, dY);
+    drum(C.core, dY, C.ceil + 2);
+    { // the canopy: from the scallops' bottom up to its cone
+      const d = Math.hypot(L.x, L.z), topY = rimY + (C.peak - rimY) * Math.max(0, 1 - d / rimR), bot = d < rimR - 2 ? C.ceil + 2 : C.ceil; // (the scallops hang lower round its edge)
+      if (d < rimR + r && L.y > bot - r && L.y < topY + r) {
+        const down = L.y - (bot - r), up = topY + r - L.y, out = rimR + r - d;
+        if (down <= up && down <= out) push(0, -down, 0, d < rimR - 2); // the ceiling, from under it: a soft boing
+        else if (up <= out) push(0, up, 0);
+        else if (d > 1e-3) push(L.x / d * out, 0, L.z / d * out);
+        else push(out, 0, 0);
+      }
+    }
+    drum(C.crown[0], C.crown[1], C.crown[2]);
+    seg(0, C.crown[2], 0, 0, C.globe[1], 0, 0.8);
+    seg(0, C.globe[1], 0, 0, C.globe[1], 0, C.globe[0]);
+    seg(0, C.globe[1], 0, 0, C.globe[1] + C.globe[0] + 5, 0, 0.6);
+    const dd = Math.hypot(L.x, L.z);
+    if (dd < dR + r && L.y < C.ceil + 2 + r && L.y > dY - r) { // the poles and their riders, where they are now
+      for (const q of h.riders) {
+        const th = q.a + h.ang, sn = Math.sin(th), cs = Math.cos(th), px = sn * q.R, pz = cs * q.R;
+        if (Math.abs(px - L.x) > 8 + r || Math.abs(pz - L.z) > 8 + r) continue;
+        seg(px, dY, pz, px, C.ceil + 2, pz, 0.8, true);
+        const hl = 2.2 * q.s, tx = cs * hl, tz = -sn * hl;
+        const cy = q.y + 0.8 * q.s;
+        seg(px - tx, cy, pz - tz, px + tx, cy, pz + tz, 3.2 * q.s, true);
+      }
+    }
+    if (dd > C.lamps[0] - 6 - r) {
+      for (const [lx, gy, lz] of h.lampList) {
+        if (Math.abs(lx - L.x) > 4 + r || Math.abs(lz - L.z) > 4 + r) continue;
+        seg(lx, gy, lz, lx, gy + 12, lz, 0.6);
+        seg(lx, gy + 12, lz, lx, gy + 12, lz, 1.5);
+      }
+      const [rpx, rgy, rpz, armY] = h.ringPost, [rcx, , rcz] = h.ringC;
+      seg(rpx, rgy, rpz, rpx, armY + 6.6, rpz, 1.3);
+      seg(rpx, armY, rpz, rcx, armY, rcz, 0.6);
+      seg(rcx, armY, rcz, rcx, armY, rcz, 1.6);
+    }
+  }
+
+  // The moving parts, while you're in sight of it.
+  poseCarousel(dt, dist) {
+    const h = this.carousel, C = CAROUSEL, t = h.t;
+    h.spin.rotation.y = h.ang;
+    h.globe.rotation.y = -h.ang * 3;
+    if (dist < 1100) for (const q of h.riders) { q.m.position.y = q.y; q.m.rotation.x = 0.12 * Math.cos(t * Math.PI * 2 / C.ride[2] + q.ph); }
+    const chase = Math.floor(t * (h.tootT > 0 ? 6 : 2.5)) % 2;
+    h.bulbA.color.copy(chase ? CAR_BLINK[0] : CAR_BLINK[1]);
+    h.bulbB.color.copy(chase ? CAR_BLINK[3] : CAR_BLINK[2]);
+    h.ring.visible = h.ringOn;
+    h.ring.scale.setScalar(h.ringOn ? 0.2 + 0.8 * h.ringGrow : 1); // a new one opens out
+    h.clip.rotation.x = Math.sin(t * 1.3) * 0.05; // swinging a little on its clip
+  }
+
+  updateCarousel(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = CAROUSEL;
+    if (this.carousel && Math.hypot(this.carousel.pos.x - p.pos.x, this.carousel.pos.z - p.pos.z) > C.drop) this.dropCarousel();
+    if (!p.landed && !p.dead) this.carWait -= dt;
+    if (!this.carousel && this.carWait <= 0 && !G.terrain.stale && (this.carT -= dt) <= 0) { this.carT = 0.5; this.placeCarousel(); }
+    const h = this.carousel;
+    if (!h) return;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), vol = Math.max(0, 1 - dist / C.hear);
+    h.t += dt;
+    h.ang = (h.ang + C.spin * dt) % (Math.PI * 2);
+    const [y0, y1, per] = C.ride;
+    for (const q of h.riders) q.y = y0 + (y1 - y0) * (0.5 + 0.5 * Math.sin(h.t * Math.PI * 2 / per + q.ph));
+    h.bumpT = Math.max(0, h.bumpT - dt); h.boingT = Math.max(0, h.boingT - dt);
+    h.tootT = Math.max(0, h.tootT - dt);
+    if ((h.hideT -= dt) <= 0) { h.hideT = 0.5; this.carHideProps(h); }
+    if (!h.ringOn && (h.ringT -= dt) <= 0) { h.ringOn = true; h.ringGrow = 0; }
+    if (h.ringOn && h.ringGrow < 1) h.ringGrow = Math.min(1, h.ringGrow + dt / 0.6);
+    // The waltz, with a puff from an organ pipe on each note.
+    if (dist < C.hear && (h.noteT -= dt) <= 0) {
+      h.noteT = Math.max(h.noteT + C.tune, 0.05);
+      const k = h.note++ % CAR_TUNE.length, f = CAR_TUNE[k];
+      if (k % 3 === 0) G.audio?.tone?.(CAR_BASS[(k / 3) % CAR_BASS.length], 0.3, { type: 'sine', vol: 0.035 * vol });
+      else G.audio?.tone?.(CAR_BASS[Math.floor(k / 3) % CAR_BASS.length] * 2, 0.16, { type: 'sine', vol: 0.018 * vol });
+      if (f) {
+        G.audio?.tone?.(f, 0.28, { type: 'triangle', vol: 0.03 * vol });
+        h.notes++;
+        const pp = h.pipes[(k * 5) % h.pipes.length], th = h.ang, cs = Math.cos(th), sn = Math.sin(th);
+        if (dist < 500) G.fx.emit(this.archWorld(h, pp[0] * cs + pp[2] * sn, pp[1] + 0.6, -pp[0] * sn + pp[2] * cs, _pos), 3, CAR_PUFF);
+      }
+    }
+    if (!h.seen && dist < C.tip) {
+      h.seen = true;
+      if (!this.carouselTip) { this.carouselTip = true; G.ui.notify('The Pebble Carousel! Fly under its canopy between the riders, and through the brass ring.', 'info', 4, 1); }
+    }
+    if (!p.dead && dist < C.collide) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      let hit = false, hard = false, boing = false, allUp = true;
+      this.carSolid(h, L, r, (mx, my, mz, rubber) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; if (rubber) boing = true; else { hard = true; if (mx || mz || my <= 0) allUp = false; } });
+      const soft = hit && (!hard || (allUp && !!p.canLandOn?.(p.pos.y, dt))); // a pole, a rider or the ceiling (a boing), or a gentle, level touch on the plinth or deck: no knock
+      if (boing && h.boingT <= 0) { // the riders are friendly: a soft bounce off them, no harm
+        h.boingT = 0.4; h.boings++;
+        G.audio?.tone?.(330, 0.25, { type: 'sine', vol: 0.05, slide: 220 });
+        G.fx.emit(p.pos, 8, { colors: ['#ffd6ec', '#fff3b0'], speed: 6, life: 0.5, size: 1.2, drag: 1 });
+      }
+      // Under the canopy: in one side and out the other (well round from where you came in).
+      const d = Math.hypot(L.x, L.z), inside = d < C.deck[0] && L.y > C.deck[1] && L.y < C.ceil;
+      const phi = Math.atan2(L.x, L.z);
+      if (inside && h.inside === null) h.inside = phi;
+      else if (!inside && h.inside !== null) {
+        let da = Math.abs(phi - h.inside) % (Math.PI * 2);
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        if (!hit && d >= C.deck[0] && da > Math.PI / 2) {
+          h.unders++; h.tootT = 2;
+          for (let k = 0; k < CAR_TOOT.length; k++) G.audio?.tone?.(CAR_TOOT[k], k === CAR_TOOT.length - 1 ? 0.6 : 0.14, { type: 'square', vol: 0.025, delay: k * 0.1 });
+          G.fx.emit(p.pos, 36, { colors: ['#ff7fb8', '#ffd23a', '#3cc8c8', '#9a7aff'], speed: 14, life: 1.2, size: 1.8, gravity: -3, drag: 0.6 });
+          if (!h.underGot) { h.underGot = true; G.score += C.underScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.underScore} Merry-go-round!`); }
+          else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Wheee!');
+        }
+        h.inside = null;
+      }
+      // Through the brass ring, along its hole.
+      const [rcx, ringY, rcz] = h.ringC, w = L.z - rcz, off = Math.hypot(L.x - rcx, L.y - ringY); // (its hole along z)
+      if (h.prevW !== null && (w > 0) !== (h.prevW > 0) && Math.abs(w - h.prevW) < 30 && off < C.ring[3] - C.ring[4] && h.ringOn) {
+        h.ringOn = false; h.ringT = C.ring[5]; h.rings++;
+        G.audio?.sparkle?.();
+        G.audio?.tone?.(1047, 0.5, { type: 'triangle', vol: 0.04 });
+        G.audio?.tone?.(1568, 0.6, { type: 'triangle', vol: 0.03, delay: 0.08 });
+        G.fx.emit(p.pos, 30, { colors: [CAR_GOLD, '#fff3b0', '#ffffff'], speed: 12, life: 1, size: 1.6, gravity: -2, drag: 0.7 });
+        if (!h.ringGot) { h.ringGot = true; G.score += C.ringScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.ringScore} Brass ring!`); }
+        else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Got it!');
+      }
+      h.prevW = w;
+      if (hit && !soft && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(150, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+        G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
+        G.fx.emit(p.pos, 14, { colors: ['#ffd6ec', '#ffd23a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else { h.prevW = null; h.inside = null; }
+    if (dist < C.drop) this.poseCarousel(dt, dist);
   }
 }

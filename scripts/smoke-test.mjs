@@ -155,9 +155,10 @@ try {
     // with __smokeBalloon, the Gas Giant's jellyfish with __smokeJelly, the Sunken Reef's wreck with __smokeWreck and the Alien
     // World's mothership with __smokeSaucer, Blockland's roller coaster with __smokeCoaster, the Sky Islands' gondola with
     // __smokeGondola, the Hollow Peaks' sleeping giant with __smokeGiant, the Crystal Caverns' singing geode with
-    // __smokeGeode and Metropolis' clock tower with __smokeClock.
+    // __smokeGeode, Metropolis' clock tower with __smokeClock, the Meteor Belt's café with __smokeCafe, Grumbleglobe's
+    // stadium with __smokeBowl and Planet Pebble's carousel with __smokeCarousel.
     const SP = window.G.zones.setPieces;
-    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster'], ['updateGondola', 'placeGondola', '__smokeGondola'], ['updateGiant', 'placeGiant', '__smokeGiant'], ['updateGeode', 'placeGeode', '__smokeGeode'], ['updateClock', 'placeClock', '__smokeClock']]) {
+    for (const [up, place, flag] of [['updateMill', 'placeMill', '__smokeMill'], ['updateTrestle', 'placeTrestle', '__smokeTrestle'], ['updateGumball', 'placeGumball', '__smokeGumball'], ['updateCaravan', 'placeCaravan', '__smokeCaravan'], ['updateBarn', 'placeBarn', '__smokeBarn'], ['updateCan', 'placeCan', '__smokeCan'], ['updateFlock', 'placeFlock', '__smokeFlock'], ['updateHarp', 'placeHarp', '__smokeHarp'], ['updateStation', 'placeStation', '__smokeStation'], ['updateNeon', 'placeNeon', '__smokeNeon'], ['updateBalloon', 'placeBalloon', '__smokeBalloon'], ['updateJelly', 'placeJelly', '__smokeJelly'], ['updateWreck', 'placeWreck', '__smokeWreck'], ['updateSaucer', 'placeSaucer', '__smokeSaucer'], ['updateCoaster', 'placeCoaster', '__smokeCoaster'], ['updateGondola', 'placeGondola', '__smokeGondola'], ['updateGiant', 'placeGiant', '__smokeGiant'], ['updateGeode', 'placeGeode', '__smokeGeode'], ['updateClock', 'placeClock', '__smokeClock'], ['updateCafe', 'placeCafe', '__smokeCafe'], ['updateBowl', 'placeBowl', '__smokeBowl'], ['updateCarousel', 'placeCarousel', '__smokeCarousel']]) {
       const f = SP[up];
       SP[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
       for (const k of [place, up]) window.__smokeAside(SP, k);
@@ -5545,6 +5546,30 @@ try {
     };
     return out;
   });
+  // Run recap (recap.js): the Game Over card's eight stat tiles count up, a tap skips to the final numbers, a stat
+  // that beats its saved best gets a BEST! badge, a first-ever run sets the bests quietly, a forced boss counts nothing.
+  // These two run as plain expressions (bare page.evaluate on a string): they roll nothing, and a wrapped call would
+  // take a call number, shifting the seed of every later check on this page (a different world for the set pieces).
+  const plainEval = (fn) => page.evaluate(`(${fn.toString()})()`);
+  L.recap = await plainEval(() => {
+    const G = window.G, r = G.recap, el = document.getElementById('go-recap');
+    const num = (id) => el.querySelector(`[data-stat="${id}"] .rc-num`).textContent;
+    const badge = (id) => !!el.querySelector(`[data-stat="${id}"] .rc-pb`);
+    const out = { counting: el.classList.contains('counting') || G.comfort.reducedMotion, tiles: el.querySelectorAll('.rc-tile').length };
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    Object.assign(out, { done: el.classList.contains('done'), kills: num('kills'), statKills: String(G.stats.kills), km: num('km'), lands: Number(num('lands')), gameOver: G.gameOver });
+    const kills = G.stats.kills, best = { ...r.best }, bosses = r.run.bosses;
+    r.objective({ type: 'boss' }, true); out.forcedBoss = r.run.bosses === bosses;
+    r.objective({ type: 'boss' }, false); out.boss = r.run.bosses === bosses + 1;
+    G.stats.kills = 5;
+    r.best = { kills: 1 }; r.show(); r.finish();
+    let stored = null; try { stored = JSON.parse(localStorage.getItem('landed.recap.best')); } catch { /* none */ }
+    Object.assign(out, { pb: badge('kills'), bossNum: num('bosses'), stored: stored?.kills });
+    r.best = { kills: 99 }; r.show(); r.finish(); out.noPb = !badge('kills') && r.best.kills === 99;
+    r.best = {}; r.show(); r.finish(); out.firstQuiet = el.querySelectorAll('.rc-pb').length === 0 && r.best.kills === 5;
+    G.stats.kills = kills; r.run.bosses = bosses; r.best = best; r.show(); r.finish();
+    return out;
+  });
   L.time0 = await page.evaluate(() => window.G.time);
   await page.waitForTimeout(400);
   L.frozen = (await page.evaluate(() => window.G.time)) === L.time0;
@@ -5559,6 +5584,7 @@ try {
     };
   });
   L.again = await fresh();
+  L.recapReset = await plainEval(() => { const r = window.G.recap.run; return r.bosses === 0 && r.butter === 0 && r.metres < 200 && r.lands.size <= 1; });
   await page.evaluate(() => { const p = window.G.player; p.lives = 1; p.invuln = 0; p.crash('water'); for (let i = 0; i < 90 && !window.G.gameOver; i++) window.G.step(1 / 30); });
   L.overByKey = await page.evaluate(() => window.G.gameOver);
   await page.keyboard.press('Space'); // a shot just as the card appears doesn't skip it...
@@ -5571,16 +5597,18 @@ try {
   L.againByKey = await fresh();
   // Continue: a Game Over in zone 5 (index 4) offers to continue from it. Clicking starts the same fresh run as Fly
   // again, but in that zone; that run's Game Over card says where it continued from, and C (after the key lock) works too.
-  const zoneOver = () => page.evaluate(() => {
+  // pressC: C is pressed the moment the card is up (in the page, so a slow runner's render can't push it past the key lock).
+  const zoneOver = (pressC = false) => page.evaluate((pressC) => {
     const G = window.G, p = G.player;
     G.score = 321;
     G.devmenu.levelUp();
     G.objectives.completed = 2;
     p.lives = 1; p.invuln = 0; p.crash('ground');
     for (let i = 0; i < 90 && !G.gameOver; i++) G.step(1 / 30);
+    if (pressC) for (const type of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(type, { code: 'KeyC', key: 'c', bubbles: true }));
     const btn = document.getElementById('continue');
     return { over: G.gameOver, shown: btn.checkVisibility(), label: btn.textContent, lines: document.getElementById('go-lines').textContent };
-  });
+  }, pressC);
   L.zone4 = await page.evaluate(async () => {
     const { ZONES } = await import('./src/zones.js');
     window.G.zones.enter(4);
@@ -5590,8 +5618,7 @@ try {
   L.continueCard = await zoneOver();
   await page.click('#continue');
   L.continued = await fresh();
-  L.continuedCard = await zoneOver();
-  await page.keyboard.press('KeyC');
+  L.continuedCard = await zoneOver(true);
   L.continueKeyLocked = await page.evaluate(() => window.G.gameOver);
   await page.waitForTimeout(1100);
   await page.keyboard.press('KeyC');
@@ -7116,6 +7143,273 @@ try {
       if (p.quat) { p.quat.copy(q0); p.updateAxes?.(); } else p.forward.copy(f0);
       p.speed = v0; p.wind.copy(w0);
     }
+    // Meteor Belt: Cosmo's Comet Café. A chrome diner on the flat top of a big asteroid, a giant donut sign swaying on
+    // its pole, a giant coffee cup on its roof puffing steam rings, a little rocket that lifts off its pad, loops round
+    // and lands again. Through the donut is +30 once (a chime every time); through a steam ring is +10, up to three. The
+    // rock, the diner, the sign, the pole and the rocket are solid: one knock, pushed clear. The belt's rocks bounce off.
+    const { CAFE } = await import('./src/setpieces.js');
+    window.__smokeCafe = true;
+    step(30); out.metroCafe = !!SP.cafeInfo; // none in Metropolis, even with it let loose
+    into('Meteor Belt');
+    const ast = G.zones.asteroids, astN = ast.density, astC = ast.comets;
+    ast.configure(0, false); // no tumbling rocks in the way of these checks (one is thrown at it below)
+    for (let k = 0; k < 60 && !SP.cafeInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const cf = SP.cafeInfo;
+    out.cafe = !!cf;
+    if (cf) {
+      const S = CAFE.scale, r = 2.5 * (p.sizeScale || 1) / S, cs = Math.cos(cf.yaw), sn = Math.sin(cf.yaw); // (it's built in its own units, S metres each)
+      const W = (L) => new V(cf.pos.x + (L.x * cs + L.z * sn) * S, cf.pos.y + L.y * S, cf.pos.z + (-L.x * sn + L.z * cs) * S);
+      const put = (L) => { p.pos.copy(W(L)); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const at = (L) => { put(L); p.speed = 0.001; p.gust.set(0, 0, 0); clear(); G.step(1 / 30); };
+      const far = new V(250, 60, 250); // out past it, near enough that it stays (and the belt's rocks keep round you)
+      const away = () => { for (let k = 0; k < 3; k++) at(far); cf.bumpT = 0; };
+      out.cfSite = { below: +((p.pos.y - cf.pos.y) / S).toFixed(1), ground: +((cf.pos.y - G.terrain.surfaceHeight(cf.pos.x, cf.pos.z)) / S).toFixed(1), need: CAFE.rock[1] + CAFE.rock[2] + 40 };
+      // Through the donut's hole along its axis (it sways, so aim each frame): +30 and a chime, no knock. Again: no more.
+      const [px, pz] = CAFE.pole, Dy = CAFE.donut[0];
+      const donut = () => { away(); for (let w = 30; w >= -30; w -= 1.5) { const s = cf.sway; at(new V(px + w * Math.sin(s), Dy, pz + w * Math.cos(s))); } };
+      hits.length = 0;
+      let s0 = G.score;
+      donut();
+      out.cfDonut = { score: G.score - s0, need: CAFE.donutScore, n: cf.throughs, hits: hits.length };
+      s0 = G.score; donut();
+      out.cfDonut.again = G.score - s0; out.cfDonut.n2 = cf.throughs; out.cfDonut.hits2 = hits.length;
+      // Through four steam rings as they rise (aimed along each ring's axis): +10, +10, +10, then no more; each puffs apart.
+      const rings = [];
+      for (let pass = 0; pass < 4; pass++) {
+        let rg = null;
+        for (let k = 0; k < 30 * 12 && !rg; k++) { at(far); rg = cf.rings.find((q) => q.on && !q.got && q.age >= 3 && q.age <= 4.5) || null; }
+        if (!rg) { rings.push(-1); continue; }
+        s0 = G.score;
+        for (let s = 10; s >= -10 && rg.on; s -= 1) at(new V(rg.c.x + rg.n.x * s, rg.c.y + rg.n.y * s, rg.c.z + rg.n.z * s));
+        rings.push(G.score - s0);
+        away();
+      }
+      out.cfRings = { scores: rings, need: CAFE.ringScore, got: cf.ringsGot, most: CAFE.ringsMost, hits: hits.length };
+      // The rocket's cycle, from aside: parked on its pad (its flame out), up to its loop, and back down on its pad.
+      away();
+      const [pdx, pdz, , pdh] = CAFE.pad;
+      let top = -1e9, parkOff = 0, flameParked = 0, flown = 0;
+      for (let k = 0; k < 30 * CAFE.shipCycle[0] + 5; k++) {
+        at(far);
+        const B = cf.shipBase, parked = cf.ct < CAFE.shipCycle[1] || cf.ct >= CAFE.shipCycle[5];
+        top = Math.max(top, B.y);
+        if (parked) { parkOff = Math.max(parkOff, Math.hypot(B.x - pdx, B.y - pdh, B.z - pdz)); if (cf.ship.userData.flames.some((f) => f.visible)) flameParked++; } else if (B.y > pdh + 1) flown++;
+      }
+      out.cfShip = { top: +top.toFixed(1), loop: CAFE.ship[2], parkOff: +parkOff.toFixed(3), flameParked, flown };
+      // Solid: the rock's side, the diner's wall, the donut's frosting, the pole and the parked rocket. One knock each, pushed clear.
+      const knock = (L, setup = () => {}) => {
+        away(); setup(); hits.length = 0; at(typeof L === 'function' ? L() : L);
+        const now = SP.cafeLocal(cf, new V());
+        let more = 0;
+        SP.cafeSolid(cf, now, r - 0.05 / S, () => { more++; });
+        return { hits: hits.filter((n) => n === CAFE.dmg).length, off: more === 0 };
+      };
+      const parkShip = () => { cf.ct = 3; SP.cafeShip(cf); };
+      out.cfRock = knock(new V(0, -20, CAFE.rock[0] * 0.95), parkShip);
+      out.cfWall = knock(new V(-20, 4, CAFE.diner[3] + 1), parkShip);
+      out.cfFrost = knock(new V(px + 6.6 * Math.sin(cf.sway), Dy + CAFE.donut[1], pz + 6.6 * Math.cos(cf.sway)), parkShip);
+      out.cfPole = knock(new V(px + 1, 30, pz), parkShip);
+      out.cfShipHit = knock(new V(pdx + 4, pdh + 9, pdz), parkShip);
+      // Its cars drive round the rim road and its moonlets orbit it; both are solid too.
+      const c0 = cf.cars[0], m0 = cf.moons[0], cA = new V(c0.x, 0, c0.z), mA = new V(m0.x, m0.y, m0.z);
+      for (let k = 0; k < 30; k++) at(far);
+      out.cfMove = { car: +Math.hypot(c0.x - cA.x, c0.z - cA.z).toFixed(2), carR: +Math.hypot(c0.x, c0.z).toFixed(2), moon: +Math.hypot(m0.x - mA.x, m0.y - mA.y, m0.z - mA.z).toFixed(2), speed: CAFE.road[2], cars: cf.cars.length, moons: cf.moons.length };
+      out.cfCar = knock(() => { const c = cf.cars[1]; return new V(c.x * 1.03, 2, c.z * 1.03); }, parkShip); // (beside it: where it is by then)
+      // Through a little donut moonlet's hole along its axis (aimed each frame, as it orbits): +5, no knock. Again: no more.
+      const mini = () => { away(); const m = cf.moons.find((q) => q.donut); for (let w = 12; w >= -12; w -= 1) at(new V(m.x + Math.cos(m.a) * w, m.y, m.z + Math.sin(m.a) * w)); };
+      hits.length = 0; s0 = G.score; mini();
+      out.cfMini = { score: G.score - s0, need: CAFE.moonScore, hits: hits.length };
+      s0 = G.score; mini(); out.cfMini.again = G.score - s0; out.cfMini.hits2 = hits.length;
+      out.cfMoon = knock(() => { const m = cf.moons[2]; return new V(m.x * 1.02, m.y, m.z * 1.02); }, parkShip);
+      // A rock thrown into the asteroid bounces back off it.
+      away();
+      ast.spawn(W(new V(0, -30, 50)), 10, new V(-10 * sn, 0, -10 * cs)); // (heading into it)
+      const rock = ast.list[ast.list.length - 1];
+      at(far);
+      const dx = rock.pos.x - cf.pos.x, dz = rock.pos.z - cf.pos.z, rl = new V((dx * cs - dz * sn) / S, (rock.pos.y - cf.pos.y) / S, (dx * sn + dz * cs) / S);
+      let inside = 0;
+      SP.cafeSolid(cf, rl, rock.size * 0.9 / S - 0.05, () => { inside++; });
+      out.cfBounce = { inside, back: +(rock.vel.x * sn + rock.vel.z * cs).toFixed(2) };
+      ast.remove(ast.list.indexOf(rock));
+      out.cfParts = { rings: cf.rings.length, rim: cf.rimList.length, flames: cf.ship.userData.flames.length, bulbs: cf.sign.children.length, crystals: cf.crys.length, strings: cf.strings.length };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    ast.configure(astN, astC);
+    // Grumbleglobe: the Grumble Bowl. A stadium on a big flat-topped rock, packed with a crowd that does the wave. It
+    // waits for the planet, then sits 600 m off its side, its open end facing it; each gadget broken sets the crowd off
+    // (fireworks and all) and its scoreboard follows the planet's bar. Buzzing the crowd is +20 once, under the
+    // scoreboard +30 once. The rock, the stands, the board, the towers, the blimp and the trophy are solid: one knock,
+    // pushed clear.
+    const { BOWL } = await import('./src/setpieces.js');
+    window.__smokeBowl = true;
+    step(30); out.beltBowl = !!SP.bowlInfo; // none in the Meteor Belt, even with it let loose
+    into('Grumbleglobe');
+    step(30); out.bowlWait = !!SP.bowlInfo; // the planet's still to come: it waits for it
+    const keep = () => { E.list.filter((x) => !x.planet).forEach((x) => E.removeEnemy(x)); E.shots.splice(0).forEach((s) => G.scene.remove(s.mesh)); };
+    G.objectives.startSiege();
+    for (let k = 0; k < 30 * 10 && !SP.bowlInfo; k++) step(1, keep);
+    const bw = SP.bowlInfo, gl = SP.bowlGlobe();
+    out.bowl = !!bw && !!gl;
+    if (bw && gl) {
+      const P = gl.C.clone(), cs = Math.cos(bw.yaw), sn = Math.sin(bw.yaw), r = 2.5 * (p.sizeScale || 1);
+      step(30, keep);
+      const moonGap = Math.min(...gl.parts.filter((x) => x.kind === 'moon').map((x) => Math.hypot(x.mid.x - bw.pos.x, x.mid.z - bw.pos.z)));
+      out.bwSite = { off: +Math.hypot(bw.pos.x - P.x, bw.pos.z - P.z).toFixed(1), dy: +(bw.pos.y - P.y).toFixed(1), faces: +((sn * (P.x - bw.pos.x) + cs * (P.z - bw.pos.z)) / Math.hypot(P.x - bw.pos.x, P.z - bw.pos.z)).toFixed(3), you: Math.round(Math.hypot(bw.pos.x - p.pos.x, bw.pos.z - p.pos.z)), ground: Math.round(bw.pos.y - G.terrain.surfaceHeight(bw.pos.x, bw.pos.z)), need: BOWL.rock[1] + BOWL.rock[2] + 40, moonGap: Math.round(moonGap), rock: BOWL.rock[0] };
+      // A gadget breaks: the crowd cheers, does the wave and sets fireworks off; the scoreboard follows the planet's bar.
+      const c0 = bw.cheers, l0 = bw.launches, hp0 = gl.e.hp;
+      gl.e.hp = gl.e.maxHp * 0.4;
+      E.breakPart(gl.e, gl.parts.find((x) => x.kind === 'moon' && !x.broken));
+      step(2, keep);
+      out.bwBreak = { cheers: bw.cheers - c0, launches: bw.launches - l0, wave: !!bw.wave, frac: +bw.frac.toFixed(2), moons: bw.moons, fill: +bw.fill.scale.x.toFixed(2), full: BOWL.board[3] / 2 + 0.4 };
+      step(60, keep); // (they go up and burst)
+      out.bwBreak.flying = bw.fw.length;
+      gl.e.hp = hp0;
+      G.objectives.endSiege(); G.objectives.cooldown = 1e9;
+      step(2);
+      out.bwAfter = { same: SP.bowlInfo === bw, globe: !!SP.bowlGlobe() };
+      // Over the crowd, low: a cheer and a wave from where you are, +20 once; again: a cheer, no more points. Too high, none.
+      const W = (L) => new V(bw.pos.x + L.x * cs + L.z * sn, bw.pos.y + L.y, bw.pos.z - L.x * sn + L.z * cs);
+      const put = (L) => { p.pos.copy(W(L)); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const at = (L) => { put(L); p.speed = 0.001; p.gust.set(0, 0, 0); clear(); G.step(1 / 30); };
+      const far = new V(0, 60, 230); // out past its open end, near enough that it stays
+      const away = () => { for (let k = 0; k < 3; k++) at(far); bw.bumpT = 0; bw.buzzCd = 0; };
+      const [r0, , dep, rise] = BOWL.stand, over = new V(0, 5 * rise + 2.2 + 10, -(r0 + 4 * dep + 2));
+      hits.length = 0;
+      let s0 = G.score, b0 = bw.buzzes;
+      away(); at(over);
+      out.bwBuzz = { score: G.score - s0, need: BOWL.crowdScore, n: bw.buzzes - b0, wave: bw.wave?.o, hits: hits.length };
+      s0 = G.score; away(); at(over);
+      out.bwBuzz.again = G.score - s0; out.bwBuzz.n2 = bw.buzzes - b0;
+      away(); at(new V(0, 50, over.z)); out.bwBuzz.high = bw.buzzes - b0;
+      // Just over their heads, cheering: the fans under you stay down in their seats (they never jump up through you).
+      away(); at(new V(0, 6 * rise + 2.2 + 4, over.z)); out.bwBuzz.lift = +Math.max(bw.secs[5].position.y, bw.secs[6].position.y).toFixed(3); out.bwBuzz.cheer = bw.cheerT > 0;
+      // Under the scoreboard, between its legs: a fanfare, +30 once, no knock; again: no more.
+      const bz = BOWL.board[0];
+      const under = () => { away(); for (let w = 9; w >= -15; w -= 1) at(new V(0, 20, bz + w)); };
+      s0 = G.score; under();
+      out.bwUnder = { score: G.score - s0, need: BOWL.boardScore, n: bw.unders, hits: hits.length };
+      s0 = G.score; under(); out.bwUnder.again = G.score - s0; out.bwUnder.n2 = bw.unders; out.bwUnder.hits2 = hits.length;
+      // Solid: the rock, the stands' front and back, a board leg, a tower, the blimp and the trophy. One knock each, pushed clear.
+      const knock = (L) => {
+        away(); hits.length = 0; at(typeof L === 'function' ? L() : L);
+        const now = SP.archLocal(bw, new V());
+        let more = 0;
+        SP.bowlSolid(bw, now, r - 0.05, () => { more++; });
+        return { hits: hits.filter((n) => n === BOWL.dmg).length, off: more === 0 };
+      };
+      out.bwRock = knock(new V(0, -30, BOWL.rock[0] * 0.95));
+      out.bwFront = knock(new V(0, 4, -(r0 - 1)));
+      out.bwBack = knock(new V(0, 12, -(r0 + BOWL.stand[1] * dep + BOWL.wall[0] + 1)));
+      out.bwLeg = knock(new V(BOWL.board[1] + 3, 20, bz));
+      out.bwTower = knock(() => new V(bw.towerList[0][0] + 3, 30, bw.towerList[0][1]));
+      out.bwBlimp = knock(() => { const c = Math.cos(bw.bpsi), s = Math.sin(bw.bpsi), d = BOWL.blimp[4] + 1; return new V(bw.bx + d * c, bw.by, bw.bz - d * s); });
+      out.bwTrophy = knock(new V(3.5, 23, 0));
+      // Its blimp goes round, its trophy turns; and its parts.
+      const bx0 = bw.bx, bz0 = bw.bz, ta0 = bw.troA;
+      for (let k = 0; k < 30; k++) at(far);
+      out.bwMove = { blimp: +Math.hypot(bw.bx - bx0, bw.bz - bz0).toFixed(2), loop: +Math.hypot(bw.bx, bw.bz).toFixed(2), speed: +(BOWL.blimp[0] * BOWL.blimp[2]).toFixed(2), trophy: +(bw.troA - ta0).toFixed(3) };
+      out.bwParts = { fans: bw.fans, sections: bw.secs.length, towers: bw.heads.length, mortars: bw.mortars.length, dots: bw.dots.length };
+      p.speed = v0; p.wind.copy(w0);
+    }
+    // Planet Pebble: the Pebble Carousel. A giant merry-go-round in the meadow, out ahead once you've been flying a
+    // while, its plinth on the ground and the trees under it cleared away. Under its canopy, in one side and out the
+    // other, is +30 once (a toot every time); through the brass ring is +20 once (a new ring a few seconds later). The
+    // plinth, the column, the canopy's top, a lamp post and the ring's post are solid: one knock, pushed clear; a pole, a
+    // rider or the ceiling under the canopy is a soft boing, pushed clear with no harm.
+    const { CAROUSEL } = await import('./src/setpieces.js');
+    window.__smokeCarousel = true;
+    step(30); out.beltCarousel = !!SP.carouselInfo; // none in the Meteor Belt, even with it let loose
+    into('Planet Pebble');
+    step(30); out.carLater = { none: !SP.carouselInfo, wait: SP.carWait > 0 }; // not under you the moment you arrive
+    SP.carWait = 0;
+    for (let k = 0; k < 60 && !SP.carouselInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    const ca = SP.carouselInfo;
+    out.carousel = !!ca;
+    if (ca) {
+      const you = Math.round(Math.hypot(ca.pos.x - p.pos.x, ca.pos.z - p.pos.z)); // (how far ahead it came up)
+      const spin0 = CAROUSEL.spin, cs = Math.cos(ca.yaw), sn = Math.sin(ca.yaw), r = 2.5 * (p.sizeScale || 1);
+      const W = (L) => new V(ca.pos.x + L.x * cs + L.z * sn, ca.pos.y + L.y, ca.pos.z - L.x * sn + L.z * cs);
+      const put = (L) => { p.pos.copy(W(L)); p.prevPos?.copy(p.pos); };
+      const v0 = p.speed, w0 = p.wind.clone();
+      p.wind.set(0, 0, 0); p.gust.set(0, 0, 0);
+      const at = (L) => { put(L); p.speed = 0.001; p.gust.set(0, 0, 0); clear(); G.step(1 / 30); };
+      const far = new V(0, 60, 200); // out past it, on your side, near enough that it stays
+      const away = () => { for (let k = 0; k < 3; k++) at(far); ca.bumpT = 0; };
+      away();
+      // Its plinth sits on the ground all round (none of it floating), and nothing's left standing under it.
+      let gap = 0, sunk = 0;
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12, R = CAROUSEL.plinth[0], q = W(new V(Math.sin(a) * R, 0, Math.cos(a) * R)), g = G.terrain.surfaceHeight(q.x, q.z) - ca.pos.y;
+        gap = Math.max(gap, -CAROUSEL.base - g); sunk = Math.max(sunk, g - CAROUSEL.plinth[1]);
+      }
+      let props = 0;
+      const _m = ca.group.matrix.clone();
+      for (const c of G.terrain.chunks.values()) for (const im of c.props?.children || []) {
+        if (!im.isInstancedMesh) continue;
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, _m); const e = _m.elements;
+          if (Math.hypot(e[0], e[1], e[2]) > 1e-6 && Math.hypot(e[12] - ca.pos.x, e[14] - ca.pos.z) < CAROUSEL.hide && Math.abs(e[13] - ca.pos.y) < 80) props++;
+        }
+      }
+      out.carSite = { you, gap: +gap.toFixed(2), sunk: +sunk.toFixed(2), sea: +(ca.pos.y - G.world.seaLevel).toFixed(1), props, hidden: ca.hidden.length };
+      // Hold it still for the checks: turn it till no pole stands near the line flown under it (z = 20).
+      CAROUSEL.spin = 0;
+      try {
+      const lane = 20, near = (ang) => Math.min(...ca.riders.map((q) => Math.abs(Math.cos(q.a + ang) * q.R - lane)));
+      let best = 0;
+      for (let k = 0; k < 360; k++) { const a = k * Math.PI / 180; if (near(a) > near(best)) best = a; }
+      ca.ang = best;
+      out.carLane = +near(best).toFixed(2);
+      // Under the canopy, in one side and out the other: a toot, +30 once, no knock; again: a toot, no more.
+      const under = () => { away(); for (let x = -70; x <= 70; x += 2) at(new V(x, 27, lane)); };
+      hits.length = 0;
+      let s0 = G.score;
+      under();
+      out.carUnder = { score: G.score - s0, need: CAROUSEL.underScore, n: ca.unders, hits: hits.length, toot: ca.tootT > 0 };
+      s0 = G.score; under(); out.carUnder.again = G.score - s0; out.carUnder.n2 = ca.unders; out.carUnder.hits2 = hits.length;
+      // In and back out the same side: nothing.
+      away(); for (let x = -70; x <= -30; x += 2) at(new V(x, 27, lane)); for (let x = -30; x >= -70; x -= 2) at(new V(x, 27, lane)); out.carUnder.back = ca.unders;
+      // Through the brass ring along its hole: a chime, +20 once; it's gone a while, then back; through again: no more points.
+      const [ra, ringR, ringY] = CAROUSEL.ring, rc = new V(Math.sin(ra) * ringR, ringY, Math.cos(ra) * ringR);
+      const ring = () => { away(); for (let w = 14; w >= -14; w -= 2) at(new V(rc.x, rc.y, rc.z + w)); }; // (its hole faces you as you come)
+      s0 = G.score; hits.length = 0;
+      ring();
+      out.carRing = { score: G.score - s0, need: CAROUSEL.ringScore, n: ca.rings, off: !ca.ringOn, hits: hits.length };
+      s0 = G.score; ring(); out.carRing.gone = ca.rings; // (no ring to fly through yet)
+      for (let k = 0; k < 30 * (CAROUSEL.ring[5] + 1.5); k++) at(far);
+      out.carRing.back = ca.ringOn && ca.ringGrow === 1;
+      ring(); out.carRing.again = G.score - s0; out.carRing.n2 = ca.rings; out.carRing.hits2 = hits.length;
+      // Solid: the plinth, the column, the canopy's top, a lamp post and the ring's post: one knock each, pushed clear. Under
+      // the canopy, a pole, a rider and the ceiling: a boing each, no knock, pushed clear.
+      const knock = (L) => {
+        away(); hits.length = 0; ca.boingT = 0; const b0 = ca.boings; at(typeof L === 'function' ? L() : L);
+        const now = SP.archLocal(ca, new V());
+        let more = 0;
+        SP.carSolid(ca, now, r - 0.05, () => { more++; });
+        return { hits: hits.filter((n) => n === CAROUSEL.dmg).length, off: more === 0, boing: ca.boings - b0 };
+      };
+      const q0 = ca.riders[0], th = () => q0.a + ca.ang;
+      out.carPlinth = knock(new V(0, 0.5, CAROUSEL.plinth[0] + 2));
+      out.carCore = knock(new V(0, 20, CAROUSEL.core + 1));
+      out.carCanopy = knock(new V(0, CAROUSEL.ceil + 1, 40));
+      out.carTop = knock(new V(0, CAROUSEL.rim[1] + 1, CAROUSEL.rim[0] + 1.5)); // its rim, from the side (a level touch on top would be a landing)
+      out.carPole = knock(() => new V(Math.sin(th()) * q0.R + 1.5, 28, Math.cos(th()) * q0.R));
+      out.carRider = knock(() => new V(Math.sin(th()) * (q0.R + 4.5), q0.y + 0.8, Math.cos(th()) * (q0.R + 4.5)));
+      out.carLamp = knock(() => { const [lx, gy, lz] = ca.lampList[0]; return new V(lx + 1.5, gy + 6, lz); });
+      out.carPost = knock(() => { const [px, gy, pz] = ca.ringPost; return new V(px + 1.5, gy + 10, pz); });
+      } finally { CAROUSEL.spin = spin0; } // (let go even if a check above throws)
+      // Let go, it turns, its riders bob, its organ plays; and its parts.
+      const a0 = ca.ang, ys = new Set(), n0 = ca.notes;
+      const q1 = ca.riders[0];
+      for (let k = 0; k < 30 * 2; k++) { at(far); ys.add(Math.round(q1.y * 10)); }
+      out.carMove = { turn: +(ca.ang - a0).toFixed(3), need: +(spin0 * 2).toFixed(3), bob: ys.size, notes: ca.notes - n0 };
+      out.carParts = { riders: ca.riders.length, lamps: ca.lampList.length, pipes: ca.pipes.length };
+      p.speed = v0; p.wind.copy(w0);
+    }
     into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo; out.beltCoaster = !!SP.coasterInfo; out.beltGondola = !!SP.gondolaInfo; out.beltGiant = !!SP.giantInfo; out.beltGeode = !!SP.geodeInfo; out.beltClock = !!SP.clockInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     window.__smokeSaucer = false; // nor a mothership in theirs, should one fly the Alien World
@@ -7124,6 +7418,9 @@ try {
     window.__smokeGiant = false; // nor a sleeping giant, should one fly the Hollow Peaks
     window.__smokeGeode = false; // nor a singing geode, should one fly the Crystal Caverns
     window.__smokeClock = false; // nor a clock tower, should one fly Metropolis
+    window.__smokeCafe = false; // nor a café, should one fly the Meteor Belt
+    window.__smokeBowl = false; // nor a stadium, should one fly Grumbleglobe
+    window.__smokeCarousel = false; // nor a carousel, should one fly Planet Pebble
     p.damage = damage;
     p.god = god;
     E.spawnTimer = timer;
@@ -8108,6 +8405,9 @@ try {
     [L.run.relax.lives === 2 && !L.run.relax.dead, 'lives: a crash in Relax Mode costs no life'],
     [(({ last: l, over: o }) => l.lives === 0 && l.hearts === '🖤🖤🖤' && !l.overAtOnce && o.gameOver && o.paused && o.shown && o.cardScore === String(o.score) && o.cardText.includes(`Level ${o.level}`) && /New best/.test(o.cardText) && o.saved === o.score)(L.run), 'lives: the third crash shows the Game Over card (after the explosion) with score, level and a saved best'],
     [L.frozen, 'lives: the game is paused behind the Game Over card'],
+    [(({ recap: c }) => c.counting && c.tiles === 8 && c.done && c.kills === c.statKills && /^\d+\.\d km$/.test(c.km) && c.lands >= 1 && c.gameOver)(L), `recap: the Game Over card counts up 8 run stats and a tap skips to the final numbers (${JSON.stringify(L.recap)})`],
+    [(({ recap: c }) => c.forcedBoss && c.boss && c.bossNum !== '0' && c.pb && c.stored === 5 && c.noPb && c.firstQuiet)(L), `recap: a beaten stat gets a BEST! badge and is saved; a first run sets bests quietly; a forced boss doesn't count (${JSON.stringify(L.recap)})`],
+    [L.recapReset, 'recap: Fly again starts the run recap over'],
     [L.keyLocked, 'lives: Space / Enter in the first second of the Game Over card do not skip it'],
     [L.noContinueAtZone0, 'continue: a Game Over in zone 1, lap 1 shows no Continue button'],
     [(({ continueCard: c, zone4: z }) => z.zone === 4 && c.over && c.shown && c.label === `CONTINUE FROM ${z.name.toUpperCase()}` && !/Continued from/.test(c.lines))(L), 'continue: a Game Over in zone 5 shows "CONTINUE FROM <zone>"'],
@@ -8238,6 +8538,9 @@ try {
     [(({ setPieces: q }) => q.giant && !q.skyGiant && !q.beltGiant && q.giWay?.front >= q.giWay.need[0] - 0.5 && q.giWay.back >= q.giWay.need[1] - 0.5 && q.giWay.chin >= -0.5 && q.giJaw?.min === 0 && q.giJaw.max === q.giJaw.need && q.giJaw.rest && q.giEyes?.lid > 0.5 && q.giEyes.left < -0.05 && q.giEyes.right > 0.05 && q.giMouth?.score === q.giMouth.need && q.giMouth.laughs === 1 && q.giMouth.hits === 0 && q.giYawn?.score === q.giYawn.need && q.giYawn.hits === 0 && q.giYawn.again === 0 && q.giHold?.holds === 1 && q.giHold.min >= q.giHold.need && q.giHold.hits === 0 && q.giHold.after < q.giHold.need && q.giHic?.hics === 1 && q.giHic.gap >= q.giHic.need && q.giHic.hits === 0 && q.giShut?.hits === 1 && q.giShut.mmf && q.giShut.off && q.giWait?.min >= q.giWait.need && q.giWait.hits === 0 && q.giWait.opens === 1 && q.giWait.gap >= q.giWait.need && q.giBeard?.neck === 0 && q.giBeard.nudged && q.giBeard?.score === q.giBeard.need && q.giBeard.splashes === 2 && q.giBeard.hits === 0 && q.giBeard.room >= 20 && q.giPuff?.score === q.giPuff.need && q.giPuff.hits === 0 && q.giBirds >= 2 && q.giBrow?.hits === 1 && q.giBrow.off && q.giNose?.hits === 1 && q.giNose.off && q.giCrown?.hits === 1 && q.giCrown.off && q.giJawSide?.hits === 1 && q.giJawSide.off && q.giParts?.pines >= 30 && q.giParts.birds === 6)(report), `set pieces: the Hollow Peaks have their sleeping giant (no other land does), its way through clear of the hills; its jaw rests open, yawns and shuts round and round; its eyes open as you come and follow you; through its mouth is +30, +40 if you went in on a yawn (the better counts), and it laughs; it holds open while you're in its throat and opens again with a hic; heading in from in front, it waits for you or opens early; shut, drifting in, its lips knock you back; its beard +20 once (a rustle each time, only a nudge from the neck behind it), a snore +10 once; the birds take off; its brow, nose, crown and jaw are solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { giant: report.setPieces.giant, sky: report.setPieces.skyGiant, belt: report.setPieces.beltGiant, way: report.setPieces.giWay, jaw: report.setPieces.giJaw, eyes: report.setPieces.giEyes, mouth: report.setPieces.giMouth, yawn: report.setPieces.giYawn, hold: report.setPieces.giHold, wait: report.setPieces.giWait, hic: report.setPieces.giHic, shut: report.setPieces.giShut, beard: report.setPieces.giBeard, puff: report.setPieces.giPuff, birds: report.setPieces.giBirds, brow: report.setPieces.giBrow, nose: report.setPieces.giNose, crown: report.setPieces.giCrown, jawSide: report.setPieces.giJawSide, parts: report.setPieces.giParts })})`],
     [(({ setPieces: q }) => q.geode && !q.peakGeode && !q.beltGeode && Math.abs(q.geCycle?.min - q.geCycle.shut) < 0.01 && Math.abs(q.geCycle.max - q.geCycle.open) < 0.01 && Math.abs(q.geCycle.heart - q.geCycle.up) < 0.1 && q.geCycle.sAtHeart >= q.geCycle.free - 0.01 && q.geCycle.opened >= 2 && q.geThrough?.score === q.geThrough.need && q.geThrough.hits === 0 && q.geThrough.n === 1 && q.geThrough.again === 0 && q.geThrough.n2 === 2 && q.geThrough.hits2 === 0 && q.geHold?.holds === 1 && q.geHold.umin >= 0.999 && q.geHold.hits === 0 && q.geHold.after < 0.01 && q.geWait?.opens === 1 && q.geWait.u >= 0.99 && q.geWait.hits === 0 && q.geSong?.score === q.geSong.need && q.geSong.chimes === 6 && q.geSong.songs === 1 && q.geSong.bloom >= q.geSong.want - 1 && q.geSong.hits === 0 && q.geSong.again === 0 && q.geSong.songs2 === 2 && q.geShell?.hits === 1 && q.geShell.off && q.geHeart?.hits === 1 && q.geHeart.off && q.geSpire?.hits === 1 && q.geSpire.off && q.geParts?.spires === 6 && q.geParts.halves === 2 && q.geFloor <= 0.01)(report), `set pieces: the Crystal Caverns have their singing geode (no other land does); its halves slide apart and shut round and round, its heart rising only once they're well apart; down the canyon between them is +30 once, no knock; it holds open while you're in it and shuts once you've gone; shut, heading straight in, it opens for you; its six spires each ring as you pass, and all six make it bloom wide, +40 once; no rock pokes up through its dais; its shell, its heart and its spires are solid: one knock and you're pushed clear (${JSON.stringify(report.setPieces && { geode: report.setPieces.geode, peak: report.setPieces.peakGeode, belt: report.setPieces.beltGeode, cycle: report.setPieces.geCycle, through: report.setPieces.geThrough, hold: report.setPieces.geHold, wait: report.setPieces.geWait, song: report.setPieces.geSong, shell: report.setPieces.geShell, heart: report.setPieces.geHeart, spire: report.setPieces.geSpire, parts: report.setPieces.geParts, floor: report.setPieces.geFloor })})`],
     [(({ setPieces: q }) => q.clock && !q.caveClock && !q.beltClock && q.ckSite?.x === q.ckSite.mid && q.ckSite.z === q.ckSite.mid && q.ckSite.top <= 0.01 && q.ckSite.low >= -3.01 && q.ckSite.near <= q.ckSite.tall && q.ckCycle?.strikes === 1 && q.ckCycle.hand < 0.02 && q.ckCycle.bellIn >= q.ckCycle.swing * 0.9 && q.ckCycle.bellOut < 0.001 && q.ckCycle.doorMin >= 0.999 && q.ckCycle.shut >= 0.999 && q.ckCycle.out >= 2 && q.ckCycle.last < q.ckCycle.close && q.ckUnder?.score === q.ckUnder.need && q.ckUnder.hits === 0 && q.ckUnder.n === 1 && q.ckUnder.again === 0 && q.ckUnder.n2 === 2 && q.ckUnder.hits2 === 0 && q.ckBell?.off === q.ckBell.ring && q.ckBell.on === q.ckBell.hour - q.ckBell.ring && q.ckBell.again === 0 && q.ckBell.rings === 3 && q.ckBell.hours === 2 && q.ckBell.hits === 0 && q.ckLeg?.hits === 1 && q.ckLeg.off && q.ckFace?.hits === 1 && q.ckFace.off && q.ckBellHit?.hits === 1 && q.ckBellHit.off && q.ckSpire?.hits === 1 && q.ckSpire.off && q.ckParts?.faces === 4 && q.ckParts.figs === 5 && q.ckParts.bells === 5 && q.ckParts.doveLow >= 22)(report), `set pieces: Metropolis has its clock tower (no other land does), astride an avenue crossing whose square is flat and clear, no roof near it too tall to hide it; its minute hand is on 12 as it strikes, its great bell swinging only then, its doors wide open whenever a figurine is out, the parade back in before they shut; under it is +30 once, no knock; through its belfry is +20, and +20 more on the hour, once; its legs, its face, its bell and its spire are solid: one knock and you're pushed clear (${JSON.stringify(report.setPieces && { clock: report.setPieces.clock, cave: report.setPieces.caveClock, belt: report.setPieces.beltClock, site: report.setPieces.ckSite, cycle: report.setPieces.ckCycle, under: report.setPieces.ckUnder, bell: report.setPieces.ckBell, leg: report.setPieces.ckLeg, face: report.setPieces.ckFace, bellHit: report.setPieces.ckBellHit, spire: report.setPieces.ckSpire, parts: report.setPieces.ckParts })})`],
+    [(({ setPieces: q }) => q.cafe && !q.metroCafe && q.cfSite?.below > 0 && q.cfSite.ground >= q.cfSite.need && q.cfDonut?.score === q.cfDonut.need && q.cfDonut.n === 1 && q.cfDonut.hits === 0 && q.cfDonut.again === 0 && q.cfDonut.n2 === 2 && q.cfDonut.hits2 === 0 && q.cfRings?.scores.join() === [q.cfRings.need, q.cfRings.need, q.cfRings.need, 0].join() && q.cfRings.got === q.cfRings.most && q.cfRings.hits === 0 && q.cfShip?.top >= q.cfShip.loop - 0.5 && q.cfShip.parkOff < 0.01 && q.cfShip.flameParked === 0 && q.cfShip.flown > 0 && ['cfRock', 'cfWall', 'cfFrost', 'cfPole', 'cfShipHit'].every((k) => q[k]?.hits === 1 && q[k].off) && q.cfBounce?.inside === 0 && q.cfBounce.back > 0 && q.cfParts?.rings === 3 && q.cfParts.rim === 24 && q.cfParts.flames === 2 && q.cfParts.crystals > 0 && q.cfParts.strings > 0 && q.cfMove?.cars === 3 && q.cfMove.moons === 7 && q.cfMove.car > q.cfMove.speed * 0.8 && q.cfMove.car < q.cfMove.speed * 1.2 && Math.abs(q.cfMove.carR - 52.5) < 0.01 && q.cfMove.moon > 3 && ['cfCar', 'cfMoon'].every((k) => q[k]?.hits === 1 && q[k].off) && q.cfMini?.score === q.cfMini.need && q.cfMini.hits === 0 && q.cfMini.again === 0 && q.cfMini.hits2 === 0)(report), `set pieces: the Meteor Belt has Cosmo's Comet Café (Metropolis doesn't), on an asteroid well under you; through its donut is +30 once, a chime again, no knock; through its rising steam rings is +10 each, three at most; its rocket sits on its pad with its flame out, flies its loop and lands back on the pad; its cars drive round the rim and its moonlets orbit, through a little donut moonlet is +5 once with no knock; the rock, the diner, the donut, the pole, the rocket, a car and a moonlet are solid: one knock and you're pushed clear; a rock thrown at it bounces off (${JSON.stringify(report.setPieces && { cafe: report.setPieces.cafe, metro: report.setPieces.metroCafe, site: report.setPieces.cfSite, donut: report.setPieces.cfDonut, rings: report.setPieces.cfRings, ship: report.setPieces.cfShip, rock: report.setPieces.cfRock, wall: report.setPieces.cfWall, frost: report.setPieces.cfFrost, pole: report.setPieces.cfPole, shipHit: report.setPieces.cfShipHit, bounce: report.setPieces.cfBounce, parts: report.setPieces.cfParts, move: report.setPieces.cfMove, mini: report.setPieces.cfMini, car: report.setPieces.cfCar, moon: report.setPieces.cfMoon })})`],
+    [(({ setPieces: q }) => q.bowl && !q.beltBowl && !q.bowlWait && Math.abs(q.bwSite?.off - 600) < 1 && Math.abs(q.bwSite.dy + 70) < 1 && q.bwSite.faces > 0.999 && q.bwSite.ground >= q.bwSite.need && q.bwSite.you > q.bwSite.rock + 100 && q.bwSite.moonGap > q.bwSite.rock + 40 && q.bwBreak?.cheers === 1 && q.bwBreak.launches === 3 && q.bwBreak.wave && q.bwBreak.frac === 0.4 && q.bwBreak.moons === 2 && Math.abs(q.bwBreak.fill - q.bwBreak.full * 0.4) < 0.01 && q.bwBreak.flying === 0 && q.bwAfter?.same && !q.bwAfter.globe && q.bwBuzz?.score === q.bwBuzz.need && q.bwBuzz.n === 1 && q.bwBuzz.hits === 0 && q.bwBuzz.again === 0 && q.bwBuzz.n2 === 2 && q.bwBuzz.high === 2 && q.bwBuzz.cheer && q.bwBuzz.lift < 0.05 && q.bwUnder?.score === q.bwUnder.need && q.bwUnder.n === 1 && q.bwUnder.hits === 0 && q.bwUnder.again === 0 && q.bwUnder.n2 === 2 && q.bwUnder.hits2 === 0 && ['bwRock', 'bwFront', 'bwBack', 'bwLeg', 'bwTower', 'bwBlimp', 'bwTrophy'].every((k) => q[k]?.hits === 1 && q[k].off) && q.bwMove?.blimp > q.bwMove.speed * 0.8 && q.bwMove.blimp < q.bwMove.speed * 1.2 && Math.abs(q.bwMove.loop - 62) < 0.01 && q.bwMove.trophy > 0.2 && q.bwParts?.fans > 400 && q.bwParts.sections === 12 && q.bwParts.towers === 4 && q.bwParts.mortars === 8 && q.bwParts.dots === 3)(report), `set pieces: Grumbleglobe has the Grumble Bowl (the Meteor Belt doesn't); it waits for the planet, then sits 600 m off its side, 70 m under its middle, its open end facing it, clear of its moons; a gadget breaking sets the crowd cheering (a wave, three fireworks) and its scoreboard follows the planet's bar and moons; it stays once the planet's gone; buzzing the crowd low is +20 once (a cheer again, none from high up; the fans right under you don't jump up through you), under the scoreboard +30 once, no knock; the rock, the stands, a board leg, a tower, the blimp and the trophy are solid: one knock and you're pushed clear; its blimp goes round and its trophy turns (${JSON.stringify(report.setPieces && { bowl: report.setPieces.bowl, belt: report.setPieces.beltBowl, wait: report.setPieces.bowlWait, site: report.setPieces.bwSite, brk: report.setPieces.bwBreak, after: report.setPieces.bwAfter, buzz: report.setPieces.bwBuzz, under: report.setPieces.bwUnder, rock: report.setPieces.bwRock, front: report.setPieces.bwFront, back: report.setPieces.bwBack, leg: report.setPieces.bwLeg, tower: report.setPieces.bwTower, blimp: report.setPieces.bwBlimp, trophy: report.setPieces.bwTrophy, move: report.setPieces.bwMove, parts: report.setPieces.bwParts })})`],
+    [(({ setPieces: q }) => q.carousel && !q.beltCarousel && q.carLater?.none && q.carLater.wait && q.carSite?.you >= 400 && q.carSite.gap <= 0 && q.carSite.sunk <= 0 && q.carSite.sea > 2 && q.carSite.props === 0 && q.carLane > 3.4 && q.carUnder?.score === q.carUnder.need && q.carUnder.n === 1 && q.carUnder.hits === 0 && q.carUnder.toot && q.carUnder.again === 0 && q.carUnder.n2 === 2 && q.carUnder.hits2 === 0 && q.carUnder.back === 2 && q.carRing?.score === q.carRing.need && q.carRing.n === 1 && q.carRing.off && q.carRing.hits === 0 && q.carRing.gone === 1 && q.carRing.back && q.carRing.again === 0 && q.carRing.n2 === 2 && q.carRing.hits2 === 0 && ['carPlinth', 'carCore', 'carTop', 'carLamp', 'carPost'].every((k) => q[k]?.hits === 1 && q[k].off) && ['carCanopy', 'carPole', 'carRider'].every((k) => q[k]?.hits === 0 && q[k].boing === 1 && q[k].off) && Math.abs(q.carMove?.turn - q.carMove.need) < 0.02 && q.carMove.bob > 5 && q.carMove.notes > 0 && q.carParts?.riders === 26 && q.carParts.lamps === 10 && q.carParts.pipes === 9)(report), `set pieces: Planet Pebble has the Pebble Carousel (the Meteor Belt doesn't); not the moment you arrive, then out ahead on dry ground, its plinth on the meadow all round with nothing standing under it; under its canopy, in one side and out the other, is +30 once (a toot again, nothing for in and back out), through the brass ring +20 once (gone a while, then back); the plinth, column, canopy top, a lamp post and the ring's post are solid: one knock and you're pushed clear; under the canopy a pole, a rider or the ceiling is a soft boing, no knock; it turns, its riders bob and its organ plays (${JSON.stringify(report.setPieces && { carousel: report.setPieces.carousel, belt: report.setPieces.beltCarousel, later: report.setPieces.carLater, site: report.setPieces.carSite, lane: report.setPieces.carLane, under: report.setPieces.carUnder, ring: report.setPieces.carRing, plinth: report.setPieces.carPlinth, core: report.setPieces.carCore, canopy: report.setPieces.carCanopy, top: report.setPieces.carTop, pole: report.setPieces.carPole, rider: report.setPieces.carRider, lamp: report.setPieces.carLamp, post: report.setPieces.carPost, move: report.setPieces.carMove, parts: report.setPieces.carParts })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],

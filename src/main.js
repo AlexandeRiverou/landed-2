@@ -21,6 +21,7 @@ import { Secrets } from './secrets.js';
 import { Finds } from './finds.js';
 import { Hangar } from './hangar.js';
 import { Achievements } from './achievements.js';
+import { Recap } from './recap.js';
 import { Postcards } from './postcards.js';
 import { Daily } from './daily.js';
 import { BossRush, fmtTime, RUSH_UNLOCK } from './bossrush.js';
@@ -75,6 +76,7 @@ G.rush = new BossRush(G); // Boss Rush: the bosses back to back against the cloc
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
+G.recap = new Recap(G); // the Game Over card's run recap: eight stats that count up, with per-stat bests
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
 G.bossbook = new BossBook(G); // the Boss Book: a page per boss, locked until it's beaten in a normal flight
 G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Room's list, loaded just now)
@@ -227,7 +229,7 @@ function endRun() {
   $('go-score').textContent = G.score;
   $('go-lines').replaceChildren(...[
     `Level ${p.level} · ${p.rank}`,
-    `✔ ${plural(G.objectives.completed, 'objective')} · 🎯 ${plural(G.stats.kills, 'kill')}`,
+    `✔ ${plural(G.objectives.completed, 'objective')}`, // kills and the rest: the run recap tiles below
     ...(continuedFrom ? [`Continued from ${continuedFrom}`] : []),
     ...(G.daily.on ? [G.daily.summary().title] : []),
     ...(rush ? [rush.line] : []),
@@ -246,6 +248,7 @@ function endRun() {
   G.rush.refresh();
   G.postcards.refresh();
   $('gameover').classList.remove('hidden');
+  G.recap.show();
   G.audio.setEngine(0, false);
   G.audio.music?.duck(true);
 }
@@ -262,6 +265,7 @@ function resetRun(zone, keepZone = false) {
   G.powerups.resetRun();
   G.finds.resetRun();
   G.achievements.resetRun();
+  G.recap.resetRun();
   G.objectives.resetRun();
   G.enemies.clearAll();
   Object.assign(G.enemies, { spawnTimer: 6, calmTimer: 0, frenzy: null, hats: false }); // as on boot (hats: a mutation)
@@ -352,6 +356,9 @@ $('photo-btn').addEventListener('click', (e) => { e.currentTarget.blur(); G.phot
 $('start').addEventListener('click', start);
 $('resume').addEventListener('click', () => setPaused(false));
 $('again').addEventListener('click', () => flyAgain());
+// The run recap's count-up: a tap on the tiles or any key on the Game Over card skips to the final numbers.
+$('go-recap').addEventListener('pointerdown', () => G.recap.finish());
+addEventListener('keydown', () => { if (G.gameOver) G.recap.finish(); }, true);
 $('continue').addEventListener('click', continueRun);
 $('daily').addEventListener('click', flyDaily);
 $('rush-sprint').addEventListener('click', () => flyRush('sprint'));
@@ -441,6 +448,7 @@ function step(dt) {
   G.zones.update(dt);
   G.secrets.update(dt);
   G.achievements.update(dt); // reads this frame's player events, so before they're cleared
+  G.recap.update(dt); // so does the run recap
   G.postcards.update(dt); // after achievements: a dev-menu flight collects nothing
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.

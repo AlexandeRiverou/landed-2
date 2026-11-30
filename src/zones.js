@@ -138,7 +138,7 @@ export const ZONES = [
   {
     name: 'Meteor Belt', blurb: 'Rocks. Everywhere. Shoot them apart or dodge. Preferably both.',
     world: { palette: 'lunar', floor: -900, seaLevel: -1000, floatingIslands: 0, propDensity: 0.3 },
-    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'space', decor: 'earthBelow', asteroids: 70, comets: true, noGround: true, lock: SPACE_LOCK,
+    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'space', decor: 'earthBelow', asteroids: 70, comets: true, noGround: true, setPiece: 'cafe', lock: SPACE_LOCK,
   },
   {
     name: 'Gas Giant', blurb: 'No ground. Just warm, stripy clouds all the way down. Do not look for a landing strip.',
@@ -149,7 +149,7 @@ export const ZONES = [
     // siege: the zone's first objective is this world boss (planetboss.js), whatever the boss pacing says.
     name: 'Grumbleglobe', blurb: 'A tiny planet with a big frown, three clingy moons and one very angry eye.',
     world: { palette: 'lunar', floor: -900, seaLevel: -1000, floatingIslands: 0, propDensity: 0.3 },
-    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'ember', asteroids: 0, noGround: true, siege: 'grumbleglobe', lock: SPACE_LOCK,
+    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'ember', asteroids: 0, noGround: true, siege: 'grumbleglobe', setPiece: 'bowl', lock: SPACE_LOCK,
   },
   {
     name: 'The Moon', blurb: 'Craters, dust and a great view of home. Mind the boulders.',
@@ -164,7 +164,7 @@ export const ZONES = [
   {
     name: 'Planet Pebble', blurb: 'A planet so small you can watch it curve away. Try not to fall off.',
     world: { palette: 'Classic Countryside', curve: 1 / 2400, amp: 0.7, seaLevel: 10, floatingIslands: 0, propDensity: 1.2 },
-    sky: 'pebble', weather: 'clear', clouds: ['#ffffff', 14, 220], mood: 'dream', lock: [...LOCK, 'islands'],
+    sky: 'pebble', weather: 'clear', clouds: ['#ffffff', 14, 220], mood: 'dream', setPiece: 'carousel', lock: [...LOCK, 'islands'],
   },
   {
     name: 'Ringworld', blurb: 'You live on the inside of a giant ring. The ground goes up on both sides. Do not think about it.',
