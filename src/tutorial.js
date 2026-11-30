@@ -84,7 +84,7 @@ export function mkLesson(G) {
   const obj = objective({
     type: 'lesson', lesson: true, calm: true, reward: LESSON.reward, par: Infinity, noun: 'the lesson',
     title: 'Flight School', desc: 'A one-minute lesson. Then the sky is all yours.',
-    rings, get beat() { return beat; }, get balloon() { return balloon; },
+    rings,
     target() { return beat === 0 ? rings[hoop].position : beat === 1 ? balloon?.position || null : null; },
     onUpdate(dt, G) {
       beatT += dt;
@@ -138,6 +138,8 @@ export function mkLesson(G) {
       el.card.classList.add('hidden');
     },
   });
+  // Live views of the beat and the balloon, for the smoke test (objective() copies plain values, so they go on afterwards).
+  Object.defineProperties(obj, { beat: { get: () => beat }, balloon: { get: () => balloon } });
   show();
   return obj;
 }
