@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { world, WORLD_DEFAULTS, PALETTES, ZONE_PALETTES, reseed, clearCraters, clearPads, clearTunnels, clearCity } from './world.js';
 import { Asteroids } from './asteroids.js';
 import { SetPieces } from './setpieces.js';
+import { Thermals } from './thermals.js';
 import { CURVE, AXIS_CURVE, CURVE_AXIS, noCurve } from './curve.js';
 import { disposeTree } from './models.js';
 
@@ -32,7 +33,7 @@ export const ZONES = [
   {
     name: 'Canyon Country', blurb: 'Red rock, deep gorges and table mountains. Bring sunscreen.',
     world: { palette: 'Classic Countryside', tempBias: 0.7, canyon: 1.4, canyonWidth: 2.2, mesa: 2, spikes: 1.2, amp: 0.8 },
-    sky: 'morning', weather: 'clear', clouds: ['#fff4e0', 15], mood: 'day', setPiece: 'trestle', lock: LOCK,
+    sky: 'morning', weather: 'clear', clouds: ['#fff4e0', 15], mood: 'day', setPiece: 'trestle', thermals: 'canyon', lock: LOCK,
   },
   {
     name: 'Dune Sea', blurb: 'Endless golden dunes. Somewhere out here, a cactus is very lonely.',
@@ -60,7 +61,7 @@ export const ZONES = [
   {
     name: 'Volcano Land', blurb: 'Lava seas and falling ash. Do not land. Really, do not.',
     world: { palette: 'volcanic', amp: 1.4, spikes: 1.5, seaLevel: 25, propTheme: 'spooky', propDensity: 0.6 },
-    sky: 'volcano', weather: 'ash', clouds: ['#5a4a48', 50], fog: 0.75, mood: 'ember', setPiece: 'geysers', lock: [...LOCK, 'weather', 'sea'],
+    sky: 'volcano', weather: 'ash', clouds: ['#5a4a48', 50], fog: 0.75, mood: 'ember', setPiece: 'geysers', thermals: 'ash', lock: [...LOCK, 'weather', 'sea'],
   },
   {
     name: 'Tropical Archipelago', blurb: 'A thousand islands, palm trees, and suspiciously calm whales.',
@@ -185,6 +186,7 @@ export class Zones {
     this.sinceZone = 0;
     this.asteroids = new Asteroids(G);
     this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's shipwreck, the Alien World's mothership, Blockland's block coaster, the Sky Islands' sky gondola, the Hollow Peaks' sleeping giant)
+    this.thermals = new Thermals(G); // rising warm air over Canyon Country and Volcano Land
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })
@@ -250,6 +252,7 @@ export class Zones {
     G.sky.decor.clear();
     this.asteroids.configure(z.asteroids || 0, !!z.comets);
     this.setPieces.configure(z.setPiece);
+    this.thermals.configure(z.thermals);
     this.buildDecor(z.decor, !instant);
     if (!instant) {
       G.terrain.rebuildAll(ZONE_SHIFT.REBUILD_DELAY);
@@ -370,6 +373,7 @@ export class Zones {
     const G = this.G, z = this.current;
     this.asteroids.update(dt);
     this.setPieces.update(dt);
+    this.thermals.update(dt);
     const cam = G.camera.position;
     this.decor.position.copy(cam);
     if (this.fading) this.fading.group.position.copy(cam);
