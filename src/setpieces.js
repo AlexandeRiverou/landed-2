@@ -648,6 +648,40 @@ const CAFE_SPRINKLES = ['#fff27a', '#7ad8ff', '#ffffff', '#8aff8a', '#ff9a3a', '
 const CAFE_BLINK = ['#ff5a5a', '#5a1a1a', '#ffffff', '#2a8a6a'].map((c) => new THREE.Color(c)); // the cars' and beacons' lights, on and off
 const CAFE_DING = [784, 988, 1175, 1568]; // G B D G: a bright little diner bell
 
+// Grumbleglobe: the Grumble Bowl. A big stadium on a flat-topped rock, out in the sky to one side of the planet,
+// packed with hundreds of little round star-folk who came to watch you take it on. Its horseshoe of bleachers opens
+// toward the planet; the crowd bobs and does the wave; a scoreboard at the back shows the planet's frowning face and
+// its health bar draining as you fight; four light towers sweep their lamps; a striped blimp trails a banner round
+// over the stands; a giant golden trophy turns in the middle. Every gadget you break sets off fireworks, a cheer and a
+// wave, and when the planet bursts the whole bowl goes wild. Buzz low over the crowd: +20 once (a cheer every time);
+// fly under the scoreboard between its legs: +30 once (a fanfare every time). The rock, the stands, the board, the
+// towers, the blimp and the trophy are solid.
+export const BOWL = {
+  off: 600, below: 70,        // with the planet up: 600 m out to its side, its top 70 m under the planet's middle
+  near: 700, far: 1000, side: 0.3, drop: 1900, // with no planet: ahead of you in the haze, its top 70 m under you
+  rock: [125, 60, 15],        // the rock: its half-width, its half-height and how far its middle sits under its flat top
+  stand: [50, 8, 4, 2.6, 60], // the bleachers: inner radius, tiers, each tier's depth and rise; the open side's half-angle (°)
+  wall: [1.5, 3],             // the back wall: its thickness, and how far it stands over the top tier
+  fans: 3.6, sections: 12,    // a fan every 3.6 m along each tier; the stands in this many sections (they do the wave)
+  board: [-97, 18, 40, 46, 24, 2.5], // the scoreboard: z, its legs' x (±), the board's bottom, width, height and depth
+  towers: [100, 155, 98, 56], // the light towers: two angles from the open side's middle (° each side), how far out, how high
+  blimp: [62, 72, 0.12, 13, 6.5], // the blimp: its loop's radius and height, speed (rad/s), half-length and radius
+  trophy: 0.25,               // the trophy in the middle turns this fast (rad/s)
+  mortars: [8, 92],           // firework mortars round the rim: how many, how far out
+  crowdScore: 20, boardScore: 30, buzzCd: 6, waveEvery: 11,
+  tip: 520, collide: 340, dmg: 6, bumpEvery: 1,
+};
+const BOWL_ROCK = ['#8a7f9a', '#7a7090', '#958aa6', '#6e6684'], BOWL_DUST = ['#c9bfd6', '#c2b8d0', '#d0c6dc'];
+const BOWL_SEATS = ['#ff7fb8', '#3cc8c8', '#ffd23a', '#9a7aff', '#ff9a3a', '#5ad87a'];
+const BOWL_FANS = ['#ff9ad0', '#7ad8ff', '#ffe27a', '#b89aff', '#8aff9a', '#ffb07a', '#ff7a7a', '#7affe0'];
+const BOWL_GOLD = '#ffc83a', BOWL_PINK = '#ff7fb8', BOWL_WHITE = '#f4f2fa';
+const BOWL_BLINK = ['#fff3b0', '#6a5a40', '#ff9ad0', '#5a3048'].map((c) => new THREE.Color(c)); // the board's bulbs, on and off
+const BOWL_LIT = ['#7ad8ff', '#2a2a40', '#ff9a3a', '#7a7a92', '#ffffff', '#ffe9a0'].map((c) => new THREE.Color(c)); // the moon dots, the planet's icon and the lamps
+const BOWL_FANFARE = [523, 659, 784, 1047]; // C E G C: ta-da
+const BOWL_DUSTPUFF = { colors: ['#c9bfd6', '#b8afc8'], speed: 5, life: 0.8, size: 2.5, gravity: 0, drag: 0.6 }; // a rock bouncing off it
+const BOWL_TRAIL = { colors: ['#fff2a0', '#ffb060'], speed: 3, life: 0.5, size: 1.6, gravity: -4, drag: 1 }; // a rising firework's sparks
+const BOWL_POPS = [['#ff7fb8', '#ffffff', '#ffd23a'], ['#7ad8ff', '#ffffff', '#b89aff'], ['#ffd23a', '#ff9a3a', '#ffffff'], ['#8aff9a', '#7affe0', '#ffffff']];
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -744,6 +778,8 @@ export class SetPieces {
     this.clockMats = null; // made with the first clock tower
     this.cafe = null; this.cafeT = 0; this.cafeTip = false; this.cafeLandTip = false;
     this.cafeMats = null; // made with the first café
+    this.bowl = null; this.bowlT = 0; this.bowlTip = false; this.bowlLandTip = false;
+    this.bowlMats = null; // made with the first bowl
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -828,6 +864,7 @@ export class SetPieces {
     this.dropGeode(); this.geodeT = 0; this.geodeMiss = 0;
     this.dropClock(); this.clockT = 0; this.clockMiss = 0;
     this.dropCafe(); this.cafeT = 0;
+    this.dropBowl(); this.bowlT = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -931,6 +968,7 @@ export class SetPieces {
     if (this.kind === 'geode') { this.updateGeode(dt); return; }
     if (this.kind === 'clock') { this.updateClock(dt); return; }
     if (this.kind === 'cafe') { this.updateCafe(dt); return; }
+    if (this.kind === 'bowl') { this.updateBowl(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -9772,5 +9810,584 @@ export class SetPieces {
       }
     }
     if (dist < C.drop) this.poseCafe(dt);
+  }
+
+  // ----- Grumbleglobe: the Grumble Bowl -----
+  get bowlInfo() { return this.bowl; }
+
+  dropBowl() {
+    if (!this.bowl) return;
+    this.G.scene.remove(this.bowl.group);
+    for (const geo of new Set(this.bowl.geos)) geo.dispose();
+    for (const m of this.bowl.mats) m.dispose(); // its board's, bulbs' and lamps' own
+    this.bowl = null;
+  }
+
+  // The planet, if it's here (awake or dozing).
+  bowlGlobe() {
+    const l = this.G.enemies?.list;
+    if (l) for (const e of l) if (e.planet) return e.planet;
+    return null;
+  }
+
+  // Out to one side of the planet, its open end facing it; while the planet is still to come, it waits for it; with no
+  // planet about (it's beaten), ahead of you in the haze, facing you.
+  placeBowl() {
+    const G = this.G, p = G.player, C = BOWL, [A, B, c] = C.rock, gl = this.bowlGlobe();
+    const fits = (x, y, z) => Number.isFinite(x + y + z) && G.terrain.surfaceHeight(x, z) <= y - (B + c + 40) && Math.hypot(x - p.pos.x, z - p.pos.z) > A + 140;
+    if (gl) {
+      const P = gl.C;
+      let dx = p.pos.x - P.x, dz = p.pos.z - P.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 1) { dx = 0; dz = 1; } else { dx /= d; dz /= d; }
+      const s0 = Math.random() < 0.5 ? 1 : -1;
+      for (const s of [s0, -s0]) {
+        const x = P.x - dz * s * C.off, z = P.z + dx * s * C.off, y = P.y - C.below;
+        if (fits(x, y, z)) return this.buildBowl(x, y, z, Math.atan2(P.x - x, P.z - z));
+      }
+      return null;
+    }
+    if (G.zones?.current?.siege && !G.zones.siegeDone) return null; // the planet's still to come: wait for it
+    const f = p.forward.clone().setY(0);
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 12; tries++) {
+      const dd = rand(C.near, C.far), s = rand(-C.side, C.side) * dd, x = p.pos.x + f.x * dd - f.z * s, z = p.pos.z + f.z * dd + f.x * s;
+      const y = p.pos.y - C.below;
+      if (!fits(x, y, z)) continue;
+      return this.buildBowl(x, y, z, Math.atan2(p.pos.x - x, p.pos.z - z));
+    }
+    return null;
+  }
+
+  buildBowl(x, y, z, yaw) {
+    const G = this.G, C = BOWL, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.bowlMats ||= {
+      paint: lam(), // rock, fans, board and all: coloured per piece
+      stand: lam({ side: THREE.DoubleSide }), // the stands' turned shells and the banner (seen from either side)
+      lit: new THREE.MeshBasicMaterial({ vertexColors: true }), // the board's screen, the gondola's windows
+    });
+    const basic = (color) => new THREE.MeshBasicMaterial({ color });
+    const bulbA = basic('#fff3b0'), bulbB = basic('#ff9ad0'), lampMat = basic('#fff6d0'), fillMat = basic('#ff4d6a'), iconMat = basic('#ff9a3a');
+    const moonMats = [0, 1, 2].map(() => basic('#7ad8ff'));
+    const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, lampMat, fillMat, iconMat, ...moonMats];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const box = (list, color, x0, x1, y0, y1, z0, z1) => part(list, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), color, mat((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+    const merged = (list, material, parent) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, material);
+      parent.add(m);
+      return m;
+    };
+    const lathe = (list, color, pts, a0, a1, segs) => part(list, new THREE.LatheGeometry(pts.map(([u, v]) => new THREE.Vector2(u, v)), segs, a0, a1 - a0), color, null);
+    const S = [], ST = [], LT = [], D = Math.PI / 180;
+    // ----- the rock: an egg of stone, dented with craters, its top sliced flat and dusty -----
+    {
+      const [A, B, c] = C.rock, geo = new THREE.IcosahedronGeometry(1, 4), P = geo.attributes.position;
+      if (geo.attributes.uv) geo.deleteAttribute('uv');
+      if (geo.attributes.normal) geo.deleteAttribute('normal');
+      const craters = [[0.9, -0.3, 0.3], [-0.6, -0.5, 0.62], [0.2, -0.8, -0.56], [-0.8, -0.1, -0.6], [0.35, -0.35, 0.87], [0.6, -0.7, -0.4]].map((v) => new THREE.Vector3(...v).normalize());
+      const n = P.count, col = new Float32Array(n * 3), dent = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        _a.fromBufferAttribute(P, i);
+        let k = 1 - 0.05 * (0.5 + 0.5 * Math.sin(_a.x * 5.1 + _a.z * 3.7) * Math.cos(_a.y * 4.3 - _a.x * 2.2)) - 0.02 * (0.5 + 0.5 * Math.sin(_a.x * 13 + _a.y * 11 - _a.z * 9));
+        let d = 0;
+        for (const cv of craters) { const ang = Math.acos(Math.min(1, _a.dot(cv))); if (ang < 0.24) { const u = ang / 0.24; d = Math.max(d, u < 0.75 ? 1 - u / 0.75 * 0.35 : 0.2); k -= (u < 0.75 ? 0.05 * (1 - (u / 0.75) ** 2) : 0); } }
+        dent[i] = d;
+        P.setXYZ(i, _a.x * A * k, Math.min(0, _a.y * B * k - c), _a.z * A * k); // (the cap over the top, flattened onto it)
+      }
+      for (let t = 0; t < n; t += 3) {
+        const top = P.getY(t) === 0 && P.getY(t + 1) === 0 && P.getY(t + 2) === 0, hsh = ghash(P.getX(t), P.getZ(t), 7);
+        _col.set(top ? BOWL_DUST[Math.floor(hsh * BOWL_DUST.length)] : BOWL_ROCK[Math.floor(hsh * BOWL_ROCK.length)]);
+        const dk = Math.max(dent[t], dent[t + 1], dent[t + 2]);
+        if (!top && dk > 0) _col.multiplyScalar(1 - 0.35 * dk);
+        for (let j = 0; j < 3; j++) { col[(t + j) * 3] = _col.r; col[(t + j) * 3 + 1] = _col.g; col[(t + j) * 3 + 2] = _col.b; }
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      S.push(geo);
+    }
+    // ----- the field: a running track round a green, its lines painted on -----
+    part(S, new THREE.CylinderGeometry(49.6, 49.6, 0.24, 64), '#d8704a', mat(0, 0.12, 0));
+    part(S, new THREE.CylinderGeometry(43.4, 43.4, 0.36, 64), '#5ad87a', mat(0, 0.18, 0));
+    for (const rr of [44.9, 46.4, 47.9]) part(S, new THREE.TorusGeometry(rr, 0.16, 3, 72), '#ffffff', mat(0, 0.25, 0, 0, Math.PI / 2, 0, 1, 1, 0.4));
+    part(S, new THREE.TorusGeometry(14, 0.3, 3, 48), '#ffffff', mat(0, 0.37, 0, 0, Math.PI / 2, 0, 1, 1, 0.4));
+    box(S, '#ffffff', -0.3, 0.3, 0.3, 0.42, -43, -14.3);
+    box(S, '#ffffff', -0.3, 0.3, 0.3, 0.42, 14.3, 43);
+    // ----- the stands: a horseshoe of tiers, each section its own colour, white aisles between, a white back wall -----
+    const [r0, tiers, dep, rise, half] = C.stand, A0 = half * D, nS = C.sections, sw = (2 * Math.PI - 2 * A0) / nS, [wt, wo] = C.wall;
+    const rOut = r0 + tiers * dep, top = tiers * rise, wTop = top + wo;
+    const prof = [[r0, 0]];
+    for (let k = 0; k < tiers; k++) prof.push([r0 + k * dep, (k + 1) * rise], [r0 + (k + 1) * dep, (k + 1) * rise]);
+    for (let i = 0; i < nS; i++) {
+      const a = A0 + i * sw, b = a + sw, ea = i ? 0.6 * D : 0, eb = i < nS - 1 ? 0.6 * D : 0;
+      lathe(ST, BOWL_SEATS[i % BOWL_SEATS.length], prof, a + ea, b - eb, 5);
+      if (i) lathe(ST, BOWL_WHITE, prof.map(([u, v]) => [u, v + 0.04]), a - 0.6 * D, a + 0.6 * D, 1); // an aisle
+    }
+    lathe(ST, BOWL_WHITE, [[rOut, top], [rOut, wTop], [rOut + wt, wTop], [rOut + wt, 0]], A0, 2 * Math.PI - A0, 60); // the back wall
+    lathe(ST, BOWL_PINK, [[rOut - 0.05, wTop + 0.05], [rOut + wt + 0.05, wTop + 0.05]], A0, 2 * Math.PI - A0, 60); // its pink cap
+    lathe(ST, '#e8434f', [[rOut + wt + 0.06, wTop - 6], [rOut + wt + 0.06, wTop - 3.5]], A0, 2 * Math.PI - A0, 60); // and red stripe
+    { // its two ends, capped
+      const sh = new THREE.Shape();
+      sh.moveTo(r0, 0);
+      for (const [u, v] of prof.slice(1)) sh.lineTo(u, v);
+      sh.lineTo(rOut, wTop); sh.lineTo(rOut + wt, wTop); sh.lineTo(rOut + wt, 0); sh.lineTo(r0, 0);
+      for (const a of [A0, 2 * Math.PI - A0]) part(ST, new THREE.ShapeGeometry(sh), BOWL_WHITE, mat(0, 0, 0, a - Math.PI / 2));
+    }
+    for (let k = 0; k <= 24; k++) { // pennants along the wall's top
+      const a = A0 + k * (2 * Math.PI - 2 * A0) / 24, rp = rOut + wt / 2, px = Math.sin(a) * rp, pz = Math.cos(a) * rp;
+      part(S, new THREE.CylinderGeometry(0.14, 0.14, 4.2, 5), '#dfe6ee', mat(px, wTop + 2.1, pz));
+      part(S, new THREE.CylinderGeometry(1.1, 1.1, 0.12, 3), BOWL_SEATS[k % BOWL_SEATS.length], mat(px, wTop + 3.2, pz, a, Math.PI / 2, 0, 1, 1, 1));
+    }
+    // ----- the crowd: hundreds of round little star-folk, in sections that bob, cheer and do the wave -----
+    const secs = [], faces = [], secL = Array.from({ length: nS }, () => []), secF = Array.from({ length: nS }, () => []);
+    let fans = 0;
+    for (let k = 0; k < tiers; k++) {
+      const rk = r0 + k * dep + dep / 2, yk = (k + 1) * rise, step = C.fans / rk;
+      for (let a = A0 + step / 2; a < 2 * Math.PI - A0; a += step) {
+        const i = Math.min(nS - 1, Math.floor((a - A0) / sw)), off = (a - A0) - i * sw;
+        if ((i && off * rk < 1.3) || (i < nS - 1 && (sw - off) * rk < 1.3)) continue; // (the aisles stay clear)
+        const hs = ghash(k, Math.round(a * 1000), 61), s = 0.85 + 0.3 * hs, sa = Math.sin(a), ca = Math.cos(a);
+        const fr = rk + (ghash(k, Math.round(a * 1000), 62) - 0.5) * 0.8, fx = sa * fr, fz = ca * fr, fy = yk + 1.05 * s;
+        const L = secL[i], F = secF[i]; // (their bodies, and their faces and pennants, seen only up close)
+        part(L, new THREE.IcosahedronGeometry(1, 1), BOWL_FANS[Math.floor(hs * 997) % BOWL_FANS.length], mat(fx, fy, fz, 0, 0, 0, 0.95 * s, 1.05 * s, 0.95 * s));
+        for (const sd of [-1, 1]) { // eyes, looking in at the field
+          const ex = fx - sa * 0.78 * s + ca * sd * 0.36 * s, ez = fz - ca * 0.78 * s - sa * sd * 0.36 * s, ey = fy + 0.28 * s;
+          part(F, new THREE.SphereGeometry(0.3 * s, 5, 3), '#ffffff', mat(ex, ey, ez));
+          part(F, new THREE.OctahedronGeometry(0.15 * s), '#1d1d2a', mat(ex - sa * 0.22 * s, ey, ez - ca * 0.22 * s));
+        }
+        if (fans % 3 === 0) { // a pennant on a stick
+          const sx = fx + ca * 0.95 * s, sz = fz - sa * 0.95 * s;
+          part(F, new THREE.CylinderGeometry(0.07, 0.07, 2.4, 4), '#f4f2fa', mat(sx, fy + 0.9, sz));
+          part(F, new THREE.BoxGeometry(1.1, 0.65, 0.06), BOWL_SEATS[(i + fans) % BOWL_SEATS.length], mat(sx + ca * 0.55, fy + 1.75, sz - sa * 0.55, a));
+        }
+        fans++;
+      }
+    }
+    for (let i = 0; i < nS; i++) { const sg = new THREE.Group(); merged(secL[i], M.paint, sg); const fm = merged(secF[i], M.paint, sg); if (fm) faces.push(fm); g.add(sg); secs.push(sg); }
+    // ----- the scoreboard, on two legs behind the back of the stands: the planet's face and its health draining -----
+    const [bz, lx, by0, bw, bh, bd] = C.board, by1 = by0 + bh, fz = bz + bd / 2;
+    for (const s of [-1, 1]) { box(S, '#9aa4b2', s * lx - 1.5, s * lx + 1.5, 0, by0, bz - 1.5, bz + 1.5); box(S, '#6a7080', s * lx - 2.5, s * lx + 2.5, 0, 1, bz - 2.5, bz + 2.5); }
+    box(S, '#2a2f4a', -bw / 2, bw / 2, by0, by1, bz - bd / 2, bz + bd / 2);
+    for (const [x0, x1, y0, y1] of [[-bw / 2 - 0.5, bw / 2 + 0.5, by1 - 0.9, by1 + 0.5], [-bw / 2 - 0.5, bw / 2 + 0.5, by0 - 0.5, by0 + 0.9], [-bw / 2 - 0.5, -bw / 2 + 0.9, by0, by1], [bw / 2 - 0.9, bw / 2 + 0.5, by0, by1]]) box(S, BOWL_GOLD, x0, x1, y0, y1, bz - bd / 2 - 0.2, fz + 0.2);
+    box(S, BOWL_PINK, -10, 10, by1 + 0.5, by1 + 3.5, bz - 1, bz + 1); // its crest
+    part(S, new THREE.OctahedronGeometry(2.6), BOWL_GOLD, mat(0, by1 + 5.6, bz, 0, 0, 0, 1, 1.1, 0.35)); // and star
+    box(LT, '#141830', -bw / 2 + 1.2, bw / 2 - 1.2, by0 + 1.2, by1 - 1.2, fz, fz + 0.1); // the screen
+    const icon = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 0.2, 28), iconMat); // the planet, frowning
+    geos.push(icon.geometry);
+    icon.position.set(-13, by0 + 12, fz + 0.25);
+    icon.rotation.x = Math.PI / 2;
+    g.add(icon);
+    part(LT, new THREE.CylinderGeometry(2.1, 2.1, 0.1, 16), '#ffffff', mat(-13, by0 + 13.4, fz + 0.4, 0, Math.PI / 2));
+    part(LT, new THREE.CylinderGeometry(0.95, 0.95, 0.1, 12), '#1d1d2a', mat(-13, by0 + 13.1, fz + 0.5, 0, Math.PI / 2));
+    part(LT, new THREE.BoxGeometry(4.4, 0.7, 0.1), '#1d1d2a', mat(-13, by0 + 16.2, fz + 0.45, 0, 0, -0.25)); // a cross brow
+    part(LT, new THREE.TorusGeometry(2.4, 0.42, 4, 14, Math.PI), '#1d1d2a', mat(-13, by0 + 7.6, fz + 0.4)); // the frown
+    for (let k = -1; k <= 1; k++) part(LT, new THREE.ConeGeometry(1, 2.4, 4), BOWL_GOLD, mat(-13 + k * 2.4, by0 + 18.7, fz + 0.3, Math.PI / 4)); // its crown
+    box(LT, '#4a1424', -4, bw / 2 - 3, by0 + 9, by0 + 15, fz + 0.1, fz + 0.2); // the health bar's slot
+    const fillGeo = new THREE.BoxGeometry(1, 4.6, 0.2).translate(0.5, 0, 0);
+    geos.push(fillGeo);
+    const fill = new THREE.Mesh(fillGeo, fillMat);
+    fill.position.set(-3.7, by0 + 12, fz + 0.3);
+    g.add(fill);
+    const dotGeo = new THREE.CylinderGeometry(1.4, 1.4, 0.2, 14).rotateX(Math.PI / 2);
+    geos.push(dotGeo);
+    const dots = moonMats.map((m, k) => { const d = new THREE.Mesh(dotGeo, m); d.position.set(-1.5 + k * 4.6, by0 + 4.5, fz + 0.3); g.add(d); return d; });
+    box(LT, '#ffffff', 11, 18.5, by0 + 4.1, by0 + 4.9, fz + 0.1, fz + 0.25); // and you: a little plane, three moons to beat
+    box(LT, '#ffffff', 14.6, 15.6, by0 + 2.4, by0 + 6.6, fz + 0.1, fz + 0.25);
+    box(LT, '#ffffff', 11, 11.8, by0 + 4.1, by0 + 6.2, fz + 0.1, fz + 0.25);
+    for (const [mt, off] of [[bulbA, 0], [bulbB, 1]]) { // chasing bulbs round its frame
+      const L2 = [], W = bw + 1.6, H = bh + 1.6, per = 2 * (W + H), n = 60;
+      for (let k = off; k < n; k += 2) {
+        let u = k / n * per, px, py;
+        if (u < W) { px = -W / 2 + u; py = by0 - 0.8; } else if ((u -= W) < H) { px = W / 2; py = by0 - 0.8 + u; } else if ((u -= H) < W) { px = W / 2 - u; py = by1 + 0.8; } else { u -= W; px = -W / 2; py = by1 + 0.8 - u; }
+        part(L2, new THREE.SphereGeometry(0.55, 6, 4), '#ffffff', mat(px, py, fz + 0.45));
+      }
+      merged(L2, mt, g);
+    }
+    // ----- four light towers, their lamp racks sweeping over the field -----
+    const [ta, tb, tr, th] = C.towers, heads = [], towerList = [];
+    for (const a of [ta * D, -ta * D, tb * D, -tb * D]) {
+      const tx = Math.sin(a) * tr, tz = Math.cos(a) * tr;
+      part(S, new THREE.CylinderGeometry(0.9, 1.6, th, 8), '#c8ced8', mat(tx, th / 2, tz));
+      box(S, '#6a7080', tx - 2, tx + 2, 0, 1.2, tz - 2, tz + 2);
+      for (let k = 1; k < 5; k++) part(S, new THREE.TorusGeometry(1.6 - 0.7 * k / 5 + 0.15, 0.18, 4, 10), BOWL_PINK, mat(tx, k * th / 5, tz, 0, Math.PI / 2));
+      part(S, new THREE.CylinderGeometry(1.3, 1.3, 1.2, 10), '#6a7080', mat(tx, th - 0.3, tz)); // its swivel, just under its rack
+      const hd = new THREE.Group();
+      hd.position.set(tx, th, tz);
+      const L2 = [], L3 = [];
+      box(L2, '#4a5060', -5, 5, 0.3, 6.3, -0.6, 0.6);
+      box(L2, BOWL_GOLD, -5.3, 5.3, 6.3, 6.8, -0.8, 0.8);
+      for (const lx2 of [-3.3, 0, 3.3]) for (const ly of [1.8, 4.8]) part(L3, new THREE.CylinderGeometry(1.15, 1.15, 0.4, 12), '#ffffff', mat(lx2, ly, 0.75, 0, Math.PI / 2));
+      merged(L2, M.paint, hd);
+      merged(L3, lampMat, hd);
+      g.add(hd);
+      heads.push({ g: hd, yaw: a + Math.PI, ph: a * 3 });
+      towerList.push([tx, tz]);
+    }
+    // ----- firework mortars round the rim -----
+    const mortars = [];
+    for (const a of [15, 50, 80, 128].flatMap((v) => [v * D, -v * D])) {
+      const mx = Math.sin(a) * C.mortars[1], mz = Math.cos(a) * C.mortars[1];
+      part(S, new THREE.CylinderGeometry(2, 2.4, 4, 12), '#3a3f55', mat(mx, 2, mz));
+      part(S, new THREE.CylinderGeometry(2.45, 2.45, 0.7, 12), BOWL_GOLD, mat(mx, 1.2, mz));
+      part(S, new THREE.CylinderGeometry(1.5, 1.5, 0.1, 10), '#14141c', mat(mx, 4.02, mz));
+      mortars.push([mx, mz]);
+    }
+    // ----- the trophy in the middle, turning on its plinth -----
+    part(S, new THREE.CylinderGeometry(7, 7.6, 3, 28), BOWL_WHITE, mat(0, 1.5, 0));
+    part(S, new THREE.TorusGeometry(7.3, 0.35, 4, 32), BOWL_PINK, mat(0, 2.2, 0, 0, Math.PI / 2));
+    const trophy = new THREE.Group();
+    {
+      const L2 = [];
+      part(L2, new THREE.CylinderGeometry(4.6, 5, 2, 22), BOWL_GOLD, mat(0, 4, 0));
+      part(L2, new THREE.CylinderGeometry(1.4, 2, 6, 12), BOWL_GOLD, mat(0, 8, 0));
+      part(L2, new THREE.SphereGeometry(2, 10, 7), BOWL_GOLD, mat(0, 8, 0));
+      part(L2, new THREE.TorusGeometry(1.95, 0.45, 5, 14), BOWL_PINK, mat(0, 10, 0, 0, Math.PI / 2));
+      part(L2, new THREE.LatheGeometry([[1.4, 10.6], [3.2, 12], [4.6, 13.8], [5.4, 16], [5.8, 18.4], [6, 19.4]].map(([u, v]) => new THREE.Vector2(u, v)), 26), BOWL_GOLD, null);
+      part(L2, new THREE.CylinderGeometry(6, 6, 0.6, 26), '#e0a82a', mat(0, 19.7, 0));
+      part(L2, new THREE.SphereGeometry(1.2, 8, 6), BOWL_GOLD, mat(0, 21, 0));
+      part(L2, new THREE.OctahedronGeometry(2.6), '#fff27a', mat(0, 23.6, 0, 0, 0, 0, 1, 1.1, 0.35));
+      for (const s of [-1, 1]) part(L2, new THREE.TorusGeometry(2.8, 0.6, 6, 14, Math.PI), BOWL_GOLD, mat(s * 5.1, 16, 0, 0, 0, -s * Math.PI / 2));
+      merged(L2, M.stand, trophy); // (the lathe's cup, seen from inside too)
+    }
+    g.add(trophy);
+    // ----- the blimp: pink, white-banded, towing a banner round over the stands -----
+    const [, , , bl, brd] = C.blimp, blimp = new THREE.Group(), prop = new THREE.Group();
+    {
+      const L2 = [], L3 = [], L4 = [];
+      part(L2, new THREE.SphereGeometry(1, 18, 12), BOWL_PINK, mat(0, 0, 0, 0, 0, 0, brd, brd, bl));
+      for (const zz of [-5, 5]) part(L2, new THREE.TorusGeometry(brd * Math.sqrt(1 - (zz / bl) ** 2), 0.45, 5, 26), '#ffffff', mat(0, 0, zz));
+      for (const [fx2, fy2, w, hh] of [[0, 1, 0.4, 5], [0, -1, 0.4, 5], [1, 0, 5, 0.4], [-1, 0, 5, 0.4]]) box(L2, BOWL_GOLD, fx2 * 5 - w / 2, fx2 * 5 + w / 2, fy2 * 5 - hh / 2, fy2 * 5 + hh / 2, -bl, -bl + 4);
+      box(L2, '#ffffff', -1.8, 1.8, -brd - 1.9, -brd + 0.9, -3.5, 3.5); // its gondola
+      box(L3, '#ffe3a0', -1.85, 1.85, -brd - 1.1, -brd - 0.1, -2.6, 2.6);
+      part(L2, new THREE.SphereGeometry(0.8, 8, 6), '#9aa4b2', mat(0, 0, -bl - 0.4));
+      box(L2, '#4a5060', -0.08, 0.08, -1.6, -1.4, -bl - 5.6, -bl + 0.6); // the tow bar
+      box(L4, '#ffe27a', -0.1, 0.1, -5, 1, -bl - 29.4, -bl - 5.4); // the banner
+      for (const yy of [-5, 1]) box(L4, BOWL_PINK, -0.16, 0.16, yy - 0.35, yy + 0.35, -bl - 29.6, -bl - 5.2);
+      for (let k = 0; k < 5; k++) part(L4, new THREE.OctahedronGeometry(1.9), BOWL_SEATS[k], mat(0, -2, -bl - 9 - k * 4.6, 0, 0, 0, 0.25, 1, 1));
+      merged(L2, M.paint, blimp);
+      merged(L3, M.lit, blimp);
+      merged(L4, M.stand, blimp);
+      const L5 = [];
+      for (const r of [0, Math.PI / 2]) box(L5, '#4a5060', -0.25, 0.25, -3, 3, -0.08, 0.08).rotateZ(r);
+      merged(L5, M.paint, prop);
+      prop.position.set(0, 0, -bl - 1);
+      blimp.add(prop);
+    }
+    g.add(blimp);
+    merged(S, M.paint, g);
+    merged(ST, M.stand, g);
+    merged(LT, M.lit, g);
+    G.scene.add(g);
+    this.bowl = {
+      group: g, geos, mats, pos: g.position, yaw, secs, heads, towerList, mortars, trophy, blimp, prop, fill, icon, iconMat, dots, moonMats,
+      bulbA, bulbB, lampMat, fans, faces, grow: 0,
+      t: 0, frac: 1, moons: 3, beaten: false, broken: -1, cheerT: 0, wave: null, waveT: C.waveEvery * 0.5, finaleT: 0, finale: false,
+      fw: [], fwT: 0, fanfareT: 0, buzzCd: 0, crowdGot: false, boardGot: false, buzzes: 0, unders: 0, cheers: 0, launches: 0,
+      bx: 0, by: 0, bz: 0, bpsi: 0, troA: 0, prevB: null, bumpT: 0, knocks: 0, seen: false,
+    };
+    this.bowlMove(this.bowl);
+    return this.bowl;
+  }
+
+  // Where its blimp and trophy are now (in its frame).
+  bowlMove(h) {
+    const [R, Hb, w] = BOWL.blimp, a = h.t * w + 0.7;
+    h.bx = Math.sin(a) * R; h.bz = Math.cos(a) * R; h.by = Hb + 1.5 * Math.sin(h.t * 0.4);
+    h.bpsi = a + Math.PI / 2; // nose along the loop, the banner trailing
+    h.troA = (h.t * BOWL.trophy) % (Math.PI * 2);
+  }
+
+  // The crowd goes up: a cheer, a wave out from section o (or a random one), and n fireworks.
+  bowlCheer(h, n, o = -1, vol = 1) {
+    const G = this.G, C = BOWL;
+    h.cheerT = 1.6; h.cheers++;
+    h.wave = { o: o >= 0 ? o : Math.floor(Math.random() * C.sections), a: 0 };
+    for (let k = 0; k < n; k++) this.bowlLaunch(h, k * 0.25);
+    if (vol > 0) {
+      G.audio?.noise?.(1.1, { vol: 0.05 * vol, freq: 1500 });
+      G.audio?.noise?.(0.7, { vol: 0.035 * vol, freq: 2600, delay: 0.25 });
+      for (let k = 0; k < 3; k++) G.audio?.tone?.(BOWL_FANFARE[k], 0.3, { type: 'triangle', vol: 0.015 * vol, delay: 0.1 + k * 0.12 });
+    }
+  }
+
+  // A firework up from one of the mortars (after a little wait), bursting high over the bowl.
+  bowlLaunch(h, wait = 0) {
+    if (h.fw.length >= 24) return;
+    const k = Math.floor(Math.random() * h.mortars.length), [mx, mz] = h.mortars[k];
+    h.fw.push({ x: mx, z: mz, y1: rand(70, 110), t: -wait, T: 1.1, c: BOWL_POPS[k % BOWL_POPS.length], trail: 0 });
+    h.launches++;
+  }
+
+  // Everything solid about it, for a ball of radius r at L (in its frame): each overlap is handed to push(mx, my, mz).
+  bowlSolid(h, L, r, push) {
+    const C = BOWL;
+    const seg = (ax, ay, az, bx, by, bz, rad) => {
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu)) : 0;
+      const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz), R = rad + r;
+      if (d < R) { if (d > 1e-3) { const m = (R - d) / d; push(dx * m, dy * m, dz * m); } else push(R, 0, 0); }
+    };
+    const box = (x0, x1, y0, y1, z0, z1) => {
+      const a = L.x - (x0 - r), b = x1 + r - L.x, c = L.y - (y0 - r), d = y1 + r - L.y, e = L.z - (z0 - r), f = z1 + r - L.z;
+      if (a <= 0 || b <= 0 || c <= 0 || d <= 0 || e <= 0 || f <= 0) return;
+      const m = Math.min(a, b, c, d, e, f);
+      if (m === d) push(0, d, 0); else if (m === a) push(-a, 0, 0); else if (m === b) push(b, 0, 0); else if (m === e) push(0, 0, -e); else if (m === f) push(0, 0, f); else push(0, -c, 0);
+    };
+    const drum = (cx, cz, y0, y1, rad) => { // a standing drum
+      const dx = L.x - cx, dz = L.z - cz, dh = Math.hypot(dx, dz), R = rad + r;
+      if (dh >= R || L.y <= y0 - r || L.y >= y1 + r) return;
+      const up = y1 + r - L.y, down = L.y - (y0 - r), side = R - dh;
+      if (up <= side && up <= down) push(0, up, 0); else if (down <= side) push(0, -down, 0); else if (dh > 1e-3) push(dx / dh * side, 0, dz / dh * side); else push(side, 0, 0);
+    };
+    { // the rock: an egg of stone with its top sliced flat
+      const [A, B, c] = C.rock, e = Math.hypot(L.x / (A + r), (L.y + c) / (B + r), L.z / (A + r));
+      if (e < 1 && L.y < r) {
+        const k = 1 / Math.max(e, 1e-3) - 1, ox = L.x * k, oy = (L.y + c) * k, oz = L.z * k, out = Math.hypot(ox, oy, oz), up = r - L.y;
+        if (up <= out || out < 1e-3) push(0, up, 0); else push(ox, oy, oz); // (dead in its middle: straight up)
+      }
+    }
+    if (L.y > 120 + r) return; // (nothing up there)
+    const out = Math.hypot(L.x, L.z);
+    { // the stands: each tier a block from its front edge back to the wall (the crowd on it counted in), the wall over them
+      const [r0, tiers, dep, rise, half] = C.stand, A0 = half * Math.PI / 180, rOut = r0 + tiers * dep, [wt, wo] = C.wall;
+      if (out > r0 - r && out < rOut + wt + r && L.y < tiers * rise + wo + r) {
+        const u = Math.abs(L.x), s = u * Math.cos(A0) - L.z * Math.sin(A0); // (how far into the stands' arc; below 0 is the open side)
+        if (s > -r) {
+          const sector = (d0, d1, hh) => {
+            const d = Math.hypot(L.x, L.z);
+            if (d <= d0 - r || d >= d1 + r || L.y >= hh + r) return;
+            const up = hh + r - L.y, o = d1 + r - d, i = d - (d0 - r), sd = s + r, m = Math.min(up, o, i, sd), kx = d > 1e-3 ? L.x / d : 0, kz = d > 1e-3 ? L.z / d : 1;
+            if (m === up) push(0, up, 0);
+            else if (m === o) push(kx * o, 0, kz * o);
+            else if (m === i) push(-kx * i, 0, -kz * i);
+            else push(-Math.sign(L.x || 1) * Math.cos(A0) * sd, 0, Math.sin(A0) * sd);
+          };
+          for (let k = 0; k < tiers; k++) sector(r0 + k * dep, rOut, (k + 1) * rise + 2.2);
+          sector(rOut, rOut + wt, tiers * rise + wo);
+        }
+      }
+    }
+    const [bz, lx, by0, bw, bh, bd] = C.board;
+    if (L.z < bz + 12 + r) {
+      for (const s of [-1, 1]) { box(s * lx - 1.5, s * lx + 1.5, 0, by0, bz - 1.5, bz + 1.5); box(s * lx - 2.5, s * lx + 2.5, 0, 1, bz - 2.5, bz + 2.5); }
+      box(-bw / 2 - 0.9, bw / 2 + 0.9, by0 - 1.4, by0 + bh + 1.4, bz - bd / 2 - 0.2, bz + bd / 2 + 1.05); // the board, frame and bulbs
+      box(-10, 10, by0 + bh, by0 + bh + 3.5, bz - 1, bz + 1); // its crest
+      seg(0, by0 + bh + 3.8, bz, 0, by0 + bh + 7.4, bz, 1.6); // and star
+    }
+    if (out > 88 - r) {
+      for (const [tx, tz] of h.towerList) { seg(tx, 0, tz, tx, C.towers[3], tz, 1.7); seg(tx, C.towers[3] + 3.4, tz, tx, C.towers[3] + 3.4, tz, 6.4); }
+      for (const [mx, mz] of h.mortars) drum(mx, mz, 0, 4, 2.45);
+    }
+    // A segment in a frame turned by ang about the upright through (ox, oy, oz) (recomputed from L each time: a push moves L).
+    const tseg = (ox, oy, oz, ang, ax, ay, az, bx, by, bz, rad) => {
+      const cs = Math.cos(ang), sn = Math.sin(ang), dx = L.x - ox, dz = L.z - oz, qx = dx * cs - dz * sn, qy = L.y - oy, qz = dx * sn + dz * cs;
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((qx - ax) * ux + (qy - ay) * uy + (qz - az) * uz) / uu)) : 0;
+      const ex = qx - (ax + ux * k), ey = qy - (ay + uy * k), ez = qz - (az + uz * k), d = Math.hypot(ex, ey, ez), R = rad + r;
+      if (d >= R) return;
+      if (d > 1e-3) { const m = (R - d) / d; push((ex * cs + ez * sn) * m, ey * m, (-ex * sn + ez * cs) * m); } else push(R, 0, 0);
+    };
+    if (out < 10 + r && L.y < 27 + r) { // the trophy, as it turns
+      drum(0, 0, 0, 3, 7.6);
+      drum(0, 0, 3, 5, 5);
+      seg(0, 5, 0, 0, 11, 0, 2.1);
+      drum(0, 0, 11, 20, 6.05);
+      seg(0, 21, 0, 0, 25.4, 0, 2.6);
+      for (const s of [-1, 1]) tseg(0, 0, 0, h.troA, s * 7.6, 14, 0, s * 7.6, 18, 0, 1.8); // its handles
+    }
+    { // the blimp and its banner, wherever they are
+      const dx = L.x - h.bx, dy = L.y - h.by, dz = L.z - h.bz;
+      if (dx * dx + dy * dy + dz * dz < (48 + r) ** 2) {
+        const [, , , bl, brd] = C.blimp, ps = h.bpsi;
+        tseg(h.bx, h.by, h.bz, ps, 0, 0, -(bl - brd), 0, 0, bl - brd, brd); // its body
+        tseg(h.bx, h.by, h.bz, ps, 0, 0, -bl + 2, 0, 0, -bl - 1, 5.2); // its fins and propeller
+        tseg(h.bx, h.by, h.bz, ps, 0, -brd - 0.5, -3, 0, -brd - 0.5, 3, 2.2); // its gondola
+        tseg(h.bx, h.by, h.bz, ps, 0, -2, -bl - 6, 0, -2, -bl - 28.8, 3.2); // the banner
+      }
+    }
+  }
+
+  // Everything that moves, posed once a frame while you're in sight of it.
+  poseBowl(dt, dist) {
+    const h = this.bowl, C = BOWL, t = h.t, nS = C.sections, p = this.G.player;
+    h.grow = Math.min(1, h.grow + dt / 1.5); // it swells in from the haze rather than popping in
+    h.group.scale.setScalar(h.grow < 1 ? 0.6 + 0.4 * (1 - (1 - h.grow) ** 3) : 1);
+    const close = dist < 300;
+    for (const fm of h.faces) fm.visible = close; // faces and pennants only up close
+    // While you're low over them, the fans under you stay put: they never jump up through your plane.
+    const [r0, tiers, dep, rise, half] = C.stand, A0 = half * Math.PI / 180, sw = (2 * Math.PI - 2 * A0) / nS;
+    let L = null, d = 0, phi = 0, top = 0;
+    if (!p.dead && dist < C.collide) {
+      L = this.archLocal(h, _local); d = Math.hypot(L.x, L.z); phi = Math.atan2(L.x, L.z) + (L.x < 0 ? Math.PI * 2 : 0);
+      top = (Math.min(tiers - 1, Math.max(0, Math.floor((d + 4 - r0) / dep))) + 1) * rise + 2.2; // (the highest seats near you)
+    }
+    for (let i = 0; i < nS; i++) {
+      let y = 0.25 * (0.5 + 0.5 * Math.sin(t * 3 + i * 1.3)); // (never down into their seats)
+      if (h.wave) { const q = Math.abs(i - h.wave.o) - 3 * h.wave.a; y += 2.2 * Math.exp(-q * q / 2.5); }
+      if (h.cheerT > 0) y += Math.min(1, h.cheerT) * 1.1 * Math.abs(Math.sin(t * 11 + i * 2.1));
+      if (L) {
+        const a0 = A0 + i * sw, pc = Math.min(a0 + sw, Math.max(a0, phi)), dr = d < r0 ? r0 - d : d > r0 + tiers * dep ? d - r0 - tiers * dep : 0;
+        if (Math.hypot(Math.abs(phi - pc) * d, dr) < 15) y *= Math.min(1, Math.max(0, (L.y - top - 6) / 6));
+      }
+      h.secs[i].position.y = y;
+    }
+    for (const hd of h.heads) hd.g.rotation.y = hd.yaw + 0.35 * Math.sin(t * 0.5 + hd.ph);
+    h.lampMat.color.copy(h.cheerT > 0 && (t * 8) % 1 < 0.5 ? BOWL_LIT[4] : BOWL_LIT[5]);
+    h.blimp.position.set(h.bx, h.by, h.bz);
+    h.blimp.rotation.set(0.03 * Math.sin(t * 0.7), h.bpsi, 0);
+    h.prop.rotation.z = (t * 9) % (Math.PI * 2);
+    h.trophy.rotation.y = h.troA;
+    const chase = Math.floor(t * (h.fanfareT > 0 ? 6 : 3.2)) % 2;
+    h.bulbA.color.copy(chase ? BOWL_BLINK[0] : BOWL_BLINK[1]);
+    h.bulbB.color.copy(chase ? BOWL_BLINK[3] : BOWL_BLINK[2]);
+    h.fill.scale.x = Math.max(0.001, (C.board[3] / 2 + 0.4) * h.frac);
+    h.fill.visible = h.frac > 0.002;
+    h.iconMat.color.copy(h.beaten ? BOWL_LIT[3] : BOWL_LIT[2]);
+    h.dots.forEach((d, k) => { d.material.color.copy(k < h.moons ? BOWL_LIT[0] : BOWL_LIT[1]); });
+  }
+
+  updateBowl(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = BOWL;
+    if (this.bowl && Math.hypot(this.bowl.pos.x - p.pos.x, this.bowl.pos.z - p.pos.z) > C.drop) this.dropBowl();
+    if (!this.bowl && !G.terrain.stale && (this.bowlT -= dt) <= 0) { this.bowlT = 0.5; this.placeBowl(); }
+    const h = this.bowl;
+    if (!h) return;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), vol = Math.max(0, 1 - dist / 1400);
+    h.t += dt;
+    this.bowlMove(h);
+    h.bumpT = Math.max(0, h.bumpT - dt);
+    h.buzzCd = Math.max(0, h.buzzCd - dt);
+    h.cheerT = Math.max(0, h.cheerT - dt);
+    h.fanfareT = Math.max(0, h.fanfareT - dt);
+    if (h.wave && (h.wave.a += dt) * 3 > C.sections + 3) h.wave = null; // (3 sections a second: slow enough to see)
+    // The fight: the board follows the planet; each gadget broken sets the crowd off; its end sets off the finale.
+    const gl = this.bowlGlobe();
+    if (gl) {
+      let n = 0, m = 0;
+      for (const x of gl.parts) { if (x.broken) n++; else if (x.kind === 'moon') m++; }
+      if (gl.dying >= 0) {
+        h.frac = 0; h.moons = 0;
+        if (!h.finale) {
+          h.finale = true; h.beaten = true; h.finaleT = 12;
+          if (dist < C.drop) G.ui.notify('The Grumble Bowl goes wild!', 'info', 4, 1);
+        }
+      } else {
+        const f = gl.e.hp / gl.e.maxHp; h.frac = Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0; h.moons = m;
+        if (h.broken >= 0 && n > h.broken) this.bowlCheer(h, 3, -1, vol);
+      }
+      h.broken = n;
+    }
+    if (h.finaleT > 0) {
+      h.finaleT -= dt;
+      h.cheerT = Math.max(h.cheerT, 0.6);
+      if (!h.wave) h.wave = { o: Math.random() < 0.5 ? 0 : C.sections - 1, a: 0 };
+      if ((h.fwT -= dt) <= 0) { h.fwT = 0.35; this.bowlLaunch(h); }
+      if (vol > 0 && Math.random() < dt * 0.8) G.audio?.noise?.(0.9, { vol: 0.04 * vol, freq: 1500 });
+    } else if (dist < 1600 && (h.waveT -= dt) <= 0) {
+      h.waveT = C.waveEvery;
+      if (!h.wave) h.wave = { o: Math.random() < 0.5 ? 0 : C.sections - 1, a: 0 };
+      if (gl && !h.beaten) this.bowlLaunch(h); // and one firework, so it reads from the fight
+    }
+    // Fireworks: up from a mortar on a sparkling trail, then a big round burst.
+    for (let i = h.fw.length - 1; i >= 0; i--) {
+      const f = h.fw[i];
+      const was = f.t;
+      f.t += dt;
+      if (f.t < 0) continue;
+      if (was < 0 && vol > 0) G.audio?.tone?.(320, 0.7, { type: 'sine', vol: 0.02 * vol, slide: 700 });
+      const u = Math.min(1, f.t / f.T), yy = 4 + (f.y1 - 4) * (1 - (1 - u) ** 2);
+      if (dist < 2200 && (f.trail -= dt) <= 0) { f.trail = 0.07; G.fx.emit(this.archWorld(h, f.x, yy, f.z, _pos), 2, BOWL_TRAIL); }
+      if (u >= 1) {
+        if (dist < 2200) G.fx.emit(this.archWorld(h, f.x, f.y1, f.z, _pos), 90, { colors: f.c, speed: 40, life: 1.8, size: 5, gravity: -12, drag: 1.4, uniform: true });
+        if (vol > 0) { G.audio?.noise?.(0.4, { vol: 0.06 * vol, freq: 900 }); G.audio?.tone?.(90, 0.3, { type: 'sine', vol: 0.04 * vol }); }
+        h.fw.splice(i, 1);
+      }
+    }
+    if (!h.seen && dist < C.tip) {
+      h.seen = true;
+      if (!this.bowlTip) { this.bowlTip = true; G.ui.notify(h.beaten || !gl ? 'The Grumble Bowl! Buzz the crowd, and fly under the scoreboard.' : 'The Grumble Bowl! The crowd came to watch you take on Grumbleglobe. Buzz the stands, and fly under the scoreboard.', 'info', 4, 1); }
+    }
+    const near = !p.dead && dist < C.collide;
+    if (near) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      let hit = false, allUp = true;
+      this.bowlSolid(h, L, r, (mx, my, mz) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; if (mx || mz || my <= 0) allUp = false; });
+      const soft = hit && allUp && !!p.canLandOn?.(p.pos.y, dt); // a gentle, level touch on its top: no knock
+      // Low over the crowd: they cheer and start a wave from where you are, +20 the first time.
+      const [r0, tiers, dep, rise, half] = C.stand, d = Math.hypot(L.x, L.z), ang = Math.atan2(Math.abs(L.x), L.z), A0 = half * Math.PI / 180;
+      if (!hit && h.buzzCd <= 0 && ang > A0 && d > r0 && d < r0 + tiers * dep) {
+        const k = Math.min(tiers - 1, Math.floor((d - r0) / dep)), over = L.y - ((k + 1) * rise + 2.2);
+        if (over > r && over < 30) {
+          h.buzzCd = C.buzzCd; h.buzzes++;
+          const phi = Math.atan2(L.x, L.z) + (L.x < 0 ? Math.PI * 2 : 0); // (the sections run from +x round the back to -x)
+          this.bowlCheer(h, 1, Math.max(0, Math.min(C.sections - 1, Math.floor((phi - A0) / ((Math.PI - A0) * 2 / C.sections)))), 1);
+          if (!h.crowdGot) { h.crowdGot = true; G.score += C.crowdScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.crowdScore} Crowd goes wild!`); }
+          else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Wooo!');
+        }
+      }
+      // Under the scoreboard, between its legs: a fanfare every time, +30 the first.
+      const [bz, lx, by0] = C.board, w = L.z - bz;
+      if (!hit && h.prevB !== null && (w > 0) !== (h.prevB > 0) && Math.abs(w - h.prevB) < 30 && Math.abs(L.x) < lx - 1.5 - r && L.y > 1 + r && L.y < by0 - 1.4 - r) {
+        h.unders++; h.fanfareT = 2.5;
+        G.audio?.sparkle?.();
+        for (let k = 0; k < 4; k++) G.audio?.tone?.(BOWL_FANFARE[k], k === 3 ? 0.9 : 0.25, { type: 'triangle', vol: 0.035, delay: k * 0.13 });
+        G.fx.emit(p.pos, 40, { colors: BOWL_POPS[h.unders % BOWL_POPS.length], speed: 16, life: 1.3, size: 2, gravity: -4, drag: 0.6 });
+        this.bowlCheer(h, 2, C.sections >> 1, 0);
+        if (!h.boardGot) { h.boardGot = true; G.score += C.boardScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.boardScore} Under the scoreboard!`); }
+        else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Ta-da!');
+      }
+      h.prevB = w;
+      if (soft && !this.bowlLandTip) { this.bowlLandTip = true; G.ui.notify('The Grumble Bowl: the crowd loves a visitor. Wave on your way out!', 'info', 4, 1); }
+      if (hit && !soft && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        if (gl) { const n = Math.min(C.dmg * 1.5, p.health - 1); if (n > 0) p.damage(n, true); } // (mid-fight it never takes your last hull)
+        else p.damage(C.dmg);
+        G.audio?.tone?.(150, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+        G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
+        G.fx.emit(p.pos, 14, { colors: ['#f4f2fa', '#c9bfd6', '#ffd23a'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else h.prevB = null;
+    // Rocks (the planet's rubble) bounce off it, with a puff of dust.
+    const rocks = G.zones?.asteroids?.list;
+    if (rocks && dist < 1200) {
+      const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      for (const a of rocks) {
+        const dx = a.pos.x - h.pos.x, dz = a.pos.z - h.pos.z;
+        _q.set(dx * cs - dz * sn, a.pos.y - h.pos.y, dx * sn + dz * cs);
+        if (Math.hypot(_q.x, _q.z) > 140 + a.size || _q.y > 130 + a.size || _q.y < -140 - a.size) continue;
+        let nx = 0, ny = 0, nz = 0;
+        this.bowlSolid(h, _q, a.size * 0.9, (mx, my, mz) => { _q.x += mx; _q.y += my; _q.z += mz; nx += mx; ny += my; nz += mz; });
+        if (!nx && !ny && !nz) continue;
+        const wx = nx * cs + nz * sn, wz = -nx * sn + nz * cs, nl = Math.hypot(wx, ny, wz) || 1, ux = wx / nl, uy = ny / nl, uz = wz / nl;
+        a.pos.x += wx; a.pos.y += ny; a.pos.z += wz;
+        const vn = a.vel.x * ux + a.vel.y * uy + a.vel.z * uz;
+        if (vn < 0) {
+          a.vel.x -= 2 * vn * ux; a.vel.y -= 2 * vn * uy; a.vel.z -= 2 * vn * uz;
+          if (dist < 900) G.fx.emit(a.pos, 6, BOWL_DUSTPUFF);
+        }
+      }
+    }
+    if (dist < C.drop) this.poseBowl(dt, dist);
   }
 }
