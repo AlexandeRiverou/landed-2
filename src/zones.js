@@ -148,7 +148,7 @@ export const ZONES = [
     // siege: the zone's first objective is this world boss (planetboss.js), whatever the boss pacing says.
     name: 'Grumbleglobe', blurb: 'A tiny planet with a big frown, three clingy moons and one very angry eye.',
     world: { palette: 'lunar', floor: -900, seaLevel: -1000, floatingIslands: 0, propDensity: 0.3 },
-    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'ember', asteroids: 0, noGround: true, siege: 'grumbleglobe', lock: SPACE_LOCK,
+    sky: 'space', weather: 'stardust', clouds: ['#ffffff', 0], mood: 'ember', asteroids: 0, noGround: true, siege: 'grumbleglobe', setPiece: 'bowl', lock: SPACE_LOCK,
   },
   {
     name: 'The Moon', blurb: 'Craters, dust and a great view of home. Mind the boulders.',
