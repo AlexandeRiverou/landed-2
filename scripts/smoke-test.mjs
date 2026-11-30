@@ -5545,6 +5545,27 @@ try {
     };
     return out;
   });
+  // Run recap (recap.js): the Game Over card's eight stat tiles count up, a tap skips to the final numbers, a stat
+  // that beats its saved best gets a BEST! badge, a first-ever run sets the bests quietly, a forced boss counts nothing.
+  L.recap = await page.evaluate(() => {
+    const G = window.G, r = G.recap, el = document.getElementById('go-recap');
+    const num = (id) => el.querySelector(`[data-stat="${id}"] .rc-num`).textContent;
+    const badge = (id) => !!el.querySelector(`[data-stat="${id}"] .rc-pb`);
+    const out = { counting: el.classList.contains('counting') || G.comfort.reducedMotion, tiles: el.querySelectorAll('.rc-tile').length };
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    Object.assign(out, { done: el.classList.contains('done'), kills: num('kills'), statKills: String(G.stats.kills), km: num('km'), lands: Number(num('lands')), gameOver: G.gameOver });
+    const kills = G.stats.kills, best = { ...r.best }, bosses = r.run.bosses;
+    r.objective({ type: 'boss' }, true); out.forcedBoss = r.run.bosses === bosses;
+    r.objective({ type: 'boss' }, false); out.boss = r.run.bosses === bosses + 1;
+    G.stats.kills = 5;
+    r.best = { kills: 1 }; r.show(); r.finish();
+    let stored = null; try { stored = JSON.parse(localStorage.getItem('landed.recap.best')); } catch { /* none */ }
+    Object.assign(out, { pb: badge('kills'), bossNum: num('bosses'), stored: stored?.kills });
+    r.best = { kills: 99 }; r.show(); r.finish(); out.noPb = !badge('kills') && r.best.kills === 99;
+    r.best = {}; r.show(); r.finish(); out.firstQuiet = el.querySelectorAll('.rc-pb').length === 0 && r.best.kills === 5;
+    G.stats.kills = kills; r.run.bosses = bosses; r.best = best; r.show(); r.finish();
+    return out;
+  });
   L.time0 = await page.evaluate(() => window.G.time);
   await page.waitForTimeout(400);
   L.frozen = (await page.evaluate(() => window.G.time)) === L.time0;
@@ -5559,6 +5580,7 @@ try {
     };
   });
   L.again = await fresh();
+  L.recapReset = await page.evaluate(() => { const r = window.G.recap.run; return r.bosses === 0 && r.butter === 0 && r.metres < 200 && r.lands.size <= 1; });
   await page.evaluate(() => { const p = window.G.player; p.lives = 1; p.invuln = 0; p.crash('water'); for (let i = 0; i < 90 && !window.G.gameOver; i++) window.G.step(1 / 30); });
   L.overByKey = await page.evaluate(() => window.G.gameOver);
   await page.keyboard.press('Space'); // a shot just as the card appears doesn't skip it...
@@ -8053,6 +8075,9 @@ try {
     [L.run.relax.lives === 2 && !L.run.relax.dead, 'lives: a crash in Relax Mode costs no life'],
     [(({ last: l, over: o }) => l.lives === 0 && l.hearts === '🖤🖤🖤' && !l.overAtOnce && o.gameOver && o.paused && o.shown && o.cardScore === String(o.score) && o.cardText.includes(`Level ${o.level}`) && /New best/.test(o.cardText) && o.saved === o.score)(L.run), 'lives: the third crash shows the Game Over card (after the explosion) with score, level and a saved best'],
     [L.frozen, 'lives: the game is paused behind the Game Over card'],
+    [(({ recap: c }) => c.counting && c.tiles === 8 && c.done && c.kills === c.statKills && /^\d+\.\d km$/.test(c.km) && c.lands >= 1 && c.gameOver)(L), `recap: the Game Over card counts up 8 run stats and a tap skips to the final numbers (${JSON.stringify(L.recap)})`],
+    [(({ recap: c }) => c.forcedBoss && c.boss && c.bossNum !== '0' && c.pb && c.stored === 5 && c.noPb && c.firstQuiet)(L), `recap: a beaten stat gets a BEST! badge and is saved; a first run sets bests quietly; a forced boss doesn't count (${JSON.stringify(L.recap)})`],
+    [L.recapReset, 'recap: Fly again starts the run recap over'],
     [L.keyLocked, 'lives: Space / Enter in the first second of the Game Over card do not skip it'],
     [L.noContinueAtZone0, 'continue: a Game Over in zone 1, lap 1 shows no Continue button'],
     [(({ continueCard: c, zone4: z }) => z.zone === 4 && c.over && c.shown && c.label === `CONTINUE FROM ${z.name.toUpperCase()}` && !/Continued from/.test(c.lines))(L), 'continue: a Game Over in zone 5 shows "CONTINUE FROM <zone>"'],
