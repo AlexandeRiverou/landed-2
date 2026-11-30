@@ -163,7 +163,7 @@ export const ZONES = [
   {
     name: 'Planet Pebble', blurb: 'A planet so small you can watch it curve away. Try not to fall off.',
     world: { palette: 'Classic Countryside', curve: 1 / 2400, amp: 0.7, seaLevel: 10, floatingIslands: 0, propDensity: 1.2 },
-    sky: 'pebble', weather: 'clear', clouds: ['#ffffff', 14, 220], mood: 'dream', lock: [...LOCK, 'islands'],
+    sky: 'pebble', weather: 'clear', clouds: ['#ffffff', 14, 220], mood: 'dream', setPiece: 'carousel', lock: [...LOCK, 'islands'],
   },
   {
     name: 'Ringworld', blurb: 'You live on the inside of a giant ring. The ground goes up on both sides. Do not think about it.',

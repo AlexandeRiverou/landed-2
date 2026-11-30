@@ -682,6 +682,43 @@ const BOWL_DUSTPUFF = { colors: ['#c9bfd6', '#b8afc8'], speed: 5, life: 0.8, siz
 const BOWL_TRAIL = { colors: ['#fff2a0', '#ffb060'], speed: 3, life: 0.5, size: 1.6, gravity: -4, drag: 1 }; // a rising firework's sparks
 const BOWL_POPS = [['#ff7fb8', '#ffffff', '#ffd23a'], ['#7ad8ff', '#ffffff', '#b89aff'], ['#ffd23a', '#ff9a3a', '#ffffff'], ['#8aff9a', '#7affe0', '#ffffff']];
 
+
+// Planet Pebble: the Pebble Carousel. A giant merry-go-round on a stone plinth in the meadow, rising over the little
+// planet's close horizon as you come. Under a striped canopy with a scalloped, bulb-lit valance, twenty-six big friendly
+// riders (flying pigs, ducks, snails and frogs) go round on candy-striped poles, bobbing up and down; a pipe organ on
+// the centre column puffs as it plays a little waltz; pennants fly round the rim, and a tiny copy of the planet turns on
+// the crown. Fly under the canopy, between the riders, in one side and out the other: +30 once (a toot every time).
+// A brass ring hangs from a post at its front, its hole facing the way you come: fly through it for +20 once (a chime
+// every time; a new one a few seconds later), and on under the canopy. Bumping a pole, a rider or the ceiling under the
+// canopy is a soft boing (no harm): the riders are friendly. The plinth, the deck, the column, the canopy, the poles, the riders, the crown, the lamp posts and the
+// ring post are solid. Trees and props under its footprint are cleared away while it stands.
+export const CAROUSEL = {
+  near: 500, far: 800, side: 0.35, drop: 1400, wait: 15, // ahead of you once you've been flying 15 s (the runway's clear)
+  slope: 10, base: 12,        // the ground may rise and fall this much under it; its plinth reaches this far down
+  plinth: [62, 2.5, 59, 4],   // the stone plinth: radius and top, then its upper step's radius and top
+  deck: [56, 5.5],            // the turning deck: radius and top
+  core: 14,                   // the centre column (and its organ pipes) within this radius
+  rings: [[44, 16, 1], [30, 10, 0.8]], // riders: how far out, how many, how big
+  ride: [10, 15, 3.4],         // a rider's middle bobs between these heights, once every 3.4 s
+  ceil: 32, rim: [60, 40], peak: 62, // the canopy: the bottom of its scallops, its rim's radius and height, its peak
+  crown: [6, 58, 66], globe: [5, 75], // the crown's drum (radius, bottom, top); the little planet on top (radius, height)
+  spin: 0.12,                 // the deck turns this fast (rad/s)
+  ring: [0.4, 66, 27, 6, 0.8, 4, 8], // the brass ring: its angle off your side, how far out and how high, its radius and thickness; a new one after 4 s; its post this far beside it
+  lamps: [70, 10],            // lamp posts round it: how far out, how many
+  hide: 80,                   // props within this of its middle are cleared while it stands
+  underScore: 30, ringScore: 20,
+  tune: 0.34, hear: 450,      // the waltz: a note this often (s), heard within 450 m (in D, the planet's key)
+  tip: 600, collide: 300, dmg: 6, bumpEvery: 1,
+};
+const CAR_STONE = ['#c9c2d6', '#bdb5cc', '#d4cde0'], CAR_GOLD = '#ffc83a', CAR_PINK = '#ff7fb8', CAR_CREAM = '#fff0c8';
+const CAR_TEAL = '#3cc8c8', CAR_RED = '#e8484a', CAR_DARK = '#2a2236';
+const CAR_BLINK = ['#fff3b0', '#6a5a40', '#ff9ad0', '#5a3048'].map((c) => new THREE.Color(c)); // the valance bulbs, on and off
+// An original little waltz in C (0 is a rest), three notes a bar, with an oom-pah bass on each bar's first beat.
+const CAR_TUNE = [392, 523, 659, 784, 659, 523, 587, 698, 880, 784, 0, 0, 698, 587, 494, 523, 659, 784, 698, 587, 494, 523, 0, 0].map((f) => f * 1.1225); // (up a tone: D, the planet's own key)
+const CAR_BASS = [131, 131, 147, 196, 196, 131, 196, 131].map((f) => f * 1.1225);
+const CAR_PUFF = { colors: ['#ffd6ec', '#d6f4ff', '#fff3b0'], speed: 2.5, life: 0.9, size: 1.4, gravity: 1.5, drag: 1 };
+const CAR_TOOT = [523, 659, 784, 1047, 784, 1047];
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -780,6 +817,8 @@ export class SetPieces {
     this.cafeMats = null; // made with the first café
     this.bowl = null; this.bowlT = 0; this.bowlTip = false; this.bowlLandTip = false;
     this.bowlMats = null; // made with the first bowl
+    this.carousel = null; this.carT = 0; this.carWait = 0; this.carouselTip = false;
+    this.carMats = null; // made with the first carousel
     this.shrooms = [];
     this.shroomT = 0;
     this.liftT = 0;
@@ -865,6 +904,7 @@ export class SetPieces {
     this.dropClock(); this.clockT = 0; this.clockMiss = 0;
     this.dropCafe(); this.cafeT = 0;
     this.dropBowl(); this.bowlT = 0;
+    this.dropCarousel(); this.carT = 0; this.carWait = CAROUSEL.wait;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -969,6 +1009,7 @@ export class SetPieces {
     if (this.kind === 'clock') { this.updateClock(dt); return; }
     if (this.kind === 'cafe') { this.updateCafe(dt); return; }
     if (this.kind === 'bowl') { this.updateBowl(dt); return; }
+    if (this.kind === 'carousel') { this.updateCarousel(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -10389,5 +10430,451 @@ export class SetPieces {
       }
     }
     if (dist < C.drop) this.poseBowl(dt, dist);
+  }
+
+  // ---- Planet Pebble: the Pebble Carousel ----------------------------------------------------------------------------
+  get carouselInfo() { return this.carousel; }
+
+  dropCarousel() {
+    const h = this.carousel;
+    if (!h) return;
+    this.G.scene.remove(h.group);
+    for (const geo of new Set(h.geos)) geo.dispose();
+    for (const m of h.mats) m.dispose(); // its bulbs' and lamps' own
+    for (const [im, i, m] of h.hidden) if (im.parent?.parent) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } // the props come back (those still about)
+    this.carousel = null;
+  }
+
+  // Ground under it, from its middle (lx, lz in its own frame).
+  carGround(x, z, yaw, lx, lz) {
+    const cs = Math.cos(yaw), sn = Math.sin(yaw);
+    return this.G.terrain.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs);
+  }
+
+  // Dry, gently rolling meadow out ahead, its rim not rising over the plinth.
+  placeCarousel() {
+    const G = this.G, p = G.player, C = CAROUSEL, f = p.forward.clone().setY(0), sea = G.world.seaLevel;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 30; tries++) {
+      const d = rand(C.near, C.far), s = rand(-C.side, C.side) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z); // its +z toward you
+      let hi = -Infinity, lo = Infinity, ok = true;
+      for (const R of [0, 20, 40, C.plinth[0]]) for (let k = 0; k < (R ? 12 : 1); k++) {
+        const a = k * Math.PI / 6, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
+        hi = Math.max(hi, g); lo = Math.min(lo, g);
+      }
+      if (!Number.isFinite(hi) || hi - lo > C.slope || lo < sea + 2) continue;
+      // The lamps and the ring post stand on the meadow round it: not under water, not up over the plinth, not down a dip.
+      for (const R of [C.lamps[0], C.lamps[0] + 4]) for (let k = 0; k < 16 && ok; k++) {
+        const a = k * Math.PI / 8, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
+        if (g < sea + 1 || g > hi + 2 || g < hi - C.base + 2) ok = false;
+      }
+      if (ok) return this.buildCarousel(x, hi, z, yaw);
+    }
+    return null;
+  }
+
+  buildCarousel(x, y, z, yaw) {
+    const G = this.G, C = CAROUSEL, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.carMats ||= { paint: lam(), cloth: lam({ side: THREE.DoubleSide }) });
+    const basic = (c) => new THREE.MeshBasicMaterial({ color: c });
+    const bulbA = basic('#fff3b0'), bulbB = basic('#ff9ad0'), lampMat = basic('#ffe9a0'), ringMat = new THREE.MeshLambertMaterial({ color: CAR_GOLD, emissive: '#6a4a00' });
+    const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, lampMat, ringMat];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const merge = (list) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      list.length = 0;
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      return geo;
+    };
+    const merged = (list, material, parent) => { const geo = merge(list); if (!geo) return null; const m = new THREE.Mesh(geo, material); parent.add(m); return m; };
+    const ball = (L, r, color, px, py, pz, sx = 1, sy = 1, sz = 1, seg = 10) => part(L, new THREE.SphereGeometry(r, seg, Math.max(4, seg * 0.7 | 0)), color, mat(px, py, pz, 0, 0, 0, sx, sy, sz));
+    const cyl = (L, r0, r1, len, color, px, py, pz, ry = 0, rx = 0, rz = 0, seg = 10) => part(L, new THREE.CylinderGeometry(r0, r1, len, seg), color, mat(px, py, pz, ry, rx, rz));
+    const box = (L, w, hh, d, color, px, py, pz, ry = 0, rx = 0, rz = 0) => part(L, new THREE.BoxGeometry(w, hh, d), color, mat(px, py, pz, ry, rx, rz));
+    const eyes = (L, ex, ey, ez, r) => { for (const s of [-1, 1]) { ball(L, r, '#ffffff', s * ex, ey, ez, 1, 1, 1, 8); ball(L, r * 0.5, CAR_DARK, s * ex * 1.04, ey + r * 0.1, ez + r * 0.75, 1, 1, 1, 6); } };
+    const saddle = (L, py, pz, color) => { cyl(L, 1.5, 1.5, 0.5, color, 0, py, pz); box(L, 3.6, 0.2, 2.8, CAR_GOLD, 0, py - 0.25, pz); };
+    // ----- the riders, each built once, facing +z, the pole through its middle -----
+    const R = [];
+    { const L = []; // a flying pig
+      ball(L, 1, '#ffb3c8', 0, 0, 0, 2.6, 2.3, 3.6, 12); ball(L, 1, '#ffb3c8', 0, 1, 3.6, 2.1, 2, 2.1, 12);
+      cyl(L, 0.9, 1, 0.9, '#f08aa8', 0, 0.6, 5.7, 0, Math.PI / 2, 0, 12);
+      for (const s of [-1, 1]) {
+        ball(L, 0.18, CAR_DARK, s * 0.35, 0.65, 6.17, 1, 1, 1, 6);
+        part(L, new THREE.ConeGeometry(0.7, 1.4, 6), '#f08aa8', mat(s * 1.2, 2.8, 3.3, 0, 0, -s * 0.5));
+        cyl(L, 0.55, 0.5, 2.6, '#ffb3c8', s * 1.2, -2.2, 2.3, 0, -0.7, 0, 8); ball(L, 0.6, '#8a5a6a', s * 1.2, -3.2, 3.2, 1, 1, 1, 6);
+        cyl(L, 0.55, 0.5, 2.6, '#ffb3c8', s * 1.2, -2.2, -2.3, 0, 0.7, 0, 8); ball(L, 0.6, '#8a5a6a', s * 1.2, -3.2, -3.2, 1, 1, 1, 6);
+        ball(L, 1, '#e8e4ff', s * 2.9, 1.5, 0.2, 0.25, 1.1, 2.4, 8); ball(L, 1, '#d6d0ff', s * 3.3, 2.3, -0.4, 0.2, 0.8, 1.8, 8); // feathery wings
+      }
+      eyes(L, 0.9, 1.6, 5.1, 0.42);
+      part(L, new THREE.TorusGeometry(0.5, 0.16, 4, 10), '#f08aa8', mat(0, 0.6, -3.7));
+      saddle(L, 2.35, -0.2, CAR_RED);
+      R.push(merge(L)); }
+    { const L = []; // a duck
+      ball(L, 1, '#ffd83a', 0, 0, 0, 2.6, 2.2, 3.8, 12);
+      part(L, new THREE.ConeGeometry(1.2, 2.4, 8), '#ffd83a', mat(0, 1.3, -3.9, 0, -2.3));
+      cyl(L, 1.1, 1.3, 2.6, '#ffd83a', 0, 2.1, 2.6, 0, 0.3, 0, 10); ball(L, 1.8, '#ffd83a', 0, 3.6, 3.2, 1, 1, 1, 12);
+      box(L, 1.6, 0.5, 2, '#ff9a3a', 0, 3.3, 5); box(L, 1.4, 0.35, 1.6, '#ff8a2a', 0, 2.95, 4.8);
+      eyes(L, 1.05, 4.1, 4.2, 0.4);
+      for (const s of [-1, 1]) { ball(L, 1, '#fff2b0', s * 2.5, 0.4, -0.2, 0.5, 1.4, 2.6, 8); box(L, 1.2, 0.25, 1.6, '#ff9a3a', s * 1, -2.4, 1); }
+      saddle(L, 2.2, -0.8, CAR_TEAL);
+      R.push(merge(L)); }
+    { const L = []; // a snail, its saddle on its shell
+      part(L, new THREE.CapsuleGeometry(1.4, 6, 4, 10), '#9ad86a', mat(0, -1.6, 0.5, 0, Math.PI / 2));
+      ball(L, 1.7, '#9ad86a', 0, -0.6, 4, 1, 1, 1, 10);
+      for (const s of [-1, 1]) { cyl(L, 0.25, 0.25, 2.4, '#8ac85a', s * 0.6, 1.4, 4.4, 0, 0, -s * 0.25, 6); }
+      eyes(L, 0.9, 2.6, 4.5, 0.6);
+      part(L, new THREE.TorusGeometry(0.6, 0.12, 4, 10, Math.PI), CAR_DARK, mat(0, -0.75, 5.6, 0, 0, Math.PI));
+      ball(L, 2.8, '#ff9a3a', 0, 1.2, -1.2, 0.9, 1, 1, 12);
+      for (const s of [-1, 1]) { part(L, new THREE.TorusGeometry(1.8, 0.3, 6, 18), '#ffd23a', mat(s * 2.15, 1.2, -1.2, Math.PI / 2)); part(L, new THREE.TorusGeometry(0.9, 0.3, 6, 12), '#ffd23a', mat(s * 2.45, 1.2, -1.2, Math.PI / 2)); }
+      saddle(L, 4.1, -1.2, '#9a7aff');
+      R.push(merge(L)); }
+    { const L = []; // a frog
+      ball(L, 1, '#5acc6a', 0, -0.4, 0, 2.8, 2, 3.2, 12); ball(L, 1, '#c8f08a', 0, -0.9, 1.4, 2.2, 1.6, 2.4, 10);
+      ball(L, 1, '#5acc6a', 0, 0.8, 2.8, 2.4, 1.7, 2.2, 12);
+      for (const s of [-1, 1]) {
+        ball(L, 1, '#5acc6a', s * 1.3, 2.4, 3.4, 1, 1, 1, 10); ball(L, 0.45, '#ff9ad0', s * 1.7, 0.6, 4.2, 1, 1, 1, 6);
+        ball(L, 1, '#4ab85a', s * 2.4, -1.6, -1.6, 1.2, 0.9, 2.2, 8); box(L, 1.6, 0.25, 1.4, '#4ab85a', s * 2.6, -2.5, -0.2);
+        cyl(L, 0.45, 0.4, 2, '#5acc6a', s * 1.6, -2, 2.6, 0, 0, 0, 8); box(L, 1.3, 0.25, 1.2, '#4ab85a', s * 1.7, -2.95, 3.2);
+      }
+      eyes(L, 1.35, 2.55, 3.95, 0.75);
+      part(L, new THREE.TorusGeometry(1.4, 0.15, 4, 14, Math.PI), CAR_DARK, mat(0, 0.35, 4.75, 0, 0, Math.PI));
+      saddle(L, 1.7, -0.4, CAR_PINK);
+      R.push(merge(L)); }
+    // ----- the stone plinth, its step and a ring of flowers -----
+    const S = [], top = new THREE.Group();
+    g.add(top);
+    const [pR, pY, sR, sY] = C.plinth;
+    part(S, new THREE.CylinderGeometry(pR, pR + 1, C.base + pY, 48), CAR_STONE[0], mat(0, (pY - C.base) / 2, 0));
+    part(S, new THREE.CylinderGeometry(pR + 0.4, pR + 0.4, 0.6, 48), CAR_STONE[2], mat(0, pY - 0.3, 0));
+    part(S, new THREE.CylinderGeometry(sR, sR, sY - pY, 48), CAR_CREAM, mat(0, (pY + sY) / 2, 0));
+    for (let k = 0; k < 48; k++) { // a ring of flower clumps on the plinth's lower step
+      const a = (k + 0.5) * Math.PI / 24, fr = (sR + pR) / 2, fx = Math.sin(a) * fr, fz = Math.cos(a) * fr;
+      ball(S, 0.9, '#4aa84a', fx, pY + 0.4, fz, 1.2, 0.6, 1.2, 6);
+      for (let j = 0; j < 3; j++) ball(S, 0.38, ['#ff7fb8', '#ffd23a', '#9a7aff', '#ff9a3a', '#ffffff'][(k + j) % 5], fx + Math.cos(a + j * 2.1) * 0.6, pY + 0.95, fz - Math.sin(a + j * 2.1) * 0.6, 1, 1, 1, 5);
+    }
+    // ----- round it on the meadow: lamp posts, and the brass ring's post -----
+    const ground = (lx, lz) => this.carGround(x, z, yaw, lx, lz) - y;
+    const LMP = [], lampList = [];
+    for (let k = 0; k < C.lamps[1]; k++) {
+      const a = (k + 0.5) * Math.PI * 2 / C.lamps[1], lr = C.lamps[0], lx = Math.sin(a) * lr, lz = Math.cos(a) * lr, gy = ground(lx, lz);
+      cyl(S, 0.45, 0.6, 11.5, '#3a4a6a', lx, gy + 5.5, lz, 0, 0, 0, 8);
+      cyl(S, 1.1, 1.3, 0.8, '#3a4a6a', lx, gy + 0.2, lz, 0, 0, 0, 8);
+      part(S, new THREE.ConeGeometry(1.6, 1.4, 8), CAR_GOLD, mat(lx, gy + 13.4, lz));
+      ball(LMP, 1.3, '#ffffff', lx, gy + 12, lz, 1, 1, 1, 10);
+      lampList.push([lx, gy, lz]);
+    }
+    merged(LMP, lampMat, top);
+    const [ra, ringR, ringY, ringRad, ringT, , postOff] = C.ring, rcx = Math.sin(ra) * ringR, rcz = Math.cos(ra) * ringR;
+    const rpx = rcx + postOff, rpz = rcz, rgy = ground(rpx, rpz), armY = ringY + ringRad + 0.6; // the post stands beside it, its arm over it
+    for (let k = 0; k < 8; k++) { const y0 = rgy + k * (armY + 2.5 - rgy) / 8, y1 = rgy + (k + 1) * (armY + 2.5 - rgy) / 8; cyl(S, 1.1, 1.1, y1 - y0, k % 2 ? CAR_GOLD : CAR_RED, rpx, (y0 + y1) / 2, rpz, 0, 0, 0, 10); }
+    cyl(S, 2, 2.4, 1.2, CAR_RED, rpx, rgy + 0.6, rpz, 0, 0, 0, 10);
+    part(S, new THREE.OctahedronGeometry(1.8), CAR_GOLD, mat(rpx, armY + 4.4, rpz, 0, 0, 0, 1, 1.2, 0.4));
+    const arm = Math.hypot(rpx - rcx, rpz - rcz);
+    cyl(S, 0.5, 0.5, arm, CAR_GOLD, (rpx + rcx) / 2, armY, (rpz + rcz) / 2, 0, 0, Math.PI / 2, 8);
+    box(S, 2.4, 1.8, 2.4, CAR_RED, rcx, armY, rcz);
+    merged(S, M.paint, top);
+    const clip = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(ringRad, ringT, 8, 32), ringMat); // (its hole along z: toward you as you come)
+    geos.push(ring.geometry);
+    clip.position.set(rcx, armY - 0.9, rcz);
+    ring.position.set(0, ringY - armY + 0.9, 0);
+    clip.add(ring);
+    top.add(clip);
+    // ----- the turning part: deck, column, organ, poles, riders, canopy and crown -----
+    const spin = new THREE.Group(), D = [], CL = [];
+    top.add(spin);
+    const [dR, dY] = C.deck, ceil = C.ceil, [rimR, rimY] = C.rim;
+    part(D, new THREE.CylinderGeometry(dR, dR, dY - sY, 48), '#c89a6a', mat(0, (sY + dY) / 2, 0));
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; box(D, 0.25, 0.1, dR - 15, '#a87a4a', Math.sin(a) * (dR + 15) / 2, dY + 0.03, Math.cos(a) * (dR + 15) / 2, a); } // its boards
+    part(D, new THREE.CylinderGeometry(dR + 0.2, dR + 0.2, 0.5, 48), CAR_GOLD, mat(0, dY - 0.1, 0));
+    // The column: painted panels and little mirrors, gold bands, up to the canopy.
+    part(D, new THREE.CylinderGeometry(12, 12, ceil + 2 - dY, 24), '#7a5aa8', mat(0, (ceil + 2 + dY) / 2, 0));
+    for (let k = 0; k < 12; k++) {
+      const a = (k + 0.5) * Math.PI / 6;
+      box(D, 5.4, 14, 0.4, k % 2 ? CAR_PINK : CAR_TEAL, Math.sin(a) * 12.1, 19, Math.cos(a) * 12.1, a);
+      part(D, new THREE.OctahedronGeometry(1.6), '#bfefff', mat(Math.sin(a) * 12.4, 28.5, Math.cos(a) * 12.4, a, 0, 0, 1, 1.3, 0.25));
+    }
+    for (const by of [dY + 2, 25, ceil + 1]) part(D, new THREE.TorusGeometry(12.3, 0.5, 6, 32), CAR_GOLD, mat(0, by, 0, 0, Math.PI / 2));
+    // The organ, on the column's front: a painted case and nine gold pipes.
+    box(D, 12, 5, 2, '#5a3a7a', 0, dY + 2.5, 12.6);
+    const pipes = [];
+    for (let k = 0; k < 9; k++) {
+      const px = (k - 4) * 1.3, ph = 6 + 7 * (1 - Math.abs(k - 4) / 4), pz = 13.2 - 0.15 * Math.abs(k - 4);
+      cyl(D, 0.55, 0.55, ph, CAR_GOLD, px, dY + 5 + ph / 2, pz, 0, 0, 0, 8);
+      box(D, 0.6, 0.5, 0.2, CAR_DARK, px, dY + 6, pz + 0.5);
+      pipes.push([px, dY + 5 + ph, pz]);
+    }
+    // The poles: candy-striped, brass-capped.
+    const riders = [];
+    let ri = 0;
+    for (const [rr, n, sc] of C.rings) {
+      for (let k = 0; k < n; k++) {
+        const a = (k + (rr < 40 ? 0.5 : 0)) * Math.PI * 2 / n, px = Math.sin(a) * rr, pz = Math.cos(a) * rr;
+        const segs = 13;
+        const sl = (ceil + 2 - dY) / segs; // up to the ceiling
+        for (let j = 0; j < segs; j++) cyl(D, 0.7, 0.7, sl, j % 2 ? CAR_GOLD : CAR_RED, px, dY + (j + 0.5) * sl, pz, 0, 0, 0, 6);
+        cyl(D, 1.2, 1.4, 1, CAR_GOLD, px, dY + 0.5, pz, 0, 0, 0, 8);
+        ball(D, 1.1, CAR_GOLD, px, ceil + 1.4, pz, 1, 1, 1, 8);
+        const m = new THREE.Mesh(R[ri % 4], M.paint);
+        m.scale.setScalar(sc);
+        m.rotation.order = 'YXZ';
+        m.rotation.y = a + Math.PI / 2; // facing the way it goes round
+        m.position.set(px, 0, pz);
+        spin.add(m);
+        riders.push({ m, a, R: rr, s: sc, ph: (ri % 2) * Math.PI + ghash(ri, 3, 7) * 0.6, y: C.ride[0] });
+        ri++;
+      }
+    }
+    // The canopy: a striped cone over a sunburst ceiling, a scalloped valance with bulbs, pennants round its rim.
+    const peak = C.peak, segs = 24;
+    for (let k = 0; k < segs; k++) {
+      const t0 = k * Math.PI * 2 / segs, tl = Math.PI * 2 / segs;
+      part(CL, new THREE.ConeGeometry(rimR, peak - rimY, 2, 1, true, t0, tl), k % 2 ? CAR_CREAM : CAR_PINK, mat(0, (peak + rimY) / 2, 0));
+      part(CL, new THREE.CircleGeometry(rimR, 2, t0, tl), k % 2 ? '#ffe2a0' : '#ffb0d0', mat(0, ceil + 2, 0, 0, Math.PI / 2));
+      part(CL, new THREE.CylinderGeometry(rimR, rimR, rimY - ceil - 2, 2, 1, true, t0, tl), k % 2 ? CAR_TEAL : CAR_GOLD, mat(0, (rimY + ceil + 2) / 2, 0));
+    }
+    for (let k = 0; k < 48; k++) { // the scallops under the valance
+      const a = (k + 0.5) * Math.PI / 24;
+      part(CL, new THREE.CircleGeometry(1.6, 8, Math.PI, Math.PI), k % 2 ? CAR_PINK : CAR_TEAL, mat(Math.sin(a) * (rimR + 0.05), ceil + 2, Math.cos(a) * (rimR + 0.05), a, 0, 0, 1, 1.25, 1));
+    }
+    merged(CL, M.cloth, spin);
+    const BA = [], BB = [];
+    for (let k = 0; k < 48; k++) { const a = k * Math.PI / 24; ball(k % 2 ? BB : BA, 0.55, '#ffffff', Math.sin(a) * (rimR + 0.4), (rimY + ceil + 2) / 2, Math.cos(a) * (rimR + 0.4), 1, 1, 1, 6); }
+    merged(BA, bulbA, spin); merged(BB, bulbB, spin);
+    for (let k = 0; k < 24; k++) { // pennants on the canopy's rim
+      const a = (k + 0.25) * Math.PI / 12, pr = rimR - 1.2, py = rimY + (peak - rimY) * (1 - pr / rimR), px = Math.sin(a) * pr, pz = Math.cos(a) * pr;
+      cyl(D, 0.12, 0.12, 4, '#dfe6ee', px, py + 2, pz, 0, 0, 0, 4);
+      part(D, new THREE.CylinderGeometry(1.3, 1.3, 0.1, 3), ['#ff7fb8', '#ffd23a', '#3cc8c8', '#9a7aff'][k % 4], mat(px, py + 3.4, pz, a + Math.PI / 2, Math.PI / 2, 0, 1, 1, 1));
+    }
+    // The crown on top, with its gold points.
+    const [cR, cY0, cY1] = C.crown;
+    part(D, new THREE.CylinderGeometry(cR, cR, cY1 - cY0, 16), '#7a5aa8', mat(0, (cY0 + cY1) / 2, 0));
+    part(D, new THREE.TorusGeometry(cR + 0.2, 0.45, 6, 20), CAR_GOLD, mat(0, cY1, 0, 0, Math.PI / 2));
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; part(D, new THREE.ConeGeometry(0.8, 2.4, 5), CAR_GOLD, mat(Math.sin(a) * cR, cY1 + 1.4, Math.cos(a) * cR)); }
+    cyl(D, 0.6, 0.8, C.globe[1] - C.globe[0] - cY1, CAR_GOLD, 0, (cY1 + C.globe[1] - C.globe[0]) / 2, 0, 0, 0, 0, 8);
+    merged(D, M.paint, spin);
+    // The little planet on top, turning the other way, with its own tiny flag.
+    const globe = new THREE.Group(), GL = [];
+    globe.position.set(0, C.globe[1], 0);
+    spin.add(globe);
+    const gr = C.globe[0];
+    ball(GL, gr, '#4f9ee8', 0, 0, 0, 1, 1, 1, 16);
+    for (let k = 0; k < 9; k++) { const a = k * 2.4, b = (ghash(k, 1, 2) - 0.5) * 2.2; ball(GL, 1, '#5aaa3a', Math.cos(b) * Math.sin(a) * gr * 0.82, Math.sin(b) * gr * 0.82, Math.cos(b) * Math.cos(a) * gr * 0.82, 1.9, 1.3, 1.9, 8); }
+    cyl(GL, 0.15, 0.15, 5, '#dfe6ee', 0, gr + 2.5, 0, 0, 0, 0, 4);
+    box(GL, 0.1, 1.6, 2.6, CAR_RED, 0, gr + 4.2, 1.3);
+    merged(GL, M.paint, globe);
+    G.scene.add(g);
+    return (this.carousel = {
+      group: g, geos, mats, pos: g.position, yaw, spin, globe, ring, clip, riders, pipes, lampList, bulbA, bulbB,
+      ringPost: [rpx, rgy, rpz, armY], ringC: [rcx, ringY, rcz], ra,
+      t: 0, ang: 0, hidden: [], seenProps: new WeakSet(), hideT: 0, noteT: 0.5, note: 0, notes: 0,
+      ringOn: true, ringT: 0, ringGrow: 1, rings: 0, ringGot: false, prevW: null,
+      inside: null, unders: 0, underGot: false, tootT: 0, bumpT: 0, knocks: 0, boings: 0, boingT: 0, seen: false,
+    });
+  }
+
+  // Trees, houses and the like standing where it stands are cleared (and come back when it goes).
+  carHideProps(h) {
+    const T = this.G.terrain, C = CAROUSEL, ox = h.pos.x, oz = h.pos.z;
+    if (!T?.chunks) return;
+    if (h.hidden.some(([im]) => !im.parent?.parent)) h.hidden = h.hidden.filter(([im]) => im.parent?.parent); // (chunks rebuilt since: theirs are gone)
+    for (const c of T.chunks.values()) {
+      const kids = c.props?.children;
+      if (!kids) continue;
+      for (const im of kids) {
+        if (!im.isInstancedMesh || h.seenProps.has(im)) continue;
+        const bs = im.geometry.boundingSphere || (im.geometry.computeBoundingSphere(), im.geometry.boundingSphere);
+        let touched = false;
+        for (let i = 0; i < im.count; i++) {
+          im.getMatrixAt(i, _m4);
+          const e = _m4.elements, px = e[12], py = e[13], pz = e[14], s = Math.hypot(e[0], e[1], e[2]);
+          if (s < 1e-6 || py > h.pos.y + 80 || py < h.pos.y - 200) continue; // (already gone, or up in the sky)
+          if (Math.hypot(px - ox, pz - oz) - (bs ? bs.radius * s : 0) > C.hide) continue;
+          h.hidden.push([im, i, _m4.clone()]);
+          im.setMatrixAt(i, _m4.makeScale(0, 0, 0));
+          touched = true;
+        }
+        if (touched) im.instanceMatrix.needsUpdate = true;
+        h.seenProps.add(im);
+      }
+    }
+  }
+
+  // Solid: plinth, deck, column, canopy, crown and globe, poles, riders, lamp posts and the ring's post. L is in its frame.
+  carSolid(h, L, r, push) {
+    const C = CAROUSEL, dRad = Math.hypot(L.x, L.z);
+    if (dRad > C.hide + 6 + r || L.y > C.globe[1] + 12 + r) return;
+    const drum = (R, y0, y1) => { // an upright cylinder about its middle
+      const d = Math.hypot(L.x, L.z);
+      if (d >= R + r || L.y <= y0 - r || L.y >= y1 + r) return;
+      const up = y1 + r - L.y, down = L.y - (y0 - r), out = R + r - d;
+      if (up <= out && up <= down) push(0, up, 0);
+      else if (out <= down && d > 1e-3) push(L.x / d * out, 0, L.z / d * out);
+      else if (out <= down) push(out, 0, 0);
+      else push(0, -down, 0);
+    };
+    const seg = (ax, ay, az, bx, by, bz, rad, soft = false) => {
+      const ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((L.x - ax) * ux + (L.y - ay) * uy + (L.z - az) * uz) / uu)) : 0;
+      const dx = L.x - (ax + ux * k), dy = L.y - (ay + uy * k), dz = L.z - (az + uz * k), d = Math.hypot(dx, dy, dz), R = rad + r;
+      if (d < R) { if (d > 1e-3) { const m = (R - d) / d; push(dx * m, dy * m, dz * m, soft); } else push(R, 0, 0, soft); }
+    };
+    const [pR, pY, sR, sY] = C.plinth, [dR, dY] = C.deck, [rimR, rimY] = C.rim;
+    drum(pR, -C.base, pY); drum(sR, pY, sY); drum(dR, sY, dY);
+    drum(C.core, dY, C.ceil + 2);
+    { // the canopy: from the scallops' bottom up to its cone
+      const d = Math.hypot(L.x, L.z), topY = rimY + (C.peak - rimY) * Math.max(0, 1 - d / rimR), bot = d < rimR - 2 ? C.ceil + 2 : C.ceil; // (the scallops hang lower round its edge)
+      if (d < rimR + r && L.y > bot - r && L.y < topY + r) {
+        const down = L.y - (bot - r), up = topY + r - L.y, out = rimR + r - d;
+        if (down <= up && down <= out) push(0, -down, 0, d < rimR - 2); // the ceiling, from under it: a soft boing
+        else if (up <= out) push(0, up, 0);
+        else if (d > 1e-3) push(L.x / d * out, 0, L.z / d * out);
+        else push(out, 0, 0);
+      }
+    }
+    drum(C.crown[0], C.crown[1], C.crown[2]);
+    seg(0, C.crown[2], 0, 0, C.globe[1], 0, 0.8);
+    seg(0, C.globe[1], 0, 0, C.globe[1], 0, C.globe[0]);
+    seg(0, C.globe[1], 0, 0, C.globe[1] + C.globe[0] + 5, 0, 0.6);
+    const dd = Math.hypot(L.x, L.z);
+    if (dd < dR + r && L.y < C.ceil + 2 + r && L.y > dY - r) { // the poles and their riders, where they are now
+      for (const q of h.riders) {
+        const th = q.a + h.ang, sn = Math.sin(th), cs = Math.cos(th), px = sn * q.R, pz = cs * q.R;
+        if (Math.abs(px - L.x) > 8 + r || Math.abs(pz - L.z) > 8 + r) continue;
+        seg(px, dY, pz, px, C.ceil + 2, pz, 0.8, true);
+        const hl = 2.2 * q.s, tx = cs * hl, tz = -sn * hl;
+        const cy = q.y + 0.8 * q.s;
+        seg(px - tx, cy, pz - tz, px + tx, cy, pz + tz, 3.2 * q.s, true);
+      }
+    }
+    if (dd > C.lamps[0] - 6 - r) {
+      for (const [lx, gy, lz] of h.lampList) {
+        if (Math.abs(lx - L.x) > 4 + r || Math.abs(lz - L.z) > 4 + r) continue;
+        seg(lx, gy, lz, lx, gy + 12, lz, 0.6);
+        seg(lx, gy + 12, lz, lx, gy + 12, lz, 1.5);
+      }
+      const [rpx, rgy, rpz, armY] = h.ringPost, [rcx, , rcz] = h.ringC;
+      seg(rpx, rgy, rpz, rpx, armY + 6.6, rpz, 1.3);
+      seg(rpx, armY, rpz, rcx, armY, rcz, 0.6);
+      seg(rcx, armY, rcz, rcx, armY, rcz, 1.6);
+    }
+  }
+
+  // The moving parts, while you're in sight of it.
+  poseCarousel(dt, dist) {
+    const h = this.carousel, C = CAROUSEL, t = h.t;
+    h.spin.rotation.y = h.ang;
+    h.globe.rotation.y = -h.ang * 3;
+    if (dist < 1100) for (const q of h.riders) { q.m.position.y = q.y; q.m.rotation.x = 0.12 * Math.cos(t * Math.PI * 2 / C.ride[2] + q.ph); }
+    const chase = Math.floor(t * (h.tootT > 0 ? 6 : 2.5)) % 2;
+    h.bulbA.color.copy(chase ? CAR_BLINK[0] : CAR_BLINK[1]);
+    h.bulbB.color.copy(chase ? CAR_BLINK[3] : CAR_BLINK[2]);
+    h.ring.visible = h.ringOn;
+    h.ring.scale.setScalar(h.ringOn ? 0.2 + 0.8 * h.ringGrow : 1); // a new one opens out
+    h.clip.rotation.x = Math.sin(t * 1.3) * 0.05; // swinging a little on its clip
+  }
+
+  updateCarousel(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = CAROUSEL;
+    if (this.carousel && Math.hypot(this.carousel.pos.x - p.pos.x, this.carousel.pos.z - p.pos.z) > C.drop) this.dropCarousel();
+    if (!p.landed && !p.dead) this.carWait -= dt;
+    if (!this.carousel && this.carWait <= 0 && !G.terrain.stale && (this.carT -= dt) <= 0) { this.carT = 0.5; this.placeCarousel(); }
+    const h = this.carousel;
+    if (!h) return;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), vol = Math.max(0, 1 - dist / C.hear);
+    h.t += dt;
+    h.ang = (h.ang + C.spin * dt) % (Math.PI * 2);
+    const [y0, y1, per] = C.ride;
+    for (const q of h.riders) q.y = y0 + (y1 - y0) * (0.5 + 0.5 * Math.sin(h.t * Math.PI * 2 / per + q.ph));
+    h.bumpT = Math.max(0, h.bumpT - dt); h.boingT = Math.max(0, h.boingT - dt);
+    h.tootT = Math.max(0, h.tootT - dt);
+    if ((h.hideT -= dt) <= 0) { h.hideT = 0.5; this.carHideProps(h); }
+    if (!h.ringOn && (h.ringT -= dt) <= 0) { h.ringOn = true; h.ringGrow = 0; }
+    if (h.ringOn && h.ringGrow < 1) h.ringGrow = Math.min(1, h.ringGrow + dt / 0.6);
+    // The waltz, with a puff from an organ pipe on each note.
+    if (dist < C.hear && (h.noteT -= dt) <= 0) {
+      h.noteT = Math.max(h.noteT + C.tune, 0.05);
+      const k = h.note++ % CAR_TUNE.length, f = CAR_TUNE[k];
+      if (k % 3 === 0) G.audio?.tone?.(CAR_BASS[(k / 3) % CAR_BASS.length], 0.3, { type: 'sine', vol: 0.035 * vol });
+      else G.audio?.tone?.(CAR_BASS[Math.floor(k / 3) % CAR_BASS.length] * 2, 0.16, { type: 'sine', vol: 0.018 * vol });
+      if (f) {
+        G.audio?.tone?.(f, 0.28, { type: 'triangle', vol: 0.03 * vol });
+        h.notes++;
+        const pp = h.pipes[(k * 5) % h.pipes.length], th = h.ang, cs = Math.cos(th), sn = Math.sin(th);
+        if (dist < 500) G.fx.emit(this.archWorld(h, pp[0] * cs + pp[2] * sn, pp[1] + 0.6, -pp[0] * sn + pp[2] * cs, _pos), 3, CAR_PUFF);
+      }
+    }
+    if (!h.seen && dist < C.tip) {
+      h.seen = true;
+      if (!this.carouselTip) { this.carouselTip = true; G.ui.notify('The Pebble Carousel! Fly under its canopy between the riders, and through the brass ring.', 'info', 4, 1); }
+    }
+    if (!p.dead && dist < C.collide) {
+      const L = this.archLocal(h, _local), r = 2.5 * (p.sizeScale || 1), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      let hit = false, hard = false, boing = false, allUp = true;
+      this.carSolid(h, L, r, (mx, my, mz, rubber) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; if (rubber) boing = true; else { hard = true; if (mx || mz || my <= 0) allUp = false; } });
+      const soft = hit && (!hard || (allUp && !!p.canLandOn?.(p.pos.y, dt))); // a pole, a rider or the ceiling (a boing), or a gentle, level touch on the plinth or deck: no knock
+      if (boing && h.boingT <= 0) { // the riders are friendly: a soft bounce off them, no harm
+        h.boingT = 0.4; h.boings++;
+        G.audio?.tone?.(330, 0.25, { type: 'sine', vol: 0.05, slide: 220 });
+        G.fx.emit(p.pos, 8, { colors: ['#ffd6ec', '#fff3b0'], speed: 6, life: 0.5, size: 1.2, drag: 1 });
+      }
+      // Under the canopy: in one side and out the other (well round from where you came in).
+      const d = Math.hypot(L.x, L.z), inside = d < C.deck[0] && L.y > C.deck[1] && L.y < C.ceil;
+      const phi = Math.atan2(L.x, L.z);
+      if (inside && h.inside === null) h.inside = phi;
+      else if (!inside && h.inside !== null) {
+        let da = Math.abs(phi - h.inside) % (Math.PI * 2);
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        if (!hit && d >= C.deck[0] && da > Math.PI / 2) {
+          h.unders++; h.tootT = 2;
+          for (let k = 0; k < CAR_TOOT.length; k++) G.audio?.tone?.(CAR_TOOT[k], k === CAR_TOOT.length - 1 ? 0.6 : 0.14, { type: 'square', vol: 0.025, delay: k * 0.1 });
+          G.fx.emit(p.pos, 36, { colors: ['#ff7fb8', '#ffd23a', '#3cc8c8', '#9a7aff'], speed: 14, life: 1.2, size: 1.8, gravity: -3, drag: 0.6 });
+          if (!h.underGot) { h.underGot = true; G.score += C.underScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.underScore} Merry-go-round!`); }
+          else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Wheee!');
+        }
+        h.inside = null;
+      }
+      // Through the brass ring, along its hole.
+      const [rcx, ringY, rcz] = h.ringC, w = L.z - rcz, off = Math.hypot(L.x - rcx, L.y - ringY); // (its hole along z)
+      if (h.prevW !== null && (w > 0) !== (h.prevW > 0) && Math.abs(w - h.prevW) < 30 && off < C.ring[3] - C.ring[4] && h.ringOn) {
+        h.ringOn = false; h.ringT = C.ring[5]; h.rings++;
+        G.audio?.sparkle?.();
+        G.audio?.tone?.(1047, 0.5, { type: 'triangle', vol: 0.04 });
+        G.audio?.tone?.(1568, 0.6, { type: 'triangle', vol: 0.03, delay: 0.08 });
+        G.fx.emit(p.pos, 30, { colors: [CAR_GOLD, '#fff3b0', '#ffffff'], speed: 12, life: 1, size: 1.6, gravity: -2, drag: 0.7 });
+        if (!h.ringGot) { h.ringGot = true; G.score += C.ringScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.ringScore} Brass ring!`); }
+        else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Got it!');
+      }
+      h.prevW = w;
+      if (hit && !soft && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(150, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+        G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
+        G.fx.emit(p.pos, 14, { colors: ['#ffd6ec', '#ffd23a', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else { h.prevW = null; h.inside = null; }
+    if (dist < C.drop) this.poseCarousel(dt, dist);
   }
 }
