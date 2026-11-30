@@ -694,6 +694,7 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .rush-btns button:hover, .rush-btns button:focus-visible { background: linear-gradient(135deg, #ffe4e4, #ffbcbc); }
 #rush-best { margin: 0; }
 #rush-pay { margin: 0; font-size: 11px; }
+#boss-book .rush-row { margin: 4px auto 10px; }
 .rush-row.locked .rush-sub { opacity: 1; font-weight: 600; }
 .rush-btns button:disabled { background: #e6e1ee; color: #6a6478; box-shadow: 0 2px 0 var(--ink); cursor: not-allowed; }
 /* The Boss Book (src/bossbook.js): its menu button and its pages. */

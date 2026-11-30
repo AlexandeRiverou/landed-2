@@ -1,4 +1,5 @@
-// The Boss Book (📖 BOSS BOOK on the title and Game Over cards): a page for every boss in BOSSES. A page stays a locked
+// The Boss Book (📖 BOSS BOOK on the title and Game Over cards): Boss Rush's buttons on top, then a page for every boss
+// in BOSSES. A page stays a locked
 // "???" until you beat that boss in a normal flight (a free flight or a Daily Flight; the Trophy Room's list of bosses
 // beaten, achievements.js, is the one record), then it shows the boss's name, where it lives, what it does, a line of
 // lore and one of its taunts. The last page is Grumbleglobe, the world boss (its own fight, not in BOSSES or a rush),
@@ -79,7 +80,10 @@ export class BossBook {
     back.className = 'panel-back';
     back.textContent = 'BACK';
     back.addEventListener('click', () => this.close());
-    card.append(h, this.sub, this.list, back);
+    // Boss Rush lives in the book, not on the title card (David, Nov 30: keep the main menu simple). The row keeps its ids,
+    // so bossrush.js and main.js still find its buttons; flying a rush from here closes the book.
+    const rush = document.getElementById('rush');
+    card.append(h, this.sub, ...(rush ? [rush] : []), this.list, back);
     el.append(card);
     el.addEventListener('click', (e) => { if (e.target === el) this.close(); });
     document.addEventListener('keydown', (e) => {
@@ -121,6 +125,7 @@ export class BossBook {
     this.fill();
     this.el.classList.remove('hidden');
     this.list.scrollTop = 0;
+    this.G.rush?.refresh();
     this.el.querySelector('.panel-back').focus({ preventScroll: true });
   }
 

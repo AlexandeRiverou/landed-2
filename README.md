@@ -101,8 +101,8 @@ setup, the SteamPipe templates in `electron/steam/` and the release checklist ar
 | Relax Mode | `R` or the ☁️ Relax Mode button at the top |
 | Photo Mode | `V` mid-flight, 📷 PHOTO MODE on the pause card, or `Y` on a pad while paused. The world freezes, the HUD goes and a free camera takes over: `WASD` move, `Q` `E` down / up, mouse drag or arrows look, `<` `>` or right-drag orbit around the plane, wheel or `+` `−` zoom (shown as a 35 mm focal length), `Z` `X` tilt, `Shift` faster, `F` looks (Natural, Golden Hour, Vivid, Dusk, Postcard, Noir), `B` vignette, `G` thirds grid, `L` photo album, `R` reset, `H` hide hints, `Space` / `Enter` snap, `V` / `Esc` back to the pause card. Pad: left stick move, right stick look, `LT` `RT` down / up, `LB` `RB` tilt, D-pad ←→ orbit ↑↓ zoom, `Y` looks, `A` snap, `X` reset, `View` album, `R3` hints, `B` back. Touch: drag to look, pinch to zoom, hold ⟲ ⟳ to orbit, on-screen SNAP / FILTER / ALBUM / BACK. A snap saves `landed-YYYYMMDD-HHMMSS.png` at least 1920 px wide (Steam store size) with the look and vignette baked in. The camera stays within 320 m of the plane. Every shot is also kept in the 🖼️ Photo Album (title card PHOTOS, `L` in Photo Mode, or tap the print): the newest 40, on this device (IndexedDB), to view large, save again or delete (`src/gallery.js`). Tuning: `src/photomode.js` |
 | Controls menu | 🎮 CONTROLS on the title and pause cards lists every key, controller button and touch gesture, grouped (flying, modes, Photo Mode, controller, touch, planes). The title card keeps a one-line tip. Edit the list in `src/controls.js` `SECTIONS` |
-| Boss Rush | on the title card: 💀 BOSS RUSH, **SPRINT · 10** (after 10 bosses beaten) or **MARATHON** (after 15) (`Tab` to it and `Enter`); on the Game Over card RUSH AGAIN, or FREE FLIGHT to leave it |
-| Boss Book | **📖 BOSS BOOK** on the title and Game Over cards: a page per boss you've beaten |
+| Boss Book | **📖 BOSS BOOK** on the title and Game Over cards: Boss Rush on top, then a page per boss you've beaten |
+| Boss Rush | in the Boss Book: **SPRINT · 10** (after 10 bosses beaten) or **MARATHON** (after 15); on the Game Over card RUSH AGAIN, or FREE FLIGHT to leave it |
 | Daily Flight | on the title card: the 📅 DAILY FLIGHT boarding pass (`Tab` to it and `Enter`, or `Y` on a pad); on the Game Over card the second button switches between a Daily Flight and a free one |
 | Fly again | on the Game Over card: the FLY AGAIN button, or `Enter` / `Space` (after 1 s, so a stray shot can't skip the card) |
 | Continue | on the Game Over card, once you got past the first zone: the CONTINUE FROM *ZONE* button, or `C` (same 1 s lock) |
@@ -277,7 +277,7 @@ skin mutation and rainbow mode still repaint for a while). The **Lore** shelf sh
 are "???" and the last page stays sealed until the other 11 are found. Saved in `localStorage` (`landed.hangar`,
 `landed.plane`, `landed.paint`).
 
-**Boss Book** (`src/bossbook.js`): a page per boss in `BOSSES`, each a locked "???" (with only a vague hint: the
+**Boss Book** (`src/bossbook.js`): Boss Rush's buttons on top (kept off the title card), then a page per boss in `BOSSES`, each a locked "???" (with only a vague hint: the
 sky, the sea, dry land or a land of its own) until that boss is beaten in a normal flight (free or Daily; the Trophy
 Room's list of bosses beaten, `landed.achievements`, is the record; the last page, Grumbleglobe, fills with Planet
 Popper). A filled page shows the boss's name, where it
