@@ -882,3 +882,29 @@ body.photo #ui, body.photo #trophy-toast, body.photo #postcard-toast, body.photo
   .pc-tile .pc-back { transition: opacity 0.2s; }
   .menu-row .postcard-btn.has-new::after { animation: none; }
 }
+
+/* Flight School (tutorial.js): the first-flight lesson card, bottom centre. Three pips (hoops, balloon, roll), the
+   line for this step, the controls for the device in use, and a skip button. Each new step pops the card in. */
+#lesson {
+  bottom: 18px; left: 50%; transform: translateX(-50%); width: min(430px, 60vw); text-align: center;
+  background: linear-gradient(160deg, #fffdf2, #fff3cf); border-color: var(--ink); pointer-events: auto;
+}
+#lesson.next { animation: lesson-in 0.45s ease-out; }
+@keyframes lesson-in { 0% { transform: translate(-50%, 14px) scale(0.92); opacity: 0; } 70% { transform: translate(-50%, -2px) scale(1.03); opacity: 1; } 100% { transform: translateX(-50%); } }
+.lesson-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.lesson-label { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #a87000; }
+.lesson-pips { display: flex; gap: 5px; }
+.lesson-pips i {
+  font-style: normal; font-size: 12px; width: 24px; height: 24px; line-height: 20px; border-radius: 50%;
+  border: 2px solid var(--ink); background: #fff; opacity: 0.45; transition: opacity 0.3s, background 0.3s;
+}
+.lesson-pips i.now { opacity: 1; background: var(--accent); box-shadow: 0 0 0 3px #ffc23a66; }
+.lesson-pips i.done { opacity: 1; background: var(--good); }
+#lesson-say { font-size: 17px; font-weight: 700; margin: 6px 0 2px; line-height: 1.2; }
+#lesson-keys { font-size: 13px; font-weight: 600; color: #7a4cff; }
+#lesson-skip { margin: 7px 0 0; padding: 3px 12px; font-size: 12px; border-radius: 999px; background: #fff; box-shadow: 0 3px 0 var(--ink); }
+body.relax #lesson { display: none; }
+/* Touch: the FIRE and BOOST buttons own the bottom right, so the card moves up under the score and objective. */
+body.touch #lesson { bottom: auto; top: 64px; width: min(380px, 52vw); }
+body.touch #lesson-say { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { #lesson.next { animation: none; } }

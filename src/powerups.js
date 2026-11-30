@@ -149,7 +149,7 @@ export class PowerUps {
       G.ui.notify(`${POWERUPS[id].name} wore off.`, 'info', 2.5, 0);
     }
 
-    if (!this.pickups.length && !p.dead && !G.relax) {
+    if (!this.pickups.length && !p.dead && !G.relax && !G.objectives.current?.calm) { // none during Flight School
       this.timer -= dt;
       if (this.timer <= 0) {
         this.timer = rand(...SPAWN_EVERY) * G.progress.spawnMul;

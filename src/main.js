@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Player } from './player.js';
 import { Enemies } from './enemies.js';
 import { Objectives } from './objectives.js';
+import { LESSON } from './tutorial.js';
 import { Persuasion } from './persuasion.js';
 import { Mutations } from './mutations.js';
 import { PowerUps } from './powerups.js';
@@ -368,7 +369,16 @@ const cardKey = () => {
   if (performance.now() - overAt < KEY_LOCK_MS) return;
   if (focused() === 'go-mode') switchMode(); else if (focused() === 'continue') continueRun(); else flyAgain();
 };
-G.input.on('Enter', cardKey);
+// Flight School (tutorial.js): Enter, B or the card's button skips it.
+// Enter waits out the lesson's first LESSON.skipLock s: the Enter that started the flight mustn't skip it unseen.
+const skipLesson = (key = false) => {
+  const L = G.objectives.current;
+  if (!G.started || G.paused || G.gameOver || !L?.lesson) return false;
+  if (!key || L.t >= LESSON.skipLock) G.objectives.endLesson(true);
+  return true;
+};
+$('lesson-skip').addEventListener('click', (e) => { e.currentTarget.blur(); skipLesson(); });
+G.input.on('Enter', () => { if (!skipLesson(true)) cardKey(); });
 G.input.on('Space', () => { if (G.gameOver || (!G.started && ['daily', 'rush-sprint', 'rush-marathon'].includes(focused()))) cardKey(); });
 G.input.on('KeyC', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); }); // the same key lock
 G.input.on('KeyP', () => setPaused(!G.paused));
@@ -379,7 +389,7 @@ G.input.on('KeyI', () => { G.input.invert = !G.input.invert; G.ui.notify(G.input
 // Gamepad: the same actions as the keys above (src/input.js has the full mapping).
 G.input.on('PadA', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else if (G.paused) setPaused(false); });
 G.input.on('PadStart', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else setPaused(!G.paused); });
-G.input.on('PadB', () => { if (G.paused) setPaused(false); });
+G.input.on('PadB', () => { if (G.paused) setPaused(false); else skipLesson(); });
 G.input.on('PadY', () => { if (!G.started) flyDaily(); else if (!G.gameOver) { if (G.paused) G.photo.enter(); } else if (performance.now() - overAt >= KEY_LOCK_MS) (G.daily.on || G.rush.on ? switchMode() : continueRun()); }); // Y: Daily Flight on the title, Photo Mode on the pause card, Continue (or Free Flight after a daily) on Game Over
 G.input.on('PadView', () => G.input.handlers.KeyI?.());
 G.input.onPad = (on) => {
