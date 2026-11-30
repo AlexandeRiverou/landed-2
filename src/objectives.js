@@ -11,6 +11,7 @@ import { mkLanding } from './runway.js';
 import { waterLine, heightAt } from './world.js';
 import { MAX_LIVES, TUCK } from './player.js';
 import { mkSiege } from './planetboss.js';
+import { mkLesson, lessonSeen, markLessonSeen } from './tutorial.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -826,6 +827,7 @@ export class Objectives {
     this.bossDeck = bossDeck();
     this.pendingBoss = false; // a boss interrupted by relax mode comes back first
     this.held = null;         // a world boss (Grumbleglobe) dozing through relax mode, resumed first
+    this.lessonOffered = false; // Flight School (tutorial.js): offered once per visit, and only until it's been seen
   }
 
   // Next boss from the deck that fits the current zone (no fort in space). Reshuffles when it runs out.
@@ -863,6 +865,8 @@ export class Objectives {
     if (G.zones.current.siege && !G.zones.siegeDone) return this.startSiege();
     // In a Daily Flight each roll here comes from the day's stream for this point in the run (daily.js).
     const n = this.completed;
+    // A first-ever flight opens with Flight School (never in a Daily Flight: that's one fair try for everyone).
+    if (n === 0 && !this.lessonOffered && !G.daily?.on && !lessonSeen()) return this.startLesson();
     if (this.pendingBoss || n >= this.nextBossAt) {
       if (!this.pendingBoss) this.nextBossAt = n + roll(G, `gap:${n}`, bossGap);
       this.pendingBoss = false;
@@ -916,6 +920,33 @@ export class Objectives {
     if (t) this.start(t[2](this.G), type);
   }
 
+  // Flight School (tutorial.js). Outside the objective count: the first real objective after it is still the
+  // run's first hoop, and boss pacing is unchanged. The developer menu calls this to replay it.
+  startLesson() {
+    const G = this.G;
+    this.lessonOffered = true;
+    this.current = mkLesson(G);
+    G.persuasion.reset(this.current);
+    G.ui.setObjective(this.current);
+    G.audio.ding(0.8);
+  }
+
+  // The lesson ends: finished (+100 and a graduation banner) or skipped (Enter, B, the card's button).
+  endLesson(skipped = false) {
+    const G = this.G, obj = this.current;
+    if (!obj?.lesson) return;
+    markLessonSeen(); // finished or skipped: it never comes back on its own
+    G.persuasion.reset(null);
+    obj.dispose(G);
+    this.current = null;
+    this.cooldown = skipped ? 2 : 3.5;
+    G.ui.setObjective(null);
+    if (skipped) { G.ui.notify('Lesson skipped. You clearly read the manual. Nobody reads the manual.', 'info', 4, 2); return; }
+    G.score += obj.reward;
+    G.ui.banner('FLIGHT SCHOOL GRADUATE!', [`+${obj.reward} points`, 'Hoops, shooting, barrel rolls: certified.', 'Real objectives start now. They get clingy.'], 4);
+    G.audio.cheer();
+  }
+
   start(obj, type) {
     const G = this.G;
     if (type !== 'boss') this.recent = [type, ...this.recent].slice(0, RECENT); // a boss doesn't push a type out
@@ -937,6 +968,7 @@ export class Objectives {
     roll(this.G, 'deck', () => { this.nextBossAt = bossGap(); this.bossDeck = bossDeck(); });
     this.recent = [];
     this.cooldown = 4;
+    if (!lessonSeen()) this.lessonOffered = false; // a run that ended mid-lesson offers it again
   }
 
   // Relax mode: the objective quietly leaves (no penalty). An interrupted boss returns first afterwards.
@@ -965,12 +997,14 @@ export class Objectives {
       return;
     }
     const r = this.current.update(dt, this.G);
-    if (r === 'done') this.complete(false);
+    if (r === 'done' && this.current.lesson) this.endLesson();
+    else if (r === 'done') this.complete(false);
     else if (r === 'fail') this.fail();
   }
   complete(forced) {
     const G = this.G, obj = this.current;
     if (!obj) return;
+    if (obj.lesson) return this.endLesson(); // the developer menu's Complete on Flight School
     const stage = G.persuasion.stage;
     let reward = forced ? 10 : obj.reward;
     const detail = [];

@@ -50,6 +50,9 @@ const seedRandom = async (page) => {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
     Object.defineProperty(Math, 'random', { value: rand, writable: true, configurable: true });
+    // Flight School (tutorial.js) opens a first-ever flight; the checks fly as a returning player. Its own check
+    // (LESSON, below) clears this and runs the lesson on purpose.
+    try { localStorage.setItem('landed.lesson', '1'); } catch { /* no storage: no lesson anyway */ }
     Object.defineProperty(window, '__smokeSeed', { value: (n) => { a = n >>> 0; } });
     // A page's own seed, so a check can start its own stream from it (see the boss loop) without rolling from this one.
     Object.defineProperty(window, '__smokeBase', { value: s >>> 0 });
@@ -7771,6 +7774,81 @@ try {
     return { ...out, idle: r(out.idle), dead: r(out.dead), climb: r(out.climb), bank: r(out.bank), fire: r(out.fire) };
   });
 
+  // Flight School (D16): a first-ever flight gets the lesson (three hoops, a balloon to shoot, a barrel roll) with no
+  // enemies, power-ups or nags; finishing pays +100 outside the objective count and saves it as seen; skipping saves
+  // it too; a Daily Flight never gets it; afterwards the first real objective is still a hoop.
+  const LESSON = await page.evaluate(async () => {
+    const { crossRing } = await import('./src/objectives.js');
+    const G = window.G, O = G.objectives, p = G.player, out = {};
+    const drop = () => { if (O.current) { O.current.dispose(G); O.current = null; } };
+    const keep = { completed: O.completed, score: G.score, cooldown: O.cooldown, offered: O.lessonOffered, god: p.god, dead: p.dead, paused: G.paused, over: G.gameOver, relax: G.relax };
+    Object.assign(G, { paused: false, gameOver: false, relax: false }); p.dead = false; // flying, as on a first flight
+    const fresh = () => { drop(); localStorage.removeItem('landed.lesson'); O.completed = 0; O.lessonOffered = false; };
+    p.god = true;
+    G.enemies.clearAll();
+    fresh();
+    O.next();
+    const L = O.current;
+    out.type = L?.type;
+    out.card = !document.getElementById('lesson').classList.contains('hidden');
+    out.say = document.getElementById('lesson-say').textContent;
+    out.hoops = L?.rings.length;
+    // Calm: the spawn timer runs out and still nothing comes; neglect never builds; no power-up floats in.
+    const n0 = G.enemies.list.length, pu0 = G.powerups.pickups.length;
+    G.enemies.spawnTimer = 0; G.powerups.timer = 0; G.persuasion.neglect = 0;
+    for (let k = 0; k < 90; k++) { p.invuln = 99; G.step(1 / 30); }
+    out.calm = G.enemies.list.length === n0 && G.powerups.pickups.length === pu0 && G.persuasion.neglect === 0 && G.persuasion.stage === 0;
+    out.stillLesson = O.current === L;
+    // Fly through each hoop: a short hop across its disc, along its axis.
+    // (Each hop is made in the hoop's own space, so it crosses the disc whatever the hoop's matrix says.)
+    out.hops = [];
+    for (const r of L.rings) {
+      r.updateMatrixWorld(true);
+      p.prevPos.copy(r.localToWorld(new p.pos.constructor(0, 0, 3))); p.pos.copy(r.localToWorld(new p.pos.constructor(0, 0, -3)));
+      const pre = crossRing(r, p.prevPos, p.pos, 22);
+      O.update(1 / 30);
+      out.hops.push({ at: r.position.toArray().map((v) => +v.toFixed(1)), scale: +r.scale.x.toFixed(2), pre, progress: L.progress, shown: r.visible, cur: O.current === L });
+    }
+    out.afterHoops = { beat: L.beat, balloon: !!L.balloon, say: document.getElementById('lesson-say').textContent };
+    // Shoot the balloon: a real shot, moved onto it.
+    p.fire();
+    for (const b of p.bullets) if (L.balloon) b.pos.copy(L.balloon.position);
+    O.update(1 / 30);
+    out.afterBalloon = { beat: L.beat, gone: !L.balloon };
+    // The barrel roll: done once it has played out.
+    const score0 = G.score;
+    p.maneuverCd = 0; p.maneuver = null; p.startManeuver('left');
+    out.rolling = !!p.maneuver?.dodge;
+    for (let k = 0; k < 60 && O.current === L; k++) { p.invuln = 99; G.step(1 / 30); }
+    out.finished = O.current !== L && !O.current;
+    out.reward = G.score - score0;
+    out.seen = localStorage.getItem('landed.lesson');
+    out.cardHidden = document.getElementById('lesson').classList.contains('hidden');
+    out.countKept = O.completed === 0;
+    out.bannerTitle = document.querySelector('#banner h1').textContent;
+    // Afterwards: not offered again; the next objective is the run's first hoop.
+    O.cooldown = 0; O.update(1 / 30);
+    out.nextType = O.current?.type;
+    // Skipping (Enter) ends it at once and also saves it as seen.
+    fresh(); O.next();
+    const S = O.current;
+    G.input.handlers.Enter(); // too soon: the Enter that started the flight mustn't skip it
+    out.skipLocked = O.current === S;
+    S.t = 2; G.input.handlers.Enter();
+    out.skipped = S?.lesson && !O.current && localStorage.getItem('landed.lesson') === '1' && document.getElementById('lesson').classList.contains('hidden');
+    // Seen: a later first objective is a plain hoop. A Daily Flight never gets the lesson, seen or not.
+    O.lessonOffered = false; O.cooldown = 0; O.next();
+    out.seenSkips = O.current?.type;
+    fresh(); G.daily.on = true; O.next(); out.dailyType = O.current?.type; G.daily.on = false;
+    // Put things back as a returning player.
+    drop(); localStorage.setItem('landed.lesson', '1');
+    Object.assign(O, { completed: keep.completed, cooldown: keep.cooldown, lessonOffered: keep.offered });
+    G.score = keep.score; p.god = keep.god; p.dead = keep.dead;
+    Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+    return out;
+  });
+  report.lesson = LESSON;
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
@@ -7790,6 +7868,14 @@ try {
     [(({ finds: { coin: c } }) => c.gone && c.score === 120 && c.boost === 1 && Math.abs(c.hull - 30) < 0.01 && c.run === 1 && c.total === 1 && c.stored === '1')(report), `hidden coin: +120, boost refilled, +20 hull, counted and remembered (${JSON.stringify(report.finds.coin)})`],
     [(({ finds: { note: n, title: t, last: l, allRead: a, reset: r, n: N } }) => N === 12 && n.score === 150 && n.shown && !n.paused && n.count === '📜 Lore 1/12' && n.title && n.stored && n.notLast && n.folded && t.startsWith('📜 Lore 1/12 · 🪙 1 hidden coin found') && l.early === 0 && l.then && a === 'coin' && r.none && r.timer === 30 && r.runCoins === 0 && r.lore === 12)(report), `lore notes: +150 and a card "Lore 1/12" (no pause, a click folds it), remembered, counted on the title card; the last page only comes last, then notes turn into coins; a new run keeps what you read (${JSON.stringify({ note: report.finds.note, title: report.finds.title, last: report.finds.last, allRead: report.finds.allRead, reset: report.finds.reset })})`],
     [report.firstObjective === 'hoop', 'first objective is a hoop'],
+    [LESSON.type === 'lesson' && LESSON.card && LESSON.hoops === 3 && /hoops/i.test(LESSON.say), `a first-ever flight opens Flight School with its card and three hoops (${JSON.stringify(LESSON)})`],
+    [LESSON.calm && LESSON.stillLesson, 'Flight School is calm: no enemies, power-ups or nags while it runs'],
+    [LESSON.afterHoops.beat === 1 && LESSON.afterHoops.balloon && /balloon/i.test(LESSON.afterHoops.say), `three hoops lead to the balloon (${JSON.stringify({ hops: LESSON.hops, after: LESSON.afterHoops })})`],
+    [LESSON.afterBalloon.beat === 2 && LESSON.afterBalloon.gone, 'shooting the balloon leads to the barrel roll'],
+    [LESSON.rolling && LESSON.finished && LESSON.reward === 100 && LESSON.cardHidden && /GRADUATE/.test(LESSON.bannerTitle), 'a barrel roll finishes Flight School: +100, graduation banner, card gone'],
+    [LESSON.seen === '1' && LESSON.countKept && LESSON.nextType === 'hoop', 'Flight School is saved as seen, outside the objective count, and the first real objective is a hoop'],
+    [LESSON.skipLocked && LESSON.skipped && LESSON.seenSkips === 'hoop', 'Enter skips Flight School (not in its first 1.5 s), saves it as seen, and it does not come back'],
+    [LESSON.dailyType !== 'lesson', 'a Daily Flight never opens Flight School'],
     [report.musicPlaying && report.engineGain <= 0.015, 'calm music plays and the engine stays quiet'],
     [report.musicSection && report.musicSection.mood === 'day' && report.musicSection.texture, 'the music is in a section (music.section shows mood, progression, texture, root)'],
     [report.music.missing.length === 0 && report.music.moods >= 8 && report.music.bad.length === 0, 'every zone\'s mood exists; sections vary progression, texture and key (small steps, back home)'],
