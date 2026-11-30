@@ -7297,6 +7297,89 @@ try {
   }
   report.daily = daily;
 
+  // Boss Rush (bossrush.js): the title card's SPRINT button flies 10 bosses (the openers first, then a mix with a sea boss
+  // and land bosses), MARATHON every boss. No objectives and no regular enemies in a rush; the clock runs only while a
+  // boss is up and stops in the breather; a land boss comes in its own land and the carrier on open sea; Relax Mode
+  // stays off; the Game Over card says how far you got (RUSH AGAIN, FREE FLIGHT, no Continue); clearing it saves the
+  // best time for its length, which the title card shows.
+  const rush = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const rp = await guard(await ctx.newPage());
+    await rp.goto(origin + '/');
+    await rp.waitForFunction(() => window.G && window.G.step && window.G.rush, null, { timeout: 30000 });
+    await rp.evaluate(() => { window.G.finds.off = true; });
+    rush.title = await rp.evaluate(async () => {
+      const m = await import('./src/bossrush.js'), { BOSSES } = await import('./src/enemies.js');
+      const sprints = [], all = m.lineup('marathon');
+      for (let k = 0; k < 20; k++) sprints.push(m.lineup('sprint'));
+      const ok = sprints.every((l) => l.length === 10 && l[0] === 'kingDrone' && l[1] === 'gooseQueen' && new Set(l).size === 10 && l.every((b) => BOSSES[b])
+        && l.some((b) => BOSSES[b].sea || BOSSES[b].swim) && l.filter((b) => BOSSES[b].lands).length >= 3);
+      return { best: document.getElementById('rush-best').textContent, ok, varied: new Set(sprints.map((l) => l.join())).size > 1,
+        all: all.length === Object.keys(BOSSES).length && new Set(all).size === all.length && all[0] === 'kingDrone', buttons: !!document.getElementById('rush-sprint') && !!document.getElementById('rush-marathon') };
+    });
+    await rp.click('#rush-sprint');
+    // Fly the rush with god mode on: spawn, fight a moment, shoot the boss down, then the breather.
+    rush.flight = await rp.evaluate(() => {
+      const G = window.G, R = G.rush, o = G.objectives, out = {};
+      G.player.god = true;
+      const steps = (s) => { for (let k = 0; k < s * 30; k++) G.step(1 / 30); };
+      const waitBoss = () => { let t = 0; while (!o.current && t < 30) { steps(0.5); t += 0.5; } return t; };
+      const kill = () => { let k = 0; while (o.current && k < 600) { for (const e of G.enemies.list) if (e.boss) e.hp = 0; G.step(1 / 30); k++; } return !o.current; };
+      const badge = () => { const b = document.getElementById('rush-badge'); return !b.classList.contains('hidden') && b.textContent; };
+      out.start = { on: R.on, total: R.total, badge: badge(), current: !!o.current, zone: G.zones.index };
+      out.wait1 = waitBoss();
+      out.first = o.current?.boss;
+      const timer = G.enemies.spawnTimer;
+      steps(3);
+      out.clock1 = R.clock;
+      out.regulars = G.enemies.spawnTimer === timer ? 0 : 1; // the regular spawn clock never ticks in a rush
+      G.setRelax(true); out.relax = G.relax;
+      out.killed1 = kill();
+      out.banner = [...document.querySelectorAll('#banner li')].map((l) => l.textContent).join(' | ');
+      out.phase = R.phase; out.index = R.index;
+      const frozen = R.clock; steps(2); out.frozen = R.clock === frozen;
+      out.wait2 = waitBoss(); out.second = o.current?.boss;
+      // Next up: a desert land boss, then the carrier.
+      R.list[2] = 'sunBeetle'; R.list[3] = 'carrier';
+      out.killed2 = kill();
+      waitBoss(); out.third = o.current?.boss; out.land3 = G.zones.current.name;
+      out.killed3 = kill();
+      waitBoss(); out.fourth = o.current?.boss;
+      const c = G.enemies.list.find((e) => e.boss);
+      out.sea4 = !!c && c.def.sea && G.terrain.surfaceHeight(c.pos.x, c.pos.z) < c.pos.y;
+      out.badge = badge();
+      out.objectivesLeft = o.completed;
+      return out;
+    });
+    rush.flight.lands = await rp.evaluate(async () => { const { BOSSES } = await import('./src/enemies.js'); return BOSSES.sunBeetle.lands; });
+    const card = () => rp.evaluate(() => {
+      const txt = (id) => document.getElementById(id).textContent;
+      return { over: window.G.gameOver, h1: document.querySelector('#gameover h1').textContent, lines: txt('go-lines'), best: txt('go-best'), again: txt('again'), mode: txt('go-mode'),
+        cont: document.getElementById('go-continue').classList.contains('hidden'), saved: JSON.parse(localStorage.getItem('landed-bossrush') || 'null') };
+    });
+    await rp.evaluate(() => window.G.endRun());
+    rush.lost = await card();
+    await rp.click('#again');
+    // A one-boss rush (the lineup cut short) to clear it and set a best time.
+    rush.win = await rp.evaluate(() => {
+      const G = window.G, R = G.rush, o = G.objectives;
+      G.player.god = true;
+      R.list = ['kingDrone'];
+      let t = 0; while (!o.current && t < 30) { for (let k = 0; k < 15; k++) G.step(1 / 30); t += 0.5; }
+      const got = o.current?.boss;
+      for (let k = 0; k < 60; k++) G.step(1 / 30);
+      let k = 0; while (o.current && k < 600) { for (const e of G.enemies.list) if (e.boss) e.hp = 0; G.step(1 / 30); k++; }
+      for (let j = 0; j < 30 * 5 && !G.gameOver; j++) G.step(1 / 30);
+      return { got, on: R.on, index: R.index, won: R.won, clock: R.clock };
+    });
+    rush.won = await card();
+    await rp.click('#go-mode');
+    rush.free = await rp.evaluate(() => { const G = window.G; return { on: G.rush.on, over: G.gameOver, zone: G.zones.index, badge: document.getElementById('rush-badge').classList.contains('hidden'), best: document.getElementById('rush-best').textContent }; });
+    await ctx.close();
+  }
+  report.rush = rush;
+
   // Achievements and the Trophy Room (achievements.js): a fresh context with 1 hidden coin and an old save (Loop won,
   // 9 butter landings). The coin unlocks Finders Keepers quietly at boot; a 10th butter landing, a beaten King Drone and a
   // power-up unlock theirs through the same calls the game makes, each once, with a toast and a Steam bridge call; the
@@ -8003,6 +8086,12 @@ try {
     [(({ first: a, second: b }) => b.on && a.seed === b.seed && a.zone === b.zone && a.types === b.types && a.gap === b.gap && a.deck === b.deck && a.heading === b.heading && a.near && b.near)(daily), `daily flight: trying again gives the same landscape, objective order and boss pacing (${JSON.stringify({ a: daily.first, b: daily.second })})`],
     [(({ over1: o }) => o.saved?.best === 777 && o.saved.runs === 1 && o.best.startsWith("Today's best: 777") && o.again === "FLY TODAY'S AGAIN" && o.mode.includes('FREE FLIGHT') && o.cont && o.lines.includes('Daily Flight') && o.streak === 2)(daily), `daily flight: Game Over keeps today's best, no Continue, FLY TODAY'S AGAIN and FREE FLIGHT, a 2-day streak (${JSON.stringify(daily.over1)})`],
     [(({ over2: o, free: f }) => o.saved?.best === 900 && o.saved.runs === 2 && o.best === '🏆 New best today!' && !f.on && f.zone === 0 && !f.over && f.badge && f.seed !== daily.first.seed)(daily), `daily flight: a better second try is a new best today; FREE FLIGHT leaves the daily run for zone 1 (${JSON.stringify({ over: daily.over2, free: daily.free })})`],
+    [(({ title: t }) => t.buttons && t.ok && t.varied && t.all && t.best === 'Best: Sprint — · Marathon —')(rush), `boss rush: SPRINT and MARATHON on the title card with no best times yet; a sprint is 10 bosses, the openers first, a sea boss and 3+ land bosses, shuffled per run; a marathon is every boss once (${JSON.stringify(rush.title)})`],
+    [(({ flight: f }) => f.start.on && f.start.total === 10 && f.start.badge === '💀 Boss 1/10 · 0:00' && !f.start.current && f.first === 'kingDrone' && f.wait1 <= 6 && f.clock1 > 2 && f.regulars <= 0 && !f.relax)(rush), `boss rush: SPRINT starts a 10-boss rush with the HUD pill, King Drone comes first within the breather, the clock runs in the fight, no regular enemies arrive and Relax Mode stays off (${JSON.stringify(rush.flight)})`],
+    [(({ flight: f }) => f.killed1 && /Boss 1\/10 down in \d:\d\d/.test(f.banner) && f.banner.includes('Next: The Goose Queen') && f.phase === 'breather' && f.index === 1 && f.frozen && f.second === 'gooseQueen' && f.wait2 <= 8)(rush), `boss rush: a boss down shows its split and the next boss on the banner, the clock stops in the breather, and the Goose Queen comes next (${JSON.stringify(rush.flight)})`],
+    [(({ flight: f }) => f.killed2 && f.third === 'sunBeetle' && f.lands.includes(f.land3) && f.killed3 && f.fourth === 'carrier' && f.sea4 && /^💀 Boss 4\/10 · \d:\d\d$/.test(f.badge) && f.objectivesLeft === 3)(rush), `boss rush: a land boss is fought in its own land and the carrier on open sea, and the pill counts the bosses (${JSON.stringify(rush.flight)})`],
+    [(({ lost: l }) => l.over && l.h1 === 'Game Over' && l.lines.includes('Boss Rush Sprint: reached boss 4/10') && l.best === 'No Sprint cleared yet' && l.again === 'RUSH AGAIN' && l.mode === '🛫 FREE FLIGHT' && l.cont && l.saved?.sprint?.runs === 1 && !l.saved.sprint.best)(rush), `boss rush: out of lives the Game Over card says how far you got, offers RUSH AGAIN and FREE FLIGHT, no Continue, and saves no time (${JSON.stringify(rush.lost)})`],
+    [(({ win: w, won: c, free: f }) => w.got === 'kingDrone' && w.won && c.over && c.h1 === 'Boss Rush Clear!' && c.lines.includes('all 1 bosses in') && c.best.startsWith('🏆 New best Sprint time:') && c.saved?.sprint?.best > 0 && c.saved.sprint.runs === 2 && !f.on && !f.over && f.zone === 0 && f.badge && /^Best: Sprint \d:\d\d · Marathon —$/.test(f.best))(rush), `boss rush: clearing it shows BOSS RUSH CLEAR with a new best time, saved for its length and shown on the title card, and FREE FLIGHT leaves the rush (${JSON.stringify({ win: rush.win, won: rush.won, free: rush.free })})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],

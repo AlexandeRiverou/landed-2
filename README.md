@@ -101,6 +101,7 @@ setup, the SteamPipe templates in `electron/steam/` and the release checklist ar
 | Relax Mode | `R` or the ☁️ Relax Mode button at the top |
 | Photo Mode | `V` mid-flight, 📷 PHOTO MODE on the pause card, or `Y` on a pad while paused. The world freezes, the HUD goes and a free camera takes over: `WASD` move, `Q` `E` down / up, mouse drag or arrows look, `<` `>` or right-drag orbit around the plane, wheel or `+` `−` zoom (shown as a 35 mm focal length), `Z` `X` tilt, `Shift` faster, `F` looks (Natural, Golden Hour, Vivid, Dusk, Postcard, Noir), `B` vignette, `G` thirds grid, `L` photo album, `R` reset, `H` hide hints, `Space` / `Enter` snap, `V` / `Esc` back to the pause card. Pad: left stick move, right stick look, `LT` `RT` down / up, `LB` `RB` tilt, D-pad ←→ orbit ↑↓ zoom, `Y` looks, `A` snap, `X` reset, `View` album, `R3` hints, `B` back. Touch: drag to look, pinch to zoom, hold ⟲ ⟳ to orbit, on-screen SNAP / FILTER / ALBUM / BACK. A snap saves `landed-YYYYMMDD-HHMMSS.png` at least 1920 px wide (Steam store size) with the look and vignette baked in. The camera stays within 320 m of the plane. Every shot is also kept in the 🖼️ Photo Album (title card PHOTOS, `L` in Photo Mode, or tap the print): the newest 40, on this device (IndexedDB), to view large, save again or delete (`src/gallery.js`). Tuning: `src/photomode.js` |
 | Controls menu | 🎮 CONTROLS on the title and pause cards lists every key, controller button and touch gesture, grouped (flying, modes, Photo Mode, controller, touch, planes). The title card keeps a one-line tip. Edit the list in `src/controls.js` `SECTIONS` |
+| Boss Rush | on the title card: 💀 BOSS RUSH, **SPRINT · 10** or **MARATHON · ALL** (`Tab` to it and `Enter`); on the Game Over card RUSH AGAIN, or FREE FLIGHT to leave it |
 | Daily Flight | on the title card: the 📅 DAILY FLIGHT boarding pass (`Tab` to it and `Enter`, or `Y` on a pad); on the Game Over card the second button switches between a Daily Flight and a free one |
 | Fly again | on the Game Over card: the FLY AGAIN button, or `Enter` / `Space` (after 1 s, so a stray shot can't skip the card) |
 | Continue | on the Game Over card, once you got past the first zone: the CONTINUE FROM *ZONE* button, or `C` (same 1 s lock) |
@@ -274,6 +275,16 @@ says "🎨 New paint in the Hangar". The livery you pick paints every plane, at 
 skin mutation and rainbow mode still repaint for a while). The **Lore** shelf shows every note you've read; the rest
 are "???" and the last page stays sealed until the other 11 are found. Saved in `localStorage` (`landed.hangar`,
 `landed.plane`, `landed.paint`).
+
+**Boss Rush** (`src/bossrush.js`): the bosses back to back against the clock. SPRINT flies 10 (King Drone and the
+Goose Queen, then 8 more: at least one sea boss and three land bosses), MARATHON every boss in `BOSSES`, shuffled per
+run after the openers. Each land boss is fought in its own land and the sea bosses on open sea: in the breather between
+fights (`RUSH.breather` 6 s, the zone changes `RUSH.jump` 2.5 s in) the game flies you there. No objectives, no zone
+progression, no world changes and no regular enemies during a rush, and no Relax Mode. The clock only runs while a boss
+is up; the HUD pill shows the boss count and the time, the BOSS DEFEATED banner the split and the next boss. Boss level
+(HP +20 a level) climbs one per fight up to `RUSH.levelCap` 4, with no modifiers or twins; a boss beaten still gives a
+spare plane. Out of lives, the Game Over card says how far you got; clearing it shows BOSS RUSH CLEAR with the time,
+and the best time per length is saved locally (`landed-bossrush`) and shown on the title card. Grumbleglobe isn't in it yet.
 
 **Daily Flight** (`src/daily.js`): one flight a day, the same for everyone on the same calendar date (the player's
 local day). The title card's boarding pass, tinted with the day's land, shows the date, **today's land** (a different
