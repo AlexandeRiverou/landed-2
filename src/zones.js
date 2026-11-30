@@ -70,7 +70,7 @@ export const ZONES = [
   {
     name: 'Metropolis', blurb: 'Skyscrapers at golden hour. The avenues are wide, the alleys are a dare, and the windows are very clean. Keep them that way.',
     world: { palette: 'metro', city: 112, amp: 0.04, hillBase: 0.05, roughness: 0.15, terrace: 0, mesa: 0, canyon: 0, spikes: 0, seaLevel: 0, snowLine: 9999, propTheme: 'city', propDensity: 0.6, floatingIslands: 0, balloons: 0.5, tempBias: -0.4 },
-    sky: 'golden', weather: 'clear', clouds: ['#ffe0c8', 25, 520], fog: 1.15, mood: 'dusk', noObjectives: ['gate', 'landing'], // a 64 m stone arch doesn't fit down a street; the towers would stand on a runway
+    sky: 'golden', weather: 'clear', clouds: ['#ffe0c8', 25, 520], fog: 1.15, mood: 'dusk', setPiece: 'clock', noObjectives: ['gate', 'landing'], // a 64 m stone arch doesn't fit down a street; the towers would stand on a runway
     lock: [...LOCK, ...SHAPE_LOCK, 'sea', 'islands', 'scale'], // the street plan sits on the ground and the sea line: keep both still
   },
   {
