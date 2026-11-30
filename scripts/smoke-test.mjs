@@ -7396,7 +7396,7 @@ try {
       out.carPlinth = knock(new V(0, 0.5, CAROUSEL.plinth[0] + 2));
       out.carCore = knock(new V(0, 20, CAROUSEL.core + 1));
       out.carCanopy = knock(new V(0, CAROUSEL.ceil + 1, 40));
-      out.carTop = knock(new V(0, CAROUSEL.rim[1] + (CAROUSEL.peak - CAROUSEL.rim[1]) * (1 - 40 / CAROUSEL.rim[0]) + 1, 40));
+      out.carTop = knock(new V(0, CAROUSEL.rim[1] + 1, CAROUSEL.rim[0] + 1.5)); // its rim, from the side (a level touch on top would be a landing)
       out.carPole = knock(() => new V(Math.sin(th()) * q0.R + 1.5, 28, Math.cos(th()) * q0.R));
       out.carRider = knock(() => new V(Math.sin(th()) * (q0.R + 4.5), q0.y + 0.8, Math.cos(th()) * (q0.R + 4.5)));
       out.carLamp = knock(() => { const [lx, gy, lz] = ca.lampList[0]; return new V(lx + 1.5, gy + 6, lz); });
