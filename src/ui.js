@@ -8,6 +8,8 @@ const $ = (id) => document.getElementById(id);
 const MAX_NOTES = 2;   // on screen at once
 const MAX_QUEUE = 3;   // waiting; anything beyond this is dropped
 const _v = new THREE.Vector3(), _t = new THREE.Vector3();
+const PAR_HURRY = 3;        // s: the par countdown turns red and pulses for the last few seconds
+const PAR_GOLD = '#ffd54a'; // beating par: flash, edge glow, sparkle, banner frame
 
 export class UI {
   constructor(G) {
@@ -83,6 +85,7 @@ export class UI {
 
   banner(title, lines, dur = 5.5) {
     const b = this.el.banner;
+    b.classList.remove('gold');
     b.querySelector('h1').textContent = title;
     const ul = b.querySelector('ul');
     ul.replaceChildren(...lines.map((l) => { const li = document.createElement('li'); li.textContent = l; return li; }));
@@ -157,6 +160,16 @@ export class UI {
     this.renderLives();
   }
 
+  // Beating par: a soft gold flash, gold edge glow and sparkle at the plane, a bright chime and a gold banner frame
+  // (banner() clears the frame). Reduced motion keeps the glow, frame and chime but skips the flash and sparkle.
+  underPar() {
+    const G = this.G, calm = G.comfort?.reducedMotion;
+    if (!calm) { this.flash(PAR_GOLD, 0.25); G.fx.sparkle(G.player.pos, PAR_GOLD); }
+    this.tint(PAR_GOLD, 1.0);
+    G.audio.sparkle();
+    this.el.banner.classList.add('gold');
+  }
+
   flash(color = '#ffffff', a = 0.6) { this.el.flash.style.background = color; this.flashA = this.G.comfort?.reducedMotion ? a * 0.5 : a; }
   // Soft edge vignette in `color`; the centre half of the screen is left untouched.
   tint(color, seconds) { this.el.tint.style.background = `radial-gradient(ellipse at center, transparent 50%, ${color}88 80%, ${color}dd 100%)`; this.el.tint.style.opacity = 1; this.tintTimer = seconds; }
@@ -187,7 +200,12 @@ export class UI {
 
     const obj = G.objectives.current;
     e.objProgress.textContent = obj ? obj.progress || '' : '';
-    e.objPar.textContent = obj && Number.isFinite(obj.par) && obj.t < obj.par ? `⏱ Par ${obj.par} s · beat it for +60` : '';
+    // Par countdown: whole seconds left, rounded up (never "0 s left" while the bonus is open); red in the last 3 s.
+    const parLeft = obj && Number.isFinite(obj.par) ? obj.par - obj.t : 0;
+    const parText = parLeft > 0 ? `⏱ Par ${obj.par} s · ${Math.ceil(parLeft)} s left for +60` : '';
+    if (e.objPar.textContent !== parText) e.objPar.textContent = parText;
+    e.objPar.classList.toggle('hurry', parLeft > 0 && parLeft <= PAR_HURRY);
+    e.objPar.classList.toggle('still', !!G.comfort?.reducedMotion);
     const t = obj && obj.target();
     if (!t || p.dead) {
       e.marker.style.display = 'none';

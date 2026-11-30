@@ -163,6 +163,12 @@ html, body {
 #obj-dist { font-size: 13px; margin-top: 2px; }
 #obj-par { font-size: 12px; font-weight: 600; margin-top: 2px; color: #b8650a; }
 #obj-par:empty { display: none; }
+#obj-par.hurry { color: #d2452b; animation: par-hurry 0.6s ease-in-out infinite alternate; transform-origin: left center; }
+#obj-par.hurry.still { animation: none; }
+@keyframes par-hurry { to { transform: scale(1.06); } }
+/* Beating par: a thin gold frame and soft glow on the success banner (ui.js underPar). */
+#banner.gold { border-color: #ffd54a; box-shadow: 0 0 18px #ffd54a88; }
+#banner.gold h1 { color: #a87000; }
 #objective.pop { animation: pop 0.5s ease-out; }
 @keyframes pop { 0% { transform: scale(0.6) rotate(-4deg); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
 

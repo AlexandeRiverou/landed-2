@@ -700,8 +700,10 @@ pays 1.5× a regular boss and a spare plane, and its par is 100 s.
     photos and bolts after every flash.
 
 **Par times and rewards:** a run's first hoop sits nearly straight ahead (within about 20°), 300–450 m out, so it's
-on screen from the start. Each objective card shows a par time ("⏱ Par 12 s · beat it for +60") until the clock passes
-it; finish under par for a +60 speed bonus. Par is 12 s for a hoop or an altitude climb, 14 s for the tiny and
+on screen from the start. Each objective card counts down its par time ("⏱ Par 12 s · 7 s left for +60", red and pulsing in the
+last 3 s, still with reduced motion) until the clock passes it; finish under par for a +60 speed bonus, a soft gold
+flash and edge glow, a sparkle and chime, and a gold-framed "UNDER PAR!" banner (no flash or sparkle with reduced
+motion). Par is 12 s for a hoop or an altitude climb, 14 s for the tiny and
 shrinking hoops, 15 s for the wandering hoop, 18 s for the searchlights, 25 s for the slalom chain, 10 s for a loop,
 8 s for a barrel roll or a bullseye, 30 s for the tour or a photo safari, 40 s for a pizza delivery or a hot potato,
 and 50 s for stars. The speed hoop gets 60% of its clock (17 s); Hold The Line has no par (it always takes its full

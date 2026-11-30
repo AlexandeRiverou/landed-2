@@ -973,8 +973,9 @@ export class Objectives {
     let reward = forced ? 10 : obj.reward;
     const detail = [];
     let spare = null;
+    const underPar = !forced && Number.isFinite(obj.par) && obj.t < obj.par;
     if (!forced) {
-      if (Number.isFinite(obj.par) && obj.t < obj.par) { reward += 60; detail.push('Speed bonus +60 (under par!)'); }
+      if (underPar) { reward += 60; detail.push('Speed bonus +60'); }
       if (stage > 0 && this.completed < FREE_HINTS) detail.push('Hints on the house');
       else if (stage > 0) {
         const fee = Math.min(reward - 20, stage * 12);
@@ -990,7 +991,7 @@ export class Objectives {
     }
     G.score += reward;
     this.completed++;
-    G.achievements?.objective(obj, { forced, underPar: !forced && Number.isFinite(obj.par) && obj.t < obj.par, noHints: stage === 0 });
+    G.achievements?.objective(obj, { forced, underPar, noHints: stage === 0 });
     G.persuasion.reset(null);
     obj.dispose(G);
     this.current = null;
@@ -1004,8 +1005,9 @@ export class Objectives {
     const lines = [`+${reward} points`, ...(info.length ? [info.join(' · ')] : []), ...changes.slice(0, 1)];
     const more = changes.length - 1;
     if (!zone && more > 0) lines.push(`+${more} more world change${more > 1 ? 's' : ''}. Look around!`);
-    const title = forced ? 'PARTICIPATION TROPHY!' : obj.type === 'boss' ? 'BOSS DEFEATED!' : obj.type === 'loop' && Math.random() < 0.5 ? 'LOOP-TASTIC!' : pick(T.successTitle);
+    const title = forced ? 'PARTICIPATION TROPHY!' : obj.type === 'boss' ? 'BOSS DEFEATED!' : underPar ? 'UNDER PAR!' : obj.type === 'loop' && Math.random() < 0.5 ? 'LOOP-TASTIC!' : pick(T.successTitle);
     G.ui.banner(title, lines, 3.5);
+    if (underPar) G.ui.underPar(); // gold flash, glow, sparkle, chime and banner frame (after banner(), which clears it)
     document.getElementById('score').classList.remove('bump');
     void document.getElementById('score').offsetWidth;
     document.getElementById('score').classList.add('bump');
