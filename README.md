@@ -724,8 +724,9 @@ crashing doesn't cost a life, so if you like where you are, stay a while. Press 
 back first. Grumbleglobe doesn't leave: it dozes (eye shut, no attacks, no damage) and wakes up when you're back.
 
 **Persuasion engine** (`src/persuasion.js`): a "neglect" meter fills while you're not making progress. It fills faster
-when you fly away and barely moves while you close in. The first tactic comes after 20 s of neglect, then one every
-14 s of neglect, and never two within 15 real seconds of each other, so even flying the wrong way gets you some peace.
+when you fly away and barely moves while you close in. The first tactic comes after 20 s of neglect (26 s during the
+first 3 objectives of a run, while you're still learning the controls), then one every 14 s of neglect, and never two
+within 15 real seconds of each other, so even flying the wrong way gets you some peace.
 The "wrong way" nag comes at most every 25 s, and never during a fight with a flying boss (circling round for a pass
 is a tactic). In a fight with a flying boss, flying off doesn't speed up neglect, and while every boss has lost you or is
 coming back there's no "getting warmer" note. A persuasion tactic that pulls the boss closer never moves one that's
@@ -750,7 +751,7 @@ on a break, and never pulls one closer than where it would wait for you. The gam
   unlimited boost, the objective teleported right in front of you... and finally, after about 3 minutes of ignoring
   it, a **participation trophy**.
 
-The pacing knobs (`FIRST_NEGLECT`, `NEGLECT_STEP`, `MIN_GAP`, `WRONG_WAY_GAP`, `TROPHY_STAGE`) sit at the top of
+The pacing knobs (`FIRST_NEGLECT`, `NEW_PLAYER_NEGLECT`, `NEW_PLAYER_OBJECTIVES`, `NEGLECT_STEP`, `MIN_GAP`, `WRONG_WAY_GAP`, `TROPHY_STAGE`) sit at the top of
 `src/persuasion.js`. A tactic that needs to turn the camera sets `G.camPeek = { at: Vector3, w: 0..1 }` (`w` is how far
 the view turns toward `at`); `Persuasion.clear()` resets it.
 

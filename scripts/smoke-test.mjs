@@ -280,6 +280,13 @@ try {
       out.persuasionPaced = G.persuasion.stage - s0;
     }
 
+    // New players get longer before the first nudge: 26 s of neglect during the first 3 objectives, 20 s after.
+    {
+      const O = G.objectives, done = O.completed;
+      out.persuasionFirst = [0, 2, 3, 7].map((n) => { O.completed = n; return G.persuasion.firstNeglect(); });
+      O.completed = done;
+    }
+
     // Ignore the objective until persuasion gives up and awards the participation trophy (skipping the cooldown).
     let stages = 0;
     for (let k = 0; k < 40 && G.objectives.completed === 0; k++) { G.persuasion.neglect = 1e4; G.persuasion.lastEscalate = -1e4; step(2); stages = Math.max(stages, G.persuasion.stage); }
@@ -7612,6 +7619,7 @@ try {
     [report.music.missing.length === 0 && report.music.moods >= 8 && report.music.bad.length === 0, 'every zone\'s mood exists; sections vary progression, texture and key (small steps, back home)'],
     [report.persuasionStages >= 10, 'persuasion escalated through its stages'],
     [report.persuasionPaced === 1, 'persuasion waits 15 s between tactics, however big the neglect'],
+    [report.persuasionFirst?.join() === '26,26,20,20', `first nudge waits 26 s for the first 3 objectives, then 20 s (got ${report.persuasionFirst})`],
     [report.tactics.errors.length === 0 && report.tactics.applied + report.tactics.skipped.length === report.tactics.total && report.tactics.skipped.length <= 3 && report.tactics.total >= 35, 'every persuasion tactic applies and disposes without errors'],
     [report.tactics.leftovers.length === 0 && report.tactics.clean, 'persuasion reset() removes every tactic\'s meshes, HUD lines, camera peek and wind'],
     [report.tactics.pillar.onGround && report.tactics.pillar.faded && report.tactics.pillar.solidTop >= report.tactics.pillar.target + 100, `the persuasion light pillar stands on the ground and reaches an objective 1500 m above it, fading out at the top (${JSON.stringify(report.tactics.pillar)})`],
