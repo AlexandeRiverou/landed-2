@@ -282,7 +282,7 @@ run after the openers. Each land boss is fought in its own land and the sea boss
 fights (`RUSH.breather` 6 s, the zone changes `RUSH.jump` 2.5 s in) the game flies you there. No objectives, no zone
 progression, no world changes and no regular enemies during a rush, and no Relax Mode. The clock only runs while a boss
 is up; the HUD pill shows the boss count and the time, the BOSS DEFEATED banner the split and the next boss. Boss level
-(HP +20 a level) climbs one per fight up to `RUSH.levelCap` 4, with no modifiers or twins; a boss beaten still gives a
+(HP +20 a level) climbs one per fight up to `RUSH.levelCap` 6, with no modifiers or twins (so times compare); a boss beaten still gives a
 spare plane. Out of lives, the Game Over card says how far you got; clearing it shows BOSS RUSH CLEAR with the time,
 and the best time per length is saved locally (`landed-bossrush`) and shown on the title card. Grumbleglobe isn't in it yet.
 

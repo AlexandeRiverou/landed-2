@@ -15,7 +15,7 @@ const OPENERS = ['kingDrone', 'gooseQueen'];
 // breather: s between fights (clock stopped); jump: s into it the zone changes (the next boss comes `breather - jump` s
 // after); levelCap: the boss level (HP +20 a level) climbs one per fight up to this; retry: s between tries at a spot,
 // reroll: s of failed tries before the land is rolled afresh; finish: s the last BOSS DEFEATED banner shows before the card.
-export const RUSH = { breather: 6, jump: 2.5, levelCap: 4, retry: 0.5, reroll: 8, finish: 3.5 };
+export const RUSH = { breather: 6, jump: 2.5, levelCap: 6, retry: 0.5, reroll: 8, finish: 3.5 };
 export const RUSH_LENGTHS = { sprint: { label: 'Sprint', count: 10 }, marathon: { label: 'Marathon', count: Object.keys(BOSSES).length } };
 
 const shuffle = (list) => {
@@ -83,7 +83,8 @@ export class BossRush {
     const named = (names) => ZONES.map((z, i) => i).filter((i) => names.includes(ZONES[i].name) && !ZONES[i].siege);
     let zone = G.zones.index;
     if (def.lands) { const own = named(def.lands); if (own.length && !own.includes(zone)) zone = own[Math.floor(Math.random() * own.length)]; }
-    else if (def.sea && (here.noGround || !findOpenSea(G))) zone = named(['Tropical Archipelago'])[0] ?? zone;
+    // (Not Volcano Land: its sea is lava, and a carrier doesn't float on lava.)
+    else if (def.sea && (here.noGround || here.name === 'Volcano Land' || !findOpenSea(G))) zone = named(['Tropical Archipelago'])[0] ?? zone;
     else if (def.ground && (here.noGround || here.siege)) zone = 0;
     else if (here.siege) zone = 0; // never the world boss's land: its own fight would start
     this.next = { kind: this.kind, zone, spot: null, tries: 0, prepared: false };
@@ -108,7 +109,7 @@ export class BossRush {
     if (this.phase === 'fight') { this.clock += dt; this.split += dt; }
     else if (this.phase === 'breather') {
       this.wait += dt;
-      if (!this.next.prepared && this.wait >= RUSH.jump) this.prepare();
+      if (!this.next.prepared && this.wait >= RUSH.jump && !G.player.dead) this.prepare(); // not mid-respawn: the jump moves you
     } else if (this.phase === 'done' && !G.gameOver) {
       this.finishT -= dt;
       if (this.finishT <= 0) { this.won = true; G.endRun(); }
@@ -129,8 +130,10 @@ export class BossRush {
     if (!spot) {
       n.tries++;
       o.cooldown = RUSH.retry;
-      if (n.tries * RUSH.retry >= RUSH.reroll) { // nowhere here: the same land again, a fresh landscape
+      if (n.tries * RUSH.retry >= RUSH.reroll) { // nowhere here: another of its lands if it has one, else a fresh landscape
         n.tries = 0;
+        const own = def.lands ? ZONES.map((z, i) => i).filter((i) => def.lands.includes(ZONES[i].name) && !ZONES[i].siege && i !== n.zone) : [];
+        if (own.length) n.zone = own[Math.floor(Math.random() * own.length)];
         G.zones.enter(n.zone); G.zones.sinceZone = 0;
         n.prepared = false;
         o.cooldown = RUSH.breather - RUSH.jump;
@@ -182,7 +185,7 @@ export class BossRush {
     const r = this.records[this.length], L = RUSH_LENGTHS[this.length].label;
     return {
       title: this.won ? 'Boss Rush Clear!' : 'Game Over',
-      line: `💀 Boss Rush ${L}: ${this.won ? `all ${this.total} bosses in ${fmtTime(this.clock)}` : `reached boss ${this.index + 1}/${this.total} · ${fmtTime(this.clock)}`}`,
+      line: `💀 Boss Rush ${L}: ${this.won ? `all ${this.total} bosses in ${fmtTime(this.clock)}` : `reached boss ${Math.min(this.index + 1, this.total)}/${this.total} · ${fmtTime(this.clock)}`}`,
       best: this.newBest ? `🏆 New best ${L} time: ${fmtTime(this.clock)}!` : r.best ? `Best ${L} time: ${fmtTime(r.best)}` : `No ${L} cleared yet`,
     };
   }
@@ -210,7 +213,7 @@ function load() {
     const out = {};
     for (const k of Object.keys(RUSH_LENGTHS)) {
       const r = d && d[k];
-      if (r && Number.isFinite(r.best) && r.best >= 0) out[k] = { best: r.best, runs: Number.isFinite(r.runs) ? r.runs : 0 };
+      if (r && Number.isFinite(r.best) && r.best >= 0 && r.best < 86400) out[k] = { best: r.best, runs: Number.isFinite(r.runs) ? r.runs : 0 };
     }
     return out;
   } catch { return {}; }
