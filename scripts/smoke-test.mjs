@@ -5547,7 +5547,10 @@ try {
   });
   // Run recap (recap.js): the Game Over card's eight stat tiles count up, a tap skips to the final numbers, a stat
   // that beats its saved best gets a BEST! badge, a first-ever run sets the bests quietly, a forced boss counts nothing.
-  L.recap = await page.evaluate(() => {
+  // These two run as plain expressions (bare page.evaluate on a string): they roll nothing, and a wrapped call would
+  // take a call number, shifting the seed of every later check on this page (a different world for the set pieces).
+  const plainEval = (fn) => page.evaluate(`(${fn.toString()})()`);
+  L.recap = await plainEval(() => {
     const G = window.G, r = G.recap, el = document.getElementById('go-recap');
     const num = (id) => el.querySelector(`[data-stat="${id}"] .rc-num`).textContent;
     const badge = (id) => !!el.querySelector(`[data-stat="${id}"] .rc-pb`);
@@ -5580,7 +5583,7 @@ try {
     };
   });
   L.again = await fresh();
-  L.recapReset = await page.evaluate(() => { const r = window.G.recap.run; return r.bosses === 0 && r.butter === 0 && r.metres < 200 && r.lands.size <= 1; });
+  L.recapReset = await plainEval(() => { const r = window.G.recap.run; return r.bosses === 0 && r.butter === 0 && r.metres < 200 && r.lands.size <= 1; });
   await page.evaluate(() => { const p = window.G.player; p.lives = 1; p.invuln = 0; p.crash('water'); for (let i = 0; i < 90 && !window.G.gameOver; i++) window.G.step(1 / 30); });
   L.overByKey = await page.evaluate(() => window.G.gameOver);
   await page.keyboard.press('Space'); // a shot just as the card appears doesn't skip it...
