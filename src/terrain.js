@@ -57,31 +57,31 @@ const ISLAND_DECKS = {
     top: 2, radius: 15, solid: 16, skirt: 3, depth: 28, scale: [0.8, 2.1], centreScale: 1,
     centre: [['house', 2], ['windmill', 1.5], ['barn', 1], ['appleTree', 1.5], ['well', 0.6], [null, 0.6]],
     rim: [['roundTree', 3], ['bush', 2], ['flowers', 2], ['sheep', 1], ['rock', 1], ['birch', 1], [null, 1]],
-    lanterns: [0, 0], whale: 0,
+    lanterns: [0, 0], whale: 0, ownRolls: true,
   },
   islandSpire: {
     top: 2, radius: 10, solid: 11, skirt: 2.5, depth: 48, scale: [0.9, 2.2], centreScale: 1,
     centre: [['castleTower', 2], ['lighthouse', 1], ['radioTower', 0.6], ['pine', 1.2]],
     rim: [['pine', 2], ['rock', 1.5], [null, 1.5]],
-    lanterns: [0, 0], whale: 0,
+    lanterns: [0, 0], whale: 0, ownRolls: true,
   },
   islandMesa: {
     top: 2, radius: 19, solid: 20.4, skirt: 12, depth: 16, scale: [0.8, 1.9], centreScale: 1,
     centre: [['ruins', 2], ['stoneCircle', 1.5], ['moai', 1], ['windmill', 0.8]],
     rim: [['rock', 2], ['rockB', 2], ['deadTree', 1], ['cactus', 0.8], ['bush', 1]],
-    lanterns: [0, 0], whale: 0,
+    lanterns: [0, 0], whale: 0, ownRolls: true,
   },
   islandCrag: {
     top: 2, radius: 14, solid: 15, skirt: 3, depth: 24, scale: [0.7, 1.8], centreScale: 1,
     centre: [['pine', 2], ['castleTower', 1], ['tent', 1], ['rockB', 1.5]],
     rim: [['pine', 3], ['snowPine', 1], ['rock', 2], ['log', 1]],
-    lanterns: [0, 0], whale: 0,
+    lanterns: [0, 0], whale: 0, ownRolls: true,
   },
   islandLake: { // the middle is a pond: a duck, or nothing
     top: 2, radius: 17, solid: 18, skirt: 3, depth: 30, scale: [0.8, 2], centreScale: 1,
     centre: [['duck', 2], [null, 1]],
     rim: [['palm', 2], ['roundTree', 2], ['parasol', 0.6], ['flowers', 1.5], ['bush', 1]],
-    lanterns: [0, 0], whale: 0,
+    lanterns: [0, 0], whale: 0, ownRolls: true,
   },
   cloudIsland: {
     top: 2, radius: 21, solid: 24, skirt: 4, depth: 26, scale: [1.2, 1.9], centreScale: 1.5,
@@ -525,15 +525,16 @@ export class Terrain {
     // In the city, things in the air float above the rooftops.
     const top = (u, v) => Math.max(gridHeight(hs, u, v), us ? gridHeight(ts, u, v) : -Infinity, world.city ? cityRoofAt(ox + u * STEP, oz + v * STEP) : -Infinity);
     const overhung = (u, v) => us && gridHeight(ts, u, v) - gridHeight(us, u, v) > THIN;
-    const rng = mulberry32(hash3(cx, cz, world.seed * 7 + world.propSalt));
+    const rng = mulberry32(hash3(cx, cz, world.seed * 7 + world.propSalt)), chunkRng = rng;
     const theme = THEMES[world.propTheme] || {};
     const buckets = {};
     const V = SEG + 1;
     // yaw: a fixed heading (cars follow their lane); aloft: up on an island, out of reach of craters and runways
-    const place = (type, x, y, z, scaleMul = 1, yaw = null, aloft = false) => {
+    // roll: its own random stream for its size, heading and colour (the sky islands' things, so they don't shift the rest)
+    const place = (type, x, y, z, scaleMul = 1, yaw = null, aloft = false, roll = null) => {
       const meta = PROPS[type];
       if (!meta) return;
-      (buckets[type] ||= []).push({ x, y, z, meta, s: scaleMul, yaw, aloft });
+      (buckets[type] ||= []).push({ x, y, z, meta, s: scaleMul, yaw, aloft, roll });
     };
 
     const attempts = Math.round(64 * world.propDensity);
@@ -573,16 +574,18 @@ export class Terrain {
     for (let k = 0, n = Math.max(1, Math.ceil(world.floatingIslands)); k < n; k++) {
       if (!(rng() < world.floatingIslands - k) || world.cave) continue;
       const u = rng() * SEG, v = rng() * SEG;
-      let type = pickWeighted(rng, ISLAND_KINDS);
-      if (type in theme) type = theme[type];
-      if (!type) continue;
+      // The new island shapes roll from their own stream: the rest of the chunk's props come out as they always have.
+      const irng = mulberry32(hash3(cx, cz, world.seed * 7 + world.propSalt + 7919 * (k + 1)));
+      const type = theme.floatingIsland || pickWeighted(irng, ISLAND_KINDS);
       const x = ox + u * STEP, y = Math.max(top(u, v), world.seaLevel) + 140 + rng() * 240, z = oz + v * STEP;
       const deck = ISLAND_DECKS[type];
       if (!deck) { place(type, x, y, z); continue; }
-      const s = deck.scale[0] + rng() * (deck.scale[1] - deck.scale[0]), w = s * world.propScale;
+      const r = deck.ownRolls ? irng : rng;
+      const s = deck.scale[0] + r() * (deck.scale[1] - deck.scale[0]), w = s * world.propScale;
       place(type, x, y, z, s);
       chunk.islands.push({ kind: type, x, z, top: y + deck.top * w, r: deck.solid * w, skirt: deck.skirt * w, depth: deck.depth * w });
-      decorateIsland(deck, x, y + deck.top * w, z, deck.radius * w, rng, place, theme);
+      const put = deck.ownRolls ? (t, a, b, c, m, yaw, aloft) => place(t, a, b, c, m, yaw, aloft, irng) : place;
+      decorateIsland(deck, x, y + deck.top * w, z, deck.radius * w, r, put, deck.ownRolls ? theme : {});
     }
     if (world.underwater) { // where the sky would have balloons, the sea has fish
       for (let k = 0; k < 2; k++) {
@@ -599,7 +602,7 @@ export class Terrain {
       const list = buckets[type];
       const im = new THREE.InstancedMesh(PROPS[type].geo, propMaterial, list.length);
       list.forEach((it, i) => {
-        const m = it.meta;
+        const m = it.meta, rng = it.roll || chunkRng;
         const s = (m.scale[0] + rng() * (m.scale[1] - m.scale[0])) * world.propScale * it.s;
         _e.set((rng() - 0.5) * m.tilt, it.yaw ?? rng() * Math.PI * 2, (rng() - 0.5) * m.tilt);
         _q.setFromEuler(_e);
