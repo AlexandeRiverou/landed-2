@@ -8163,9 +8163,51 @@ try {
   });
   report.lesson = LESSON;
 
+  // Sky islands come in several shapes and are solid like the ground: the deck is ground you can land on, the rock under
+  // it is a roof, and flying into one crashes you without digging a crater in the ground far below. (Last: it reshapes
+  // the world and crashes the plane.)
+  report.islands = await page.evaluate(() => {
+    const G = window.G, p = G.player, T = G.terrain, out = {};
+    Object.assign(G.world, { floatingIslands: 2, cave: 0 }); T.rebuildAll(); T.update(p.pos, 999);
+    const isles = [...new Set([...T.islandCells.values()].flat())];
+    out.count = isles.length;
+    out.kinds = [...new Set(isles.map((s) => s.kind))].sort().join();
+    const big = isles.filter((s) => s.r > 12).sort((a, b) => Math.hypot(a.x - p.pos.x, a.z - p.pos.z) - Math.hypot(b.x - p.pos.x, b.z - p.pos.z));
+    const s = big[0];
+    if (!s) return out;
+    const low = s.top - s.skirt - s.depth - 20;
+    out.deck = T.surfaceHeight(s.x, s.z, s.top + 5) === s.top;
+    out.roof = T.ceilingHeight(s.x, s.z, low) < s.top - s.skirt;
+    out.under = T.surfaceHeight(s.x, s.z, low) < low; // below it, the ground is the real ground
+    out.beside = T.surfaceHeight(s.x + s.r + 2, s.z, s.top + 5) !== s.top && !T.islandAt(s.x + s.r + 2, s.top, s.z, 0);
+    out.inRock = !!T.islandAt(s.x, s.top - 1, s.z, 0);
+    // Landing: level and sinking gently onto the deck counts.
+    G.enemies.spawnTimer = 1e9; G.objectives.cooldown = 1e9;
+    if (G.objectives.current) { G.objectives.current.dispose(G); G.objectives.current = null; }
+    p.maneuver = null; p.quat.identity(); p.updateAxes();
+    p.prevPos.set(s.x, s.top + 1.75, s.z + 1); p.pos.set(s.x, s.top + 1.7, s.z);
+    out.canLand = p.canLand(s.top, 1 / 30);
+    // Flying level into its side: a crash, and no crater dug in the ground below.
+    let dug = 0, why = null;
+    const deform = T.deform, crash = p.crash;
+    T.deform = (...a) => { dug++; return deform.apply(T, a); };
+    p.crash = function (reason, text) { why = reason; return crash.call(this, reason, text); };
+    Object.assign(p, { god: false, invuln: 0, grace: 0, dead: false, lives: 99 });
+    G.powerups.resetRun();
+    p.landed = null; p.quat.identity(); p.updateAxes();
+    p.pos.set(s.x, s.top - 1, s.z + s.r + 25); p.prevPos.copy(p.pos);
+    for (let k = 0; k < 90 && !p.dead; k++) { p.invuln = 0; p.grace = 0; G.step(1 / 30); }
+    out.crashed = p.dead && (why === 'ground' || why === 'roof');
+    out.why = why; out.dug = dug;
+    out.at = Math.hypot(p.pos.x - s.x, p.pos.z - s.z) <= s.r + 1;
+    T.deform = deform; p.crash = crash;
+    return out;
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ islands: i }) => i.count >= 10 && i.kinds.split(',').length >= 4 && i.deck && i.roof && i.under && i.beside && i.inRock && i.canLand && i.crashed && i.at && i.dug === 0)(report), `sky islands: several shapes, and solid: the deck is ground you can land on, the underside a roof, flying into one crashes you and digs no crater below (${JSON.stringify(report.islands)})`],
     [(({ pad: p }) => p.idle.pitch === 0 && !p.idle.shoot && p.dead.pitch === 0 && p.dead.roll === 0 && p.climb.pitch > 0.95 && p.bank.roll > 0.95
       && p.fire.shoot && p.fire.boost && p.fire.yaw === 1 && p.stunt.length === 1 && p.stunt[0] === 'up' && p.cleared && p.pressed.join() === 'A,Start'
       && p.rumble.length === 1 && p.rumble[0].type === 'dual-rumble' && p.rumble[0].strongMagnitude > 0.3 && p.keysStill > 0.95)(report), `gamepad: left stick flies (deadzone, up climbs), RT shoots, LT boosts, RB rudder, a right-stick push is one stunt (dropped if queued before take-off or resume), A and Start press once each, a hit rumbles, and the keyboard still flies with no pad (${JSON.stringify(report.pad)})`],

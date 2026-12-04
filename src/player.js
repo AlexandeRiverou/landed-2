@@ -697,9 +697,10 @@ export class Player {
       b.pos.addScaledVector(b.vel, dt);
       b.mesh.position.copy(b.pos);
       if (b.life <= 0) { this.removeBullet(i); continue; }
-      if (b.pos.y < this.G.terrain.surfaceHeight(b.pos.x, b.pos.z, b.pos.y)) {
+      const isle = this.G.terrain.islandAt(b.pos.x, b.pos.y, b.pos.z, 0); // sky islands stop bullets, from any side
+      if (isle || b.pos.y < this.G.terrain.surfaceHeight(b.pos.x, b.pos.z, b.pos.y)) {
         // Bullets blast real holes in the ground: a fresh hit digs a pit, more hits on it dig it out fast.
-        this.G.terrain.deform(b.pos.x, b.pos.z, BULLET_CRATER.r, BULLET_CRATER.depth);
+        if (!isle) this.G.terrain.deform(b.pos.x, b.pos.z, BULLET_CRATER.r, BULLET_CRATER.depth);
         this.G.fx.dirt(b.pos);
         this.G.audio.thump();
         this.removeBullet(i);
@@ -758,10 +759,12 @@ export class Player {
     G.input?.rumble?.(1, 450);
     const free = G.relax || this.god; // Relax Mode is no-pressure, and god mode is for testing: no life lost
     if (!free) this.lives = Math.max(0, this.lives - 1);
+    const isle = (reason === 'ground' || reason === 'roof') && G.terrain.islandAt(this.pos.x, this.pos.y, this.pos.z);
+    if (isle && !text) text = pick(T.crashIsland);
     if (reason === 'water') G.fx.splash(this.pos);
     else {
       G.fx.explosion(this.pos);
-      if (reason === 'ground') G.terrain.deform(this.pos.x, this.pos.z, 12, 6); // you left a mark
+      if (reason === 'ground' && !isle) G.terrain.deform(this.pos.x, this.pos.z, 12, 6); // you left a mark (not on the ground far below an island)
     }
     G.audio.explode();
     G.ui.flash('#ffffff', 0.5);

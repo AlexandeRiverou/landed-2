@@ -96,6 +96,13 @@ export const T = {
     "Patch notes for the universe:",
     "Meanwhile, in the environment department:",
   ],
+  crashIsland: [
+    "That island was not a cloud. It was a rock wearing grass.",
+    "Islands float. You, it turns out, bounce. Badly.",
+    "Physics took the day off, but the island came in to work.",
+    "You found the one thing up here harder than your landing.",
+    "Somewhere, a sheep on that island is very upset with you.",
+  ],
   crashGround: [
     "You have successfully located the ground.",
     "Terrain: 1, You: 0.",

@@ -11,7 +11,7 @@ export const SEG = 40;
 const STEP = CHUNK / SEG;
 const GW = SEG + 3; // height grid width incl. one-vertex border for normals
 export const RADIUS = 4;
-const AIRBORNE = new Set(['floatingIsland', 'cloudIsland', 'hotAirBalloon', 'fishSchool', 'skyLantern', 'cloudWhale']);
+const AIRBORNE = new Set(['floatingIsland', 'islandSpire', 'islandMesa', 'islandCrag', 'islandLake', 'cloudIsland', 'hotAirBalloon', 'fishSchool', 'skyLantern', 'cloudWhale']);
 const SCORCH = (() => { const c = new THREE.Color('#4a3424'); return [c.r, c.g, c.b]; })();
 const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const CEIL_ROCK = [rgb('#6a6080'), rgb('#5a5470'), rgb('#7a7090')];
@@ -50,14 +50,49 @@ const ALL_PICKS = [...new Set([...Object.values(TABLES).flat().map((e) => e[0]),
 // Islands with things standing on them, by island prop. The island is a fixed size, so its flat top sits
 // `top` × scale above where it's placed and is `radius` × scale wide. One centrepiece in the middle, a few
 // small things around the rim, lanterns floating beside it, and now and then a whale drifting past.
+// Islands are solid (see islandCells): the deck is ground out to `solid` × scale, `skirt` × scale thick at its edge,
+// and the rock under it tapers `depth` × scale further down to a point under the middle.
 const ISLAND_DECKS = {
+  floatingIsland: { // the meadow
+    top: 2, radius: 15, solid: 16, skirt: 3, depth: 28, scale: [0.8, 2.1], centreScale: 1,
+    centre: [['house', 2], ['windmill', 1.5], ['barn', 1], ['appleTree', 1.5], ['well', 0.6], [null, 0.6]],
+    rim: [['roundTree', 3], ['bush', 2], ['flowers', 2], ['sheep', 1], ['rock', 1], ['birch', 1], [null, 1]],
+    lanterns: [0, 0], whale: 0,
+  },
+  islandSpire: {
+    top: 2, radius: 10, solid: 11, skirt: 2.5, depth: 48, scale: [0.9, 2.2], centreScale: 1,
+    centre: [['castleTower', 2], ['lighthouse', 1], ['radioTower', 0.6], ['pine', 1.2]],
+    rim: [['pine', 2], ['rock', 1.5], [null, 1.5]],
+    lanterns: [0, 0], whale: 0,
+  },
+  islandMesa: {
+    top: 2, radius: 19, solid: 20.4, skirt: 12, depth: 16, scale: [0.8, 1.9], centreScale: 1,
+    centre: [['ruins', 2], ['stoneCircle', 1.5], ['moai', 1], ['windmill', 0.8]],
+    rim: [['rock', 2], ['rockB', 2], ['deadTree', 1], ['cactus', 0.8], ['bush', 1]],
+    lanterns: [0, 0], whale: 0,
+  },
+  islandCrag: {
+    top: 2, radius: 14, solid: 15, skirt: 3, depth: 24, scale: [0.7, 1.8], centreScale: 1,
+    centre: [['pine', 2], ['castleTower', 1], ['tent', 1], ['rockB', 1.5]],
+    rim: [['pine', 3], ['snowPine', 1], ['rock', 2], ['log', 1]],
+    lanterns: [0, 0], whale: 0,
+  },
+  islandLake: { // the middle is a pond: a duck, or nothing
+    top: 2, radius: 17, solid: 18, skirt: 3, depth: 30, scale: [0.8, 2], centreScale: 1,
+    centre: [['duck', 2], [null, 1]],
+    rim: [['palm', 2], ['roundTree', 2], ['parasol', 0.6], ['flowers', 1.5], ['bush', 1]],
+    lanterns: [0, 0], whale: 0,
+  },
   cloudIsland: {
-    top: 2, radius: 21, scale: [1.2, 1.9], centreScale: 1.5,
+    top: 2, radius: 21, solid: 24, skirt: 4, depth: 26, scale: [1.2, 1.9], centreScale: 1.5,
     centre: [['cloudCastle', 3], ['marbleTemple', 2], ['goldenGate', 1.6], ['skyLighthouse', 1.4], ['giantHarp', 1.2], ['balloonDock', 1.2], ['rainbowArch', 1.2], ['wingedStatue', 0.8]],
     rim: [['cloudPuff', 4], ['wingedStatue', 0.8], ['giantHarp', 0.25], [null, 1]],
     lanterns: [1, 4], whale: 0.12,
   },
 };
+
+// Which island shape floats over a chunk (themes can still swap them all, like the Cloud Kingdom's).
+const ISLAND_KINDS = [['floatingIsland', 3], ['islandSpire', 1.5], ['islandMesa', 1.5], ['islandCrag', 1.5], ['islandLake', 1.2]];
 
 export const THEMES = {
   default: {},
@@ -118,7 +153,7 @@ export const THEMES = {
     ...Object.fromEntries(ALL_PICKS.map((k) => [k, null])),
     roundTree: 'cloudPuff', pine: 'cloudPuff', birch: 'cloudPuff', bush: 'cloudPuff', appleTree: 'cloudPuff', snowPine: 'cloudPuff', palm: 'cloudPuff', cactus: 'cloudPuff',
     rock: 'cloudPuff', rockB: 'cloudPuff', windmill: 'goldenGate', castleTower: 'goldenGate', stoneCircle: 'marbleTemple', ruins: 'marbleTemple', lighthouse: 'skyLighthouse',
-    floatingIsland: 'cloudIsland',
+    floatingIsland: 'cloudIsland', islandSpire: 'cloudIsland', islandMesa: 'cloudIsland', islandCrag: 'cloudIsland', islandLake: 'cloudIsland',
   },
   duck: { cow: 'duck', sheep: 'duck', sailboat: 'duck', whale: 'duck', boat: 'duck', buoy: 'duck', house: 'duck', rockB: 'duck', bush: 'duck' },
 };
@@ -146,6 +181,7 @@ export class Terrain {
     this.nextDirtyBuild = 0;
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.water = new Water(G);
+    this.islandCells = new Map(); // chunk key → the solid islands over that square (an island near an edge is in several)
   }
 
   // Every chunk rebuilds for the new world (the tunnels follow the new mountains, the city its new ground). With a
@@ -233,6 +269,7 @@ export class Terrain {
   }
 
   unload(c) {
+    this.indexIslands(c, false);
     this.G.scene.remove(c.mesh, c.props);
     c.mesh.geometry.dispose();
     if (c.ceil) { this.G.scene.remove(c.ceil); c.ceil.geometry.dispose(); }
@@ -323,6 +360,42 @@ export class Terrain {
     if (chunk.over) this.G.scene.add(chunk.over);
     if (chunk.city) this.G.scene.add(chunk.city);
     this.chunks.set(k, chunk);
+    this.indexIslands(chunk, true);
+  }
+
+  // File a chunk's islands under every square they reach (add), or take them out again.
+  indexIslands(c, add) {
+    for (const s of c.islands || []) {
+      for (let j = Math.floor((s.z - s.r) / CHUNK); j <= Math.floor((s.z + s.r) / CHUNK); j++) {
+        for (let i = Math.floor((s.x - s.r) / CHUNK); i <= Math.floor((s.x + s.r) / CHUNK); i++) {
+          const k = key(i, j), list = this.islandCells.get(k);
+          if (add) { if (list) list.push(s); else this.islandCells.set(k, [s]); }
+          else if (list) { const n = list.indexOf(s); if (n >= 0) list.splice(n, 1); if (!list.length) this.islandCells.delete(k); }
+        }
+      }
+    }
+  }
+
+  // Sky islands are solid. Over one at (x, z) its deck is the ground for anything at or above the middle of the island
+  // there, and its underside is the roof for anything below it, the same way the Hollow Peaks' rock works.
+  islandGround(x, z, y, g) {
+    if (!this.islandCells.size) return g;
+    const list = this.islandCells.get(key(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+    if (list) for (const s of list) { const u = islandUnder(s, x, z); if (u !== null && y >= (u + s.top) / 2 && s.top > g) g = s.top; }
+    return g;
+  }
+  islandRoof(x, z, y, r) {
+    if (!this.islandCells.size) return r;
+    const list = this.islandCells.get(key(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+    if (list) for (const s of list) { const u = islandUnder(s, x, z); if (u !== null && y < (u + s.top) / 2 && u < r) r = u; }
+    return r;
+  }
+  // The island whose rock (x, y, z) is in or just touching (`pad` m), or null. A hit here digs no crater in the ground.
+  islandAt(x, y, z, pad = 3) {
+    if (!this.islandCells.size) return null;
+    const list = this.islandCells.get(key(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+    if (list) for (const s of list) { const u = islandUnder(s, x, z); if (u !== null && y > u - pad && y < s.top + pad) return s; }
+    return null;
   }
 
   // The cave roof for one chunk: the floor's grid, flipped to face down, in dark rock with glowing veins.
@@ -405,6 +478,10 @@ export class Terrain {
   // Give `y` to ask from inside a tunnel: below the middle of the rock over it, the tunnel roof is
   // your roof; above that (or without y) you're over the mountain, with open sky.
   ceilingHeight(x, z, y = Infinity) {
+    return this.islandRoof(x, z, y, this.rockRoof(x, z, y));
+  }
+
+  rockRoof(x, z, y) {
     const sea = world.underwater ? world.seaLevel - SURFACE_MARGIN : Infinity;
     if (world.tunnels) {
       const o = this.overhang(x, z);
@@ -421,6 +498,10 @@ export class Terrain {
   // mountain top, unless `y` is below the middle of the rock: then it's the tunnel floor. In the city, a
   // building's roof (its walls are sheer: one step from the street to the roof).
   surfaceHeight(x, z, y = Infinity) {
+    return this.islandGround(x, z, y, this.landHeight(x, z, y));
+  }
+
+  landHeight(x, z, y) {
     if (world.tunnels) {
       const o = this.overhang(x, z);
       if (o && y >= (o.under + o.top) / 2) return o.top;
@@ -436,6 +517,7 @@ export class Terrain {
     const group = new THREE.Group();
     const { cx, cz, hs, us, ts } = chunk;
     const ox = cx * CHUNK, oz = cz * CHUNK;
+    chunk.islands = [];
     // Over a tunnel, things in the air float above the mountain top, and nothing stands under a rock lip.
     // In the city, things in the air float above the rooftops.
     const top = (u, v) => Math.max(gridHeight(hs, u, v), us ? gridHeight(ts, u, v) : -Infinity, world.city ? cityRoofAt(ox + u * STEP, oz + v * STEP) : -Infinity);
@@ -488,12 +570,16 @@ export class Terrain {
     for (let k = 0, n = Math.max(1, Math.ceil(world.floatingIslands)); k < n; k++) {
       if (!(rng() < world.floatingIslands - k) || world.cave) continue;
       const u = rng() * SEG, v = rng() * SEG;
-      const type = theme.floatingIsland || 'floatingIsland', x = ox + u * STEP, y = Math.max(top(u, v), world.seaLevel) + 140 + rng() * 240, z = oz + v * STEP;
+      let type = pickWeighted(rng, ISLAND_KINDS);
+      if (type in theme) type = theme[type];
+      if (!type) continue;
+      const x = ox + u * STEP, y = Math.max(top(u, v), world.seaLevel) + 140 + rng() * 240, z = oz + v * STEP;
       const deck = ISLAND_DECKS[type];
       if (!deck) { place(type, x, y, z); continue; }
       const s = deck.scale[0] + rng() * (deck.scale[1] - deck.scale[0]), w = s * world.propScale;
       place(type, x, y, z, s);
-      decorateIsland(deck, x, y + deck.top * w, z, deck.radius * w, rng, place);
+      chunk.islands.push({ kind: type, x, z, top: y + deck.top * w, r: deck.solid * w, skirt: deck.skirt * w, depth: deck.depth * w });
+      decorateIsland(deck, x, y + deck.top * w, z, deck.radius * w, rng, place, theme);
     }
     if (world.underwater) { // where the sky would have balloons, the sea has fish
       for (let k = 0; k < 2; k++) {
@@ -533,12 +619,13 @@ export class Terrain {
 }
 
 // Stand things on an island's flat top (y) of radius r, and hang lanterns (and maybe a whale) in the air beside it.
-function decorateIsland(deck, x, y, z, r, rng, place) {
-  place(pickWeighted(rng, deck.centre), x, y, z, deck.centreScale, null, true);
+function decorateIsland(deck, x, y, z, r, rng, place, theme = {}) {
+  const themed = (t) => (t in theme ? theme[t] : t); // the island's trees are lollipops in Candy land too
+  place(themed(pickWeighted(rng, deck.centre)), x, y, z, deck.centreScale, null, true);
   const n = 2 + Math.floor(rng() * 3), a0 = rng() * Math.PI * 2;
   for (let k = 0; k < n; k++) {
     const a = a0 + (k / n) * Math.PI * 2, d = r * (0.68 + rng() * 0.14);
-    place(pickWeighted(rng, deck.rim), x + Math.cos(a) * d, y, z + Math.sin(a) * d, 0.8, null, true);
+    place(themed(pickWeighted(rng, deck.rim)), x + Math.cos(a) * d, y, z + Math.sin(a) * d, 0.8, null, true);
   }
   const lanterns = deck.lanterns[0] + Math.floor(rng() * (deck.lanterns[1] - deck.lanterns[0] + 1));
   for (let k = 0; k < lanterns; k++) {
@@ -549,6 +636,14 @@ function decorateIsland(deck, x, y, z, r, rng, place) {
     const a = rng() * Math.PI * 2, d = r * 2.5 + 40 + rng() * 60;
     place('cloudWhale', x + Math.cos(a) * d, y + 30 + rng() * 60, z + Math.sin(a) * d, 1, null, true);
   }
+}
+
+// Under an island at (x, z): where its rock ends below (the skirt under the deck's edge, deeper toward the middle), or
+// null off its edge.
+function islandUnder(s, x, z) {
+  const d2 = (x - s.x) ** 2 + (z - s.z) ** 2;
+  if (d2 >= s.r * s.r) return null;
+  return s.top - s.skirt - s.depth * (1 - Math.sqrt(d2) / s.r);
 }
 
 function gridHeight(hs, fx, fz) {
