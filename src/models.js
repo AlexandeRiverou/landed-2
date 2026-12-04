@@ -49,6 +49,7 @@ const C = {
 
 export const propMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 export const PROPS = {};
+const OLD_ISLAND_ROLLS = 56; // Math.random rolls the single old sky island model made (see the sky islands in buildProps)
 
 function def(name, parts, meta = {}) {
   PROPS[name] = {
@@ -138,12 +139,45 @@ export function buildProps() {
   ], { scale: [0.8, 1.6], sea: true, sink: 0 });
   def('boat', [P(Box(4, 2, 10), C.brown, { y: 1 }), P(Cone(2, 3, 4), C.brown, { y: 1, z: 6.2, rx: PI / 2, ry: PI / 4, sx: 1.4 }), P(Box(3, 2.5, 3), C.white, { y: 3.2, z: -2 }), P(Cyl(0.2, 0.2, 9), C.trunk, { y: 6.5, z: 1.5 }), P(Box(0.15, 6, 4), C.white, { y: 7, z: 3.4 })], { scale: [0.9, 1.3], sea: true, sink: 0.6, tints: ['#ffffff', '#ffd0d0', '#d0e0ff'] });
   def('buoy', [P(Cyl(1, 1.5, 3, 8), C.red, { y: 1 }), P(Cone(1, 2, 8), C.white, { y: 3.5 }), P(Sph(0.5, 5, 4), C.yellow, { y: 4.8 })], { scale: [1, 1.5], sea: true, sink: 0.5 });
-  def('floatingIsland', [
-    P(Cone(16, 28, 7), '#7a6a58', { y: -14, rx: PI }), P(Cone(9, 14, 6), '#5f544a', { x: 4, y: -24, rx: PI }),
-    P(Cyl(16, 16, 3, 7), C.grass, { y: 0.5 }),
-    P(Cyl(0.8, 1.2, 6), C.trunk, { x: 4, y: 5 }), ...treeTop(4, 2, 0, 1),
-    P(Dod(2.5), C.rock, { x: -7, y: 3 }), P(Box(0.6, 26, 3), '#a8e0ff', { x: -15.6, y: -11, z: 0 }),
-  ], { scale: [0.8, 1.6], sink: 0 });
+  // Sky islands. Five shapes, all with a flat deck on top at y = 2 (terrain.js ISLAND_DECKS stands things on it and
+  // makes the island solid: the deck is ground, the rock under it tapers to a point). Sized by the terrain, not here.
+  // Three rolls Math.random for every geometry's id. The islands roll theirs from a stream of their own, and the main
+  // stream rolls as many as the one island model they replaced did, so every roll after them comes out as it did.
+  const mainRandom = Math.random;
+  let islandRoll = 1;
+  Math.random = () => ((islandRoll = (islandRoll * 16807) % 2147483647) - 1) / 2147483646;
+  try {
+    const fall = '#a8e0ff';
+    def('floatingIsland', [ // the meadow: grass, brown rock, a waterfall off one side
+      P(Cyl(16, 16, 3, 7), C.grass, { y: 0.5 }), P(Cyl(16.2, 15.4, 1.4, 7), '#8a6a48', { y: -1.4 }),
+      P(Cone(16, 28, 7), '#7a6a58', { y: -14, rx: PI }), P(Cone(9, 14, 6), '#5f544a', { x: 4, y: -24, rx: PI }),
+      P(Box(0.6, 26, 3), fall, { x: -15.6, y: -11 }), P(Sph(2.2, 6, 4), '#ffffff', { x: -15.6, y: -24, sy: 0.6 }),
+    ], { scale: [1, 1], sink: 0 });
+    def('islandSpire', [ // a narrow needle of violet rock with crystals hanging off it
+      P(Cyl(11, 11, 2.5, 6), '#6ab04a', { y: 0.75 }), P(Cone(11, 48, 6), '#8a7a90', { y: -24, rx: PI }),
+      P(Cone(6, 20, 5), '#6e6078', { x: 3, y: -30, z: -2, rx: PI }),
+      P(Cone(1.4, 7, 5), '#9ad8ff', { x: 7, y: -6, rx: PI }), P(Cone(1.1, 5, 5), '#c09aff', { x: -5, y: -12, z: 4, rx: PI }), P(Cone(1.2, 6, 5), '#9ad8ff', { z: -5, y: -20, rx: PI }),
+      P(Dod(2.4), C.rock2, { x: -6, y: 3, z: -3 }),
+    ], { scale: [1, 1], sink: 0 });
+    def('islandMesa', [ // a wide block of layered sandstone with sheer cliffs
+      P(Cyl(20, 20, 2, 9), '#8ab04a', { y: 1 }), P(Cyl(20, 18.5, 10, 9), '#c08a5a', { y: -5 }),
+      P(Cyl(20.4, 19.8, 1.4, 9), '#a06a42', { y: -3 }), P(Cyl(19.2, 18.8, 1.4, 9), '#d8a878', { y: -7.5 }),
+      P(Cone(18.5, 16, 9), '#a87a52', { y: -18, rx: PI }), P(Cone(7, 9, 6), '#8a5a3a', { x: -7, y: -14, z: 5, rx: PI }),
+    ], { scale: [1, 1], sink: 0 });
+    def('islandCrag', [ // dark mossy rock, boulders bulging out of it, roots dangling under
+      P(Cyl(15, 15, 3, 7), '#4f8040', { y: 0.5 }), P(Cone(15, 24, 7), '#5f5a55', { y: -12, rx: PI }),
+      P(Dod(5), '#6f6a62', { x: 9, y: -5, z: 4 }), P(Dod(4), '#56524c', { x: -8, y: -8, z: -6 }), P(Dod(3.5), '#6f6a62', { x: 2, y: -14, z: 6 }),
+      P(Dod(3), C.rock, { x: 5, y: 3.5, z: -6 }),
+      P(Cone(0.5, 9, 4), C.trunk, { x: -11, y: -5.5, z: 5, rx: PI }), P(Cone(0.4, 7, 4), C.trunk, { x: 4, y: -4.5, z: -11, rx: PI }), P(Cone(0.5, 11, 4), C.trunk, { x: -3, y: -16, z: -4, rx: PI }),
+    ], { scale: [1, 1], sink: 0 });
+    def('islandLake', [ // a ring of grass round a pond that spills off two edges
+      P(Cyl(18, 18, 3, 10), C.grass, { y: 0.5 }), P(Cyl(9.4, 9.4, 0.2, 10), '#e8d8a0', { y: 2.02 }), P(Cyl(8, 8, 0.3, 10), '#5ac8ff', { y: 2.08 }),
+      P(Cone(18, 30, 10), '#7a6a58', { y: -15, rx: PI }), P(Cone(8, 12, 7), '#5f544a', { x: -5, y: -27, z: 3, rx: PI }),
+      P(Box(0.6, 30, 4), fall, { x: 17.6, y: -13 }), P(Box(4, 22, 0.6), fall, { z: -17.6, y: -9 }),
+      P(Box(17, 0.25, 2.5), '#5ac8ff', { x: 9, y: 2.1 }), P(Box(2.5, 0.25, 10), '#5ac8ff', { z: -13, y: 2.1 }),
+    ], { scale: [1, 1], sink: 0 });
+  } finally { Math.random = mainRandom; }
+  for (let k = 0; k < OLD_ISLAND_ROLLS; k++) Math.random();
   def('hotAirBalloon', [
     P(Sph(9, 10, 8), '#ffffff', { y: 18, sy: 1.15 }), P(Cone(5.5, 7, 10), '#ffffff', { y: 8.5, rx: PI }),
     P(Box(3, 2.5, 3), C.brown, { y: 1.5 }), P(Box(0.2, 5, 0.2), C.black, { x: 1.2, y: 4.5, z: 1.2 }), P(Box(0.2, 5, 0.2), C.black, { x: -1.2, y: 4.5, z: -1.2 }),
