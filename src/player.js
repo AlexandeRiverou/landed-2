@@ -180,6 +180,8 @@ export class Player {
     const g = Math.max(G.terrain.surfaceHeight(x, z), waterLine());
     this.pos.set(x, g + 140, z);
     this.pos.y = Math.max(g + 20, Math.min(this.pos.y, G.terrain.ceilingHeight(x, z) - 40)); // in a cave, mid-gap
+    const isle = G.terrain.islandAt(x, this.pos.y, z, 20);
+    if (isle) this.pos.y = isle.top + 25; // not inside a sky island: on top of it
     this.prevPos.copy(this.pos);
     this.quat.setFromAxisAngle(Y, yaw);
     this.speed = this.baseSpeed;

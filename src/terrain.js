@@ -376,8 +376,8 @@ export class Terrain {
     }
   }
 
-  // Sky islands are solid. Over one at (x, z) its deck is the ground for anything at or above the middle of the island
-  // there, and its underside is the roof for anything below it, the same way the Hollow Peaks' rock works.
+  // Sky islands are solid. Over one at (x, z) its deck is the ground (surfaceHeight with a `y`) for anything at or above
+  // the middle of the island there, and its underside is the roof for anything below it, the same way the Hollow Peaks' rock works.
   islandGround(x, z, y, g) {
     if (!this.islandCells.size) return g;
     const list = this.islandCells.get(key(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
@@ -497,8 +497,10 @@ export class Terrain {
   // Exact height of the rendered (triangulated) surface; falls back to the noise. Over a tunnel it's the
   // mountain top, unless `y` is below the middle of the rock: then it's the tunnel floor. In the city, a
   // building's roof (its walls are sheer: one step from the street to the roof).
+  // Sky islands count only when you give `y` (asked from somewhere in the air): without it, this is the ground itself.
   surfaceHeight(x, z, y = Infinity) {
-    return this.islandGround(x, z, y, this.landHeight(x, z, y));
+    const g = this.landHeight(x, z, y);
+    return y === Infinity ? g : this.islandGround(x, z, y, g);
   }
 
   landHeight(x, z, y) {
