@@ -8192,10 +8192,11 @@ try {
     p.prevPos.set(s.x, s.top + 1.75, s.z + 1); p.pos.set(s.x, s.top + 1.7, s.z);
     out.canLand = p.canLand(s.top, 1 / 30);
     // Flying level into its side: a crash, and no crater dug in the ground below.
-    let dug = 0, why = null;
+    // (Only the crash's own digging counts: an enemy's bomb may dig a crater somewhere meanwhile.)
+    let dug = 0, why = null, inCrash = false;
     const deform = T.deform, crash = p.crash;
-    T.deform = (...a) => { dug++; return deform.apply(T, a); };
-    p.crash = function (reason, text) { why = reason; return crash.call(this, reason, text); };
+    T.deform = (...a) => { if (inCrash) dug++; return deform.apply(T, a); };
+    p.crash = function (reason, text) { why = reason; inCrash = true; try { return crash.call(this, reason, text); } finally { inCrash = false; } };
     Object.assign(p, { god: false, invuln: 0, grace: 0, dead: false, lives: 99 });
     G.powerups.resetRun();
     p.landed = null; p.quat.identity(); p.updateAxes();
