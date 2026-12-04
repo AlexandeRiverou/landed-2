@@ -600,7 +600,7 @@ export class Terrain {
 
     for (const type in buckets) {
       const list = buckets[type];
-      const im = new THREE.InstancedMesh(PROPS[type].geo, propMaterial, list.length);
+      const im = list.every((it) => it.roll) ? asideMesh(type, list) : new THREE.InstancedMesh(PROPS[type].geo, propMaterial, list.length);
       list.forEach((it, i) => {
         const m = it.meta, rng = it.roll || chunkRng;
         const s = (m.scale[0] + rng() * (m.scale[1] - m.scale[0])) * world.propScale * it.s;
@@ -622,6 +622,14 @@ export class Terrain {
     }
     return group;
   }
+}
+
+// A mesh only a sky island's own things fill: Three rolls Math.random for its id, so it rolls from the island's stream
+// instead, and every roll after it in the game comes out as it would without the island's things.
+function asideMesh(type, list) {
+  const main = Math.random;
+  Math.random = list[0].roll;
+  try { return new THREE.InstancedMesh(PROPS[type].geo, propMaterial, list.length); } finally { Math.random = main; }
 }
 
 // Stand things on an island's flat top (y) of radius r, and hang lanterns (and maybe a whale) in the air beside it.
