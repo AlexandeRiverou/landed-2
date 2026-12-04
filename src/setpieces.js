@@ -849,8 +849,30 @@ export class SetPieces {
     this.lipGeo = new THREE.CylinderGeometry(5.2, 7, 3, 7, 1, true);
     this.mouthGeo = new THREE.CircleGeometry(5, 10);
     this.bumpGeo = new THREE.DodecahedronGeometry(1, 0);
-    this.pillarGeo = new THREE.CylinderGeometry(1, 1.15, 1, 10, 1, true); // scaled by GEYSER.radius: what you see is what scorches
+    // The fire jet: scaled by GEYSER.radius (what you see is about what scorches). It flares out a little as it rises,
+    // and its vertex colours (flameColors, redrawn while any vent blows) fade it from white-hot at the crater to nothing
+    // at the top, with flame tongues streaming up it, so it reads as a jet of flame rather than a lit tube. Vertex
+    // colours, not a texture: a texture rolls Math.random for its id, which would shift every seeded roll after it.
+    this.pillarGeo = new THREE.CylinderGeometry(1.2, 0.65, 1, 24, 12, true);
     this.pillarGeo.translate(0, 0.5, 0); // grows up from its base
+    const pos = this.pillarGeo.attributes.position;
+    this.flameAt = []; // per vertex: height 0..1 and angle round the jet
+    for (let k = 0; k < pos.count; k++) this.flameAt.push(pos.getY(k), Math.atan2(pos.getZ(k), pos.getX(k)));
+    this.pillarGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3), 3));
+    this.flameColors(0);
+  }
+
+  // Paint the fire jet's flame tongues for time t: bright streaks that wind upward, white-hot low, orange, then dark red
+  // fading to nothing at the top. Additive, so dark is see-through.
+  flameColors(t) {
+    const col = this.pillarGeo.attributes.color, c = col.array, at = this.flameAt;
+    for (let k = 0, n = col.count; k < n; k++) {
+      const h = at[2 * k], a = at[2 * k + 1];
+      const tongue = 0.5 + 0.3 * Math.sin(a * 5 + h * 7 - t * 9) + 0.2 * Math.sin(a * 3 - h * 11 - t * 13 + 1.7);
+      const b = Math.pow(1 - h, 1.4) * (0.3 + 0.7 * tongue);
+      c[3 * k] = Math.min(1, b * 1.5); c[3 * k + 1] = Math.min(1, b * b * 1.1); c[3 * k + 2] = 0.35 * b * b * b;
+    }
+    col.needsUpdate = true;
   }
 
   // The current zone's set piece (null removes them all). Every zone entry starts afresh: the land under the old vents
@@ -942,8 +964,8 @@ export class SetPieces {
     mouth.rotation.x = -Math.PI / 2;
     mouth.position.y = 22.6;
     g.add(mouth);
-    // The pillar: a soft additive column under the particles, so the danger reads from far off.
-    const fire = new THREE.MeshBasicMaterial({ color: '#ff8a1f', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // The pillar: an additive jet of streaming flame under the particles, so the danger reads from far off.
+    const fire = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const pillar = new THREE.Mesh(this.pillarGeo, fire);
     pillar.position.y = 22.6;
     pillar.scale.set(GEYSER.radius, 0.01, GEYSER.radius);
@@ -1013,6 +1035,7 @@ export class SetPieces {
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
+    if (this.list.some((v) => v.state === 'blast')) this.flameColors(G.time); // the flame tongues stream up every jet
     for (let i = this.list.length - 1; i >= 0; i--) {
       const v = this.list[i];
       const dx = v.mouth.x - p.pos.x, dz = v.mouth.z - p.pos.z;
@@ -1030,8 +1053,10 @@ export class SetPieces {
         if (v.t <= 0) { v.state = 'blast'; v.t = GEYSER.blast; v.hit = false; v.close = false; v.pillar.visible = true; }
       } else if (v.state === 'blast') {
         const age = GEYSER.blast - v.t, grow = Math.min(1, age / 0.35), fade = Math.min(1, v.t / 0.5);
-        v.pillar.scale.y = GEYSER.height * grow;
-        v.fire.opacity = 0.32 * fade;
+        const flick = Math.sin(G.time * 23 + i * 1.7), w = GEYSER.radius * (1 + 0.06 * Math.sin(G.time * 17 + i));
+        v.pillar.scale.set(w, GEYSER.height * grow * (1 + 0.04 * flick), w);
+        v.pillar.rotation.y += dt * 1.3;
+        v.fire.opacity = (0.6 + 0.1 * flick) * fade;
         v.glow.opacity = 0.95;
         G.fx.emit(v.mouth, 90 * dt, { colors: FIRE, speed: 9, up: GEYSER.height * 0.75, life: 1.1, size: 8, drag: 0.5 });
         G.fx.emit(v.mouth, 12 * dt, { colors: SMOKE, speed: 6, up: GEYSER.height * 0.6, life: 1.8, size: 13, drag: 0.6 });
