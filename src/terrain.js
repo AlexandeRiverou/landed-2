@@ -182,6 +182,7 @@ export class Terrain {
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.water = new Water(G);
     this.islandCells = new Map(); // chunk key → the solid islands over that square (an island near an edge is in several)
+    this.solidIslands = true; // (the smoke test turns them off so its other checks don't meet one by chance)
   }
 
   // Every chunk rebuilds for the new world (the tunnels follow the new mountains, the city its new ground). With a
@@ -379,20 +380,20 @@ export class Terrain {
   // Sky islands are solid. Over one at (x, z) its deck is the ground (surfaceHeight with a `y`) for anything at or above
   // the middle of the island there, and its underside is the roof for anything below it, the same way the Hollow Peaks' rock works.
   islandGround(x, z, y, g) {
-    if (!this.islandCells.size) return g;
+    if (!this.solidIslands || !this.islandCells.size) return g;
     const list = this.islandCells.get(key(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
     if (list) for (const s of list) { const u = islandUnder(s, x, z); if (u !== null && y >= (u + s.top) / 2 && s.top > g) g = s.top; }
     return g;
   }
   islandRoof(x, z, y, r) {
-    if (!this.islandCells.size) return r;
+    if (!this.solidIslands || !this.islandCells.size) return r;
     const list = this.islandCells.get(key(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
     if (list) for (const s of list) { const u = islandUnder(s, x, z); if (u !== null && y < (u + s.top) / 2 && u < r) r = u; }
     return r;
   }
   // The island whose rock (x, y, z) is in or just touching (`pad` m), or null. A hit here digs no crater in the ground.
   islandAt(x, y, z, pad = 3) {
-    if (!this.islandCells.size) return null;
+    if (!this.solidIslands || !this.islandCells.size) return null;
     const list = this.islandCells.get(key(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
     if (list) for (const s of list) { const u = islandUnder(s, x, z); if (u !== null && y > u - pad && y < s.top + pad) return s; }
     return null;

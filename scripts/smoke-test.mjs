@@ -128,6 +128,9 @@ try {
   await page.goto(origin + '/');
   await page.waitForFunction(() => window.G && window.G.terrain.chunks.size > 20, null, { timeout: 30000 });
   await page.evaluate(() => { window.G.finds.off = true; }); // no surprise hidden finds while other systems are measured
+  // Sky islands are solid, but the checks below were tuned flying through where they float: they pass through them, and
+  // the sky island check (last) turns them back on.
+  await page.evaluate(() => { window.G.terrain.solidIslands = false; });
   // Crater and runway-pad rebuilds stop once DIRTY_MS of wall-clock time is spent in a pass (terrain.js update), and the
   // ground height checks read comes from the rebuilt chunks. So a slow or busy CI machine rebuilt fewer chunks per step
   // and the same simulated flight met different ground ("runways that end flatten no ground for good" and anything
@@ -8168,6 +8171,7 @@ try {
   // the world and crashes the plane.)
   report.islands = await page.evaluate(() => {
     const G = window.G, p = G.player, T = G.terrain, out = {};
+    T.solidIslands = true;
     Object.assign(G.world, { floatingIslands: 2, cave: 0 }); T.rebuildAll(); T.update(p.pos, 999);
     const isles = [...new Set([...T.islandCells.values()].flat())];
     out.count = isles.length;
