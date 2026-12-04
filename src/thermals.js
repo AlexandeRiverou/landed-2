@@ -16,6 +16,8 @@
 // thermal never carries you over a boss's wall or out of its reach.
 import * as THREE from 'three';
 
+const _q = new THREE.Quaternion(), _Y = new THREE.Vector3(0, 1, 0), _Z = new THREE.Vector3(0, 0, 1);
+
 export const THERMAL = {
   count: 3,               // kept around you at once
   near: 250, far: 750,    // a new one is born this far ahead
@@ -38,6 +40,8 @@ export const THERMAL = {
   motes: 120,             // dust or ash per column (Volcano Land: `embers` of them are dim embers)
   embers: 18,
   hawks: 2,               // Canyon Country only
+  spin: 0.22,             // rad/s the swirl turns your heading at full lift (the same way the dust devil spins)
+  sway: 0.06,             // rad: the gentle side-to-side rock of the wings while you're in it
 };
 
 // Per land: the dust colours (and the ash land's embers), the shimmer's tint, whether hawks circle, the tip.
@@ -98,6 +102,8 @@ export class Thermals {
     this.kind = null;
     this.list = [];
     this.lift = 0;      // m/s up right now (eased)
+    this.sway = 0;      // rad of wing rock the swirl has put on now
+    this.spun = 0;      // rad the swirl has turned you, all told (for the tests)
     this.placeT = 0;
     this.tip = false;
     this.rng = seeded(0x7e4a1);
@@ -116,7 +122,7 @@ export class Thermals {
   configure(kind) {
     this.kind = LOOKS[kind] ? kind : null;
     while (this.list.length) this.drop(this.list.length - 1);
-    this.lift = 0;
+    this.lift = 0; this.sway = 0;
     this.placeT = 0;
     this.rng = seeded((Math.floor((this.G.time || 0) * 1000) ^ 0x7e4a1) | 0);
   }
@@ -371,6 +377,17 @@ export class Thermals {
     }
     this.lift += (target - this.lift) * (1 - Math.exp(-dt * 3 / THERMAL.ease));
     if (flying && this.lift > 0.01) p.pos.y += this.lift * dt;
+    // The swirl: while it lifts you, it also turns you slowly round with the devil's spin and rocks the wings a little,
+    // both eased in and out with the lift, so it never takes the stick from you.
+    const k = flying ? Math.min(1, this.lift / THERMAL.rise) : 0;
+    const sway = THERMAL.sway * k * Math.sin(T * 1.7);
+    if (k > 0.002) {
+      p.quat.premultiply(_q.setFromAxisAngle(_Y, THERMAL.spin * k * dt));
+      p.quat.multiply(_q.setFromAxisAngle(_Z, sway - this.sway)).normalize();
+      p.updateAxes();
+      this.spun += THERMAL.spin * k * dt;
+    }
+    this.sway = sway;
     for (const c of this.list) {
       if (c === inside && target >= THERMAL.minLift) c.ride += dt; else c.ride = 0;
       if (!c.scored && c.ride >= THERMAL.ride) {
