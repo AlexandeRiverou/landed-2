@@ -40,8 +40,8 @@ export const THERMAL = {
   motes: 120,             // dust or ash per column (Volcano Land: `embers` of them are dim embers)
   embers: 18,
   hawks: 2,               // Canyon Country only
-  spin: 0.22,             // rad/s the swirl turns your heading at full lift (the same way the dust devil spins)
-  sway: 0.06,             // rad: the gentle side-to-side rock of the wings while you're in it
+  spin: 0.5,              // rad/s the swirl turns your heading at full lift (the same way the dust devil spins)
+  sway: 0.12,             // rad: the gentle side-to-side rock of the wings while you're in it
 };
 
 // Per land: the dust colours (and the ash land's embers), the shimmer's tint, whether hawks circle, the tip.
