@@ -731,6 +731,32 @@ const _cl = new THREE.Vector3(); // the coaster's: where you are, for its riders
 const _eu = new THREE.Euler(0, 0, 0, 'YXZ'), _m4b = new THREE.Matrix4(), _s3 = new THREE.Vector3(); // the gondola's
 const SPRAY = ['#ffffff', '#e8f6ff', '#bfe4ff'];
 const FIRE = ['#ffd23a', '#ff8a1f', '#ff5a14'];
+
+// Flame tongues for the fire geysers' jets: bright, uneven vertical streaks (hot yellow cores, orange, then dark) on
+// black, tiling both ways so the jet can scroll it upward. Additive, so the black is see-through.
+function flameTexture() {
+  const W = 64, H = 128, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
+  const N = 8, ph = [], fr = [];
+  // Fixed, not Math.random: the texture is the same every run and rolls nothing from the game's random stream.
+  for (let k = 0; k < N; k++) { const h = Math.abs(Math.sin(k * 12.9898 + 4.1) * 43758.5453) % 1; ph.push(h * Math.PI * 2); fr.push(1 + ((k * 5 + 2) % 3)); }
+  const at = (arr, x) => { const f = (x / W) * N, a = Math.floor(f) % N, b = (a + 1) % N, t = f - Math.floor(f), s = t * t * (3 - 2 * t); return arr[a] * (1 - s) + arr[b] * s; };
+  for (let x = 0; x < W; x++) {
+    const p = at(ph, x), q = Math.round(at(fr, x));
+    for (let y = 0; y < H; y++) {
+      const v = 0.5 + 0.5 * Math.sin((y / H) * Math.PI * 2 * q + p);
+      const b = 0.22 + 0.78 * Math.pow(v, 2.2), o = (y * W + x) * 4;
+      d[o] = 255 * Math.min(1, b * 1.4); d[o + 1] = 200 * b * b; d[o + 2] = 70 * b * b * b; d[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1.4);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 const SMOKE = ['#3a3030', '#4a4040', '#5a504c'];
 
 export class SetPieces {
@@ -849,8 +875,15 @@ export class SetPieces {
     this.lipGeo = new THREE.CylinderGeometry(5.2, 7, 3, 7, 1, true);
     this.mouthGeo = new THREE.CircleGeometry(5, 10);
     this.bumpGeo = new THREE.DodecahedronGeometry(1, 0);
-    this.pillarGeo = new THREE.CylinderGeometry(1, 1.15, 1, 10, 1, true); // scaled by GEYSER.radius: what you see is what scorches
+    // The fire jet: scaled by GEYSER.radius (what you see is about what scorches). It flares out a little as it rises
+    // and its vertex colours fade it from white-hot at the crater to nothing at the top, so it reads as a jet of flame
+    // rather than a lit tube; flame tongues (flameTex) stream up it.
+    this.pillarGeo = new THREE.CylinderGeometry(1.2, 0.65, 1, 16, 8, true);
     this.pillarGeo.translate(0, 0.5, 0); // grows up from its base
+    const ys = this.pillarGeo.attributes.position, cols = [];
+    for (let k = 0; k < ys.count; k++) { const y = ys.getY(k), c = Math.pow(1 - y, 1.4); cols.push(c, c, c); }
+    this.pillarGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    this.flameTex = flameTexture();
   }
 
   // The current zone's set piece (null removes them all). Every zone entry starts afresh: the land under the old vents
@@ -942,8 +975,8 @@ export class SetPieces {
     mouth.rotation.x = -Math.PI / 2;
     mouth.position.y = 22.6;
     g.add(mouth);
-    // The pillar: a soft additive column under the particles, so the danger reads from far off.
-    const fire = new THREE.MeshBasicMaterial({ color: '#ff8a1f', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    // The pillar: an additive jet of streaming flame under the particles, so the danger reads from far off.
+    const fire = new THREE.MeshBasicMaterial({ map: this.flameTex, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     const pillar = new THREE.Mesh(this.pillarGeo, fire);
     pillar.position.y = 22.6;
     pillar.scale.set(GEYSER.radius, 0.01, GEYSER.radius);
@@ -1013,6 +1046,7 @@ export class SetPieces {
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
+    this.flameTex.offset.y = (this.flameTex.offset.y - dt * 1.6) % 1; // the flame tongues stream up every jet
     for (let i = this.list.length - 1; i >= 0; i--) {
       const v = this.list[i];
       const dx = v.mouth.x - p.pos.x, dz = v.mouth.z - p.pos.z;
@@ -1030,8 +1064,10 @@ export class SetPieces {
         if (v.t <= 0) { v.state = 'blast'; v.t = GEYSER.blast; v.hit = false; v.close = false; v.pillar.visible = true; }
       } else if (v.state === 'blast') {
         const age = GEYSER.blast - v.t, grow = Math.min(1, age / 0.35), fade = Math.min(1, v.t / 0.5);
-        v.pillar.scale.y = GEYSER.height * grow;
-        v.fire.opacity = 0.32 * fade;
+        const flick = Math.sin(G.time * 23 + i * 1.7), w = GEYSER.radius * (1 + 0.06 * Math.sin(G.time * 17 + i));
+        v.pillar.scale.set(w, GEYSER.height * grow * (1 + 0.04 * flick), w);
+        v.pillar.rotation.y += dt * 1.3;
+        v.fire.opacity = (0.6 + 0.1 * flick) * fade;
         v.glow.opacity = 0.95;
         G.fx.emit(v.mouth, 90 * dt, { colors: FIRE, speed: 9, up: GEYSER.height * 0.75, life: 1.1, size: 8, drag: 0.5 });
         G.fx.emit(v.mouth, 12 * dt, { colors: SMOKE, speed: 6, up: GEYSER.height * 0.6, life: 1.8, size: 13, drag: 0.6 });
