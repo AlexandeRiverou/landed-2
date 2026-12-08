@@ -77,7 +77,7 @@ export class Hangar {
     save(PAY_KEY, String(this.pay));
     this.refresh();
   }
-  get spent() { return [...this.owned].reduce((a, id) => a + (byId(id)?.price || 0), 0); }
+  get spent() { return [...this.owned].reduce((a, id) => a + (byId(id)?.price || 0), 0) + (this.G.mutators?.spent || 0); } // mutators are bought from the same wallet
   get wallet() { return Math.max(0, this.coins - this.spent); }
   get bestLevel() { return this.G.progress?.best?.level || 1; }
   unlocked(l) { return !!l && l.level <= this.bestLevel; }

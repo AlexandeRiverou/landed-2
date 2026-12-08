@@ -6,6 +6,13 @@
 //                 its line (Player.gale). Faint streaks drift with the air so you can read where it blows.
 //   Swarm Season  regular enemies arrive twice as often, and more of them can be up at once (Enemies.maybeSpawn).
 //   Night Flight  a moonlit night over every land (Sky.update) with enemies lit from within so they still show.
+//   Glass Cannon  your shots hit twice as hard, but hits on you hurt half again as much (Player.fire, Player.damage).
+//   One Life      a single plane: no spare lives, and beaten bosses give none (arm(), Objectives.complete).
+//   Boss Fever    a boss every 2-3 objectives instead of 4-7 (Objectives.next).
+//   Empty Tank    no boost (Player.throttle); free boosts from rings and power-ups still work.
+//   Overdrive     the plane cruises 25% faster (arm() raises Player.baseSpeed).
+//
+// Each one is bought once with hangar coins (the Hangar wallet: buying here spends from it) and is yours for good.
 //
 // The bonuses add up: points earned while mutators are on get that share on top (main.js step(), like Double Points).
 // The picks are fixed when a run starts (arm()), so changing them on the Game Over card waits for the next flight.
@@ -14,14 +21,24 @@ import * as THREE from 'three';
 import { mulberry32 } from './noise.js';
 
 const STORE_KEY = 'landed-mutators';
+const OWN_KEY = 'landed-mutators-owned';
 // Its own dice: a Math.random call here would shift the land's rolls (and the smoke test's seeded worlds).
 const rng = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
 
 export const MUTATORS = {
-  gale: { name: 'Gale', icon: '🌬️', bonus: 0.2, desc: 'A strong wind that shifts without warning and gusts in bursts. Watch the streaks in the air.' },
-  swarm: { name: 'Swarm Season', icon: '🐝', bonus: 0.25, desc: 'Enemies arrive twice as often, and more of them at once.' },
-  night: { name: 'Night Flight', icon: '🌙', bonus: 0.2, desc: 'A moonlit night over every land. Enemies glow so you can still spot them.' },
+  gale: { name: 'Gale', icon: '🌬️', bonus: 0.2, price: 2, desc: 'A strong wind that shifts without warning and gusts in bursts. Watch the streaks in the air.' },
+  swarm: { name: 'Swarm Season', icon: '🐝', bonus: 0.25, price: 2, desc: 'Enemies arrive twice as often, and more of them at once.' },
+  night: { name: 'Night Flight', icon: '🌙', bonus: 0.2, price: 2, desc: 'A moonlit night over every land. Enemies glow so you can still spot them.' },
+  glass: { name: 'Glass Cannon', icon: '💥', bonus: 0.25, price: 3, desc: 'Your shots hit twice as hard, but every hit on you hurts half again as much.' },
+  onelife: { name: 'One Life', icon: '❤️', bonus: 0.5, price: 5, desc: 'A single plane. No spare lives, not even from bosses.' },
+  fever: { name: 'Boss Fever', icon: '👑', bonus: 0.3, price: 4, desc: 'A boss every 2 or 3 objectives instead of every 4 to 7.' },
+  empty: { name: 'Empty Tank', icon: '⛽', bonus: 0.15, price: 1, desc: 'No boost. Free boosts from rings and power-ups still kick in.' },
+  overdrive: { name: 'Overdrive', icon: '⚡', bonus: 0.3, price: 3, desc: 'The plane cruises 25% faster. Everything comes at you sooner.' },
 };
+
+export const GLASS = { shot: 2, hurt: 1.5 };   // your shots' damage, and damage taken, times these
+export const FEVER = [2, 3];                    // objectives between bosses (instead of BOSS_GAP's 4-7)
+export const OVERDRIVE = 1.25;                  // cruise speed, times this
 
 export const GALE = {
   base: [11, 17],   // m/s of steady push, rolled at each shift (cruise is 44 m/s)
@@ -60,14 +77,16 @@ export const NIGHT = {
   glow: 0.55,       // an enemy's emissive, as a share of its own colour
 };
 
-function load() {
-  try { const a = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); return Array.isArray(a) ? a.filter((k) => MUTATORS[k]) : []; } catch { return []; }
+function load(key) {
+  try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(a) ? a.filter((k) => MUTATORS[k]) : []; } catch { return []; }
 }
+const save = (key, set) => { try { localStorage.setItem(key, JSON.stringify([...set])); } catch { /* no storage: lasts this session */ } };
 
 export class Mutators {
   constructor(G) {
     this.G = G;
-    this.picked = new Set(load()); // what the cards show and the next free flight flies with
+    this.owned = new Set(load(OWN_KEY)); // bought with hangar coins, for good
+    this.picked = new Set(load(STORE_KEY).filter((id) => this.owned.has(id))); // what the next free flight flies with
     this.armed = new Set();        // what this run flies with (picked at its start)
     this.carry = 0;                // fractional bonus points not yet added
     this.galeYaw = rng() * Math.PI * 2;
@@ -81,15 +100,34 @@ export class Mutators {
     // The wind streaks are built on the first gale: a THREE object rolls Math.random for its id, which at load would
     // shift the land's rolls (and the smoke test's seeded worlds).
     this.refresh();
+    if (this.owned.size) this.G.hangar?.refresh?.(); // the Hangar's wallet was counted before these were known
   }
 
   // ---------- picks ----------
 
+  // A chip pressed: an owned mutator toggles; a locked one is bought (if the wallet covers it) and switched on.
   toggle(id) {
     if (!MUTATORS[id]) return;
+    if (!this.owned.has(id)) { this.buy(id); return; }
     if (this.picked.has(id)) this.picked.delete(id); else this.picked.add(id);
-    try { localStorage.setItem(STORE_KEY, JSON.stringify([...this.picked])); } catch { /* no storage: picks last this session */ }
+    save(STORE_KEY, this.picked);
     this.refresh();
+  }
+
+  // Coins spent on mutators (the Hangar counts them out of its wallet).
+  get spent() { let n = 0; for (const id of this.owned) n += MUTATORS[id]?.price || 0; return n; }
+  get wallet() { return this.G.hangar?.wallet ?? 0; }
+
+  buy(id) {
+    const m = MUTATORS[id];
+    if (!m || this.owned.has(id) || this.wallet < m.price) { this.refresh(); return false; }
+    this.owned.add(id);
+    this.picked.add(id);
+    save(OWN_KEY, this.owned);
+    save(STORE_KEY, this.picked);
+    this.G.hangar?.refresh?.(); // its wallet just shrank
+    this.refresh();
+    return true;
   }
 
   // The share of extra points a set of mutators is worth.
@@ -107,9 +145,17 @@ export class Mutators {
     this.galeOn = 0;
     this.galeYaw = rng() * Math.PI * 2;
     this.resetWind();
-    this.G.player?.gale?.set(0, 0, 0);
+    const G = this.G, p = G.player;
+    p?.gale?.set(0, 0, 0);
+    if (p && this.has('onelife')) p.lives = 1;
+    if (p && this.has('overdrive')) { p.baseSpeed *= OVERDRIVE; p.speed = Math.max(p.speed, p.baseSpeed * 0.5); }
+    const O = G.objectives;
+    if (O && this.has('fever')) O.nextBossAt = Math.min(O.nextBossAt, O.completed + FEVER[1]);
     this.showBadge();
   }
+
+  // Boss Fever's gap to the next boss (objectives.js rolls it instead of its own when Boss Fever is on).
+  static feverGap() { return FEVER[0] + Math.floor(Math.random() * (FEVER[1] - FEVER[0] + 1)); }
 
   // Points earned this frame (main.js): the bonus share on top, whole points only (the rest carries over).
   award(earned) {
@@ -145,7 +191,7 @@ export class Mutators {
     h.textContent = '🎲 Mutators';
     const sub = document.createElement('p');
     sub.className = 'panel-sub';
-    sub.textContent = 'Opt-in twists for bonus points. They stack, and apply to free flights (not Daily Flight or Boss Rush).';
+    sub.textContent = 'Opt-in twists for bonus points. Buy each once with hangar coins; they stack, and apply to free flights (not Daily Flight or Boss Rush).';
     const list = document.createElement('div');
     list.className = 'mut-list';
     for (const [id, m] of Object.entries(MUTATORS)) {
@@ -153,7 +199,7 @@ export class Mutators {
       b.type = 'button';
       b.className = 'mut-chip';
       b.dataset.mut = id;
-      b.innerHTML = `<span class="mut-name">${m.icon} ${m.name.toUpperCase()} <b>+${Math.round(m.bonus * 100)}%</b></span><span class="mut-desc">${m.desc}</span>`;
+      b.innerHTML = `<span class="mut-name">${m.icon} ${m.name.toUpperCase()} <b>+${Math.round(m.bonus * 100)}%</b> <i class="mut-price"></i></span><span class="mut-desc">${m.desc}</span>`;
       b.addEventListener('click', () => this.toggle(id));
       list.append(b);
     }
@@ -197,13 +243,19 @@ export class Mutators {
   refresh() {
     const b = Mutators.bonusOf(this.picked);
     for (const btn of this.btns || []) btn.textContent = b ? `🎲 MUTATORS · +${Math.round(b * 100)}%` : '🎲 MUTATORS';
+    const w = this.wallet;
     document.querySelectorAll('.mut-chip').forEach((c) => {
-      const on = this.picked.has(c.dataset.mut);
+      const id = c.dataset.mut, m = MUTATORS[id], own = this.owned.has(id), on = own && this.picked.has(id);
       c.classList.toggle('on', on);
+      c.classList.toggle('locked', !own);
+      c.classList.toggle('short', !own && w < m.price);
       c.setAttribute('aria-pressed', String(on));
+      const tag = c.querySelector('.mut-price');
+      if (tag) tag.textContent = own ? '' : w >= m.price ? `🔒 BUY · 🪙 ${m.price}` : `🔒 🪙 ${m.price} · NEED ${m.price - w} MORE`;
     });
     const names = [...this.picked].map((id) => MUTATORS[id].name).join(' · ');
-    if (this.total) this.total.textContent = b ? `${names}: +${Math.round(b * 100)}% points on your next free flight` : 'None picked: a normal flight';
+    const coins = `🪙 ${w} coin${w === 1 ? '' : 's'} to spend`;
+    if (this.total) this.total.textContent = (b ? `${names}: +${Math.round(b * 100)}% points on your next free flight` : 'None picked: a normal flight') + ` · ${coins}`;
   }
 
   // The Game Over card's line about this run, or null.

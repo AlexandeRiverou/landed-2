@@ -4,6 +4,7 @@ import { makePlane, PLANE_SKINS, PLANE_KINDS, deckSpot } from './models.js';
 import { pick, T } from './texts.js';
 import { waterLine } from './world.js';
 import { MEGA } from './powerups.js';
+import { GLASS } from './mutators.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -398,7 +399,7 @@ export class Player {
   // hold boost: faster (TURBO_BOOST) and free, so you pick when to go fast.
   throttle(dt, input) {
     const G = this.G, turbo = G.powerups.has('turbo');
-    const pressed = this.freeBoost <= 0 && input.boost && (turbo || this.boost > 0.02);
+    const pressed = this.freeBoost <= 0 && input.boost && (turbo || this.boost > 0.02) && !G.mutators?.has('empty'); // Empty Tank: no boost of your own
     const boosting = this.freeBoost > 0 || pressed;
     if (pressed && !this.pressedBoost && G.time - this.whooshAt >= WHOOSH_GAP) { this.whooshAt = G.time; G.audio.whoosh(); G.boostKick?.(); }
     this.pressedBoost = pressed;
@@ -687,7 +688,7 @@ export class Player {
       m.position.copy(p);
       G.scene.add(m);
       const vel = this.forward.clone().applyAxisAngle(this.up, -spread).multiplyScalar(this.speed + BULLET_SPEED);
-      this.bullets.push({ mesh: m, pos: p, vel, life: BULLET_LIFE, dmg: this.stats.damage, homing });
+      this.bullets.push({ mesh: m, pos: p, vel, life: BULLET_LIFE, dmg: this.stats.damage * (G.mutators?.has('glass') ? GLASS.shot : 1), homing });
     }
     G.audio.shoot();
   }
@@ -738,7 +739,7 @@ export class Player {
     if (this.dead || this.invuln > 0 || this.dodging || this.god) return;
     const G = this.G;
     if (G.powerups.has('shield')) { G.powerups.shieldHit(); return; }
-    this.health -= (raw ? n : n * ENEMY_DMG) * (G.powerups.has('mega') ? MEGA.armor : 1); // Mega Ram is armoured
+    this.health -= (raw ? n : n * ENEMY_DMG) * (G.powerups.has('mega') ? MEGA.armor : 1) * (G.mutators?.has('glass') ? GLASS.hurt : 1); // Mega Ram is armoured; Glass Cannon isn't
     this.sinceHit = 0;
     G.ui.flash('#ff3a3a', 0.35);
     G.audio.hit();

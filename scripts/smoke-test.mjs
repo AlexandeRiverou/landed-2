@@ -7689,12 +7689,17 @@ try {
       started: window.G.started, open: window.G.mutators.isOpen(), buttons: document.querySelectorAll('.mut-btn').length, label: document.querySelector('#title .mut-btn')?.textContent, titleChips: document.querySelectorAll('#title .mut-chip').length }));
     mut.fresh = await chips();
     await mp.click('#title .mut-btn');
+    // Each is bought once with hangar coins: with an empty wallet a chip stays locked.
+    await mp.click('#mut-panel .mut-chip[data-mut="gale"]');
+    mut.broke = await mp.evaluate(() => ({ owned: window.G.mutators.owned.size, locked: document.querySelectorAll('#mut-panel .mut-chip.locked').length, tag: document.querySelector('#mut-panel .mut-chip[data-mut="gale"] .mut-price').textContent }));
+    await mp.evaluate(() => { window.G.hangar.addRushPay(10); window.G.mutators.refresh(); });
     await mp.click('#mut-panel .mut-chip[data-mut="gale"]');
     await mp.click('#mut-panel .mut-chip[data-mut="night"]');
     mut.picked = await chips();
     await mp.focus('#mut-panel .mut-chip[data-mut="swarm"]');
     await mp.keyboard.press('Enter');
     mut.keyed = await chips();
+    mut.wallet = await mp.evaluate(() => ({ wallet: window.G.hangar.wallet, hangarBtn: [...document.querySelectorAll('#title .menu-btn')].find((b) => b.textContent.includes('HANGAR'))?.textContent, owned: [...window.G.mutators.owned].sort().join(), locked: document.querySelectorAll('#mut-panel .mut-chip.locked').length }));
     await mp.keyboard.press('Escape');
     mut.closed = await chips();
     await mp.click('#start');
@@ -7724,6 +7729,25 @@ try {
       G.endRun();
       out.line = document.getElementById('go-lines').textContent;
       out.over = document.querySelectorAll('#mut-panel .mut-chip.on').length; out.overBtn = document.querySelector('#gameover .mut-btn')?.textContent;
+      // The other five, armed the way a run arms them: One Life, Overdrive, Boss Fever, Empty Tank and Glass Cannon.
+      for (const id of ['glass', 'onelife', 'fever', 'empty', 'overdrive']) M.owned.add(id);
+      M.picked = new Set(['glass', 'onelife', 'fever', 'empty', 'overdrive']);
+      const O = G.objectives, base = p.baseSpeed;
+      O.nextBossAt = O.completed + 7; p.lives = 3;
+      M.arm();
+      const more = { lives: p.lives, speedUp: +(p.baseSpeed / base).toFixed(2), bossIn: O.nextBossAt - O.completed, bonus: +M.bonus.toFixed(2) };
+      p.boost = 1; p.freeBoost = 0; more.boost = p.throttle(1 / 30, { boost: true });
+      Object.assign(p, { dead: false, god: false, invuln: 0, dodging: false, health: 100 });
+      G.powerups.active?.clear?.();
+      p.damage(10); const glassHurt = 100 - p.health;
+      M.armed.delete('glass');
+      Object.assign(p, { dead: false, invuln: 0, health: 100 });
+      p.damage(10); const plainHurt = 100 - p.health;
+      more.hurt = +(glassHurt / plainHurt).toFixed(2);
+      M.armed.add('glass');
+      p.bullets.forEach((b) => G.scene.remove(b.mesh)); p.bullets.length = 0;
+      p.fire(); more.shot = p.bullets[0] ? +(p.bullets[0].dmg / p.stats.damage).toFixed(2) : null;
+      out.more = more;
       return out;
     });
     await mp.click('#go-mode'); // today's Daily Flight: no mutators
@@ -8697,8 +8721,10 @@ try {
     [(({ first: a, second: b }) => b.on && a.seed === b.seed && a.zone === b.zone && a.types === b.types && a.gap === b.gap && a.deck === b.deck && a.heading === b.heading && a.near && b.near)(daily), `daily flight: trying again gives the same landscape, objective order and boss pacing (${JSON.stringify({ a: daily.first, b: daily.second })})`],
     [(({ over1: o }) => o.saved?.best === 777 && o.saved.runs === 1 && o.best.startsWith("Today's best: 777") && o.again === "FLY TODAY'S AGAIN" && o.mode.includes('FREE FLIGHT') && o.cont && o.lines.includes('Daily Flight') && o.streak === 2)(daily), `daily flight: Game Over keeps today's best, no Continue, FLY TODAY'S AGAIN and FREE FLIGHT, a 2-day streak (${JSON.stringify(daily.over1)})`],
     [(({ over2: o, free: f }) => o.saved?.best === 900 && o.saved.runs === 2 && o.best === '🏆 New best today!' && !f.on && f.zone === 0 && !f.over && f.badge && f.seed !== daily.first.seed)(daily), `daily flight: a better second try is a new best today; FREE FLIGHT leaves the daily run for zone 1 (${JSON.stringify({ over: daily.over2, free: daily.free })})`],
-    [mut.fresh.n === 3 && mut.fresh.titleChips === 0 && mut.fresh.buttons >= 2 && !mut.fresh.open && mut.fresh.on === '' && mut.fresh.total.startsWith('None picked') && mut.picked.open && mut.picked.on === 'gale,night' && mut.picked.pressed === 2 && mut.picked.total.includes('+40% points') && mut.picked.saved === '["gale","night"]' && mut.keyed.on === 'gale,swarm,night' && !mut.keyed.started && !mut.closed.open && !mut.closed.started && mut.closed.label.includes('+65%'), `mutators: a 🎲 MUTATORS menu button (not chips on the card) opens a panel whose chips toggle by click or Enter without taking off, add up the bonus and are saved; Escape closes it and the button shows the bonus (${JSON.stringify({ fresh: mut.fresh, picked: mut.picked, keyed: mut.keyed, closed: mut.closed })})`],
+    [mut.fresh.n === 8 && mut.fresh.titleChips === 0 && mut.fresh.buttons >= 2 && !mut.fresh.open && mut.fresh.on === '' && mut.fresh.total.startsWith('None picked') && mut.picked.open && mut.picked.on === 'gale,night' && mut.picked.pressed === 2 && mut.picked.total.includes('+40% points') && mut.picked.saved === '["gale","night"]' && mut.keyed.on === 'gale,swarm,night' && !mut.keyed.started && !mut.closed.open && !mut.closed.started && mut.closed.label.includes('+65%'), `mutators: a 🎲 MUTATORS menu button (not chips on the card) opens a panel whose chips toggle by click or Enter without taking off, add up the bonus and are saved; Escape closes it and the button shows the bonus (${JSON.stringify({ fresh: mut.fresh, picked: mut.picked, keyed: mut.keyed, closed: mut.closed })})`],
     [(({ flight: f }) => f.active === 'gale,night,swarm' && f.bonus === 0.65 && f.badge && f.badge.includes('+65%') && f.gale >= 10 && f.most >= 16 && f.most - f.least >= 4 && f.swung >= 0.6 && f.streaks && f.galeY === 0 && f.night > 0.9 && f.sunI < 0.9 && f.darker && f.finite)(mut), `mutators: a free flight flies with the picks and the HUD pill; Gale pushes at 10+ m/s, gusts, swings round by 0.6+ rad within 15 s and shows streaks; Night Flight darkens the sky and light (${JSON.stringify(mut.flight)})`],
+    [mut.broke.owned === 0 && mut.broke.locked === 8 && mut.broke.tag.includes('NEED 2 MORE') && mut.wallet.wallet === 4 && mut.wallet.hangarBtn.includes('🪙 4') && mut.wallet.owned === 'gale,night,swarm' && mut.wallet.locked === 5, `mutators: each is bought once with hangar coins (locked with an empty wallet; 10 coins buy Gale, Night Flight and Swarm Season at 2 each, and the Hangar's wallet drops to 4) (${JSON.stringify({ broke: mut.broke, wallet: mut.wallet })})`],
+    [(({ more: m }) => m && m.lives === 1 && m.speedUp === 1.25 && m.bossIn <= 3 && m.boost === false && m.hurt === 1.5 && m.shot === 2 && m.bonus === 1.5)(mut.flight), `mutators: One Life leaves one plane, Overdrive cruises 25% faster, Boss Fever brings the boss within 3 objectives, Empty Tank has no boost, Glass Cannon takes 1.5x damage and shoots 2x (${JSON.stringify(mut.flight.more)})`],
     [(({ flight: f }) => f.spawned && f.gap <= 3 && f.lit && f.score === 165 && f.line.includes('🎲') && f.line.includes('+65% points') && f.over === 3 && f.overBtn?.includes('+65%'))(mut), `mutators: Swarm Season halves the spawn gap, Night Flight lights enemies, points earned get +65%, and Game Over names them and keeps the picks for the next flight (${JSON.stringify(mut.flight)})`],
     [(({ daily: d }) => d.on && d.active === 0 && d.badge && d.gale === 0 && d.night < 0.05 && !d.lit)(mut), `mutators: a Daily Flight flies without them (no pill, no wind, the night lifts, enemies unlit) (${JSON.stringify(mut.daily)})`],
     [(({ locked: l }) => l.book === '📖 BOSS BOOK · 0/29' && l.sprint && l.marathon && l.sub.includes('beat 10 different bosses') && l.sub.includes('0/10') && l.best === '' && !l.flew)(rush), `boss book: on a fresh save the book is empty and Boss Rush is locked (both buttons disabled, the row says beat 10 bosses), and a rush can't be started (${JSON.stringify(rush.locked)})`],
