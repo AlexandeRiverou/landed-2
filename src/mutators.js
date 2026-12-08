@@ -10,8 +10,11 @@
 // The picks are fixed when a run starts (arm()), so changing them on the Game Over card waits for the next flight.
 // Not to be confused with src/mutations.js, the world changes after each objective.
 import * as THREE from 'three';
+import { mulberry32 } from './noise.js';
 
 const STORE_KEY = 'landed-mutators';
+// Its own dice: a Math.random call here would shift the land's rolls (and the smoke test's seeded worlds).
+const rng = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
 
 export const MUTATORS = {
   gale: { name: 'Gale', icon: '🌬️', bonus: 0.2, desc: 'A steady crosswind keeps pushing you off your line. Hoops and landings get tricky.' },
@@ -51,7 +54,7 @@ export class Mutators {
     this.picked = new Set(load()); // what the cards show and the next free flight flies with
     this.armed = new Set();        // what this run flies with (picked at its start)
     this.carry = 0;                // fractional bonus points not yet added
-    this.galeYaw = Math.random() * Math.PI * 2;
+    this.galeYaw = rng() * Math.PI * 2;
     this.galeT = 0;
     this.galeOn = 0;               // 0..1, eases the push in
     this.night = 0;                // 0..1, how dark it is (Sky reads it)
@@ -83,7 +86,7 @@ export class Mutators {
     this.armed = new Set(this.picked);
     this.carry = 0;
     this.galeOn = 0;
-    this.galeYaw = Math.random() * Math.PI * 2;
+    this.galeYaw = rng() * Math.PI * 2;
     this.G.player?.gale?.set(0, 0, 0);
     this.showBadge();
   }

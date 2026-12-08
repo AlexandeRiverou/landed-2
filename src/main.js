@@ -393,7 +393,7 @@ const skipLesson = (key = false) => {
   return true;
 };
 $('lesson-skip').addEventListener('click', (e) => { e.currentTarget.blur(); skipLesson(); });
-G.input.on('Enter', () => { if (!skipLesson(true)) cardKey(); });
+G.input.on('Enter', () => { if (document.activeElement?.closest?.('.mut-chip')) return; if (!skipLesson(true)) cardKey(); }); // a focused mutator chip: Enter clicks it natively
 G.input.on('Space', () => { if (G.gameOver || (!G.started && (['daily', 'rush-sprint', 'rush-marathon'].includes(focused()) || document.activeElement?.closest?.('.mut-chip')))) cardKey(); });
 G.input.on('KeyC', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); }); // the same key lock
 G.input.on('KeyP', () => setPaused(!G.paused));
