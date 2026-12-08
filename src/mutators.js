@@ -78,7 +78,8 @@ export class Mutators {
     this.glowing = false;          // Night Flight is lighting enemies up
     this.badge = document.getElementById('mut-badge');
     this.buildMenu();
-    this.buildStreaks();
+    // The wind streaks are built on the first gale: a THREE object rolls Math.random for its id, which at load would
+    // shift the land's rolls (and the smoke test's seeded worlds).
     this.refresh();
   }
 
@@ -300,8 +301,8 @@ export class Mutators {
 
   // Streaks ride the air: they drift downwind and wrap round a box that follows the plane. `s` is the wind (m/s).
   drawStreaks(dt, p, s) {
-    if (!this.streaks) return;
     const want = s > 0 ? STREAKS.opacity * Math.min(1, 0.45 + s / 30) : 0;
+    if (!this.streaks) { if (!want) return; this.buildStreaks(); }
     this.streakMat.opacity += (want - this.streakMat.opacity) * Math.min(1, dt * 2);
     this.streaks.visible = this.streakMat.opacity > 0.005;
     if (!this.streaks.visible) { this.streaksPlaced = false; return; }
