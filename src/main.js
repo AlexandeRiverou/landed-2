@@ -74,7 +74,6 @@ G.mutations = new Mutations(G);
 G.progress = new Progress(G);
 G.daily = new Daily(G); // Daily Flight: the date seeds the land, landscapes and objective order; today's best is kept
 G.rush = new BossRush(G); // Boss Rush: the bosses back to back against the clock; the best time per length is kept
-G.mutators = new Mutators(G); // run mutators: opt-in twists on the title and Game Over cards for bonus points (free flights only)
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
@@ -85,6 +84,7 @@ G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Roo
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
+G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
 G.input = new Input(canvas);
 G.input.invert = settings.invert;
@@ -170,7 +170,7 @@ fetch('VERSION.json')
   .catch(() => {});
 
 function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which greet you themselves
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); // a pad's A or Start can take off with a panel open
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
@@ -260,7 +260,7 @@ function endRun() {
 // A fresh run in place, no reload: lives, score, level and perks, power-ups, enemies, the objective and the journey
 // all start over, in zone `zone`. With `keepZone` ("Continue") the journey stays on the lap it reached.
 function resetRun(zone, keepZone = false) {
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close();
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
   G.stats.crashes = G.stats.kills = 0;
@@ -378,8 +378,6 @@ const flyAgainKey = () => { if (performance.now() - overAt >= KEY_LOCK_MS) flyAg
 // Enter and Space press the focused card button (the keys' own default is blocked so Space can shoot).
 const focused = () => document.activeElement?.id;
 const cardKey = () => {
-  const chip = document.activeElement?.closest?.('.mut-chip');
-  if (chip) return G.mutators.toggle(chip.dataset.mut);
   if (!G.started) return focused() === 'daily' ? flyDaily() : focused() === 'rush-sprint' ? flyRush('sprint') : focused() === 'rush-marathon' ? flyRush('marathon') : start();
   if (performance.now() - overAt < KEY_LOCK_MS) return;
   if (focused() === 'go-mode') switchMode(); else if (focused() === 'continue') continueRun(); else flyAgain();
@@ -393,8 +391,8 @@ const skipLesson = (key = false) => {
   return true;
 };
 $('lesson-skip').addEventListener('click', (e) => { e.currentTarget.blur(); skipLesson(); });
-G.input.on('Enter', () => { if (document.activeElement?.closest?.('.mut-chip')) return; if (!skipLesson(true)) cardKey(); }); // a focused mutator chip: Enter clicks it natively
-G.input.on('Space', () => { if (G.gameOver || (!G.started && (['daily', 'rush-sprint', 'rush-marathon'].includes(focused()) || document.activeElement?.closest?.('.mut-chip')))) cardKey(); });
+G.input.on('Enter', () => { if (!skipLesson(true)) cardKey(); });
+G.input.on('Space', () => { if (G.gameOver || (!G.started && ['daily', 'rush-sprint', 'rush-marathon'].includes(focused()))) cardKey(); });
 G.input.on('KeyC', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); }); // the same key lock
 G.input.on('KeyP', () => setPaused(!G.paused));
 G.input.on('Escape', () => setPaused(!G.paused));

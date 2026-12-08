@@ -1,8 +1,9 @@
-// Run mutators (D17): opt-in twists picked on the title card (or the Game Over card, for the next flight) that make a
-// free flight harder or stranger for a score bonus. The picks are saved locally and apply to every free flight until
+// Run mutators (D17): opt-in twists picked in the 🎲 MUTATORS panel (a menu button on the title and Game Over cards,
+// kept off the main menu itself) that make a free flight harder or stranger for a score bonus. The picks are saved locally and apply to every free flight until
 // changed; a Daily Flight and a Boss Rush always fly without them (they're one fair try for everyone).
 //
-//   Gale          a steady crosswind that swings round slowly and gusts, pushing the plane off its line (Player.gale).
+//   Gale          a strong crosswind that shifts direction without warning and gusts in bursts, pushing the plane off
+//                 its line (Player.gale). Faint streaks drift with the air so you can read where it blows.
 //   Swarm Season  regular enemies arrive twice as often, and more of them can be up at once (Enemies.maybeSpawn).
 //   Night Flight  a moonlit night over every land (Sky.update) with enemies lit from within so they still show.
 //
@@ -17,18 +18,33 @@ const STORE_KEY = 'landed-mutators';
 const rng = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
 
 export const MUTATORS = {
-  gale: { name: 'Gale', icon: '🌬️', bonus: 0.2, desc: 'A steady crosswind keeps pushing you off your line. Hoops and landings get tricky.' },
+  gale: { name: 'Gale', icon: '🌬️', bonus: 0.2, desc: 'A strong wind that shifts without warning and gusts in bursts. Watch the streaks in the air.' },
   swarm: { name: 'Swarm Season', icon: '🐝', bonus: 0.25, desc: 'Enemies arrive twice as often, and more of them at once.' },
   night: { name: 'Night Flight', icon: '🌙', bonus: 0.2, desc: 'A moonlit night over every land. Enemies glow so you can still spot them.' },
 };
 
 export const GALE = {
-  base: 9,          // m/s of steady push (cruise is 44 m/s)
-  gust: 7,          // m/s more at the top of a gust
-  gustRate: 0.7,    // rad/s of the gust wave (times a slower one, so gusts come in uneven sets)
-  swing: 0.06,      // rad/s at most that the wind's heading wanders
+  base: [11, 17],   // m/s of steady push, rolled at each shift (cruise is 44 m/s)
+  shiftEvery: [5, 12], // s between wind shifts
+  shiftBy: [0.7, 2.6], // rad the wind swings round at a shift (either way)
+  shiftTime: [1, 2.5], // s the swing takes
+  gustEvery: [2, 6],   // s between gust bursts
+  gust: [6, 13],    // m/s a burst adds at its peak
+  gustLen: [0.8, 2.2], // s a burst lasts
+  wobble: 0.25,     // rad the heading wobbles between shifts
   ease: 1.5,        // s for the push to build up after take-off, a crash or a lesson
 };
+
+// The streaks that show the wind: faint lines drifting with the air in a box around the plane.
+export const STREAKS = {
+  count: 70,
+  box: [70, 28],    // m: half-width across, half-height
+  len: [3, 0.45],   // m: a streak's length, plus this much per m/s of wind
+  opacity: 0.3,     // at full strength (less in a lull)
+  drift: 1.6,       // they move with the air at this many times its speed (so they read at a glance)
+};
+
+const span = ([a, b]) => a + (b - a) * rng();
 
 export const SWARM = {
   every: 0.5,       // the regular 3-6 s between arrivals, times this
@@ -56,11 +72,13 @@ export class Mutators {
     this.carry = 0;                // fractional bonus points not yet added
     this.galeYaw = rng() * Math.PI * 2;
     this.galeT = 0;
+    this.resetWind();
     this.galeOn = 0;               // 0..1, eases the push in
     this.night = 0;                // 0..1, how dark it is (Sky reads it)
     this.glowing = false;          // Night Flight is lighting enemies up
     this.badge = document.getElementById('mut-badge');
-    document.querySelectorAll('.mut-row').forEach((row) => this.build(row));
+    this.buildMenu();
+    this.buildStreaks();
     this.refresh();
   }
 
@@ -87,6 +105,7 @@ export class Mutators {
     this.carry = 0;
     this.galeOn = 0;
     this.galeYaw = rng() * Math.PI * 2;
+    this.resetWind();
     this.G.player?.gale?.set(0, 0, 0);
     this.showBadge();
   }
@@ -102,41 +121,88 @@ export class Mutators {
     return add;
   }
 
-  // ---------- cards ----------
+  // ---------- the panel ----------
 
-  build(row) {
-    row.innerHTML = '';
-    const head = document.createElement('span');
-    head.className = 'mut-head';
-    head.innerHTML = '🎲 MUTATORS <span class="mut-sub">opt-in twists for bonus points · free flights only</span>';
-    const chips = document.createElement('span');
-    chips.className = 'mut-chips';
+  // A 🎲 MUTATORS menu button beside the others (Hangar, Trophies, Boss Book...) on the title and Game Over cards, and
+  // a panel with a chip per mutator. Built after those menus, so it lands at the end of their rows.
+  buildMenu() {
+    this.btns = [];
+    for (const row of document.querySelectorAll('.menu-row')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'menu-btn mut-btn';
+      b.addEventListener('click', () => this.open());
+      row.append(b);
+      this.btns.push(b);
+    }
+    const el = (this.el = document.createElement('div'));
+    el.id = 'mut-panel';
+    el.className = 'overlay menu-panel hidden';
+    const card = document.createElement('div');
+    card.className = 'card';
+    const h = document.createElement('h2');
+    h.textContent = '🎲 Mutators';
+    const sub = document.createElement('p');
+    sub.className = 'panel-sub';
+    sub.textContent = 'Opt-in twists for bonus points. They stack, and apply to free flights (not Daily Flight or Boss Rush).';
+    const list = document.createElement('div');
+    list.className = 'mut-list';
     for (const [id, m] of Object.entries(MUTATORS)) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mut-chip';
       b.dataset.mut = id;
-      b.title = m.desc;
-      b.innerHTML = `${m.icon} ${m.name.toUpperCase()} <b>+${Math.round(m.bonus * 100)}%</b>`;
-      b.addEventListener('click', (e) => { this.toggle(id); if (e.detail) e.currentTarget.blur(); }); // a mouse click: Space must shoot later
-      chips.append(b);
+      b.innerHTML = `<span class="mut-name">${m.icon} ${m.name.toUpperCase()} <b>+${Math.round(m.bonus * 100)}%</b></span><span class="mut-desc">${m.desc}</span>`;
+      b.addEventListener('click', () => this.toggle(id));
+      list.append(b);
     }
-    const total = document.createElement('span');
-    total.className = 'mut-total small';
-    row.append(head, chips, total);
+    this.total = document.createElement('p');
+    this.total.className = 'mut-total';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'panel-back';
+    back.textContent = 'BACK';
+    back.addEventListener('click', () => this.close());
+    card.append(h, sub, list, this.total, back);
+    el.append(card);
+    el.addEventListener('click', (e) => { if (e.target === el) this.close(); });
+    document.addEventListener('keydown', (e) => {
+      if (el.classList.contains('hidden')) return;
+      if (e.code === 'Escape') { this.close(); e.preventDefault(); }
+      e.stopPropagation(); // the game's keys sleep while the panel is open; Enter and Space press the focused chip
+    }, true);
+    document.body.append(el);
+  }
+
+  isOpen() { return !!this.el && !this.el.classList.contains('hidden'); }
+
+  open() {
+    const G = this.G;
+    G.hangar?.close?.(); G.achievements?.close?.(); G.bossbook?.close?.(); G.postcards?.close?.(); G.gallery?.close?.(); G.controls?.close?.();
+    this.opener = document.activeElement;
+    this.refresh();
+    this.el.classList.remove('hidden');
+    this.el.querySelector('.mut-chip').focus({ preventScroll: true });
+  }
+
+  close() {
+    if (!this.el || this.el.classList.contains('hidden')) return;
+    this.el.classList.add('hidden');
+    this.opener?.focus?.({ preventScroll: true });
+    this.opener?.blur?.(); // Space and Enter must not re-click a menu button
+    this.opener = null;
   }
 
   refresh() {
     const b = Mutators.bonusOf(this.picked);
+    for (const btn of this.btns || []) btn.textContent = b ? `🎲 MUTATORS · +${Math.round(b * 100)}%` : '🎲 MUTATORS';
     document.querySelectorAll('.mut-chip').forEach((c) => {
       const on = this.picked.has(c.dataset.mut);
       c.classList.toggle('on', on);
       c.setAttribute('aria-pressed', String(on));
     });
     const names = [...this.picked].map((id) => MUTATORS[id].name).join(' · ');
-    document.querySelectorAll('.mut-total').forEach((t) => {
-      t.textContent = b ? `${names}: +${Math.round(b * 100)}% points` : 'None picked: a normal flight';
-    });
+    if (this.total) this.total.textContent = b ? `${names}: +${Math.round(b * 100)}% points on your next free flight` : 'None picked: a normal flight';
   }
 
   // The Game Over card's line about this run, or null.
@@ -165,25 +231,101 @@ export class Mutators {
     this.glow(dark > 0);
   }
 
+  // A fresh wind for a new run: the next shift and gust come a while after take-off.
+  resetWind() {
+    this.galeBase = span(GALE.base);
+    this.shiftIn = span(GALE.shiftEvery);
+    this.shift = null;    // { from, to, t, T } while the wind swings round
+    this.gustIn = span(GALE.gustEvery);
+    this.burst = null;    // { peak, t, T } while a gust blows
+  }
+
   updateGale(dt, p) {
     const G = this.G;
     if (!p?.gale) return;
     const blowing = this.has('gale') && !p.dead && !p.landed && !G.relax && !G.objectives?.current?.calm;
     this.galeOn = blowing ? Math.min(1, this.galeOn + dt / GALE.ease) : 0;
-    if (!this.galeOn) { p.gale.set(0, 0, 0); if (this.arrow) this.arrow.style.opacity = 0.35; return; }
     this.galeT += dt;
-    const t = this.galeT;
-    this.galeYaw += GALE.swing * Math.sin(t * 0.11) * dt;
-    const gust = Math.max(0, Math.sin(t * GALE.gustRate) * (0.6 + 0.4 * Math.sin(t * 0.23)));
-    const s = (GALE.base + GALE.gust * gust) * this.galeOn;
-    p.gale.set(Math.sin(this.galeYaw) * s, 0, Math.cos(this.galeYaw) * s);
+    if (!this.galeOn) { p.gale.set(0, 0, 0); if (this.arrow) this.arrow.style.opacity = 0.35; this.drawStreaks(dt, p, 0); return; }
+    // Shifts: every so often the wind swings round by a big, random angle, and settles at a new strength.
+    if (this.shift) {
+      const S = this.shift;
+      S.t += dt;
+      const u = Math.min(1, S.t / S.T), e = u * u * (3 - 2 * u);
+      this.galeYaw = S.from + (S.to - S.from) * e;
+      this.galeBase = S.b0 + (S.b1 - S.b0) * e;
+      if (u >= 1) this.shift = null;
+    } else if ((this.shiftIn -= dt) <= 0) {
+      const by = span(GALE.shiftBy) * (rng() < 0.5 ? -1 : 1);
+      this.shift = { from: this.galeYaw, to: this.galeYaw + by, t: 0, T: span(GALE.shiftTime), b0: this.galeBase, b1: span(GALE.base) };
+      this.shiftIn = span(GALE.shiftEvery);
+    }
+    // Gusts: short bursts at random, rising and falling.
+    let gust = 0;
+    if (this.burst) {
+      const B = this.burst;
+      B.t += dt;
+      gust = B.peak * Math.sin(Math.PI * Math.min(1, B.t / B.T));
+      if (B.t >= B.T) { this.burst = null; this.gustIn = span(GALE.gustEvery); }
+    } else if ((this.gustIn -= dt) <= 0) this.burst = { peak: span(GALE.gust), t: 0, T: span(GALE.gustLen) };
+    const t = this.galeT, yaw = this.galeYaw + GALE.wobble * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1);
+    const s = (this.galeBase + gust) * this.galeOn;
+    p.gale.set(Math.sin(yaw) * s, 0, Math.cos(yaw) * s);
     if (this.arrow) {
       // The HUD arrow points where the wind pushes you, seen from the cockpit: up = from behind, right = to the right.
       const f = p.forward, wx = p.gale.x, wz = p.gale.z;
       const ahead = wx * f.x + wz * f.z, right = wx * -f.z + wz * f.x;
-      this.arrow.style.transform = `rotate(${Math.atan2(right, ahead)}rad) scale(${0.85 + 0.35 * gust})`;
+      this.arrow.style.transform = `rotate(${Math.atan2(right, ahead)}rad) scale(${0.8 + 0.5 * Math.min(1, gust / 10)})`;
       this.arrow.style.opacity = 1;
     }
+    this.drawStreaks(dt, p, s);
+  }
+
+  // ---------- wind streaks ----------
+
+  buildStreaks() {
+    const n = STREAKS.count;
+    this.streakPos = new Float32Array(n * 3); // each streak's head, in world space
+    this.streakSpeed = new Float32Array(n);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+    this.streakMat = new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, fog: true });
+    this.streaks = new THREE.LineSegments(geo, this.streakMat);
+    this.streaks.frustumCulled = false;
+    this.streaks.visible = false;
+    this.streaks.renderOrder = 2;
+    this.G.scene?.add(this.streaks);
+    this.streaksPlaced = false;
+  }
+
+  // Streaks ride the air: they drift downwind and wrap round a box that follows the plane. `s` is the wind (m/s).
+  drawStreaks(dt, p, s) {
+    if (!this.streaks) return;
+    const want = s > 0 ? STREAKS.opacity * Math.min(1, 0.45 + s / 30) : 0;
+    this.streakMat.opacity += (want - this.streakMat.opacity) * Math.min(1, dt * 2);
+    this.streaks.visible = this.streakMat.opacity > 0.005;
+    if (!this.streaks.visible) { this.streaksPlaced = false; return; }
+    const [W, H] = STREAKS.box, P = this.streakPos, n = STREAKS.count, o = p.pos;
+    if (!this.streaksPlaced) {
+      for (let i = 0; i < n; i++) {
+        P[i * 3] = o.x + (rng() * 2 - 1) * W; P[i * 3 + 1] = o.y + (rng() * 2 - 1) * H; P[i * 3 + 2] = o.z + (rng() * 2 - 1) * W;
+        this.streakSpeed[i] = 0.75 + rng() * 0.5;
+      }
+      this.streaksPlaced = true;
+    }
+    const g = p.gale, len = Math.max(0.1, g.length()), dx = g.x / len, dz = g.z / len;
+    const L = STREAKS.len[0] + STREAKS.len[1] * s, arr = this.streaks.geometry.attributes.position.array;
+    const wrap = (v, c, r) => ((((v - c + r) % (2 * r)) + 2 * r) % (2 * r)) + c - r; // any distance, so a respawn can't strand them
+    for (let i = 0; i < n; i++) {
+      const k = i * 3, v = STREAKS.drift * this.streakSpeed[i] * dt;
+      P[k] = wrap(P[k] + g.x * v, o.x, W);
+      P[k + 1] = wrap(P[k + 1], o.y, H);
+      P[k + 2] = wrap(P[k + 2] + g.z * v, o.z, W);
+      const l = L * this.streakSpeed[i];
+      arr[k * 2] = P[k]; arr[k * 2 + 1] = P[k + 1]; arr[k * 2 + 2] = P[k + 2];
+      arr[k * 2 + 3] = P[k] - dx * l; arr[k * 2 + 4] = P[k + 1]; arr[k * 2 + 5] = P[k + 2] - dz * l;
+    }
+    this.streaks.geometry.attributes.position.needsUpdate = true;
   }
 
   // Night Flight: enemies' lit materials glow with their own colour (each enemy builds its own materials, so nothing
