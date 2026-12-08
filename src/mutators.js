@@ -22,6 +22,7 @@ import { mulberry32 } from './noise.js';
 
 const STORE_KEY = 'landed-mutators';
 const OWN_KEY = 'landed-mutators-owned';
+const FREE_KEY = 'landed-mutators-free'; // unlocked in the developer menu: owned, but no coins spent
 // Its own dice: a Math.random call here would shift the land's rolls (and the smoke test's seeded worlds).
 const rng = mulberry32((Date.now() ^ 0x5bd1e995) >>> 0);
 
@@ -86,6 +87,7 @@ export class Mutators {
   constructor(G) {
     this.G = G;
     this.owned = new Set(load(OWN_KEY)); // bought with hangar coins, for good
+    this.free = new Set(load(FREE_KEY)); // of those, unlocked in the developer menu (cost nothing)
     this.picked = new Set(load(STORE_KEY).filter((id) => this.owned.has(id))); // what the next free flight flies with
     this.armed = new Set();        // what this run flies with (picked at its start)
     this.carry = 0;                // fractional bonus points not yet added
@@ -115,7 +117,7 @@ export class Mutators {
   }
 
   // Coins spent on mutators (the Hangar counts them out of its wallet).
-  get spent() { let n = 0; for (const id of this.owned) n += MUTATORS[id]?.price || 0; return n; }
+  get spent() { let n = 0; for (const id of this.owned) if (!this.free.has(id)) n += MUTATORS[id]?.price || 0; return n; }
   get wallet() { return this.G.hangar?.wallet ?? 0; }
 
   buy(id) {
@@ -152,6 +154,38 @@ export class Mutators {
     const O = G.objectives;
     if (O && this.has('fever')) O.nextBossAt = Math.min(O.nextBossAt, O.completed + FEVER[1]);
     this.showBadge();
+  }
+
+  // ---------- developer menu (devmenu.js) ----------
+
+  // Switch one on or off in the flight being flown, at once and free (and picked or not for the next flight). Its
+  // effect starts or stops now: Overdrive's speed, One Life's single plane, Boss Fever's nearer boss.
+  devToggle(id) {
+    if (!MUTATORS[id]) return;
+    const G = this.G, p = G.player, O = G.objectives, on = !this.armed.has(id);
+    if (!this.owned.has(id)) { this.owned.add(id); this.free.add(id); save(FREE_KEY, this.free); }
+    if (on) { this.armed.add(id); this.picked.add(id); } else { this.armed.delete(id); this.picked.delete(id); }
+    save(OWN_KEY, this.owned);
+    save(STORE_KEY, this.picked);
+    if (id === 'overdrive' && p) p.baseSpeed *= on ? OVERDRIVE : 1 / OVERDRIVE;
+    if (id === 'onelife' && on && p) p.lives = Math.min(p.lives, 1);
+    if (id === 'fever' && on && O) O.nextBossAt = Math.min(O.nextBossAt, O.completed + FEVER[1]);
+    if (id === 'gale' && on) { this.galeOn = 0; this.resetWind(); }
+    if (G.daily?.on || G.rush?.on) G.ui?.notify?.('Mutators stay off in a Daily Flight or Boss Rush.', 'warn', 3, 2);
+    this.showBadge();
+    this.refresh();
+    G.hangar?.refresh?.();
+  }
+
+  // Unlock every mutator for free, or forget the bought ones (their coins go back to the Hangar wallet).
+  devUnlock(all) {
+    if (all) { for (const id of Object.keys(MUTATORS)) if (!this.owned.has(id)) { this.owned.add(id); this.free.add(id); } }
+    else { this.owned.clear(); this.free.clear(); this.picked.clear(); }
+    save(OWN_KEY, this.owned);
+    save(FREE_KEY, this.free);
+    save(STORE_KEY, this.picked);
+    this.refresh();
+    this.G.hangar?.refresh?.();
   }
 
   // Boss Fever's gap to the next boss (objectives.js rolls it instead of its own when Boss Fever is on).
