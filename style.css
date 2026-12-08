@@ -969,3 +969,25 @@ body.relax #lesson { display: none; }
 body.touch #lesson { bottom: auto; top: 64px; width: min(380px, 52vw); }
 body.touch #lesson-say { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { #lesson.next { animation: none; } }
+
+/* Run mutators (src/mutators.js): the chip row on the title and Game Over cards, and the HUD pill. */
+.mut-row { display: flex; flex-direction: column; align-items: center; gap: 5px; margin: 12px auto 0; max-width: 420px; padding: 8px 10px;
+  background: rgba(40, 30, 80, 0.06); border: 2px dashed var(--ink); border-radius: 14px; }
+.mut-head { font-weight: 700; letter-spacing: 1px; font-size: 14px; }
+.mut-sub { display: block; font-size: 11px; font-weight: 400; letter-spacing: 0; opacity: 0.75; }
+.mut-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.mut-chip { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: #f4f0ff; box-shadow: 0 3px 0 var(--ink); letter-spacing: 0.5px; }
+.mut-chip b { opacity: 0.7; }
+.mut-chip.on { color: #fff; background: linear-gradient(135deg, #3a2a7a, #8a5cff); }
+.mut-chip.on b { opacity: 1; color: #ffe27a; }
+.mut-chip:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+.mut-total { margin: 0; font-size: 11px; }
+.mut-row.compact { margin-top: 8px; padding: 5px 8px; gap: 4px; }
+.mut-row.compact .mut-sub { display: none; }
+.mut-row.compact .mut-head { font-size: 12px; }
+#mut-badge {
+  display: inline-block; margin-top: 4px; padding: 1px 8px; font-size: 11px; font-weight: 700; letter-spacing: 1px;
+  color: #fff; background: linear-gradient(90deg, #2a2060, #6a4ad8); border: 2px solid var(--ink); border-radius: 999px;
+}
+.mut-arrow { display: inline-block; margin-left: 2px; transition: transform 0.2s linear; }
+@media (max-height: 760px), (max-width: 480px) { .mut-row { margin-top: 8px; padding: 5px 8px; } .mut-row .mut-sub { display: none; } .mut-chip { font-size: 11px; padding: 4px 8px; } }

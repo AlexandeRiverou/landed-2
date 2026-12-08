@@ -33,6 +33,7 @@ import { Gallery } from './gallery.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
+import { Mutators } from './mutators.js';
 
 installCurvature(); // before anything compiles a shader
 
@@ -73,6 +74,7 @@ G.mutations = new Mutations(G);
 G.progress = new Progress(G);
 G.daily = new Daily(G); // Daily Flight: the date seeds the land, landscapes and objective order; today's best is kept
 G.rush = new BossRush(G); // Boss Rush: the bosses back to back against the clock; the best time per length is kept
+G.mutators = new Mutators(G); // run mutators: opt-in twists on the title and Game Over cards for bonus points (free flights only)
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
@@ -174,6 +176,7 @@ function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which g
   G.paused = false;
   G.input.clearQueued(); // a stunt pushed on the title card doesn't fire on take-off
   if (!G.started) {
+    G.mutators.arm(); // the boot run flies with the picks on the title card (a Daily Flight or a rush re-arms off)
     G.started = true;
     if (!settings.music && G.audio.music?.enabled) G.audio.music.toggle();
     const remembered = [settings.invert && 'pitch inverted', !settings.music && 'music off', settings.muted && 'sound off'].filter(Boolean);
@@ -233,6 +236,7 @@ function endRun() {
     ...(continuedFrom ? [`Continued from ${continuedFrom}`] : []),
     ...(G.daily.on ? [G.daily.summary().title] : []),
     ...(rush ? [rush.line] : []),
+    ...(G.mutators.summary() ? [G.mutators.summary()] : []),
   ].map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
   const daily = G.daily.on && G.daily.summary();
   $('go-best').textContent = rush ? rush.best : daily ? daily.best : best ? '🏆 New best run!' : `Your best: ${p.best.score} points · Level ${p.best.level}`;
@@ -272,6 +276,7 @@ function resetRun(zone, keepZone = false) {
   if (!keepZone) G.zones.lap = 1;
   G.zones.sinceZone = 0;
   G.zones.enter(zone);
+  G.mutators.arm();
   if (G.daily.on) {
     // A Daily Flight always takes off from the same spot, facing the day's heading: the ground and every objective
     // (placed ahead of the plane) then match from try to try. As on boot: spawn, build the ground there, spawn again.
@@ -323,6 +328,7 @@ function flyRush(length = 'sprint') {
   G.daily.end();
   resetRun(0);
   G.rush.begin(length);
+  G.mutators.showBadge(); // a rush flies without mutators
   const best = G.rush.records[G.rush.length]?.best;
   G.ui.notify(`💀 Boss Rush: ${G.rush.total} bosses back to back. The clock runs while a boss is up.${best ? ` Your best: ${fmtTime(best)}.` : ''}`, 'info', 5, 2);
 }
@@ -372,6 +378,8 @@ const flyAgainKey = () => { if (performance.now() - overAt >= KEY_LOCK_MS) flyAg
 // Enter and Space press the focused card button (the keys' own default is blocked so Space can shoot).
 const focused = () => document.activeElement?.id;
 const cardKey = () => {
+  const chip = document.activeElement?.closest?.('.mut-chip');
+  if (chip) return G.mutators.toggle(chip.dataset.mut);
   if (!G.started) return focused() === 'daily' ? flyDaily() : focused() === 'rush-sprint' ? flyRush('sprint') : focused() === 'rush-marathon' ? flyRush('marathon') : start();
   if (performance.now() - overAt < KEY_LOCK_MS) return;
   if (focused() === 'go-mode') switchMode(); else if (focused() === 'continue') continueRun(); else flyAgain();
@@ -386,7 +394,7 @@ const skipLesson = (key = false) => {
 };
 $('lesson-skip').addEventListener('click', (e) => { e.currentTarget.blur(); skipLesson(); });
 G.input.on('Enter', () => { if (!skipLesson(true)) cardKey(); });
-G.input.on('Space', () => { if (G.gameOver || (!G.started && ['daily', 'rush-sprint', 'rush-marathon'].includes(focused()))) cardKey(); });
+G.input.on('Space', () => { if (G.gameOver || (!G.started && (['daily', 'rush-sprint', 'rush-marathon'].includes(focused()) || document.activeElement?.closest?.('.mut-chip')))) cardKey(); });
 G.input.on('KeyC', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); }); // the same key lock
 G.input.on('KeyP', () => setPaused(!G.paused));
 G.input.on('Escape', () => setPaused(!G.paused));
@@ -447,12 +455,14 @@ function step(dt) {
   G.finds.update(dt);
   G.zones.update(dt);
   G.secrets.update(dt);
+  G.mutators.update(dt);
   G.achievements.update(dt); // reads this frame's player events, so before they're cleared
   G.recap.update(dt); // so does the run recap
   G.postcards.update(dt); // after achievements: a dev-menu flight collects nothing
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.
   if (G.powerups.has('double') && G.score > scoreBefore) G.score += G.score - scoreBefore;
+  G.mutators.award(G.score - scoreBefore); // run mutators: their bonus share on top
   G.progress.update(dt);
   G.fx.update(dt);
   updateCamera(dt);

@@ -31,6 +31,7 @@
         <div id="zone"></div>
         <div id="daily-badge" class="hidden"></div>
         <div id="rush-badge" class="hidden"></div>
+        <div id="mut-badge" class="hidden" title="Run mutators on this flight"></div>
       </div>
     </div>
     <div id="powerups"></div>
@@ -86,6 +87,7 @@
       <p class="ctl-tip key-rows"><b>W S</b> climb &amp; dive · <b>A D</b> turn · <b>Shift</b> boost · <b>Space</b> shoot · <b>V</b> 📷 photo · the rest in 🎮 CONTROLS</p>
       <p class="ctl-tip touch-rows">Drag anywhere to steer · <b>BOOST</b> and <b>FIRE</b> on the right · the rest in 🎮 CONTROLS</p>
       <button id="start">TAKE OFF</button>
+      <div id="mut-title" class="mut-row"></div><!-- run mutators (src/mutators.js) fill this -->
       <button id="daily" class="daily-pass" type="button">
         <span class="dp-stub"><span class="dp-day"></span><span class="dp-num"></span><span class="dp-mon"></span></span>
         <span class="dp-body">
@@ -148,6 +150,7 @@
         <button id="again" type="button">FLY AGAIN</button>
         <button id="go-mode" class="secondary" type="button">📅 DAILY FLIGHT</button>
       </div>
+      <div id="mut-over" class="mut-row compact"></div><!-- run mutators for the next flight -->
       <p class="small go-keys"><span class="key-hint">Enter or Space to fly again. </span>Three fresh planes, back to Level 1.</p>
     </div>
   </div>

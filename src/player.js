@@ -95,6 +95,7 @@ export class Player {
     this.up = new THREE.Vector3(0, 1, 0);
     this.right = new THREE.Vector3(1, 0, 0);
     this.wind = new THREE.Vector3();
+    this.gale = new THREE.Vector3(); // the Gale mutator's crosswind (mutators.js)
     this.gust = new THREE.Vector3(); // a boss's shove (Lady Hootrude's gust, bossmoves GUST): flat, fading at gustDecay/s
     this.gustDecay = 2.2;
     this.resetRun();
@@ -287,7 +288,7 @@ export class Player {
     this.speed += (target - this.speed) * (1 - Math.exp(-dt * (boosting ? 2.5 : 1.2)));
 
     this.prevPos.copy(this.pos);
-    this.pos.addScaledVector(this.forward, this.speed * dt).addScaledVector(this.wind, dt).addScaledVector(this.gust, dt);
+    this.pos.addScaledVector(this.forward, this.speed * dt).addScaledVector(this.wind, dt).addScaledVector(this.gust, dt).addScaledVector(this.gale, dt);
     if (this.gust.lengthSq() > 0.25) {
       // A gust's drift stops short of a hill or a wall rather than carrying you into it.
       _v.copy(this.gust).normalize().multiplyScalar(12).add(this.pos);
@@ -757,6 +758,7 @@ export class Player {
     this.model.group.visible = false;
     this.wind.set(0, 0, 0);
     this.gust.set(0, 0, 0);
+    this.gale.set(0, 0, 0);
     G.stats.crashes++;
     G.input?.rumble?.(1, 450);
     const free = G.relax || this.god; // Relax Mode is no-pressure, and god mode is for testing: no life lost

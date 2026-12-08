@@ -12,6 +12,7 @@ import { pick, rand, T } from './texts.js';
 import { waterLine } from './world.js';
 import { MEGA, TINY } from './powerups.js';
 import { MOVES as BOSS_MOVES, Hazards, guardStep, animateBoss, endMoves, dropBoss, daze } from './bossmoves.js';
+import { SWARM } from './mutators.js';
 
 export const TYPES = {
   drone: { hp: 2, radius: 5, dmg: 18, speed: 38, make: makeDrone, score: 50, minScore: 0, weight: 3, kamikaze: true, name: 'Angry Drone' },
@@ -1286,9 +1287,10 @@ export class Enemies {
     if (F?.burst) { F.burst = false; for (const side of [0, -1, 1]) this.spawnGroup(this.pickType(W.only), side ? 'flank' : 'front', side); }
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
+    const swarm = !W && G.mutators?.has('swarm'); // Swarm Season (mutators.js): regulars twice as often, more at once
     // Out of a frenzy enemies arrive every 3-6 s (enemy time); a wave's interval is in real s (dt runs at PACE).
-    this.spawnTimer = W ? rand(...W.every) * PACE * EASIER_SLOW ** easier * (F.push ? PUSH_FAST : 1) : rand(3, 6);
-    const max = W ? Math.max(2, W.cap - EASIER_CAP * easier) + (W.bonus ? Math.min(4, Math.floor(F.score / 600)) : 0) + (F.push ? W.pushCap ?? PUSH_CAP : 0) : 3 + Math.min(7, Math.floor(G.score / 400));
+    this.spawnTimer = W ? rand(...W.every) * PACE * EASIER_SLOW ** easier * (F.push ? PUSH_FAST : 1) : rand(3, 6) * (swarm ? SWARM.every : 1);
+    const max = W ? Math.max(2, W.cap - EASIER_CAP * easier) + (W.bonus ? Math.min(4, Math.floor(F.score / 600)) : 0) + (F.push ? W.pushCap ?? PUSH_CAP : 0) : 3 + Math.min(7, Math.floor(G.score / 400)) + (swarm ? SWARM.cap : 0);
     if ((W ? this.active() : this.regulars().length) >= max) return;
     const needShooter = W?.shooter && !this.list.some((e) => !e.quest && SHOOTERS.includes(e.type));
     // A shooter from the wave's list if one's due (else any shooter), else anything on the list, else anything at all.

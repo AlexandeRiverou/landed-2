@@ -1,6 +1,9 @@
 // Gradient sky dome, sun/hemisphere lights, fog, time-of-day presets, weather and clouds.
 import * as THREE from 'three';
 import { rand } from './texts.js';
+import { NIGHT } from './mutators.js';
+
+const _night = new THREE.Color();
 
 // A zone change (Sky.shift, from Zones.enter): a fog bank rolls in fast (to `veil` of the usual fog distances), stays
 // for `hold` s (longer while the new land is still being built), then lifts slowly; the sky, light and fog colours
@@ -67,9 +70,12 @@ export class Sky {
     this.G = G;
     this.cur = {}; this.tgt = {};
     for (const k of COLOR_KEYS) { this.cur[k] = new THREE.Color(); this.tgt[k] = new THREE.Color(); }
+    // What's shown: `cur`, mixed toward a moonlit night while the Night Flight mutator is on (mutators.js).
+    this.show = {};
+    for (const k of COLOR_KEYS) this.show[k] = new THREE.Color();
     this.uniforms = {
-      top: { value: this.cur.top }, horizon: { value: this.cur.horizon }, bottom: { value: this.cur.bottom },
-      sunColor: { value: this.cur.sun }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, stars: { value: 0 }, time: { value: 0 },
+      top: { value: this.show.top }, horizon: { value: this.show.horizon }, bottom: { value: this.show.bottom },
+      sunColor: { value: this.show.sun }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, stars: { value: 0 }, time: { value: 0 },
     };
     this.dome = new THREE.Mesh(
       new THREE.SphereGeometry(4000, 32, 16),
@@ -121,6 +127,9 @@ export class Sky {
     this.blendT = Math.max(0, this.blendT - dt);
     for (const k of COLOR_KEYS) this.cur[k].lerp(this.tgt[k], blend);
     for (const k of NUM_KEYS) this.cur[k] += (this.tgt[k] - this.cur[k]) * blend;
+    const night = (G.mutators?.night || 0) * NIGHT.mix, S = this.show;
+    for (const k of COLOR_KEYS) { S[k].copy(this.cur[k]); if (night) S[k].lerp(_night.set(NIGHT.colors[k]), night); }
+    for (const k of NUM_KEYS) S[k] = night && k in NIGHT.nums ? this.cur[k] + (NIGHT.nums[k] - this.cur[k]) * night : this.cur[k];
 
     const el = THREE.MathUtils.degToRad(this.cur.elev);
     const want = new THREE.Vector3(Math.cos(el) * Math.sin(this.azimuth), Math.sin(el), Math.cos(el) * Math.cos(this.azimuth));
@@ -131,24 +140,24 @@ export class Sky {
     }
     this.sunDir.lerp(want, 1 - Math.exp(-dt * 1.5)).normalize();
     this.uniforms.sunDir.value.copy(this.sunDir);
-    this.uniforms.stars.value = this.cur.stars;
+    this.uniforms.stars.value = S.stars;
     this.uniforms.time.value += dt;
 
     const cam = G.camera.position;
     this.dome.position.copy(cam);
     this.decor.position.copy(cam);
 
-    this.sun.color.copy(this.cur.sun);
-    this.sun.intensity = this.cur.sunI;
-    this.hemi.color.copy(this.cur.hemiSky);
-    this.hemi.groundColor.copy(this.cur.hemiGround);
-    this.hemi.intensity = this.cur.hemiI;
+    this.sun.color.copy(S.sun);
+    this.sun.intensity = S.sunI;
+    this.hemi.color.copy(S.hemiSky);
+    this.hemi.groundColor.copy(S.hemiGround);
+    this.hemi.intensity = S.hemiI;
     const pp = G.player.pos;
     this.sun.position.set(pp.x + this.sunDir.x * 500, pp.y + Math.max(0.15, this.sunDir.y) * 500, pp.z + this.sunDir.z * 500);
     this.sun.target.position.copy(pp);
 
     this.fogNow += (this.fogBoost * this.fogScale - this.fogNow) * a;
-    G.scene.fog.color.copy(this.cur.horizon);
+    G.scene.fog.color.copy(S.horizon);
     // The fog bank holds while the new land builds (time runs at a quarter), so the swap happens out of sight.
     if (this.veilHold > 0) this.veilHold -= dt * (G.terrain?.stale ? 0.25 : 1);
     const thick = this.veilHold > 0;
@@ -157,7 +166,7 @@ export class Sky {
     G.scene.fog.far = Math.min(1380, 1250 * this.fogNow) * this.veil;
 
     this.weather.update(dt, cam);
-    this.clouds.update(dt, pp, this.cur);
+    this.clouds.update(dt, pp, S);
   }
 }
 
