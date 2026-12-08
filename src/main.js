@@ -33,6 +33,7 @@ import { Gallery } from './gallery.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
+import { Mutators } from './mutators.js';
 
 installCurvature(); // before anything compiles a shader
 
@@ -83,6 +84,7 @@ G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Roo
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
+G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
 G.input = new Input(canvas);
 G.input.invert = settings.invert;
@@ -168,12 +170,13 @@ fetch('VERSION.json')
   .catch(() => {});
 
 function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which greet you themselves
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); // a pad's A or Start can take off with a panel open
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
   G.input.clearQueued(); // a stunt pushed on the title card doesn't fire on take-off
   if (!G.started) {
+    G.mutators.arm(); // the boot run flies with the picks on the title card (a Daily Flight or a rush re-arms off)
     G.started = true;
     if (!settings.music && G.audio.music?.enabled) G.audio.music.toggle();
     const remembered = [settings.invert && 'pitch inverted', !settings.music && 'music off', settings.muted && 'sound off'].filter(Boolean);
@@ -233,6 +236,7 @@ function endRun() {
     ...(continuedFrom ? [`Continued from ${continuedFrom}`] : []),
     ...(G.daily.on ? [G.daily.summary().title] : []),
     ...(rush ? [rush.line] : []),
+    ...(G.mutators.summary() ? [G.mutators.summary()] : []),
   ].map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
   const daily = G.daily.on && G.daily.summary();
   $('go-best').textContent = rush ? rush.best : daily ? daily.best : best ? '🏆 New best run!' : `Your best: ${p.best.score} points · Level ${p.best.level}`;
@@ -256,7 +260,7 @@ function endRun() {
 // A fresh run in place, no reload: lives, score, level and perks, power-ups, enemies, the objective and the journey
 // all start over, in zone `zone`. With `keepZone` ("Continue") the journey stays on the lap it reached.
 function resetRun(zone, keepZone = false) {
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close();
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
   G.stats.crashes = G.stats.kills = 0;
@@ -272,6 +276,7 @@ function resetRun(zone, keepZone = false) {
   if (!keepZone) G.zones.lap = 1;
   G.zones.sinceZone = 0;
   G.zones.enter(zone);
+  G.mutators.arm();
   if (G.daily.on) {
     // A Daily Flight always takes off from the same spot, facing the day's heading: the ground and every objective
     // (placed ahead of the plane) then match from try to try. As on boot: spawn, build the ground there, spawn again.
@@ -323,6 +328,7 @@ function flyRush(length = 'sprint') {
   G.daily.end();
   resetRun(0);
   G.rush.begin(length);
+  G.mutators.showBadge(); // a rush flies without mutators
   const best = G.rush.records[G.rush.length]?.best;
   G.ui.notify(`💀 Boss Rush: ${G.rush.total} bosses back to back. The clock runs while a boss is up.${best ? ` Your best: ${fmtTime(best)}.` : ''}`, 'info', 5, 2);
 }
@@ -447,12 +453,14 @@ function step(dt) {
   G.finds.update(dt);
   G.zones.update(dt);
   G.secrets.update(dt);
+  G.mutators.update(dt);
   G.achievements.update(dt); // reads this frame's player events, so before they're cleared
   G.recap.update(dt); // so does the run recap
   G.postcards.update(dt); // after achievements: a dev-menu flight collects nothing
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.
   if (G.powerups.has('double') && G.score > scoreBefore) G.score += G.score - scoreBefore;
+  G.mutators.award(G.score - scoreBefore); // run mutators: their bonus share on top
   G.progress.update(dt);
   G.fx.update(dt);
   updateCamera(dt);

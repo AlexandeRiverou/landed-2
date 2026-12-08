@@ -7,6 +7,7 @@ import { POWERUPS } from './powerups.js';
 import { SERPENT } from './bossmoves.js';
 import { xpForLevel } from './progression.js';
 import { SECRETS } from './secrets.js';
+import { MUTATORS } from './mutators.js';
 
 const HOLD_MS = 3000;
 const ONE = ['Digit1', 'Numpad1'], ZERO = ['Digit0', 'Numpad0'];
@@ -179,6 +180,16 @@ export class DevMenu {
     button(finds, '📜 Note in front of me', () => { this.close(); G.finds.drop('note', G.player.pos.clone().addScaledVector(G.player.forward, 90), 'here'); });
     button(finds, 'Forget lore and coins', () => { G.finds.reset(); G.ui.notify('Lore and coins forgotten. Go find them again.', 'info', 3, 2); });
 
+    // Run mutators (mutators.js): switch one on or off in this flight right away (no coins), and unlock or forget them.
+    const muts = section('Mutators');
+    this.mutButtons = Object.entries(MUTATORS).map(([id, m]) => {
+      const b = button(muts, '', () => { G.mutators.devToggle(id); this.refresh(); }, `${m.desc} (this flight, free; also picked for the next)`);
+      b.dataset.mut = id;
+      return [id, b];
+    });
+    button(muts, '🔓 Unlock all mutators', () => { G.mutators.devUnlock(true); G.ui.notify('Every mutator unlocked, no coins spent.', 'info', 3, 2); this.refresh(); });
+    button(muts, 'Forget bought mutators', () => { G.mutators.devUnlock(false); G.ui.notify('Mutators locked again and coins back in the Hangar.', 'info', 3, 2); this.refresh(); });
+
     this.root.append(card);
     document.body.append(this.hint, this.root);
   }
@@ -190,6 +201,11 @@ export class DevMenu {
     this.godBtn.classList.toggle('on', G.player.god);
     this.relaxBtn.textContent = `☁️ Relax Mode: ${G.relax ? 'ON' : 'off'}`;
     this.relaxBtn.classList.toggle('on', G.relax);
+    for (const [id, b] of this.mutButtons || []) {
+      const on = G.mutators.has(id), m = MUTATORS[id];
+      b.textContent = `${m.icon} ${m.name}: ${on ? 'ON' : 'off'}`;
+      b.classList.toggle('on', on);
+    }
     for (const [type, b] of this.objButtons) {
       const ok = G.zones.allowsObjective(type);
       b.disabled = !ok;

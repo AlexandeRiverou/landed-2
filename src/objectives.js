@@ -12,6 +12,7 @@ import { waterLine, heightAt } from './world.js';
 import { MAX_LIVES, TUCK } from './player.js';
 import { mkSiege } from './planetboss.js';
 import { mkLesson, lessonSeen, markLessonSeen } from './tutorial.js';
+import { Mutators } from './mutators.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -868,7 +869,7 @@ export class Objectives {
     // A first-ever flight opens with Flight School (never in a Daily Flight: that's one fair try for everyone).
     if (n === 0 && !this.lessonOffered && !G.daily?.on && !lessonSeen()) return this.startLesson();
     if (this.pendingBoss || n >= this.nextBossAt) {
-      if (!this.pendingBoss) this.nextBossAt = n + roll(G, `gap:${n}`, bossGap);
+      if (!this.pendingBoss) this.nextBossAt = n + (G.mutators?.has('fever') ? Mutators.feverGap() : roll(G, `gap:${n}`, bossGap)); // Boss Fever: 2-3
       this.pendingBoss = false;
       return this.start(roll(G, `boss:${this.bossLevel}`, () => this.makeBoss()), 'boss');
     }
@@ -881,7 +882,7 @@ export class Objectives {
   // next regular boss re-rolls. Never in the regular deck, never with modifiers or twins.
   startSiege() {
     const G = this.G, level = this.bossLevel++;
-    this.nextBossAt = this.completed + bossGap();
+    this.nextBossAt = this.completed + (G.mutators?.has('fever') ? Mutators.feverGap() : bossGap());
     G.zones.siegeDone = true;
     this.start(mkSiege(G, level), 'boss');
   }
@@ -1020,7 +1021,8 @@ export class Objectives {
       } else detail.push('No hints! Natural talent!');
       // Beating a boss earns a spare plane (never takes any away: tests run with a huge stack).
       if (obj.type === 'boss') {
-        if (G.player.lives < MAX_LIVES) { G.player.lives++; spare = 'Spare plane +1 ❤️'; }
+        if (G.mutators?.has('onelife')) spare = 'One Life: no spare plane';
+        else if (G.player.lives < MAX_LIVES) { G.player.lives++; spare = 'Spare plane +1 ❤️'; }
         else spare = `Hangar full (${MAX_LIVES} planes)`;
         detail.push(spare);
       }
