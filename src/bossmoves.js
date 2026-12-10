@@ -1119,18 +1119,19 @@ export const MOVES = {
     step(en, e, c) {
       const G = en.G, WL = waterLine();
       if (!e.mv && e.pos.y > WL - 20) e.pos.y = WL - 30; // a fresh start (or after a breakaway): under first
-      const m = e.mv ||= { phase: 'under', t: 0, plan: null, waitT: 0, visible: false, flip: Math.random() < 0.5 ? 1 : -1, dir: new THREE.Vector3(0, 0, 1) };
+      const m = e.mv ||= { phase: 'under', t: 0, plan: null, waitT: 0, visible: false, flip: 0, dir: new THREE.Vector3(0, 0, 1) };
       m.t += c.dt;
       const p = c.p, under = (e.enraged ? SERPENT.underRage : SERPENT.under) * e.cdMul;
       if (m.phase === 'under') {
         if (!m.plan && m.t >= under - SERPENT.warn) {
-          m.plan = this.plan(en, e, c, WL, m.flip);
+          const roll = Math.random() < 0.5 ? 1 : -1; // (one roll a look, as before: the first side is random)
+          m.plan = this.plan(en, e, c, WL, m.flip || roll);
           if (!m.plan) {
             m.t = under - SERPENT.warn - 0.5; // look again in half a second
             if ((m.waitT += 0.5) > 6 && !m.hinted) { m.hinted = true; G.ui.notify(`${e.short} only surfaces in the lava. Fly out over the lava sea!`, 'warn', 3.5, 0); }
             return true;
           }
-          m.waitT = 0; m.flip = -m.flip; // next time, the other side of your path
+          m.waitT = 0; m.flip = -m.plan.flip; // next time, the other side of your path
           e.pos.copy(this.rise(m.plan, 0)); // she swims there unseen
           e.trail = null; // her body comes up out of the lava behind her
           const R = m.plan.R.clone().setY(WL + 0.3);
@@ -1201,7 +1202,7 @@ export const MOVES = {
         const room = [[0, 0], [-25, 0], [SERPENT.dive, 0], [SERPENT.loopR, 0], [0, 25], [0, -25]];
         if (!room.every(([a, s]) => lava(v.copy(R).addScaledVector(f, a).addScaledVector(side, s)))) continue;
         const T = R.clone().addScaledVector(f, SERPENT.lean).setY(WL + H);
-        return { R: R.clone(), f: f.clone(), side: side.clone(), H, T };
+        return { R: R.clone(), f: f.clone(), side: side.clone(), H, T, flip };
       }
       return null;
     },
