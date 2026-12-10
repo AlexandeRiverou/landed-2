@@ -7542,7 +7542,7 @@ try {
       // since where your nose points after the spin is up to you), and you are out of the funnel by then.
       const thrown0 = TW.thrown;
       let ux = 0, uz = 0, outward = 0, after = -1;
-      for (let k = 0; k < 71; k++) {
+      for (let k = 0; k < 120 && (k < 71 || (after >= 0 && after < 30)); k++) { // (a second past the throw)
         const fx = TW.fling.x, fz = TW.fling.z;
         step(1);
         if (after >= 0 && after < 30) { outward += (fx * ux + fz * uz) / 30; after++; }
