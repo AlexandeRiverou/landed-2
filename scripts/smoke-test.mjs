@@ -938,14 +938,15 @@ try {
       p.pos.y = p.prevPos.y = top + 150;
       return r;
     };
-    // Magmadora: out of reach under the lava; a ring on the lava 1.2 s+ before she breaks, where her head comes up; her
-    // arc crosses your path; 3 fireballs out of her mouth at the top; her body hurts (and can be hit) while it's up; two
-    // frills shot off leave one fireball a spit.
+    // Magmadora: out of reach under the lava; a ring on the lava 1.8 s+ before she breaks, well ahead of you (140 m+ off),
+    // and her head breaks the lava at it; she rears 4 s+ (up and shootable all along) at least 100 m from you, throwing
+    // a 3-fireball fan from her mouth and 3 lava bombs; then a loop the loop well over where she reared, and under again
+    // (out of reach); her body hurts (and can be hit) while it's up; two frills shot off leave one fireball a spit.
     const serpentChecks = (e) => {
       const p = G.player, V = p.pos.constructor, WL = G.world.seaLevel, r = { spawned: true, maxHp: e.maxHp, segs: e.mesh.userData.segs.length };
       const fly = (n, until = () => false) => { for (let i = 0; i < n; i++) { p.grace = 1; p.health = p.maxHealth; e.hp = e.maxHp; p.pos.y = p.prevPos.y = WL + 90; step(1); if (until()) return true; } return false; };
       const shoot = (at) => { while (p.bullets.length) p.removeBullet(0); const hp0 = e.hp; p.shootCd = 0; p.fire(); for (const b of p.bullets) { b.pos.copy(at); b.vel.set(0, 0, 0); } G.enemies.update(0); return hp0 - e.hp; };
-      fly(30 * 12, () => e.mv?.phase === 'under' && !e.mv.plan && !e.mv.visible);
+      fly(30 * 20, () => e.mv?.phase === 'under' && !e.mv.plan && !e.mv.visible);
       r.shieldUnder = e.shield;
       r.hitUnder = +shoot(e.pos.clone()).toFixed(2);
       const hz0 = G.enemies.hazards.list.filter((h) => h.owner === e).length;
@@ -953,16 +954,22 @@ try {
       const plan = e.mv.plan, ringAt = G.time;
       r.rings = G.enemies.hazards.list.filter((h) => h.owner === e).length - hz0;
       if (plan) {
-        // Where the top of the arc is against your path: the plan's middle, off your flat heading.
-        const mid = new V().lerpVectors(plan.A, plan.B, 0.5), f = new V(p.forward.x, 0, p.forward.z).normalize(), to = mid.clone().sub(p.pos).setY(0);
-        r.crossOff = Math.round(to.clone().addScaledVector(f, -to.dot(f)).length());
-        r.crossAhead = Math.round(to.dot(f));
-        r.span = Math.round(plan.A.distanceTo(plan.B));
+        const f = new V(p.forward.x, 0, p.forward.z).normalize(), to = plan.R.clone().sub(p.pos).setY(0);
+        r.ringDist = Math.round(to.length());
+        r.ringAhead = Math.round(to.dot(f));
       }
-      let up = null, mouthOff = -1, spat = 0, seg = null;
+      let up = null, mouthOff = -1, spat = 0, seg = -1, rearAt = -1, rearY = 0, rearShield = 1;
       const shots0 = new Set(G.enemies.shots);
-      fly(30 * 8, () => {
-        if (!up && e.mv.phase === 'arc' && e.mesh.userData.head.visible) up = { warned: +(G.time - ringAt).toFixed(2), fromRing: Math.round(Math.hypot(e.pos.x - plan.A.x, e.pos.z - plan.A.z)) };
+      const watch = () => {
+        if (!up && e.mv.phase !== 'under' && e.mesh.userData.head.visible) up = { warned: +(G.time - ringAt).toFixed(2), fromRing: Math.round(Math.hypot(e.pos.x - plan.R.x, e.pos.z - plan.R.z)) };
+        if (e.mv.phase === 'rear') {
+          if (rearAt < 0) { rearAt = G.time; rearY = e.pos.y; r.rearDist = Math.round(e.pos.distanceTo(p.pos)); }
+          rearShield = Math.min(rearShield, e.shield);
+          r.rear = +(G.time - rearAt).toFixed(2);
+        }
+      };
+      fly(30 * 10, () => {
+        watch();
         const fresh = G.enemies.shots.filter((x) => !shots0.has(x) && x.owner === e);
         if (fresh.length && mouthOff < 0) {
           const m = e.mesh.userData.mouth.getWorldPosition(new V());
@@ -979,6 +986,15 @@ try {
         r.bodyHit = shoot(at) > 0;
         r.touches = window.BOSS_MOVES_FOR_TEST.breach.touches(e, at, 4);
       }
+      const hzs0 = new Set(G.enemies.hazards.list);
+      let bombs = 0, loopTop = -Infinity;
+      fly(30 * 16, () => {
+        watch();
+        bombs = Math.max(bombs, G.enemies.hazards.list.filter((h) => !hzs0.has(h) && h.owner === e && h.shell).length);
+        if (e.mv.phase === 'loop') loopTop = Math.max(loopTop, e.pos.y);
+        return rearAt >= 0 && e.mv.phase === 'under';
+      });
+      Object.assign(r, { bombs, rearShield, loopUp: Math.round(loopTop - rearY), hides: e.mv.phase === 'under' && e.shield === 0 });
       for (const fr of e.mesh.userData.parts.filter((x) => x.name === 'frill')) { let n = 0; while (!fr.broken && n < 60) { G.enemies.damagePart(e, fr, 1, fr.obj.getWorldPosition(new V())); n++; } r.frillHits = n; }
       const shots1 = new Set(G.enemies.shots);
       let spat2 = 0;
@@ -8518,7 +8534,7 @@ try {
     [(({ carrier: c }) => !c.diveLanded && c.deck?.landed && c.deck.secret && c.deck.patched && c.deck.bonus >= 300 && c.deck.onTop === 2.5 && c.deck.rode && c.deck.held && c.deck.tookOff)(report), `HMS Overkill's secret: a gentle approach lands on its deck (hull patched, +300 or more, the Welcome Aboard secret), the deck carries you along with its guns quiet, and pulling up takes off unhurt; a steep dive onto it doesn't land (${JSON.stringify(report.carrier?.deck)}, dive landed: ${report.carrier?.diveLanded})`],
     [(({ fort: f }) => f?.spawned && f.towerDist >= 30 && f.hullHit && f.cannonHits >= 3 && f.cannonHits <= 8 && f.cannonCost === 0.03 && f.wreck && f.stages === 2 && f.breached && f.mortarDown >= 2 && f.fortStill)(report), `Fort Grumpington: its hull boxes take hits on a tower 30 m+ from its middle, a tower cannon takes only a few hits (3 to 8), costs it 3% and leaves a wreck, its damage shows in two stages (a wall top falls), and ducking sinks only its mortar (${JSON.stringify(report.fort)})`],
     [Object.entries(report.bosses).every(([k, b]) => b.done && b.attacks > 0 && b.spawned === k), 'every boss attacks and can be defeated'],
-    [(({ serpent: s }) => s.spawned && s.segs >= 12 && s.shieldUnder === 0 && s.hitUnder === 0 && s.rings === 2 && s.crossOff <= 40 && s.crossAhead > 0 && s.span >= 90 && s.up && s.up.warned >= 1.2 && s.up.fromRing <= 20 && s.mouthOff >= 0 && s.mouthOff <= 6 && s.spat === 3 && s.shieldUp === 1 && s.bodyHit && s.touches && s.frillHits >= 3 && s.frillHits <= 12 && s.spatNoFrills === 1)(report), `Magmadora: can't be hurt under the lava; two rings mark where she comes up 1.2 s+ before she breaks, and her head breaks the lava at the near one; her arc spans 90 m+ across your path, ahead of you; 3 fireballs come out of her mouth at the top; her body can be shot and hurts while it's up; a frill takes a few hits, and with both gone she spits one fireball (${JSON.stringify(report.serpent)})`],
+    [(({ serpent: s }) => s.spawned && s.segs >= 12 && s.shieldUnder === 0 && s.hitUnder === 0 && s.rings === 1 && s.ringDist >= 140 && s.ringAhead > 0 && s.up && s.up.warned >= 1.8 && s.up.fromRing <= 20 && s.rearDist >= 100 && s.rear >= 4 && s.rearShield === 1 && s.mouthOff >= 0 && s.mouthOff <= 6 && s.spat === 3 && s.bombs === 3 && s.loopUp >= 40 && s.hides && s.shieldUp === 1 && s.bodyHit && s.touches && s.frillHits >= 3 && s.frillHits <= 12 && s.spatNoFrills === 1)(report), `Magmadora: can't be hurt under the lava; a ring 140 m+ ahead of you marks where she comes up 1.8 s+ before she breaks, and her head breaks the lava at it; she rears 4 s+ (up all along) 100 m+ from you, throwing 3 fireballs from her mouth and 3 lava bombs; then loops the loop 40 m+ over where she reared and hides again; her body can be shot and hurts while it's up; a frill takes a few hits, and with both gone she spits one fireball (${JSON.stringify(report.serpent)})`],
     [(({ ray: r }) => {
       const h = r?.fans?.find((f) => f.plane === 'h'), v = r?.fans?.find((f) => f.plane === 'v');
       return h && v && [h, v].every((f) => f.shards === 7 && f.wound >= 1 && f.wound <= 2.5 && f.frost > 0) && h.spreadY < 0.3 && v.spreadY > 0.7 && h.roll < 0.3 && v.roll > 1.3 && r.hit && r.hit.hull > 0 && r.hit.boost <= 0.7 && r.crystalHits >= 1 && r.crystalHits <= 12 && r.noCrystals === 3;

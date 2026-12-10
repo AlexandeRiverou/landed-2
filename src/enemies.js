@@ -331,14 +331,14 @@ export const BOSSES = {
     rage: ['All hands to the guns! Even the cook.', 'The captain has taken off his hat. This is serious.'],
   },
   // Land boss (lands: zone names): the deck only brings it in its own land. Magmadora lives in the lava (swim: its move
-  // sets its whole path; bullets do nothing while it's all under), surfacing in telegraphed arcs across your path.
+  // sets its whole path; bullets do nothing while it's all under), rearing up out of telegraphed rings ahead of you.
   // reach: how far from its head (m, at scale) its trailing body can still be hit.
   lavaSerpent: {
     make: makeLavaSerpent, scale: 3, crownY: 1.6, crownZ: -0.3, crownS: 0.5, radius: 7, hp: 115, speed: 0, orbit: 0, dmg: 20,
     face: 'none', ground: true, swim: true, lands: ['Volcano Land'], reach: 110, markerUp: 40,
     name: 'Magmadora, the Molten Noodle', short: 'Magmadora', noun: 'Magmadora',
     move: 'breach',
-    desc: 'A lava serpent as long as a runway. A glowing ring on the lava shows where she\'ll burst out: she arcs right over your path and spits fireballs from the top. Fly under the arch, shoot her while she\'s up (the frills behind her head and the ember on her back are soft), and she can\'t be hurt under the lava.',
+    desc: 'A lava serpent as long as a runway. A glowing ring on the lava, well ahead of you, shows where she\'ll burst out. She rears up there, swaying, and throws fireball fans and lava bombs (fly clear of the red spheres), then loops the loop and dives back under, coming up on your other side next. Shoot her while she rears: the frills behind her head and the ember on her back are soft, and she can\'t be hurt under the lava.',
     taunts: ['Magmadora: "I am not a noodle. I am a SPICY noodle."', 'Magmadora: "Ssssurf\'s up. The surf is lava."', 'Magmadora: "I swim in lava. You can\'t even land."'],
     rage: ['Magmadora has reached a rolling boil.', 'She is boiling over. Mostly onto you.'],
   },
@@ -1064,8 +1064,8 @@ export class Enemies {
         BOSS_MOVES.gust.attack(this, e, n);
         break;
       case 'lavaSerpent':
-        cd = 0.5; // she only spits at the top of an arc (her move holds every other attack)
-        BOSS_MOVES.breach.spit(this, e);
+        cd = 0.5; // she only throws while she rears, when her move says (it holds every other attack)
+        BOSS_MOVES.breach.hurl(this, e);
         break;
       case 'fortGrump': {
         cd = 2.4;

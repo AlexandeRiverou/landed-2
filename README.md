@@ -428,11 +428,14 @@ doesn't by itself, but flying on from where it put you does.
   a flag, and a foaming wake. It also hides a secret (docs/secrets.md has the spoiler).
 - Magmadora, the Molten Noodle (Volcano Land's own boss; the deck brings her only there, and first there once the two
   openers are done): a 90 m lava serpent of basalt plates over a glowing belly. She hides under the lava, where bullets
-  do nothing. 1.4 s before she breaks, a ring on the lava marks where she'll come up and a darker one where she'll dive
-  back in, either side of your path; she arcs right across it (the top 25 m over you) and spits 3 fireballs from her
-  mouth at the top (5 enraged), her jaw opening and throat glowing first. Level flight under the arch is safe; her body
-  hurts (20) and can be shot while it's up. The two gill frills behind her head (each one shot off is one fireball
-  fewer) and the ember on her back are the weak spots. 115 hp, 18 a fireball.
+  do nothing. 2 s before she breaks, a ring on the lava marks where she'll come up: 150 to 330 m ahead of where you'll
+  be and never within 140 m of you, on the other side of your path each time, so she circles round you. She bursts up
+  to about your height and rears there for 5 s, swaying, head turned to you: a big target. Her jaw opens and her
+  throat glows before each throw, a fan of 3 fireballs (5 enraged) and a lob of 3 lava bombs (5 enraged) in turn; the
+  bombs burst where red spheres warn, in a line across your path. Then she throws herself into a loop the loop at you
+  and dives back in, her body following through the loop, and hides again. Her body hurts (20) and can be shot while
+  it's up. The two gill frills behind her head (each one shot off is one fireball and one bomb fewer) and the ember on
+  her back are the weak spots. 115 hp, 16 a fireball, 12 a bomb.
 - Glacierra, the Aurora Ray (a lead boss of the cold lands: Frozen Peaks, Hollow Peaks and the Stratosphere; the deck
   brings her only there, and first there once the two openers are done): a giant ice manta trailing aurora webbing.
   Every attack is a shard fan: for 1.1 s (1.8 s the first time, with a tip) she stops flapping, glows, and rolls her wings into the fan's plane. Wings
