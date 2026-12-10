@@ -161,6 +161,12 @@ export class DevMenu {
     this.missileBtn = button(upg, '', () => { G.hangar.devUpgrade('missiles', !G.hangar.hasUpgrade('missiles')); this.refresh(); }, 'Fitted free here; taking it off gives back any coins spent');
     button(upg, '🚀 Reload missile now', () => { G.missiles.charge = 1; });
 
+    // Visible damage (damage.js): set the hull to each stage's level to see its smoke and sputter. Mending waits a minute.
+    const hull = section('Hull damage');
+    for (const [label, f, tip] of [['❤️ Full hull', 1, 'No smoke'], ['💨 Light (65%)', 0.65, 'Thin grey smoke'], ['🌫 Heavy (35%)', 0.35, 'Thick smoke, a sputter now and then'], ['🔥 Critical (12%)', 0.12, 'Black smoke, flames, frequent sputters']]) {
+      button(hull, label, () => this.setHull(f), `${tip}. The hull holds there for a minute before mending`);
+    }
+
     const cheats = section('Cheats & tools');
     this.godBtn = button(cheats, '', () => this.toggleGod(), 'No damage, no crashing');
     this.relaxBtn = button(cheats, '', () => { G.setRelax(!G.relax); this.refresh(); });
@@ -355,6 +361,17 @@ export class DevMenu {
     const G = this.G;
     G.score = Math.max(G.score, xpForLevel(G.progress.level + 1));
     G.progress.update(0);
+  }
+
+  // The hull at fraction `f` of its max, held there for a minute (the usual mending waits that long), to see a
+  // damage stage (damage.js). Works in god mode too, which only stops new hits.
+  setHull(f) {
+    const p = this.G.player;
+    this.close(); // so you see it straight away
+    if (p.dead) return;
+    p.health = Math.max(1, p.maxHealth * f);
+    p.sinceHit = f < 1 ? -60 : 99;
+    this.G.ui.notify(f < 1 ? `Hull set to ${Math.round(f * 100)}%. It holds for a minute, then mends as usual.` : 'Hull patched to full.', 'info', 3, 2);
   }
 
   // A crash right here, as if for real: costs a life (the last one ends the run), even with god mode on.

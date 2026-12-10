@@ -8405,6 +8405,34 @@ try {
     return out;
   });
 
+  // Visible damage (damage.js): a full hull trails nothing; each stage below DAMAGE.light trails smoke, heavier the
+  // lower it goes, and heavy or critical damage makes the engine sputter (the prop all but stalls).
+  report.damage = await page.evaluate(() => {
+    const G = window.G, p = G.player, D = G.damage;
+    const keep = { god: p.god, paused: G.paused, over: G.gameOver, dead: p.dead, health: p.health, since: p.sinceHit };
+    Object.assign(G, { paused: false, gameOver: false });
+    Object.assign(p, { god: true, dead: false });
+    const out = {};
+    const at = (f, frames) => {
+      D.reset(); p.spawn(p.pos.x, p.pos.z, Math.atan2(-p.forward.x, -p.forward.z));
+      p.health = p.maxHealth * f; p.sinceHit = -60;
+      let maxPuffs = 0, minProp = 1;
+      for (let k = 0; k < frames; k++) { G.step(1 / 30); maxPuffs = Math.max(maxPuffs, D.mesh.count); minProp = Math.min(minProp, p.propMul ?? 1); }
+      return { stage: D.stage, puffs: maxPuffs, sputters: D.sputters, minProp };
+    };
+    try {
+      out.full = at(1, 60);
+      out.light = at(0.65, 60);
+      out.heavy = at(0.35, 60);
+      out.critical = at(0.12, 120);
+    } finally {
+      D.reset();
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over });
+      Object.assign(p, { god: keep.god, dead: keep.dead, health: keep.health, sinceHit: keep.since });
+    }
+    return out;
+  });
+
   // Sky islands come in several shapes and are solid like the ground: the deck is ground you can land on, the rock under
   // it is a roof, and flying into one crashes you without digging a crater in the ground far below. (Last: it reshapes
   // the world and crashes the plane.)
@@ -8455,6 +8483,8 @@ try {
     [(({ pad: p }) => p.idle.pitch === 0 && !p.idle.shoot && p.dead.pitch === 0 && p.dead.roll === 0 && p.climb.pitch > 0.95 && p.bank.roll > 0.95
       && p.fire.shoot && p.fire.boost && p.fire.yaw === 1 && p.stunt.length === 1 && p.stunt[0] === 'up' && p.cleared && p.pressed.join() === 'A,Start'
       && p.rumble.length === 1 && p.rumble[0].type === 'dual-rumble' && p.rumble[0].strongMagnitude > 0.3 && p.keysStill > 0.95)(report), `gamepad: left stick flies (deadzone, up climbs), RT shoots, LT boosts, RB rudder, a right-stick push is one stunt (dropped if queued before take-off or resume), A and Start press once each, a hit rumbles, and the keyboard still flies with no pad (${JSON.stringify(report.pad)})`],
+    [(({ damage: d }) => d && d.full.stage === 0 && d.full.puffs === 0 && d.full.sputters === 0 && d.light.stage === 1 && d.light.puffs > 0 && d.light.sputters === 0
+      && d.heavy.stage === 2 && d.heavy.puffs > d.light.puffs && d.heavy.sputters >= 1 && d.critical.stage === 3 && d.critical.puffs > d.heavy.puffs && d.critical.sputters >= 2 && d.critical.minProp < 0.5)(report), `visible damage: a full hull trails no smoke; light, heavy and critical damage trail more smoke each, and heavy and critical damage make the engine sputter (${JSON.stringify(report.damage)})`],
     [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.touchGray && m.reloading && m.bossDmg === 24)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and it carries a flat 24 damage, boss or not (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],
     [(({ finds: { spots: s } }) => ['low', 'peak', 'sky'].every((k) => s[k].kinds.length === 1 && s[k].kinds[0] === k && s[k].minD > 150 && s[k].maxD < 1000)
