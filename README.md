@@ -295,7 +295,7 @@ skin mutation and rainbow mode still repaint for a while). The **Lore** shelf sh
 are "???" and the last page stays sealed until the other 11 are found. Under the planes, **Upgrades** (`UPGRADES`) are
 one-time buys that fit every plane, from the same wallet. The first is **Lock-on Missiles** (8 coins, `src/missiles.js`):
 hold `F` (controller `Y`, touch 🚀) and a ring closes on the enemy nearest your nose (a boss first); once it reads
-LOCKED, let go and one homing missile flies at it for 12 damage, or a fifth of a boss's health. It reloads slowly (50 s,
+LOCKED, let go and one homing missile flies at it for 20 damage, or about a third (35%) of a boss's health. It reloads slowly (50 s,
 `MISSILE.recharge`, shown by the 🚀 bar under BOOST), so it's a shot to save for something big. Without the upgrade
 there is no missile, no bar and no touch button. The developer menu's Upgrades section fits it free or reloads it.
 Saved in `localStorage` (`landed.hangar`, `landed.plane`, `landed.paint`, `landed.upgrades`).

@@ -15,8 +15,8 @@ export const MISSILE = {
   speed: 150,     // m/s on top of your speed at launch
   turn: 3.5,      // how hard it homes
   life: 6,        // s before it goes off on its own
-  dmg: 12,        // on a regular enemy: enough for nearly any of them
-  boss: 0.2,      // on a boss: this share of its full health (at least dmg)
+  dmg: 20,        // on a regular enemy: enough for any of them
+  boss: 0.35,     // on a boss: this share of its full health (at least dmg), about a third
   crater: { r: 22, depth: 7 }, // a missile into the ground
 };
 

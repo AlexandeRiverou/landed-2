@@ -8333,7 +8333,7 @@ try {
 
   // Lock-on Missiles (missiles.js): no missile, bar or lock without the Hangar upgrade. Fitted, holding F puts a ring
   // on the enemy ahead and locks after MISSILE.lock s; letting go fires one homing missile that kills a Grumpy Cloud
-  // (6 hp) in one hit, and the next one waits for a slow reload. On a boss it carries a fifth of the boss's health.
+  // (6 hp) in one hit, and the next one waits for a slow reload. On a boss it carries 35% of the boss's health.
   report.missiles = await page.evaluate(() => {
     const G = window.G, p = G.player, M = G.missiles, inp = G.input, E = G.enemies, H = G.hangar;
     const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, health: p.health };
@@ -8438,7 +8438,7 @@ try {
     [(({ pad: p }) => p.idle.pitch === 0 && !p.idle.shoot && p.dead.pitch === 0 && p.dead.roll === 0 && p.climb.pitch > 0.95 && p.bank.roll > 0.95
       && p.fire.shoot && p.fire.boost && p.fire.yaw === 1 && p.stunt.length === 1 && p.stunt[0] === 'up' && p.cleared && p.pressed.join() === 'A,Start'
       && p.rumble.length === 1 && p.rumble[0].type === 'dual-rumble' && p.rumble[0].strongMagnitude > 0.3 && p.keysStill > 0.95)(report), `gamepad: left stick flies (deadzone, up climbs), RT shoots, LT boosts, RB rudder, a right-stick push is one stunt (dropped if queued before take-off or resume), A and Start press once each, a hit rumbles, and the keyboard still flies with no pad (${JSON.stringify(report.pad)})`],
-    [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.reloading && m.bossDmg === 0.2)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and on a boss it carries a fifth of its health (${JSON.stringify(report.missiles)})`],
+    [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.reloading && m.bossDmg === 0.35)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and on a boss it carries 35% of its health (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],
     [(({ finds: { spots: s } }) => ['low', 'peak', 'sky'].every((k) => s[k].kinds.length === 1 && s[k].kinds[0] === k && s[k].minD > 150 && s[k].maxD < 1000)
       && s.low.minUp >= 4.9 && s.low.maxUp <= 6.1 && s.peak.minUp >= 4.9 && s.peak.maxUp <= 7.1 && s.sky.minSide >= 69 && (s.sky.minUp >= 199 || s.sky.maxY <= 1080) && s.sky.maxY <= 1080)(report), `hidden finds: spots 150-1000 m away; low ones 6 m over the ground, behind-a-peak ones 7 m over it, sky ones 200-300 m up (never over 1080 m) and 70 m+ off your line (${JSON.stringify(report.finds.spots)})`],
