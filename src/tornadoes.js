@@ -1,6 +1,6 @@
 // Twisters: big roaming tornadoes in the Dune Sea. A tall funnel of sand that snakes and bends, its streaky walls and
 // dark core turning at different speeds, a churning dust skirt at its foot, rocks, cactus bits and tumbleweeds whirling
-// round it, a dark wall cloud turning overhead and a low rumble as you come near. It roams across the dunes (and turns
+// round it, a faint haze of dust where it fans out at the top (no storm cloud: it's a desert) and a low rumble as you come near. It roams across the dunes (and turns
 // back towards you if you get too far away), lives a minute or so, dies down, and a while later another spins up ahead.
 //
 // Anything it catches it whirls round and flings out. Fly into it and it carries you round its funnel, up and spinning,
@@ -61,7 +61,7 @@ const LOOK = {
   core: ['#6a5038', '#5e564e'],   // its dark core
   sand: ['#e2c08e', '#c9a06c', '#b0875a', '#f0d6aa', '#9a7a58'],
   skirt: '#c49a68',
-  cloud: '#6f675c',
+  cloud: '#dcc39a',      // the dust haze it fans out into at the top: pale sand, not a storm cloud
   tip: 'A twister! It flings anything it catches. Lure enemies through it, or ride it if you dare.',
 };
 
@@ -183,8 +183,8 @@ export class Tornadoes {
       geos.push(geo);
       skirts.push({ mesh: m, spin: s });
     }
-    // The wall cloud overhead: a broad dark disc of streaks with lumpy cloud puffs turning round it.
-    const cap = this.band(TWISTER.top * 1.1, TWISTER.top * 2, 34, LOOK.cloud, 0.55, 2);
+    // Overhead, only a faint haze: the funnel fans out into thin dust that drifts round and fades into the sky.
+    const cap = this.band(TWISTER.top * 1.1, TWISTER.top * 1.6, 34, LOOK.cloud, 0.16, 2);
     const capM = new THREE.Mesh(cap, veil);
     capM.position.y = H - 6;
     body.add(capM);
@@ -196,7 +196,7 @@ export class Tornadoes {
     for (let k = 0; k < 9; k++) {
       const m = new THREE.Mesh(puffGeo, cloud), a = (k / 9) * Math.PI * 2 + R(-0.3, 0.3), r = R(80, 150);
       m.position.set(Math.cos(a) * r, R(-8, 10), Math.sin(a) * r);
-      m.scale.set(R(45, 70), R(14, 24), R(45, 70));
+      m.scale.set(R(30, 48), R(7, 12), R(30, 48));
       puffs.add(m);
     }
     body.add(puffs);
@@ -470,7 +470,7 @@ export class Tornadoes {
     const H = TWISTER.height, k = this.scale(c), vis = c.vis, b = { x: 0, z: 0 };
     c.body.scale.setScalar(k);
     c.veil.opacity = vis;
-    c.cloud.opacity = 0.85 * vis;
+    c.cloud.opacity = 0.14 * vis;
     for (const s of c.bands) {
       this.bend(c, s.mesh.position.y / H, T, b);
       s.mesh.position.x = b.x; s.mesh.position.z = b.z;

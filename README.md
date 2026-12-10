@@ -162,7 +162,7 @@ another is born ahead. They never stand within 120 m of a fire geyser, and the a
 
 **Twisters** (`src/tornadoes.js`, `TWISTER`): in the Dune Sea a big tornado roams the dunes: a 480 m funnel of sand
 that snakes and bends, streaky walls and a dark core turning at different speeds, a churning dust skirt at its foot,
-rocks, cactus bits and tumbleweeds whirling round it, a dark wall cloud overhead and a low rumble as you come near. It
+rocks, cactus bits and tumbleweeds whirling round it, only a faint dust haze overhead (no storm cloud) and a low rumble as you come near. It
 spins up ahead, roams at 11 to 17 m/s (turning back your way if it strays over 700 m off), lives about a minute, dies
 down, and another spins up 8 to 16 s later. Fly into it and it carries you round and up, spinning, then throws you out
 hard (120 m/s at first, +20 "Flung by the twister!", once per twister; it can catch you again after 4 s; you keep the stick). Lure an
