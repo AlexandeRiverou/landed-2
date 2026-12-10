@@ -164,6 +164,7 @@ export class DevMenu {
     button(cheats, 'Level up', () => this.levelUp(), 'Same as a real promotion: a perk and +50 hull');
     button(cheats, 'Lose a life', () => this.loseLife(), 'Crash on the spot (costs a life even in god mode)');
     button(cheats, 'Clear enemies', () => this.clearEnemies());
+    button(cheats, '🌪 Twister ahead', () => this.twister(), 'Jumps to the Dune Sea if needed, then a full-grown twister spins up just ahead');
     button(cheats, "📮 Show this land's postcard", () => { this.close(); G.postcards.preview(); }, 'Slides the card in; saves nothing');
     button(cheats, 'Forget postcards', () => { G.postcards.reset(); G.ui.notify('Postcards forgotten. Go collect them again.', 'info', 3, 2); });
 
@@ -255,6 +256,14 @@ export class DevMenu {
     if (ZONES[i].siege) { this.clearObjective(); this.G.objectives.cooldown = 4; } // its world boss comes first, as on arrival
     this.G.zones.enter(i);
     this.G.zones.sinceZone = 0; // a full zone's worth of objectives before the journey moves on
+    this.close();
+  }
+
+  twister() {
+    const G = this.G, dune = ZONES.findIndex((z) => z.twisters);
+    if (!G.zones.current.twisters && dune >= 0) this.enterZone(dune);
+    while (G.zones.twisters.list.length) G.zones.twisters.drop(0);
+    G.zones.twisters.summon();
     this.close();
   }
 

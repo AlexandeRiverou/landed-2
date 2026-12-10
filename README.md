@@ -160,6 +160,16 @@ thermal!", once per column. Each one lives a while: it's born as a small, faint 
 over about 9 s (its lift growing with it), wanders across the ground, then thins out and fades over about 9 s, and
 another is born ahead. They never stand within 120 m of a fire geyser, and the air goes still during a boss fight.
 
+**Twisters** (`src/tornadoes.js`, `TWISTER`): in the Dune Sea a big tornado roams the dunes: a 480 m funnel of sand
+that snakes and bends, streaky walls and a dark core turning at different speeds, a churning dust skirt at its foot,
+rocks, cactus bits and tumbleweeds whirling round it, a dark wall cloud overhead and a low rumble as you come near. It
+spins up ahead, roams at 11 to 17 m/s (turning back your way if it strays over 700 m off), lives about a minute, dies
+down, and another spins up 8 to 16 s later. Fly into it and it carries you round and up, spinning, then throws you out
+hard (+20 "Flung by the twister!", once per twister; it can catch you again after 4 s; you keep the stick). Lure an
+enemy through it and it whirls it round and flings it out falling (+15 "Twister toss!"), and the crash is your kill.
+Bosses, their guards and anything on the ground or in the water are left alone, and it lets you be during a boss
+fight. Developer menu: Cheats & tools, 🌪 Twister ahead.
+
 **Assets** (`src/models.js`): 80+ low-poly props built from primitives and drawn with one `InstancedMesh` per type per chunk.
 They include pines, round trees, birches, palms, dead trees, cacti, bushes, rocks, houses, windmills, lighthouses, castle
 towers, moai heads, pyramids, boats, buoys, floating islands, hot-air balloons, plus the themed ones: mushrooms,
