@@ -3,7 +3,7 @@
 // missile flies at it. It then reloads slowly (MISSILE.recharge s), so it's a shot you save for something big.
 // Letting go before the lock, or with nothing in front of you, fires nothing and keeps the missile.
 // A missile rides in the player's bullet list (player.js updateBullets steers it here), so everything that bullets
-// hit, it hits too: once, for MISSILE.dmg (or a share of a boss's health), with a bang.
+// hit, it hits too: once, for MISSILE.dmg, with a bang.
 import * as THREE from 'three';
 import { curveDrop } from './curve.js';
 
@@ -15,8 +15,7 @@ export const MISSILE = {
   speed: 150,     // m/s on top of your speed at launch
   turn: 3.5,      // how hard it homes
   life: 6,        // s before it goes off on its own
-  dmg: 20,        // on a regular enemy: enough for any of them
-  boss: 0.35,     // on a boss: this share of its full health (at least dmg), about a third
+  dmg: 24,        // per hit, on anything: one-shots any regular enemy, a big chunk of a boss (they have 70-300)
   crater: { r: 22, depth: 7 }, // a missile into the ground
 };
 
@@ -77,6 +76,10 @@ export class Missiles {
       if (this.charge >= 1) { G.ui.notify('🚀 Missile reloaded.', 'info', 2); G.audio.tone?.(520, 0.12, { type: 'triangle', vol: 0.05, slide: 260 }); }
     }
     if (this.fill) { this.fill.style.width = `${this.charge * 100}%`; this.fill.classList.toggle('ready', this.ready); }
+    if (this.touch) { // touch: gray with a circle filling round the edge while it reloads
+      this.touch.style.setProperty('--reload', `${Math.round(this.charge * 360)}deg`);
+      this.touch.classList.toggle('reloading', !this.ready);
+    }
     const hold = !!input.missile && !p.dead && !G.relax;
     const pressed = hold && !this.held, released = !hold && this.held;
     this.held = hold;
@@ -125,8 +128,7 @@ export class Missiles {
     const vel = p.forward.clone().multiplyScalar(p.speed + MISSILE.speed);
     m.position.copy(pos);
     G.scene.add(m);
-    const dmg = t.boss ? Math.max(MISSILE.dmg, (t.maxHp || 0) * MISSILE.boss) : MISSILE.dmg;
-    p.bullets.push({ mesh: m, pos, vel, life: MISSILE.life, dmg, homing: false, missile: t, crater: MISSILE.crater });
+    p.bullets.push({ mesh: m, pos, vel, life: MISSILE.life, dmg: MISSILE.dmg, homing: false, missile: t, crater: MISSILE.crater });
     G.audio.whoosh?.();
     G.input?.rumble?.(0.4, 120);
     G.ui.notify(`🚀 Missile away! Reload ${MISSILE.recharge} s.`, 'good', 2);
@@ -153,8 +155,10 @@ export class Missiles {
   boom(b) {
     const G = this.G;
     G.fx.explosion(b.pos);
+    G.fx.emit(b.pos, 60, { colors: ['#ffffff', '#ffd23a'], speed: 110, life: 0.5, size: 9 }); // a bright shock flash
     G.audio.explode?.();
-    G.shake?.(0.5, 0.2);
+    G.shake?.(0.8, 0.3);
+    G.input?.rumble?.(0.6, 180);
   }
 }
 

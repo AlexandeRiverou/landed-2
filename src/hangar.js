@@ -28,7 +28,7 @@ const byId = (id) => PLANES.find((p) => p.id === id);
 // Upgrades: one-time buys that fit every plane.
 export const UPGRADES = [
   { id: 'missiles', name: 'Lock-on Missiles', icon: '🚀', price: 8, look: 'One heavy homing missile under the belly. Reloads slowly, so save it for something big.',
-    perks: 'Hold F (controller Y, touch 🚀) to lock on, let go to fire. About a third of a boss in one hit; reloads in 50 s.' },
+    perks: 'Hold F (controller Y, touch 🚀) to lock on, let go to fire. 24 damage a hit (about 12 bursts of your guns); reloads in 50 s.' },
 ];
 const upgById = (id) => UPGRADES.find((u) => u.id === id);
 const loadIds = (key) => { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return new Set(Array.isArray(a) ? a.filter(upgById) : []); } catch { return new Set(); } };
