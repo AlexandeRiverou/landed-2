@@ -37,8 +37,14 @@ export function damageStage(f) {
 export class Damage {
   constructor(G) {
     this.G = G;
-    const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, transparent: true, opacity: 0.72, depthWrite: false });
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat, POOL);
+    // three.js names each new mesh, material and geometry with Math.random: build them on our own dice, so adding
+    // the smoke doesn't shift every roll the game makes after boot (the world seed included).
+    const roll = Math.random;
+    Math.random = rnd;
+    try {
+      const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, transparent: true, opacity: 0.72, depthWrite: false });
+      this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat, POOL);
+    } finally { Math.random = roll; }
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
