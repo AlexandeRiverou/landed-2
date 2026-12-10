@@ -392,8 +392,8 @@ export class Tornadoes {
 
   // Out you go: away from the funnel, swung round with it, and up.
   throwYou(c, dx, dz) {
-    const G = this.G, p = G.player, s = Math.SQRT1_2;
-    this.fling.set((dx - dz) * s * TWISTER.throw, TWISTER.throwUp, (dz + dx) * s * TWISTER.throw);
+    const G = this.G, p = G.player, o = 0.87, s = 0.5; // mostly out, swung 30° round the way it turns
+    this.fling.set((dx * o - dz * s) * TWISTER.throw, TWISTER.throwUp, (dz * o + dx * s) * TWISTER.throw);
     this.held = null; this.holdT = 0; this.cd = TWISTER.cooldown; this.thrown++;
     this.lastThrow = this.fling.length();
     G.shake?.(1.1, 0.6);

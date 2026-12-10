@@ -7551,7 +7551,11 @@ try {
           const rx = p.pos.x - t.x - bt.x, rz = p.pos.z - t.z - bt.z, r = Math.hypot(rx, rz) || 1;
           ux = rx / r; uz = rz / r; outward = (TW.fling.x * ux + TW.fling.z * uz) / 30; after = 1;
         }
-        if (after === 30) tw.clear = !TW.inside(t, p.pos.x, p.pos.y, p.pos.z);
+        if (after === 30) {
+          tw.clear = !TW.inside(t, p.pos.x, p.pos.y, p.pos.z);
+          const kk = TW.scale(t), th = (p.pos.y - t.y) / (TWISTER.height * kk), bc = TW.bend(t, th, G.time);
+          tw.clearBy = +(Math.hypot(p.pos.x - t.x - bc.x * kk, p.pos.z - t.z - bc.z * kk) - (TW.radius(th) * kk + TWISTER.grab)).toFixed(1);
+        }
       }
       tw.thrown = TW.thrown; tw.throwV = +(TW.lastThrow || 0).toFixed(1); tw.flung = +outward.toFixed(1);
       tw.rose = +(p.pos.y - y0).toFixed(1); tw.spun = +(TW.spun - spun0).toFixed(2); tw.youScore = G.score - s1;
