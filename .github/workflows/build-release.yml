@@ -12,7 +12,7 @@
 #    landed-<version>-<platform>.zip, boot-tested (the packaged app must reach window.G), and
 #    attached to the run. Releases wait for Windows and Linux and attach them too: a failure on
 #    either blocks the release (GitHub Pages still deploys the web build). macOS is optional: it
-#    still runs, but if it fails or times out the release publishes without the macOS zip.
+#    still runs, but if it fails, times out or is cancelled the release publishes without the macOS zip.
 name: Build & Release
 
 on:
@@ -205,7 +205,10 @@ jobs:
   release:
     name: Publish release
     needs: [build, desktop]
-    if: needs.build.outputs.release == 'true'
+    # Runs even when the optional macOS build was cancelled (e.g. no macOS runner came free), which
+    # continue-on-error doesn't cover and would otherwise skip the release. The required Windows and
+    # Linux zips are checked below instead.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -217,6 +220,15 @@ jobs:
           pattern: landed-${{ needs.build.outputs.version }}*
           merge-multiple: true
           path: release
+
+      - name: Check required zips
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          ls -l release
+          for name in "landed-$VERSION" "landed-$VERSION-windows-x64" "landed-$VERSION-linux-x64"; do
+            [ -f "release/$name.zip" ] || { echo "::error::Missing required $name.zip; not publishing."; exit 1; }
+          done
 
       - name: Create GitHub Release
         env:
