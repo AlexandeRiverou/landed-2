@@ -296,7 +296,7 @@ are "???" and the last page stays sealed until the other 11 are found. Under the
 one-time buys that fit every plane, from the same wallet. The first is **Lock-on Missiles** (8 coins, `src/missiles.js`):
 hold `F` (controller `Y`, touch 🚀) and a ring closes on the enemy nearest your nose (a boss first); once it reads
 LOCKED, let go and one homing missile flies at it for 24 damage (a regular enemy in one hit, a big chunk of a boss). It reloads slowly (50 s,
-`MISSILE.recharge`, a press too soon says it's still reloading; on touch the 🚀 button is gray with a ring filling round it), so it's a shot to save for something big. Without the upgrade
+`MISSILE.recharge`, a press too soon says it's still reloading; on touch the 🚀 button is gray with a blue ring filling round it), so it's a shot to save for something big. Without the upgrade
 there is no missile, no bar and no touch button. The developer menu's Upgrades section fits it free or reloads it.
 Saved in `localStorage` (`landed.hangar`, `landed.plane`, `landed.paint`, `landed.upgrades`).
 
