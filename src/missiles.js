@@ -29,8 +29,6 @@ export class Missiles {
     this.lockT = 0;
     this.held = false;
     this.ring = document.getElementById('lock-ring');
-    this.bar = document.getElementById('missile-bar');
-    this.fill = document.getElementById('missile-fill');
     this.touch = document.getElementById('t-missile');
     this.refresh();
   }
@@ -39,10 +37,9 @@ export class Missiles {
   get ready() { return this.charge >= 1; }
   get locked() { return !!this.target && this.lockT >= MISSILE.lock; }
 
-  // Show or hide the HUD bar and the touch button (bought or not).
+  // Show or hide the touch button (bought or not).
   refresh() {
     const on = this.owned;
-    this.bar?.classList.toggle('hidden', !on);
     this.touch?.classList.toggle('hidden', !on);
     if (!on) this.drop();
   }
@@ -75,7 +72,6 @@ export class Missiles {
       this.charge = Math.min(1, this.charge + dt / MISSILE.recharge);
       if (this.charge >= 1) { G.ui.notify('🚀 Missile reloaded.', 'info', 2); G.audio.tone?.(520, 0.12, { type: 'triangle', vol: 0.05, slide: 260 }); }
     }
-    if (this.fill) { this.fill.style.width = `${this.charge * 100}%`; this.fill.classList.toggle('ready', this.ready); }
     if (this.touch) { // touch: gray with a circle filling round the edge while it reloads
       this.touch.style.setProperty('--reload', `${Math.round(this.charge * 360)}deg`);
       this.touch.classList.toggle('reloading', !this.ready);

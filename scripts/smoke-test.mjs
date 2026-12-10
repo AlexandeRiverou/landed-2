@@ -8339,7 +8339,7 @@ try {
     const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, health: p.health };
     Object.assign(G, { paused: false, gameOver: false, relax: false });
     Object.assign(p, { god: true, dead: false });
-    const out = {}, bar = document.getElementById('missile-bar');
+    const out = {}, bar = document.getElementById('t-missile'); // the touch 🚀 button shows only with the upgrade
     const ahead = () => p.pos.clone().addScaledVector(p.forward, 250);
     const run = (n) => { for (let k = 0; k < n; k++) G.step(1 / 30); };
     const missiles = () => p.bullets.filter((b) => b.missile);

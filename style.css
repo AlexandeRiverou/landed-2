@@ -239,9 +239,7 @@ html, body {
 .track { flex: 1; height: 10px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: #fff; }
 #hp-fill { height: 100%; background: var(--good); width: 100%; transition: width 0.15s; }
 #boost-fill { height: 100%; background: #3aa8ff; width: 100%; }
-#missile-fill { height: 100%; background: #9aa0a6; width: 100%; }
-#missile-fill.ready { background: #ff5a3a; }
-#missile-bar.hidden, #t-missile.hidden { display: none; }
+#t-missile.hidden { display: none; }
 /* Touch 🚀 while reloading: grayed out, a circle fills round the edge (--reload, set by missiles.js). */
 #t-missile { position: relative; font-size: 30px; }
 #t-missile.reloading { background: rgba(120, 120, 130, 0.55); color: rgba(255, 255, 255, 0.45); }
