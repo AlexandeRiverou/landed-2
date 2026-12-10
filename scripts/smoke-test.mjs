@@ -8343,14 +8343,21 @@ try {
     const ahead = () => p.pos.clone().addScaledVector(p.forward, 250);
     const run = (n) => { for (let k = 0; k < n; k++) G.step(1 / 30); };
     const missiles = () => p.bullets.filter((b) => b.missile);
+    // Up in clear air, level (an earlier check may leave the plane on the ground or low in hills).
+    const lift = () => {
+      p.spawn(p.pos.x, p.pos.z, Math.atan2(-p.forward.x, -p.forward.z));
+      const T = G.terrain, f = p.forward, at = (d) => T.surfaceHeight(p.pos.x + f.x * d, p.pos.z + f.z * d, 1e4);
+      p.pos.y = Math.min(Math.max(p.pos.y, at(150) + 120, at(300) + 120, at(450) + 120), T.ceilingHeight(p.pos.x, p.pos.z) - 40);
+      p.prevPos.copy(p.pos);
+    };
     try {
-      E.clearAll(); E.spawnTimer = 999;
+      E.clearAll(); E.spawnTimer = 999; lift();
       H.devUpgrade('missiles', false); M.resetRun();
       out.hidden = bar.classList.contains('hidden');
       E.spawn('storm', ahead(), { quiet: true });
       inp.keys.add('KeyF'); run(40); out.lockedWithout = !!M.target; inp.keys.delete('KeyF'); run(1);
       out.firedWithout = missiles().length;
-      H.devUpgrade('missiles', true); M.resetRun();
+      H.devUpgrade('missiles', true); M.resetRun(); lift();
       out.shown = !bar.classList.contains('hidden');
       E.clearAll(); E.spawnTimer = 999;
       const e = E.spawn('storm', ahead(), { quiet: true });
@@ -8377,6 +8384,7 @@ try {
       Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
       Object.assign(p, { god: keep.god, dead: keep.dead, health: keep.health });
     }
+    out.why = out.hit ? undefined : { y: Math.round(p.pos.y), ground: Math.round(G.terrain.surfaceHeight(p.pos.x, p.pos.z, p.pos.y)) };
     return out;
   });
 

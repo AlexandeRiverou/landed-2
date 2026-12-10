@@ -121,7 +121,7 @@ export class Missiles {
     this.charge = 0;
     const m = makeMissile();
     m.scale.setScalar(p.sizeScale);
-    const pos = p.pos.clone().addScaledVector(p.up, -2.2 * p.sizeScale).addScaledVector(p.forward, 3);
+    const pos = p.pos.clone().addScaledVector(p.up, -0.8 * p.sizeScale).addScaledVector(p.forward, 4 * p.sizeScale);
     const vel = p.forward.clone().multiplyScalar(p.speed + MISSILE.speed);
     m.position.copy(pos);
     G.scene.add(m);
