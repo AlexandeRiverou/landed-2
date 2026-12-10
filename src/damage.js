@@ -3,7 +3,8 @@
 // darkens and the engine sputters now and then (the prop stalls, the plane shudders, a cough and a puff of black);
 // below DAMAGE.critical it trails black smoke with licks of flame and sputters every couple of seconds.
 // Looks and sound only: nothing here changes how the plane flies, so a hurt plane is exactly as fast as a fresh one.
-// The smoke is one instanced mesh of low-poly puffs (one draw call), reused from a fixed pool.
+// The smoke is one instanced mesh of low-poly puffs (one draw call), reused from a fixed pool. It rolls its own dice
+// (rnd), so how hurt you are never shifts the rolls the game makes with Math.random.
 import * as THREE from 'three';
 
 export const DAMAGE = {
@@ -19,6 +20,13 @@ export const DAMAGE = {
 const GROW = 2.6, POOL = 160;
 const NOSE = 3.2, LIFT = 0.8; // where the smoke leaves the cowl: m ahead of the plane's middle and above it
 const FLAME = ['#ffd06a', '#ff8a2a', '#ff5a1f'];
+let seed = 0x5eed;
+const rnd = () => { // mulberry32
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 // 0 none, 1 light, 2 heavy, 3 critical, from the hull fraction left.
@@ -63,13 +71,13 @@ export class Damage {
         this.flameCarry += dt * DAMAGE.flames;
         if (this.flameCarry >= 1) {
           this.flameCarry -= 1;
-          G.fx.emit(this.cowl(p, k), 2, { colors: FLAME, speed: 4, life: 0.35, size: 5 * k, up: 2 });
+          G.fx.emit(this.cowl(p, k), 2, { colors: FLAME, speed: 4, life: 0.35, size: 5 * k, up: 2, rng: rnd });
         }
       }
       const gap = DAMAGE.gap[stage];
       if (gap && (this.nextSputter -= dt) <= 0) {
         this.sputter(p, k);
-        this.nextSputter = gap[0] + Math.random() * (gap[1] - gap[0]);
+        this.nextSputter = gap[0] + rnd() * (gap[1] - gap[0]);
       }
     }
     // A sputter: the prop all but stops and the plane shudders (the model only: the flight path stays true).
@@ -97,16 +105,16 @@ export class Damage {
       else q = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Euler() };
     }
     const jit = 0.6 * k;
-    q.pos.copy(this.cowl(p, k)).add(_s.set((Math.random() - 0.5) * jit, (Math.random() - 0.5) * jit, (Math.random() - 0.5) * jit));
-    q.vel.copy(p.forward).multiplyScalar(-4 - Math.random() * 3).addScaledVector(p.up, 2); // drifts back and up, the air does the rest
+    q.pos.copy(this.cowl(p, k)).add(_s.set((rnd() - 0.5) * jit, (rnd() - 0.5) * jit, (rnd() - 0.5) * jit));
+    q.vel.copy(p.forward).multiplyScalar(-4 - rnd() * 3).addScaledVector(p.up, 2); // drifts back and up, the air does the rest
     q.vel.y += 1.5;
     q.t = 0;
-    q.life = DAMAGE.life[stage] * (0.8 + Math.random() * 0.4);
-    q.r = DAMAGE.size[stage] * k * big * (0.8 + Math.random() * 0.4);
-    q.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    q.spin = (Math.random() - 0.5) * 2;
+    q.life = DAMAGE.life[stage] * (0.8 + rnd() * 0.4);
+    q.r = DAMAGE.size[stage] * k * big * (0.8 + rnd() * 0.4);
+    q.rot.set(rnd() * 6, rnd() * 6, rnd() * 6);
+    q.spin = (rnd() - 0.5) * 2;
     const pal = DAMAGE.color[stage];
-    q.color = pal[Math.floor(Math.random() * pal.length)];
+    q.color = pal[Math.floor(rnd() * pal.length)];
     this.puffs.push(q);
   }
 
@@ -115,7 +123,7 @@ export class Damage {
     this.sputterT = DAMAGE.sputter;
     this.sputters++;
     for (let i = 0; i < 5; i++) this.puff(p, k, 3, 1.4); // a cough of black
-    G.fx.emit(this.cowl(p, k), 8, { colors: FLAME, speed: 10, life: 0.3, size: 6 * k });
+    G.fx.emit(this.cowl(p, k), 8, { colors: FLAME, speed: 10, life: 0.3, size: 6 * k, rng: rnd });
     G.audio.sputter?.();
   }
 
