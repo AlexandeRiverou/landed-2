@@ -59,7 +59,7 @@ const LOOKS = {
   },
 };
 
-const VERT = `
+export const VERT = `
 attribute float size;
 attribute vec4 pcolor;
 uniform float uScale;
@@ -72,7 +72,7 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
-const FRAG = `
+export const FRAG = `
 varying vec4 vC;
 #include <fog_pars_fragment>
 void main() {
@@ -84,7 +84,7 @@ void main() {
 }`;
 
 // A small seeded generator (mulberry32), so a thermal never takes a roll from the world's dice.
-function seeded(s) {
+export function seeded(s) {
   return () => {
     s = (s + 0x6d2b79f5) | 0;
     let t = Math.imul(s ^ (s >>> 15), 1 | s);
