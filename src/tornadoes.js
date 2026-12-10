@@ -8,7 +8,7 @@
 // hurt you itself, but where it throws you is up to it. Lure enemies through it and it does the same to them: they're
 // whirled round, flung out ("+15 Twister toss!") and fall out of the sky, and the crash is your kill (the usual points).
 // Bosses (and the things guarding them, things on the ground or in the water) are too big or too stuck for it. While a
-// boss is up it lets you be, so it never throws you out of a fight.
+// boss is up it catches nothing new, you and the boss's helpers included, so it never changes a fight.
 //
 // Like the thermals it rolls its own dice (a small seeded generator), so the land's rolls and the smoke test's seeded
 // worlds stay the same.
@@ -323,6 +323,7 @@ export class Tornadoes {
 
   update(dt) {
     if (!this.on) return;
+    if (!this.G.zones.current?.twisters) { this.configure(false); return; } // the land changed under it without a zone entry
     const G = this.G, p = G.player, T = G.time;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const c = this.list[i];
@@ -417,7 +418,8 @@ export class Tornadoes {
   carryThem(dt, T) {
     const G = this.G, E = G.enemies;
     if (!E) return;
-    for (const c of this.list) {
+    const boss = E.list.some((e) => e.boss && !e.dead); // a boss fight is left as it is: no new catches (its helpers included)
+    for (const c of boss ? [] : this.list) {
       for (const e of E.list) {
         if (!this.liftable(e) || this.caught.some((k) => k.e === e)) continue;
         const at = this.inside(c, e.pos.x, e.pos.y, e.pos.z);

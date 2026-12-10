@@ -167,8 +167,8 @@ spins up ahead, roams at 11 to 17 m/s (turning back your way if it strays over 7
 down, and another spins up 8 to 16 s later. Fly into it and it carries you round and up, spinning, then throws you out
 hard (120 m/s at first, +20 "Flung by the twister!", once per twister; it can catch you again after 4 s; you keep the stick). Lure an
 enemy through it and it whirls it round and flings it out falling (+15 "Twister toss!"), and the crash is your kill.
-Bosses, their guards and anything on the ground or in the water are left alone, and it lets you be during a boss
-fight. Developer menu: Cheats & tools, 🌪 Twister ahead.
+Bosses, their guards and anything on the ground or in the water are left alone, and while a boss is up it catches
+nothing new (you and the boss's helpers included). Developer menu: Cheats & tools, 🌪 Twister ahead.
 
 **Assets** (`src/models.js`): 80+ low-poly props built from primitives and drawn with one `InstancedMesh` per type per chunk.
 They include pines, round trees, birches, palms, dead trees, cacti, bushes, rocks, houses, windmills, lighthouses, castle
