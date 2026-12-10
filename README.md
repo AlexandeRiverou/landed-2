@@ -292,8 +292,13 @@ rank: Factory Paint (each plane's own) at Level 1, then a new one each time your
 (Paper Plane, Mint Choc Chip, ... Neon Night, Phoenix and Starlight Gold, whose trim glows). A promotion past your best
 says "🎨 New paint in the Hangar". The livery you pick paints every plane, at once, and comes back each fresh run (the
 skin mutation and rainbow mode still repaint for a while). The **Lore** shelf shows every note you've read; the rest
-are "???" and the last page stays sealed until the other 11 are found. Saved in `localStorage` (`landed.hangar`,
-`landed.plane`, `landed.paint`).
+are "???" and the last page stays sealed until the other 11 are found. Under the planes, **Upgrades** (`UPGRADES`) are
+one-time buys that fit every plane, from the same wallet. The first is **Lock-on Missiles** (8 coins, `src/missiles.js`):
+hold `F` (controller `Y`, touch 🚀) and a ring closes on the enemy nearest your nose (a boss first); once it reads
+LOCKED, let go and one homing missile flies at it for 24 damage (a regular enemy in one hit, a big chunk of a boss). It reloads slowly (50 s,
+`MISSILE.recharge`, a press too soon says it's still reloading; on touch the 🚀 button is gray with a blue ring filling round it), so it's a shot to save for something big. Without the upgrade
+there is no missile, no bar and no touch button. The developer menu's Upgrades section fits it free or reloads it.
+Saved in `localStorage` (`landed.hangar`, `landed.plane`, `landed.paint`, `landed.upgrades`).
 
 **Boss Book** (`src/bossbook.js`): Boss Rush's buttons on top (kept off the title card), then a page per boss in `BOSSES`, each a locked "???" (with only a vague hint: the
 sky, the sea, dry land or a land of its own) until that boss is beaten in a normal flight (free or Daily; the Trophy

@@ -156,6 +156,11 @@ export class DevMenu {
     const powerups = section('Power-ups');
     for (const [id, p] of Object.entries(POWERUPS)) button(powerups, `${p.icon} ${p.name}`, () => G.powerups.activate(id), p.text);
 
+    // Hangar upgrades (hangar.js UPGRADES): fit Lock-on Missiles for free, take them off, or reload one now.
+    const upg = section('Upgrades');
+    this.missileBtn = button(upg, '', () => { G.hangar.devUpgrade('missiles', !G.hangar.hasUpgrade('missiles')); this.refresh(); }, 'Fitted free here; taking it off gives back any coins spent');
+    button(upg, '🚀 Reload missile now', () => { G.missiles.charge = 1; });
+
     const cheats = section('Cheats & tools');
     this.godBtn = button(cheats, '', () => this.toggleGod(), 'No damage, no crashing');
     this.relaxBtn = button(cheats, '', () => { G.setRelax(!G.relax); this.refresh(); });
@@ -200,6 +205,8 @@ export class DevMenu {
     const G = this.G;
     this.godBtn.textContent = `😇 God mode: ${G.player.god ? 'ON' : 'off'}`;
     this.godBtn.classList.toggle('on', G.player.god);
+    this.missileBtn.textContent = `🚀 Lock-on Missiles: ${G.hangar.hasUpgrade('missiles') ? 'FITTED' : 'off'}`;
+    this.missileBtn.classList.toggle('on', G.hangar.hasUpgrade('missiles'));
     this.relaxBtn.textContent = `☁️ Relax Mode: ${G.relax ? 'ON' : 'off'}`;
     this.relaxBtn.classList.toggle('on', G.relax);
     for (const [id, b] of this.mutButtons || []) {
