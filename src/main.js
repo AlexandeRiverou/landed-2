@@ -34,6 +34,7 @@ import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
 import { Mutators } from './mutators.js';
+import { Missiles } from './missiles.js';
 
 installCurvature(); // before anything compiles a shader
 
@@ -84,6 +85,7 @@ G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Roo
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
+G.missiles = new Missiles(G); // 🚀 Lock-on Missiles: a Hangar upgrade, hold F / Y to lock on, let go to fire
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
 G.input = new Input(canvas);
@@ -267,6 +269,7 @@ function resetRun(zone, keepZone = false) {
   G.player.resetRun();
   G.progress.resetRun();
   G.powerups.resetRun();
+  G.missiles.resetRun();
   G.finds.resetRun();
   G.achievements.resetRun();
   G.recap.resetRun();
@@ -444,6 +447,7 @@ function step(dt) {
   const p = G.player;
   const scoreBefore = G.score;
   p.update(dt, input);
+  G.missiles.update(dt, input);
   G.pullup.update(dt);
   G.terrain.update(p.pos, G.terrain.stale ? 4 : 2);
   G.enemies.update(dt);

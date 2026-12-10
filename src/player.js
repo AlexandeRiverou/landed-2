@@ -697,14 +697,16 @@ export class Player {
     for (let i = this.bullets.length - 1; i >= 0; i--) {
       const b = this.bullets[i];
       b.life -= dt;
-      if (b.homing) this.steerBullet(b, dt);
+      if (b.missile) this.G.missiles?.steer(b, dt); // a lock-on missile (missiles.js)
+      else if (b.homing) this.steerBullet(b, dt);
       b.pos.addScaledVector(b.vel, dt);
       b.mesh.position.copy(b.pos);
       if (b.life <= 0) { this.removeBullet(i); continue; }
       const isle = this.G.terrain.islandAt(b.pos.x, b.pos.y, b.pos.z, 0); // sky islands stop bullets, from any side
       if (isle || b.pos.y < this.G.terrain.surfaceHeight(b.pos.x, b.pos.z, b.pos.y)) {
         // Bullets blast real holes in the ground: a fresh hit digs a pit, more hits on it dig it out fast.
-        if (!isle) this.G.terrain.deform(b.pos.x, b.pos.z, BULLET_CRATER.r, BULLET_CRATER.depth);
+        const crater = b.crater || BULLET_CRATER; // a missile digs a bigger one
+        if (!isle) this.G.terrain.deform(b.pos.x, b.pos.z, crater.r, crater.depth);
         this.G.fx.dirt(b.pos);
         this.G.audio.thump();
         this.removeBullet(i);
@@ -730,6 +732,7 @@ export class Player {
   }
 
   removeBullet(i) {
+    if (this.bullets[i].missile) this.G.missiles?.boom(this.bullets[i]); // a missile goes off however it ends
     this.G.scene.remove(this.bullets[i].mesh);
     this.bullets.splice(i, 1);
   }

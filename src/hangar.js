@@ -5,12 +5,15 @@
 // and is remembered.
 // Paint Shop (top of the Hangar): liveries unlocked by your career-best rank (progression.js best.level), one per
 // rank. A livery paints whichever plane you fly, at once, and is remembered; Factory Paint keeps each plane's own.
+// Upgrades (under the planes): extras bought once with the same coins and kept for good, on every plane. The first
+// is Lock-on Missiles (missiles.js): you have no missiles until you buy them here.
 // Lore: every note you've read, in order; the ones still out there show as "???", the last one stays sealed until
 // the other eleven are found. All in-game coins only: nothing here costs money.
 import { LORE } from './finds.js';
 import { PLANE_KINDS, PLANE_SKINS } from './models.js';
 
 const OWN_KEY = 'landed.hangar', PLANE_KEY = 'landed.plane', PAINT_KEY = 'landed.paint', PAY_KEY = 'landed.rushpay';
+const UPG_KEY = 'landed.upgrades', UPG_FREE_KEY = 'landed.upgrades-free'; // bought; of those, unlocked free in the developer menu
 
 // mods multiply BASE_STATS (player.js); `speed` multiplies BASE_SPEED (the speed mutation still stacks on top),
 // `hull` replaces BASE_HEALTH (perks still add to it).
@@ -21,6 +24,15 @@ export const PLANES = [
   { id: 'hornet', name: 'Twin Hornet', price: 12, look: 'Twice the tail, half the leg room.', perks: '+12% fire rate, boost lasts 10% longer, 10% less hull.', mods: { fireRate: 1.12, boostDrain: 0.9, hull: 90 } },
 ];
 const byId = (id) => PLANES.find((p) => p.id === id);
+
+// Upgrades: one-time buys that fit every plane.
+export const UPGRADES = [
+  { id: 'missiles', name: 'Lock-on Missiles', icon: '🚀', price: 8, look: 'One heavy homing missile under the belly. Reloads slowly, so save it for something big.',
+    perks: 'Hold F (controller Y, touch 🚀) to lock on, let go to fire. About a fifth of a boss in one hit; reloads in 50 s.' },
+];
+const upgById = (id) => UPGRADES.find((u) => u.id === id);
+const loadIds = (key) => { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return new Set(Array.isArray(a) ? a.filter(upgById) : []); } catch { return new Set(); } };
+const saveIds = (key, set) => { try { localStorage.setItem(key, JSON.stringify([...set])); } catch { /* no storage: lasts this session */ } };
 
 // One livery per rank (progression.js RANKS): `level` is the career-best level that unlocks it. Colours paint the
 // plane's three materials (models.js makePlane); `glow` lights the accent trim from within (top tiers only).
@@ -44,6 +56,8 @@ export class Hangar {
   constructor(G) {
     this.G = G;
     this.owned = loadOwned();
+    this.upgrades = loadIds(UPG_KEY);    // upgrades bought, for good
+    this.freeUpgrades = loadIds(UPG_FREE_KEY); // of those, unlocked in the developer menu (cost nothing)
     const sel = load(PLANE_KEY);
     this.selected = this.owned.has(sel) ? sel : 'pup';
     const paint = paintById(load(PAINT_KEY));
@@ -77,7 +91,10 @@ export class Hangar {
     save(PAY_KEY, String(this.pay));
     this.refresh();
   }
-  get spent() { return [...this.owned].reduce((a, id) => a + (byId(id)?.price || 0), 0) + (this.G.mutators?.spent || 0); } // mutators are bought from the same wallet
+  get spent() { // mutators and upgrades are bought from the same wallet
+    const upg = [...this.upgrades].reduce((a, id) => a + (this.freeUpgrades.has(id) ? 0 : upgById(id)?.price || 0), 0);
+    return [...this.owned].reduce((a, id) => a + (byId(id)?.price || 0), 0) + upg + (this.G.mutators?.spent || 0);
+  }
   get wallet() { return Math.max(0, this.coins - this.spent); }
   get bestLevel() { return this.G.progress?.best?.level || 1; }
   unlocked(l) { return !!l && l.level <= this.bestLevel; }
@@ -92,6 +109,30 @@ export class Hangar {
     this.G.achievements?.check(); // New Wings
     this.fly(id);
     return true;
+  }
+
+  hasUpgrade(id) { return this.upgrades.has(id); }
+
+  buyUpgrade(id) {
+    const u = upgById(id);
+    if (!u || this.upgrades.has(id) || this.wallet < u.price) return false;
+    this.upgrades.add(id);
+    saveIds(UPG_KEY, this.upgrades);
+    this.toast(`${u.icon} ${u.name} fitted. ${id === 'missiles' ? 'Hold F (controller Y) in flight to lock on.' : ''}`.trim());
+    this.G.missiles?.refresh?.();
+    this.refresh();
+    return true;
+  }
+
+  // Developer menu: fit an upgrade for free, or take it off (coins spent on it go back to the wallet).
+  devUpgrade(id, on) {
+    if (!upgById(id)) return;
+    if (on && !this.upgrades.has(id)) { this.upgrades.add(id); this.freeUpgrades.add(id); }
+    if (!on) { this.upgrades.delete(id); this.freeUpgrades.delete(id); }
+    saveIds(UPG_KEY, this.upgrades);
+    saveIds(UPG_FREE_KEY, this.freeUpgrades);
+    this.G.missiles?.refresh?.();
+    this.refresh();
   }
 
   fly(id) {
@@ -212,7 +253,11 @@ export class Hangar {
     P.paint.append(P.paintHead, P.paintGrid, P.paintCaption);
     P.planes = document.createElement('div');
     P.planes.className = 'plane-list';
-    P.list.append(P.paint, P.planesHead, P.planes);
+    P.upgHead = document.createElement('h3');
+    P.upgHead.textContent = '🛠️ Upgrades · fit every plane';
+    P.upgs = document.createElement('div');
+    P.upgs.className = 'plane-list upgrade-list';
+    P.list.append(P.paint, P.planesHead, P.planes, P.upgHead, P.upgs);
   }
 
   buildLore() { this.panels.lore = this.panel('lore-book', '📜 Lore'); }
@@ -220,7 +265,7 @@ export class Hangar {
   fillHangar() {
     const P = this.panels.hangar, a = document.activeElement;
     // The rows are rebuilt: keep keyboard focus on the same tile or plane button (or the next one that can take it).
-    const had = P.el.contains(a) && (a.dataset.paint || a.closest('.plane-row')?.dataset.plane);
+    const had = P.el.contains(a) && (a.dataset.paint || a.closest('.plane-row')?.dataset.plane || a.closest('.upgrade-row')?.dataset.upgrade);
     P.sub.textContent = `🪙 ${this.wallet} coin${this.wallet === 1 ? '' : 's'} to spend · hidden coins hide low, behind peaks and up high`;
     this.fillPaint();
     P.planes.replaceChildren(...PLANES.map((p) => {
@@ -246,7 +291,28 @@ export class Hangar {
       row.append(info, b);
       return row;
     }));
-    if (had) (P.el.querySelector(`[data-paint="${had}"], .plane-row[data-plane="${had}"] button:not(:disabled)`)
+    P.upgs.replaceChildren(...UPGRADES.map((u) => {
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.dataset.upgrade = u.id;
+      const info = document.createElement('div');
+      info.className = 'plane-info';
+      const name = document.createElement('b');
+      name.textContent = `${u.icon} ${u.name} · 🪙 ${u.price}`;
+      const look = document.createElement('span');
+      look.textContent = u.look;
+      const perks = document.createElement('span');
+      perks.className = 'plane-perks';
+      perks.textContent = u.perks;
+      info.append(name, look, perks);
+      const b = button('plane-btn', () => this.buyUpgrade(u.id));
+      if (this.upgrades.has(u.id)) { b.textContent = 'FITTED'; b.disabled = true; b.classList.add('flying'); }
+      else if (this.wallet >= u.price) b.textContent = 'BUY';
+      else { b.textContent = `NEED ${u.price - this.wallet} MORE`; b.disabled = true; }
+      row.append(info, b);
+      return row;
+    }));
+    if (had) (P.el.querySelector(`[data-paint="${had}"], .plane-row[data-plane="${had}"] button:not(:disabled), .upgrade-row[data-upgrade="${had}"] button:not(:disabled)`)
       || P.el.querySelector('.panel-list button:not(:disabled)'))?.focus({ preventScroll: true });
   }
 

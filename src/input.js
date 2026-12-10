@@ -1,4 +1,4 @@
-// Keyboard, mouse, touch and gamepad → { pitch, roll, yaw, boost, shoot, gesture }.
+// Keyboard, mouse, touch and gamepad → { pitch, roll, yaw, boost, shoot, missile, gesture }.
 // A gesture is a double tap of a direction key, or two quick flicks of the touch stick the same way.
 // Keyboard: a tap is a press released within KEY_TAP_HOLD_MS; the gesture fires on the next press of the same
 // direction (W/↑ and S/↓ etc. count as one) if it starts within KEY_DOUBLE_TAP_MS of that release. Pressing any
@@ -13,7 +13,8 @@ const FLICK_OUT = 80, FLICK_BACK = 22; // px: a flick pushes the stick past FLIC
 const FLICK_MS = 220; // ...and gets there within this of leaving FLICK_BACK (a slow, wide steer is not a flick)
 
 // Gamepad (Gamepad API, "standard" mapping; names are the Xbox / Steam Deck layout):
-// left stick flies (up climbs, like touch; I or View inverts), LB / RB rudder, RT or A shoots, LT or X boosts,
+// left stick flies (up climbs, like touch; I or View inverts), LB / RB rudder, RT or A shoots, LT or X boosts, Y held
+// locks a missile on (let go to fire),
 // a push of the right stick is a stunt that way, the D-pad steers and double-taps like the arrow keys.
 // Menus: A takes off / flies again / resumes, Start pauses (or takes off), B resumes, Y continues, View inverts pitch.
 const PAD_DEAD = 0.18;       // stick deadzone (radial); the rest of the throw is rescaled to 0..1
@@ -38,7 +39,7 @@ export class Input {
     this.p = 0; this.r = 0;
     this.mouseFire = false;
     this.stick = { id: null, sx: 0, sy: 0, dx: 0, dy: 0 };
-    this.touchFire = false; this.touchBoost = false;
+    this.touchFire = false; this.touchBoost = false; this.touchMissile = false;
     this.gestures = [];
     this.lastTap = {};   // touch: dir → time of the last flick
     this.keyDownAt = {}; // keyboard: dir → when its key went down
@@ -95,6 +96,7 @@ export class Input {
     };
     btn('t-fire', 'touchFire');
     btn('t-boost', 'touchBoost');
+    btn('t-missile', 'touchMissile'); // Lock-on Missiles (missiles.js): hidden until bought
   }
 
   on(code, fn) { this.handlers[code] = fn; }
@@ -201,6 +203,7 @@ export class Input {
       pitch: this.p, roll: this.r, yaw,
       boost: k.has('ShiftLeft') || k.has('ShiftRight') || this.touchBoost || !!(b[PAD.LT] || b[PAD.X]),
       shoot: k.has('Space') || k.has('KeyJ') || this.mouseFire || this.touchFire || !!(b[PAD.RT] || b[PAD.A]),
+      missile: k.has('KeyF') || this.touchMissile || !!b[PAD.Y], // hold to lock on, let go to fire (missiles.js)
       gesture: this.gestures.shift() || null,
     };
   }

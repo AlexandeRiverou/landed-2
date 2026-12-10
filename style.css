@@ -239,6 +239,13 @@ html, body {
 .track { flex: 1; height: 10px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: #fff; }
 #hp-fill { height: 100%; background: var(--good); width: 100%; transition: width 0.15s; }
 #boost-fill { height: 100%; background: #3aa8ff; width: 100%; }
+#missile-fill { height: 100%; background: #9aa0a6; width: 100%; }
+#missile-fill.ready { background: #ff5a3a; }
+#missile-bar.hidden, #t-missile.hidden { display: none; }
+/* Lock-on Missiles (missiles.js): an amber ring closes on the target, red once locked. */
+#lock-ring { position: absolute; display: none; transform: translate(-50%, -50%); pointer-events: none; border: 3px dashed #ffd23a; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); }
+#lock-ring.locked { border: 4px solid #ff3a2a; box-shadow: 0 0 10px #ff3a2a, 0 0 0 2px rgba(0, 0, 0, 0.35); }
+#lock-ring.locked::after { content: 'LOCKED'; position: absolute; left: 50%; top: 100%; transform: translate(-50%, 6px); font-size: 12px; font-weight: 800; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 4px var(--ink); }
 #speed { font-size: 12px; margin-top: 4px; opacity: 0.8; }
 #lives { font-size: 15px; letter-spacing: 2px; line-height: 1.2; margin-bottom: 2px; }
 #lives.lost { animation: livelost 0.6s ease-out; }
@@ -579,13 +586,13 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .paint-caption { margin: 7px 2px 2px; min-height: 2.6em; font-size: 13px; font-weight: 600; font-style: italic; color: #5a3ab0; text-align: center; }
 .plane-list { display: flex; flex-direction: column; gap: 8px; }
 @media (max-width: 480px) { .paint-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.plane-row { display: flex; align-items: center; gap: 10px; background: #f4f0ff; border-radius: 12px; padding: 8px 10px; }
+.plane-row, .upgrade-row { display: flex; align-items: center; gap: 10px; background: #f4f0ff; border-radius: 12px; padding: 8px 10px; }
 .plane-info { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .plane-info b { font-size: 16px; }
 .plane-info .plane-perks { font-weight: 700; color: #5a3ab0; }
-.plane-row .plane-btn { margin: 0; font-size: 14px; padding: 8px 12px; min-height: 44px; min-width: 96px; border-radius: 12px; box-shadow: 0 4px 0 var(--ink); }
-.plane-row .plane-btn:disabled { cursor: default; opacity: 0.55; transform: none; box-shadow: 0 4px 0 var(--ink); }
-.plane-row .plane-btn.flying { opacity: 1; background: #7aff9a; }
+.plane-row .plane-btn, .upgrade-row .plane-btn { margin: 0; font-size: 14px; padding: 8px 12px; min-height: 44px; min-width: 96px; border-radius: 12px; box-shadow: 0 4px 0 var(--ink); }
+.plane-row .plane-btn:disabled, .upgrade-row .plane-btn:disabled { cursor: default; opacity: 0.55; transform: none; box-shadow: 0 4px 0 var(--ink); }
+.plane-row .plane-btn.flying, .upgrade-row .plane-btn.flying { opacity: 1; background: #7aff9a; }
 .lore-row { background: linear-gradient(160deg, #fffaf0, #f3e3bf); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 12px; }
 .lore-row b { display: block; font-size: 15px; }
 .lore-row p { margin: 3px 0 0; font-size: 13px; font-weight: 600; font-style: italic; line-height: 1.35; }
