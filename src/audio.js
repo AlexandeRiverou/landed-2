@@ -101,6 +101,11 @@ export class Sfx {
     const k = urgent ? 1.2 : 1;
     this.tone(988 * k, 0.07, { type: 'triangle', vol: 0.05 }); this.tone(740 * k, 0.07, { type: 'triangle', vol: 0.05, delay: 0.07 });
   }
+  // A hurt engine coughing (damage.js): two dull pops and a sagging growl.
+  sputter() {
+    this.noise(0.09, { vol: 0.22, freq: 420 }); this.noise(0.08, { vol: 0.18, freq: 360, delay: 0.14 });
+    this.tone(70, 0.3, { type: 'square', vol: 0.05, slide: -30 });
+  }
   explode() { this.noise(1.0, { vol: 0.5, freq: 900 }); this.tone(90, 0.8, { type: 'sawtooth', vol: 0.15, slide: -60 }); }
   firework() { this.noise(0.5, { vol: 0.12, freq: 2500 }); }
   zap() { this.tone(1400, 0.2, { type: 'sawtooth', vol: 0.08, slide: -1200 }); this.noise(0.2, { vol: 0.2, freq: 5000 }); }

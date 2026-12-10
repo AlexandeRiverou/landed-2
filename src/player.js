@@ -241,7 +241,7 @@ export class Player {
     g.quaternion.copy(this.quat);
     g.scale.setScalar(THREE.MathUtils.lerp(g.scale.x, this.sizeScale, 1 - Math.exp(-dt * 4)));
     g.visible = this.invuln <= 0 || Math.floor(G.time * 12) % 2 === 0;
-    this.model.prop.rotation.z += dt * (30 + this.speed * 0.5);
+    this.model.prop.rotation.z += dt * (30 + this.speed * 0.5) * (this.propMul ?? 1); // a sputter all but stalls it (damage.js)
     if (this.boosting && Math.random() < 0.6) G.fx.trail(_v.copy(this.pos).addScaledVector(this.forward, -6), '#7ad8ff');
   }
 
