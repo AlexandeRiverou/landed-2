@@ -165,7 +165,7 @@ that snakes and bends, streaky walls and a dark core turning at different speeds
 rocks, cactus bits and tumbleweeds whirling round it, a dark wall cloud overhead and a low rumble as you come near. It
 spins up ahead, roams at 11 to 17 m/s (turning back your way if it strays over 700 m off), lives about a minute, dies
 down, and another spins up 8 to 16 s later. Fly into it and it carries you round and up, spinning, then throws you out
-hard (+20 "Flung by the twister!", once per twister; it can catch you again after 4 s; you keep the stick). Lure an
+hard (120 m/s at first, +20 "Flung by the twister!", once per twister; it can catch you again after 4 s; you keep the stick). Lure an
 enemy through it and it whirls it round and flings it out falling (+15 "Twister toss!"), and the crash is your kill.
 Bosses, their guards and anything on the ground or in the water are left alone, and it lets you be during a boss
 fight. Developer menu: Cheats & tools, 🌪 Twister ahead.

@@ -40,9 +40,9 @@ export const TWISTER = {
   lift: 30,               // m/s up
   spin: 2.4,              // rad/s your heading turns
   wobble: 0.35,           // rad of wing rock
-  throw: 95,              // m/s out of the funnel (dies away over about a second)
+  throw: 120,             // m/s out of the funnel (dies away over about a second)
   throwUp: 30,            // m/s up with it
-  damp: 2.2,              // how fast the throw dies away (1/s)
+  damp: 1.8,              // how fast the throw dies away (1/s)
   cooldown: 4,            // s before it can catch you again
   score: 20,
   // Enemies, caught: whirled round and up for `toss` s, then flung out falling.
@@ -378,7 +378,7 @@ export class Tornadoes {
       p.pos.addScaledVector(this.fling, dt);
       this.fling.multiplyScalar(Math.exp(-dt * TWISTER.damp));
     } else this.fling.set(0, 0, 0);
-    if (!this.held) this.spinK *= Math.exp(-dt * 1.6);
+    if (!this.held) this.spinK *= Math.exp(-dt * 2.5); // the spin settles soon after the throw, so you fly out, not round
     const k = flying ? this.spinK : 0, sway = TWISTER.wobble * k * Math.sin(T * 3.1);
     if (k > 0.002 || Math.abs(sway - this.sway) > 1e-4) {
       p.quat.premultiply(_q.setFromAxisAngle(_Y, TWISTER.spin * k * dt));
@@ -394,6 +394,7 @@ export class Tornadoes {
     const G = this.G, p = G.player, s = Math.SQRT1_2;
     this.fling.set((dx - dz) * s * TWISTER.throw, TWISTER.throwUp, (dz + dx) * s * TWISTER.throw);
     this.held = null; this.holdT = 0; this.cd = TWISTER.cooldown; this.thrown++;
+    this.lastThrow = this.fling.length();
     G.shake?.(1.1, 0.6);
     G.audio.whoosh();
     G.audio.noise(0.9, { vol: 0.3, freq: 500 });
