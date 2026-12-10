@@ -11,18 +11,18 @@ import * as THREE from 'three';
 
 export const DAMAGE = {
   light: 0.7, heavy: 0.45, critical: 0.2, // hull fractions (at or below) where each stage starts
-  rate: [0, 5, 10, 16],                    // smoke puffs per s, by stage (0 none, 1 light, 2 heavy, 3 critical)
+  rate: [0, 3, 7, 12],                     // smoke puffs per s, by stage (0 none, 1 light, 2 heavy, 3 critical)
   color: [null, ['#b5b1ab', '#9d9993'], ['#6e6a65', '#57534f'], ['#34302d', '#26221f']],
-  size: [0, 0.45, 0.65, 0.9],              // puff radius at birth (m, before the plane's own scale); grows GROW× over its life
-  life: [0, 0.7, 0.9, 1.1],                // s a puff lasts
+  size: [0, 0.3, 0.42, 0.58],              // puff radius at birth (m, before the plane's own scale); grows GROW× over its life
+  life: [0, 0.5, 0.65, 0.8],                // s a puff lasts
   gap: [null, null, [5, 9], [1.6, 3.2]],   // s between sputters (none while lightly hurt)
-  flames: 10,                              // flame licks per s when critical
+  flames: 6,                               // flame licks per s when critical
   sputter: 0.45,                           // s a sputter lasts
 };
-const GROW = 1.9, POOL = 96;
+const GROW = 1.6, POOL = 64;
 const NOSE = -1.5, LIFT = -0.9; // where the smoke leaves the plane: m ahead of its middle (behind, here) and above it (below)
 // A puff closer to the camera than CLEAR_NEAR m is gone, and shrinks from CLEAR_FAR m in: nothing fills the screen.
-const CLEAR_NEAR = 8, CLEAR_FAR = 20;
+const CLEAR_NEAR = 12, CLEAR_FAR = 22;
 const FLAME = ['#ffd06a', '#ff8a2a', '#ff5a1f'];
 let seed = 0x5eed;
 const rnd = () => { // mulberry32
@@ -46,7 +46,7 @@ export class Damage {
     const roll = Math.random;
     Math.random = rnd;
     try {
-      const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, transparent: true, opacity: 0.55, depthWrite: false });
+      const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, transparent: true, opacity: 0.4, depthWrite: false });
       this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), mat, POOL);
     } finally { Math.random = roll; }
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -81,7 +81,7 @@ export class Damage {
         this.flameCarry += dt * DAMAGE.flames;
         if (this.flameCarry >= 1) {
           this.flameCarry -= 1;
-          G.fx.emit(this.cowl(p, k), 2, { colors: FLAME, speed: 3, life: 0.25, size: 3 * k, rng: rnd });
+          G.fx.emit(this.cowl(p, k), 2, { colors: FLAME, speed: 3, life: 0.2, size: 2.2 * k, rng: rnd });
         }
       }
       const gap = DAMAGE.gap[stage];
@@ -132,8 +132,8 @@ export class Damage {
     const G = this.G;
     this.sputterT = DAMAGE.sputter;
     this.sputters++;
-    for (let i = 0; i < 3; i++) this.puff(p, k, 3, 1.2); // a cough of black
-    G.fx.emit(this.cowl(p, k), 6, { colors: FLAME, speed: 8, life: 0.25, size: 4 * k, rng: rnd });
+    for (let i = 0; i < 2; i++) this.puff(p, k, 3, 1.1); // a cough of black
+    G.fx.emit(this.cowl(p, k), 4, { colors: FLAME, speed: 6, life: 0.2, size: 3 * k, rng: rnd });
     G.audio.sputter?.();
   }
 
