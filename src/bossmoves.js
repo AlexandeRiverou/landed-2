@@ -385,7 +385,10 @@ const GEO = {
 const POOL_MAX = 24;
 // A flak shell in flight (see Hazards.warn `from`): a dark slug with a hot orange nose glow.
 const SHELL_GEO = new THREE.SphereGeometry(2.2, 8, 6), SHELL_MAT = new THREE.MeshBasicMaterial({ color: '#ffb03a' });
-const HOT_MAT = new THREE.MeshBasicMaterial({ color: '#ff4a0a' }), HOT_FX = ['#ff6a1a', '#ffd23a', '#3a1a10'], SMOKE_FX = ['#9aa0a6', '#c8ccd2'];
+// (The lava bomb's material is made on first use: a material rolls Math.random for its id, and one made at load would
+// shift every seeded roll after boot in the smoke test.)
+let HOT_MAT = null;
+const HOT_FX = ['#ff6a1a', '#ffd23a', '#3a1a10'], SMOKE_FX = ['#9aa0a6', '#c8ccd2'];
 // Translucent warning shapes: opacity eases 0.2 → 0.6 with a slow 2 Hz pulse (never a flash), then `onFire` runs.
 // Visual-only clouds (`cloud`) fade out instead. Meshes are pooled per shape; materials stay with their mesh.
 export class Hazards {
@@ -412,7 +415,7 @@ export class Hazards {
       hz.from = from.clone();
       hz.shell = (this.shells ||= []).pop() || new THREE.Mesh(SHELL_GEO, SHELL_MAT);
       hz.shell.position.copy(from);
-      hz.shell.material = hot ? HOT_MAT : SHELL_MAT;
+      hz.shell.material = hot ? (HOT_MAT ||= new THREE.MeshBasicMaterial({ color: '#ff4a0a' })) : SHELL_MAT;
       hz.shell.scale.setScalar(hot ? 1.8 : 1);
       hz.hot = hot;
       this.G.scene.add(hz.shell);
