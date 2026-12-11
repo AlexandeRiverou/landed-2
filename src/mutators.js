@@ -136,7 +136,7 @@ export class Mutators {
   static bonusOf(ids) { let b = 0; for (const id of ids) b += MUTATORS[id]?.bonus || 0; return b; }
 
   // Is this mutator on in the run being flown? Never in a Daily Flight or a Boss Rush.
-  has(id) { return this.armed.has(id) && !this.G.daily?.on && !this.G.rush?.on; }
+  has(id) { return this.armed.has(id) && !this.G.daily?.on && !this.G.rush?.on && !this.G.campaign?.on; }
   get active() { return [...this.armed].filter((id) => this.has(id)); }
   get bonus() { return Mutators.bonusOf(this.active); }
 

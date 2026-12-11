@@ -26,6 +26,7 @@ import { Postcards } from './postcards.js';
 import { Daily } from './daily.js';
 import { BossRush, fmtTime, RUSH_UNLOCK } from './bossrush.js';
 import { BossBook } from './bossbook.js';
+import { Campaign, CHAPTERS, zoneOf } from './campaign.js';
 import { PullUp } from './pullup.js';
 import { PhotoMode } from './photomode.js';
 import { ControlsMenu } from './controls.js';
@@ -77,6 +78,7 @@ G.mutations = new Mutations(G);
 G.progress = new Progress(G);
 G.daily = new Daily(G); // Daily Flight: the date seeds the land, landscapes and objective order; today's best is kept
 G.rush = new BossRush(G); // Boss Rush: the bosses back to back against the clock; the best time per length is kept
+G.campaign = new Campaign(G); // 📖 CAMPAIGN: chapters through washed-out lands you paint back, each ending with its boss
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
@@ -176,7 +178,7 @@ fetch('VERSION.json')
   .catch(() => {});
 
 function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which greet you themselves
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); // a pad's A or Start can take off with a panel open
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); G.campaign.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
@@ -200,6 +202,7 @@ function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which g
 function setRelax(on) {
   if (!G.started || G.player.lives <= 0 || G.relax === on) return; // out of lives: the run is ending, no escaping into Relax
   if (on && G.rush.on) { G.ui.notify('No relaxing in a Boss Rush. The bosses are on the clock, and so are you.', 'warn', 3, 2); return; }
+  if (on && G.campaign.on) { G.ui.notify('No relaxing mid chapter. The land is still gray, and it\'s counting on you.', 'warn', 3, 2); return; }
   G.relax = on;
   document.body.classList.toggle('relax', on);
   $('relax-btn').querySelector('.ico').textContent = on ? '⚡' : '☁️';
@@ -231,7 +234,7 @@ function endRun() {
   G.paused = true;
   p.save();
   G.daily.record(G.score, p.level);
-  const rush = G.rush.on && G.rush.record();
+  const rush = (G.rush.on && G.rush.record()) || (G.campaign.on && G.campaign.record()); // a chapter's card reads like a rush's
   document.querySelector('#gameover h1').textContent = rush ? rush.title : 'Game Over';
   const best = G.score > p.bestBefore; // the record before this run (autosaves during it already moved p.best)
   $('go-quip').textContent = pick(T.gameOver);
@@ -246,8 +249,8 @@ function endRun() {
   ].map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
   const daily = G.daily.on && G.daily.summary();
   $('go-best').textContent = rush ? rush.best : daily ? daily.best : best ? '🏆 New best run!' : `Your best: ${p.best.score} points · Level ${p.best.level}`;
-  $('go-best').classList.toggle('daily-best', (!!daily && G.daily.newBest) || (!!rush && G.rush.newBest));
-  $('again').textContent = rush ? 'RUSH AGAIN' : G.daily.on ? "FLY TODAY'S AGAIN" : 'FLY AGAIN';
+  $('go-best').classList.toggle('daily-best', (!!daily && G.daily.newBest) || (!!rush && (G.campaign.on ? G.campaign.newBest : G.rush.newBest)));
+  $('again').textContent = rush?.again || (rush ? 'RUSH AGAIN' : G.daily.on ? "FLY TODAY'S AGAIN" : 'FLY AGAIN');
   $('go-mode').textContent = rush || G.daily.on ? '🛫 FREE FLIGHT' : '📅 DAILY FLIGHT';
   G.daily.refresh();
   $('go-continue').classList.toggle('hidden', !canContinue());
@@ -256,6 +259,7 @@ function endRun() {
   G.achievements.refresh();
   G.bossbook.refresh();
   G.rush.refresh();
+  G.campaign.refresh();
   G.postcards.refresh();
   $('gameover').classList.remove('hidden');
   G.recap.show();
@@ -266,7 +270,7 @@ function endRun() {
 // A fresh run in place, no reload: lives, score, level and perks, power-ups, enemies, the objective and the journey
 // all start over, in zone `zone`. With `keepZone` ("Continue") the journey stays on the lap it reached.
 function resetRun(zone, keepZone = false) {
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close();
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); G.campaign.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
   G.stats.crashes = G.stats.kills = 0;
@@ -309,6 +313,7 @@ function flyAgain(keepZone = false) {
   if (!G.gameOver) return;
   if (G.daily.on) return flyDaily();
   if (G.rush.on) return flyRush(G.rush.length);
+  if (G.campaign.on) return flyCampaign(G.campaign.record().nextIndex); // the next chapter after a clear, else this one again
   resetRun(keepZone ? G.zones.index : 0, keepZone);
   G.ui.notify(pick(keepZone ? T.continueRun : T.flyAgain), 'info', 4, 2);
 }
@@ -319,6 +324,7 @@ function flyDaily() {
   if (G.started && !G.gameOver) return;
   if (!G.started) start(true);
   G.rush.end();
+  G.campaign.end();
   G.daily.begin();
   resetRun(G.daily.land);
   const best = G.daily.best();
@@ -335,6 +341,7 @@ function flyRush(length = 'sprint') {
   }
   if (!G.started) start(true);
   G.daily.end();
+  G.campaign.end();
   resetRun(0);
   G.rush.begin(length);
   G.mutators.showBadge(); // a rush flies without mutators
@@ -342,17 +349,35 @@ function flyRush(length = 'sprint') {
   G.ui.notify(`💀 Boss Rush: ${G.rush.total} bosses back to back. The clock runs while a boss is up.${best ? ` Your best: ${fmtTime(best)}.` : ''}`, 'info', 5, 2);
 }
 
-// The Game Over card's second button: out of a Daily Flight or a Boss Rush into a free flight, or into today's Daily Flight.
+// Campaign (the title card's 📖 CAMPAIGN map, NEXT CHAPTER / RETRY CHAPTER on the Game Over card): a fresh run in the
+// chapter's land, washed out until you paint it back (campaign.js). No Continue: a chapter is short, retry it instead.
+function flyCampaign(i = 0) {
+  if (G.started && !G.gameOver) return;
+  const ch = CHAPTERS[i];
+  if (!ch || !G.campaign.unlocked(i)) { G.ui.notify(ch?.soon ? `📖 Chapter ${i + 1} is coming soon.` : `🔒 Clear chapter ${i} first.`, 'warn', 3, 2); return; }
+  if (!G.started) start(true);
+  G.daily.end();
+  G.rush.end();
+  G.campaign.end();
+  resetRun(zoneOf(ch));
+  G.campaign.begin(i);
+  G.mutators.showBadge(); // a chapter flies without mutators
+  G.ui.banner(`CHAPTER ${i + 1}: ${ch.title.toUpperCase()}`, ch.intro, 7);
+  setTimeout(() => { if (G.campaign.on && G.campaign.index === i) G.ui.notify('🎨 Fly low over the gray land to paint it. Objectives splash paint too.', 'info', 6, 2); }, 7500);
+}
+
+// The Game Over card's second button: out of a Daily Flight, a Boss Rush or a chapter into a free flight, or into today's Daily Flight.
 function switchMode() {
   if (!G.gameOver) return;
   if (G.rush.on) { G.rush.end(); return flyAgain(); }
+  if (G.campaign.on) { G.campaign.end(); return flyAgain(); }
   if (!G.daily.on) return flyDaily();
   G.daily.end();
   flyAgain();
 }
 
 // "Continue": only once the journey got past zone 1. Back in Meadowlands on lap 1 it would just be Fly again.
-const canContinue = () => !G.daily.on && !G.rush.on && (G.zones.index > 0 || G.zones.lap > 1); // a Daily Flight is one fair try: no Continue
+const canContinue = () => !G.daily.on && !G.rush.on && !G.campaign.on && (G.zones.index > 0 || G.zones.lap > 1); // a Daily Flight is one fair try: no Continue
 function continueRun() { if (canContinue()) flyAgain(true); }
 
 function setPaused(v) {
@@ -387,6 +412,7 @@ const flyAgainKey = () => { if (performance.now() - overAt >= KEY_LOCK_MS) flyAg
 // Enter and Space press the focused card button (the keys' own default is blocked so Space can shoot).
 const focused = () => document.activeElement?.id;
 const cardKey = () => {
+  if (!G.started && focused() === 'campaign') return G.campaign.open();
   if (!G.started) return focused() === 'daily' ? flyDaily() : focused() === 'rush-sprint' ? flyRush('sprint') : focused() === 'rush-marathon' ? flyRush('marathon') : start();
   if (performance.now() - overAt < KEY_LOCK_MS) return;
   if (focused() === 'go-mode') switchMode(); else if (focused() === 'continue') continueRun(); else flyAgain();
@@ -401,7 +427,7 @@ const skipLesson = (key = false) => {
 };
 $('lesson-skip').addEventListener('click', (e) => { e.currentTarget.blur(); skipLesson(); });
 G.input.on('Enter', () => { if (!skipLesson(true)) cardKey(); });
-G.input.on('Space', () => { if (G.gameOver || (!G.started && ['daily', 'rush-sprint', 'rush-marathon'].includes(focused()))) cardKey(); });
+G.input.on('Space', () => { if (G.gameOver || (!G.started && ['daily', 'rush-sprint', 'rush-marathon', 'campaign'].includes(focused()))) cardKey(); });
 G.input.on('KeyC', () => { if (performance.now() - overAt >= KEY_LOCK_MS) continueRun(); }); // the same key lock
 G.input.on('KeyP', () => setPaused(!G.paused));
 G.input.on('Escape', () => setPaused(!G.paused));
@@ -412,7 +438,7 @@ G.input.on('KeyI', () => { G.input.invert = !G.input.invert; G.ui.notify(G.input
 G.input.on('PadA', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else if (G.paused) setPaused(false); });
 G.input.on('PadStart', () => { if (!G.started) start(); else if (G.gameOver) flyAgainKey(); else setPaused(!G.paused); });
 G.input.on('PadB', () => { if (G.paused) setPaused(false); else skipLesson(); });
-G.input.on('PadY', () => { if (!G.started) flyDaily(); else if (!G.gameOver) { if (G.paused) G.photo.enter(); } else if (performance.now() - overAt >= KEY_LOCK_MS) (G.daily.on || G.rush.on ? switchMode() : continueRun()); }); // Y: Daily Flight on the title, Photo Mode on the pause card, Continue (or Free Flight after a daily) on Game Over
+G.input.on('PadY', () => { if (!G.started) flyDaily(); else if (!G.gameOver) { if (G.paused) G.photo.enter(); } else if (performance.now() - overAt >= KEY_LOCK_MS) (G.daily.on || G.rush.on || G.campaign.on ? switchMode() : continueRun()); }); // Y: Daily Flight on the title, Photo Mode on the pause card, Continue (or Free Flight after a daily) on Game Over
 G.input.on('PadView', () => G.input.handlers.KeyI?.());
 G.input.onPad = (on) => {
   if (on) G.ui.notify('🎮 Controller ready. Left stick flies, RT shoots, LT boosts, right stick for stunts, View inverts.', 'info', 4);
@@ -500,4 +526,5 @@ G.endRun = endRun;
 G.flyAgain = flyAgain;
 G.flyDaily = flyDaily;
 G.flyRush = flyRush;
+G.flyCampaign = flyCampaign;
 frame();

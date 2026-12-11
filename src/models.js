@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pick } from './texts.js';
+import { washable } from './paint.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const _p = new THREE.Vector3(), _s = new THREE.Vector3();
@@ -47,7 +48,7 @@ const C = {
   pink: '#ff7ac0', purple: '#9b5cff', gray: '#9aa0a6', grass: '#5aa040', brown: '#8a5a3a',
 };
 
-export const propMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+export const propMaterial = washable(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); // washable: the campaign's paint (paint.js)
 export const PROPS = {};
 const OLD_ISLAND_ROLLS = 56; // Math.random rolls the single old sky island model made (see the sky islands in buildProps)
 

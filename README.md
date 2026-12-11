@@ -103,6 +103,7 @@ setup, the SteamPipe templates in `electron/steam/` and the release checklist ar
 | Controls menu | 🎮 CONTROLS on the title and pause cards lists every key, controller button and touch gesture, grouped (flying, modes, Photo Mode, controller, touch, planes). The title card keeps a one-line tip. Edit the list in `src/controls.js` `SECTIONS` |
 | Boss Book | **📖 BOSS BOOK** on the title and Game Over cards: Boss Rush on top, then a page per boss you've beaten |
 | Boss Rush | in the Boss Book: **SPRINT · 10** (after 10 bosses beaten) or **MARATHON** (after 15); on the Game Over card RUSH AGAIN, or FREE FLIGHT to leave it |
+| Campaign | **📖 CAMPAIGN** under TAKE OFF: a chapter map. Each chapter's land is washed out; fly low to paint it back (objectives splash paint too), a full meter wakes its boss, beat it to clear the chapter (up to 3 stars). Chapters 1 to 3 are built; on the Game Over card NEXT CHAPTER / RETRY CHAPTER, or FREE FLIGHT to leave it |
 | Daily Flight | on the title card: the 📅 DAILY FLIGHT boarding pass (`Tab` to it and `Enter`, or `Y` on a pad); on the Game Over card the second button switches between a Daily Flight and a free one |
 | Fly again | on the Game Over card: the FLY AGAIN button, or `Enter` / `Space` (after 1 s, so a stray shot can't skip the card) |
 | Continue | on the Game Over card, once you got past the first zone: the CONTINUE FROM *ZONE* button, or `C` (same 1 s lock) |
