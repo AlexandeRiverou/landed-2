@@ -479,7 +479,7 @@ export class Terrain {
   // Give `y` to ask from inside a tunnel: below the middle of the rock over it, the tunnel roof is
   // your roof; above that (or without y) you're over the mountain, with open sky.
   ceilingHeight(x, z, y = Infinity) {
-    if (this.G.portals?.active) return Infinity; // in the Starfall Vault (portals.js) there is no roof
+    if (this.G.portals?.active) return Infinity; // in the Prism Vault (portals.js) there is no roof
     return this.islandRoof(x, z, y, this.rockRoof(x, z, y));
   }
 
@@ -501,7 +501,7 @@ export class Terrain {
   // building's roof (its walls are sheer: one step from the street to the roof).
   // Sky islands count only when you give `y` (asked from somewhere in the air): without it, this is the ground itself.
   surfaceHeight(x, z, y = Infinity) {
-    if (this.G.portals?.active) return this.G.portals.floorAt(); // in the Starfall Vault, its floor is the ground
+    if (this.G.portals?.active) return this.G.portals.floorAt(); // in the Prism Vault, its floor is the ground
     const g = this.landHeight(x, z, y);
     return y === Infinity ? g : this.islandGround(x, z, y, g);
   }

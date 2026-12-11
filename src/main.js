@@ -88,7 +88,7 @@ G.postcards = new Postcards(G); // a painted postcard from each land on its firs
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
 G.damage = new Damage(G); // visible damage: smoke and sputters as the hull drops
-G.portals = new Portals(G); // secret portals, earned by play, to the Starfall Vault bonus course
+G.portals = new Portals(G); // secret portals, earned by play, to the Prism Vault bonus course
 G.missiles = new Missiles(G); // 🚀 Lock-on Missiles: a Hangar upgrade, hold F / Y to lock on, let go to fire
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
@@ -444,7 +444,7 @@ function frame() {
     G.audio.update();
   } else if (G.hitStop > 0) G.hitStop -= dt; // hit-stop on a kill (enemies.js HIT_STOP): hold the frame a beat
   else step(dt);
-  renderer.render(G.portals.active ? G.portals.scene : scene, camera); // the Starfall Vault is its own scene
+  renderer.render(G.portals.active ? G.portals.scene : scene, camera); // the Prism Vault is its own scene
 }
 
 function step(dt) {
@@ -452,10 +452,10 @@ function step(dt) {
   const input = G.input.state(dt);
   const p = G.player;
   const scoreBefore = G.score;
-  if (G.portals.active) input.shoot = input.missile = false; // nothing to shoot in the Starfall Vault
+  if (G.portals.active) input.shoot = input.missile = false; // nothing to shoot in the Prism Vault
   p.update(dt, input);
   G.damage.update(dt); // after the plane: it shakes the model on a sputter
-  // In the Starfall Vault (portals.js) the world holds still: only the plane, the vault, the camera and the HUD run.
+  // In the Prism Vault (portals.js) the world holds still: only the plane, the vault, the camera and the HUD run.
   if (G.portals.active) {
     G.portals.update(dt);
     p.events.length = 0;

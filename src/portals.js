@@ -1,12 +1,13 @@
-// Secret portals and the Starfall Vault. Play earns a portal: a boss beaten, or PORTAL.need objectives done in one
+// Secret portals and the Prism Vault. Play earns a portal: a boss beaten, or PORTAL.need objectives done in one
 // flight. Then a glowing ring opens somewhere hidden ahead (low, behind a peak or up high, like the hidden finds) for
-// PORTAL.life s. Fly through it and you're warped to the Starfall Vault: a short course of stars weaving between crystal
+// PORTAL.life s. Fly through it and you're warped to the Prism Vault: a short course of prisms weaving between crystal
 // spires over a glowing floor, against the clock. When the clock runs out, every star is taken, you bump into the floor
 // or a spire, or you stray off the course, the vault sends you back to the ring you went in by, heading the same way.
 //
 // David's rule (Dec 10): a bonus world must never be an easy way to get coins without properly playing. So:
-//   - stars pay score only;
-//   - one hangar coin at most, and only for a clean clear: every star, before the clock, without a bump;
+//   - prisms pay score only;
+//   - hangar coins only for a clean clear (every star, before the clock, without a bump): VAULT.coin, 3 since
+//     David's Dec 11 ask, shown big at the end of the run;
 //   - one portal per flight, earned by real play; never in Boss Rush or Flight School, and a dev-menu "Complete
 //     objective" earns nothing.
 //
@@ -28,12 +29,14 @@ export const PORTAL = {
 export const VAULT = {
   stars: 22,     // on the course
   gap: 46,       // m between stars
-  lead: 70,      // m from where you arrive to the first star
+  lead: 230,     // m from where you arrive to the first star: room to settle in after the countdown
+  ready: 3,      // s of "3, 2, 1, GO!" before the clock starts
   starR: 7,      // m: pickup radius
   time: 32,      // s on the clock
   starPts: 25,   // score per star
   clearPts: 400, // score bonus for a clean clear
-  coin: 1,       // hangar coins for a clean clear (never more)
+  coin: 3,       // hangar coins for a clean clear (never more)
+  cheer: 2.6,    // s the clean-clear coin callout holds before the vault sends you back
   floor: 400,    // m: the vault floor's height
   fly: 70,       // m: the course's mean height over the floor
   leave: 260,    // m off the course: the vault lets you go
@@ -43,7 +46,7 @@ export const VAULT = {
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _f = new THREE.Vector3();
-const GOLD = '#ffd54a', VIOLET = '#9b6bff', CYAN = '#6ff6ff';
+const VIOLET = '#9b6bff', CYAN = '#6ff6ff';
 
 export class Portals {
   constructor(G) {
@@ -183,7 +186,7 @@ export class Portals {
     }
   }
 
-  // ---------- the Starfall Vault ----------
+  // ---------- the Prism Vault ----------
 
   // Warp in: keep where you were, build the course ahead of you, and put the plane at its start.
   enter() {
@@ -196,7 +199,7 @@ export class Portals {
     const yaw = Math.atan2(-p.forward.x, -p.forward.z);
     const origin = new THREE.Vector3(p.pos.x, VAULT.floor + VAULT.fly, p.pos.z);
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), side = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    this.vault = { back, origin, fwd, side, t: 0, time: VAULT.time, got: 0, bumped: false, ended: null, endT: 0, score: 0 };
+    this.vault = { back, origin, fwd, side, t: 0, ready: VAULT.ready, count: 0, time: VAULT.time, got: 0, bumped: false, ended: null, endT: 0, score: 0 };
     this.root.position.set(origin.x, 0, origin.z);
     this.layCourse();
     this.active = true;
@@ -211,9 +214,10 @@ export class Portals {
     if (G.finds.pip) G.finds.pip.style.display = 'none'; // the hidden-find marker points into the world
     this.flash = G.comfort?.reducedMotion ? 0 : 1;
     this.hud.style.display = 'block';
+    document.body.classList.add('in-vault'); // the world's objective card steps aside (style.css)
     this.refreshHud();
     G.audio.zap(); G.audio.sparkle();
-    G.ui.notify(`✨ STARFALL VAULT: take all ${VAULT.stars} stars in ${VAULT.time} s without a bump for a hangar coin.`, 'good', 4, 1);
+    G.ui.notify(`💎 PRISM VAULT: take all ${VAULT.stars} prisms in ${VAULT.time} s without a bump for 🪙 ${VAULT.coin} hangar coins.`, 'good', 4, 1);
   }
 
   // The course: stars every VAULT.gap m on a weaving line ahead, and crystal spires beside it (never on it).
@@ -222,7 +226,8 @@ export class Portals {
     const ph = [rand(0, 6), rand(0, 6), rand(0, 6)], amp = rand(38, 55), sgn = Math.random() < 0.5 ? -1 : 1;
     for (let i = 0; i < n; i++) {
       const along = VAULT.lead + i * VAULT.gap;
-      const lat = sgn * (amp * Math.sin(i * 0.42 + ph[0]) + 18 * Math.sin(i * 0.19 + ph[1])) - sgn * amp * Math.sin(ph[0]) - sgn * 18 * Math.sin(ph[1]);
+      const k = Math.min(1, (i + 1) / 5); // the first few stars weave gently: time to find the line
+      const lat = k * sgn * (amp * (Math.sin(i * 0.42 + ph[0]) - Math.sin(ph[0])) + 18 * (Math.sin(i * 0.19 + ph[1]) - Math.sin(ph[1])));
       const up = 26 * Math.sin(i * 0.5 + ph[2]) - 26 * Math.sin(ph[2]) * Math.max(0, 1 - i / 3);
       pts.push(new THREE.Vector3().copy(V.origin).addScaledVector(V.fwd, along).addScaledVector(V.side, lat).setY(V.origin.y + up));
     }
@@ -282,17 +287,17 @@ export class Portals {
     p.speed = Math.max(V.back.speed, p.baseSpeed);
     p.invuln = Math.max(p.invuln, 2);
     this.hud.style.display = 'none';
+    document.body.classList.remove('in-vault');
     this.flash = G.comfort?.reducedMotion ? 0 : 1;
     const clean = why === 'clear';
     let line;
     if (clean) {
       G.score += VAULT.clearPts;
       G.finds.earn(VAULT.coin);
-      line = `🌟 CLEAN CLEAR! All ${VAULT.stars} stars: +${VAULT.clearPts} and 🪙 +${VAULT.coin} hangar coin.`;
-      G.audio.success();
+      line = `💎 CLEAN CLEAR! All ${VAULT.stars} prisms: +${VAULT.clearPts} and 🪙 +${VAULT.coin} hangar coins (${G.finds.coins} in the Hangar).`;
     } else if (why !== 'reset') {
       const how = why === 'bump' ? 'Bonk! The vault spat you out.' : why === 'stray' ? 'You flew off the course.' : 'Time\'s up.';
-      line = `${how} ⭐ ${V.got}/${VAULT.stars} stars, +${V.score}. Take them all without a bump for a hangar coin.`;
+      line = `${how} 💎 ${V.got}/${VAULT.stars} prisms, +${V.score}. Take them all without a bump for ${VAULT.coin} hangar coins.`;
       G.audio.whoosh();
     }
     this.last = { why, got: V.got, score: V.score + (clean ? VAULT.clearPts : 0), coin: clean ? VAULT.coin : 0 };
@@ -312,8 +317,14 @@ export class Portals {
     const V = this.vault;
     if (V.ended) return;
     V.ended = why;
-    V.endT = why === 'clear' ? 1.2 : 0.25;
+    V.endT = why === 'clear' ? VAULT.cheer : 0.25;
     if (why === 'bump') { this.G.audio.hit(); this.G.shake(0.8, 0.4); }
+    // A clean clear: the coins, big, before the vault sends you back (David, Dec 11: make the win plain to see).
+    if (why === 'clear') {
+      this.G.ui.callout(`🪙 +${VAULT.coin} HANGAR COINS`, `CLEAN CLEAR! All ${VAULT.stars} prisms · +${VAULT.clearPts}`, VAULT.cheer + 0.6);
+      this.G.ui.el.call.classList.add('gold');
+      this.G.audio.success();
+    }
   }
 
   updateVault(dt) {
@@ -324,7 +335,13 @@ export class Portals {
       if (V.endT <= 0) this.exit(V.ended);
       return;
     }
-    V.time -= dt;
+    // "3, 2, 1, GO!" first: the clock waits, and the first prism is far enough ahead to settle in (VAULT.lead).
+    if (V.ready > 0) {
+      V.ready -= dt;
+      const n = Math.ceil(V.ready);
+      if (V.ready <= 0) { G.ui.callout('GO!', 'Take every prism, touch nothing', 0.9); G.audio.zap(); }
+      else if (n !== V.count) { V.count = n; G.ui.callout(String(n), 'Find the line of prisms ahead', 1); G.audio.ding(0.8); }
+    } else V.time -= dt;
     // Stars: take the ones you fly through.
     const R2 = VAULT.starR * VAULT.starR;
     this.stars.forEach((s, i) => {
@@ -361,6 +378,14 @@ export class Portals {
       this.updateVault(dt);
       if (this.active) this.animateScene(dt); // the run may have just ended
     } else if (!this.G.player.dead) this.updatePortal(dt);
+  }
+
+  // The HUD's marker and edge arrow (ui.js) point here in the vault: the next prism, not the world's objective.
+  target() {
+    const V = this.vault;
+    if (!this.active || !V || V.ended) return null;
+    const i = this.stars.findIndex((s) => !s.userData.got);
+    return i < 0 ? null : V.pts[i];
   }
 
   // Terrain hooks (terrain.js): in the vault the floor is the ground and there is no roof.
@@ -421,34 +446,36 @@ export class Portals {
       this.floaters.add(m);
     }
     root.add(this.floaters);
-    // Stars: a chunky five-point star and a soft glow behind it.
-    const shape = new THREE.Shape();
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 1.6 : 3.6;
-      if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r); else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    const starGeo = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false });
-    starGeo.center();
-    const starMat = new THREE.MeshLambertMaterial({ color: GOLD, emissive: '#7a5200' });
-    const glowMat = new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffe9a0', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    // Prisms (David, Dec 11: something of the vault's own, not stars or coins): a tall faceted crystal in a rainbow
+    // hue along the course, a white-hot core inside it and a soft glow of its colour behind. (In code they're "stars".)
+    const prismGeo = new THREE.OctahedronGeometry(2.6, 0), coreGeo = new THREE.OctahedronGeometry(1, 0);
+    const coreMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const glowTex = glowTexture();
     this.stars = [];
     for (let i = 0; i < VAULT.stars; i++) {
       const s = new THREE.Group();
-      const body = new THREE.Mesh(starGeo, starMat), glow = new THREE.Sprite(glowMat);
-      glow.scale.setScalar(16);
-      s.add(glow, body);
+      const hue = (i / VAULT.stars) * 0.85;
+      const col = new THREE.Color().setHSL(hue, 0.9, 0.62);
+      const mat = new THREE.MeshPhongMaterial({ color: col, emissive: col.clone().multiplyScalar(0.35), specular: '#ffffff', shininess: 90, flatShading: true, transparent: true, opacity: 0.88 });
+      const body = new THREE.Mesh(prismGeo, mat), core = new THREE.Mesh(coreGeo, coreMat);
+      body.scale.set(1, 1.7, 1);
+      core.scale.set(0.8, 1.4, 0.8);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      glow.scale.setScalar(15);
+      s.add(glow, body, core);
       s.userData.body = body;
+      s.userData.core = core;
       s.userData.glow = glow;
       root.add(s);
       this.stars.push(s);
     }
-    // The next star to take gets a cyan ring round it.
+    // The next prism to take gets a cyan ring round it.
     this.next = new THREE.Mesh(new THREE.TorusGeometry(VAULT.starR, 0.35, 6, 40), new THREE.MeshBasicMaterial({ color: CYAN, transparent: true, opacity: 0.8 }));
     root.add(this.next);
-    // The dotted line between stars.
+    // The dotted line between prisms.
     const tg = new THREE.BufferGeometry();
     tg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(VAULT.stars * 3), 3));
-    this.trail = new THREE.Line(tg, new THREE.LineDashedMaterial({ color: '#ffe9a0', dashSize: 3, gapSize: 5, transparent: true, opacity: 0.45 }));
+    this.trail = new THREE.Line(tg, new THREE.LineDashedMaterial({ color: '#d8c8ff', dashSize: 3, gapSize: 5, transparent: true, opacity: 0.45 }));
     root.add(this.trail);
     this.scene = S;
   }
@@ -465,7 +492,8 @@ export class Portals {
         return;
       }
       if (next < 0) next = i;
-      u.body.rotation.y += dt * 2.2;
+      u.body.rotation.y += dt * 1.6;
+      u.core.rotation.y -= dt * 3;
       s.position.y = V.pts[i].y + Math.sin(V.t * 2 + i) * 0.6;
     });
     this.next.visible = next >= 0;
@@ -493,7 +521,7 @@ export class Portals {
   refreshHud() {
     const V = this.vault;
     if (!V) return;
-    this.hud.textContent = `🌀 STARFALL VAULT · ⭐ ${V.got}/${VAULT.stars} · ⏱ ${Math.max(0, Math.ceil(V.time))}`;
+    this.hud.textContent = `🌀 PRISM VAULT · 💎 ${V.got}/${VAULT.stars} · ⏱ ${Math.max(0, Math.ceil(V.time))}`;
     this.hud.classList.toggle('late', V.time < 8);
   }
 }

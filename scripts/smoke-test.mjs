@@ -8435,7 +8435,7 @@ try {
   });
 
   // Secret portals (portals.js): earned only by real play (a boss, or three objectives; never forced, never in Boss Rush),
-  // one a flight; through the ring is the Starfall Vault, where the world holds still, the floor is the ground and there
+  // one a flight; through the ring is the Prism Vault, where the world holds still, the floor is the ground and there
   // is no roof. Stars pay score only; a clean clear (every star, no bump) pays exactly one hangar coin; a bump or the
   // clock running out pays none; afterwards you're back at the ring.
   report.portals = await page.evaluate(() => {
@@ -8464,11 +8464,17 @@ try {
       const e0 = G.enemies.list.length, t0 = G.objectives.current?.t;
       steps(5);
       out.still = G.enemies.list.length === e0 && G.objectives.current?.t === t0;
+      // The countdown holds the clock, the first prism is a long way ahead, and the HUD points at it, not the objective.
+      const V0 = P.vault, pd = V0.pts[0].distanceTo(V0.origin);
+      out.ready = { held: V0.time === 32 && V0.ready > 0, lead: Math.round(pd) };
+      out.focus = P.target() === V0.pts[0] && getComputedStyle(document.getElementById('objective')).display === 'none';
+      V0.ready = 0;
       // A clean clear: every star.
       const coins = F.coins, score = G.score, V = P.vault;
       out.stars = V ? V.pts.length : 0;
       for (const pt of V ? V.pts : []) { p.pos.copy(pt); p.prevPos.copy(pt); G.step(1 / 30); }
-      steps(45);
+      out.cheer = document.getElementById('wave-call').classList.contains('gold') && P.active;
+      steps(100);
       out.clear = P.last && { ...P.last, coins: F.coins - coins, stored: localStorage.getItem('landed.coins') === String(F.coins), gained: G.score - score };
       out.back = !P.active && p.model.group.parent === G.scene && p.pos.distanceTo(ring) < 80;
       // A bump on the floor: the run ends, no coin.
@@ -8478,11 +8484,12 @@ try {
       p.pos.y = 401; p.prevPos.copy(p.pos); steps(20);
       out.bump = P.last && { ...P.last, coins: F.coins - c2, dead: p.dead };
       // The clock runs out: no coin.
-      P.enter(); P.vault.time = 0.05; steps(20);
+      P.enter(); P.vault.ready = 0; P.vault.time = 0.05; steps(20);
       out.time = P.last && { ...P.last, coins: F.coins - c2 };
       // One portal a flight: another boss earns nothing more.
       P.objective({ type: 'boss' }, false); steps(2);
       out.once = P.pending < 0 && !P.portal;
+      out.cardBack = !document.body.classList.contains('in-vault');
     } finally {
       P.resetRun();
       F.coins = keep.coins; F.runCoins = keep.run; F.off = keep.off; F.timer = keep.timer;
@@ -8547,9 +8554,10 @@ try {
     [(({ damage: d }) => d && d.full.stage === 0 && d.full.puffs === 0 && d.full.sputters === 0 && d.light.stage === 1 && d.light.puffs > 0 && d.light.sputters === 0
       && d.heavy.stage === 2 && d.heavy.puffs > d.light.puffs && d.heavy.sputters >= 1 && d.critical.stage === 3 && d.critical.puffs > d.heavy.puffs && d.critical.sputters >= 2 && d.critical.minProp < 0.5)(report), `visible damage: a full hull trails no smoke; light, heavy and critical damage trail more smoke each, and heavy and critical damage make the engine sputter (${JSON.stringify(report.damage)})`],
     [(({ portals: q }) => q && !q.forced && !q.two && q.three && q.boss && !q.rush && q.opened && q.entered && q.floor && q.still && q.stars === 22
-      && q.clear && q.clear.why === 'clear' && q.clear.got === 22 && q.clear.coin === 1 && q.clear.coins === 1 && q.clear.stored && q.clear.score === 22 * 25 + 400 && q.clear.gained >= q.clear.score && q.back
+      && q.ready && q.ready.held && q.ready.lead >= 200 && q.focus && q.cheer && q.cardBack
+      && q.clear && q.clear.why === 'clear' && q.clear.got === 22 && q.clear.coin === 3 && q.clear.coins === 3 && q.clear.stored && q.clear.score === 22 * 25 + 400 && q.clear.gained >= q.clear.score && q.back
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
-      && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Starfall Vault holds the world still; stars pay score only, a clean clear pays exactly 1 hangar coin, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
+      && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.touchGray && m.reloading && m.bossDmg === 24)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and it carries a flat 24 damage, boss or not (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],
     [(({ finds: { spots: s } }) => ['low', 'peak', 'sky'].every((k) => s[k].kinds.length === 1 && s[k].kinds[0] === k && s[k].minD > 150 && s[k].maxD < 1000)

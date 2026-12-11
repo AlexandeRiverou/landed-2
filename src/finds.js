@@ -111,7 +111,7 @@ export class Finds {
     this.runNotes = 0;
   }
 
-  // Hangar coins earned another way (portals.js: a clean clear of the Starfall Vault): counted and remembered like a find.
+  // Hangar coins earned another way (portals.js: a clean clear of the Prism Vault): counted and remembered like a find.
   earn(n = 1) {
     this.runCoins += n;
     this.coins += n;
