@@ -359,7 +359,7 @@ export class Portals {
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt / VAULT.flash); this.flashEl.style.opacity = String(this.flash); }
     if (this.active) {
       this.updateVault(dt);
-      this.animateScene(dt);
+      if (this.active) this.animateScene(dt); // the run may have just ended
     } else if (!this.G.player.dead) this.updatePortal(dt);
   }
 
