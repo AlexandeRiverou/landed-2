@@ -18,11 +18,14 @@ export const special = (e) => !e.chase && !e.behind && !e.fresh;
 // The carrier's steaming: water must be `depth` m deep `probe` m past its bow; it turns at `turn` rad/s. flakDmg: a
 // flak burst's damage within its 16 m sphere.
 export const STEAM = { probe: 120, depth: 4, turn: 0.3, flakDmg: 7 };
-// Magmadora's breach (enemy-time s, m): `under` s out of reach under the lava (`underRage` enraged); `warn` s before she
-// breaks, rings mark where she'll come up and dive back in, `side` m either side of where you'll be; she arcs across
-// your path in `arc` s, its top `apex` m over you (kept `high` m above the lava), and spits `spit` fireballs from her
-// mouth at the top (`spitRage` enraged, one fewer per frill shot off), `windup` s after her jaw opens.
-export const SERPENT = { under: 3, underRage: 2, warn: 1.4, arc: 3, side: [50, 70, 85, 100], apex: 25, high: [40, 120], spit: 3, spitRage: 5, spitSpeed: 60, spitDmg: 18, windup: 0.5, clear: 80 };
+// Magmadora's rounds (enemy-time s, m): `under` s out of reach under the lava (`underRage` enraged); `warn` s before she
+// breaks, a ring marks where she'll come up: `ahead` m past where you'll be, `off` m to one side (the other side next
+// time), never within `near` m of you. She rises in `rise` s to `height` m over the lava (about your height), `lean` m
+// toward you, and rears there for `rear` s (`rearRage`), throwing at `throws` s into it (only those `windup` s before
+// it ends): fireball fans (`spit`, `spitRage`) and lava bomb lobs (`bombs`, `bombsRage`, `bombGap` m apart across your
+// path, landing in `bombFly` s, `bombDmg` within `bombR` m) in turn, one fewer per frill shot off. Then a loop the loop
+// `loopR` m round in `loop` s, and a dive `dive` m on toward you into the lava. `clear`: the lava sea she needs.
+export const SERPENT = { under: 3.5, underRage: 2.5, warn: 2, ahead: [230, 190, 280, 150, 330], off: [50, 90, 25, 130], near: 140, rise: 1.3, height: [35, 85], lean: 18, rear: 5, rearRage: 5.6, throws: [0.9, 2.3, 3.7, 5], windup: 0.6, spit: 3, spitRage: 5, spitSpeed: 60, spitDmg: 16, bombs: 3, bombsRage: 5, bombGap: 26, bombFly: 1.7, bombR: 14, bombDmg: 12, loop: 2.8, loopR: 26, dive: 60, clear: 80 };
 const LAVA_FX = ['#ff6a1a', '#ffd23a', '#ff3a0a', '#3a1a10'];
 // Glacierra's shard fans (enemy-time s, m/s, rad): she rolls her wings into the fan's plane and glows for `wind` s, then
 // fires `shards` ice shards (the first fan winds up for `first` s, so there's time to read the tip) (two fewer per wingtip crystal shot off, never under `min`) spread over `spread` rad around
@@ -382,6 +385,10 @@ const GEO = {
 const POOL_MAX = 24;
 // A flak shell in flight (see Hazards.warn `from`): a dark slug with a hot orange nose glow.
 const SHELL_GEO = new THREE.SphereGeometry(2.2, 8, 6), SHELL_MAT = new THREE.MeshBasicMaterial({ color: '#ffb03a' });
+// (The lava bomb's material is made on first use: a material rolls Math.random for its id, and one made at load would
+// shift every seeded roll after boot in the smoke test.)
+let HOT_MAT = null;
+const HOT_FX = ['#ff6a1a', '#ffd23a', '#3a1a10'], SMOKE_FX = ['#9aa0a6', '#c8ccd2'];
 // Translucent warning shapes: opacity eases 0.2 → 0.6 with a slow 2 Hz pulse (never a flash), then `onFire` runs.
 // Visual-only clouds (`cloud`) fade out instead. Meshes are pooled per shape; materials stay with their mesh.
 export class Hazards {
@@ -395,8 +402,8 @@ export class Hazards {
 
   // dir: a column stands along this unit vector (default straight up), e.g. a planet's surface normal.
   // from: a shell flies there from this point over the warning time, on an arc, trailing smoke (the carrier's flak), and
-  // bursts as the hazard fires.
-  warn(pos, r, color, t, onFire, { shape = 'disc', owner = null, h = 1, dir = null, from = null } = {}) {
+  // bursts as the hazard fires. hot: a glowing lava bomb that trails embers instead (Magmadora's).
+  warn(pos, r, color, t, onFire, { shape = 'disc', owner = null, h = 1, dir = null, from = null, hot = false } = {}) {
     const mesh = this.mesh(shape);
     mesh.material.color.set(color);
     mesh.material.opacity = 0.2;
@@ -408,6 +415,9 @@ export class Hazards {
       hz.from = from.clone();
       hz.shell = (this.shells ||= []).pop() || new THREE.Mesh(SHELL_GEO, SHELL_MAT);
       hz.shell.position.copy(from);
+      hz.shell.material = hot ? (HOT_MAT ||= new THREE.MeshBasicMaterial({ color: '#ff4a0a' })) : SHELL_MAT;
+      hz.shell.scale.setScalar(hot ? 1.8 : 1);
+      hz.hot = hot;
       this.G.scene.add(hz.shell);
     }
     this.list.push(hz);
@@ -431,7 +441,7 @@ export class Hazards {
       if (hz.shell) { // up and over: an arc as high as a third of the way
         const sh = hz.shell.position.lerpVectors(hz.from, hz.pos, k);
         sh.y += Math.sin(k * Math.PI) * hz.from.distanceTo(hz.pos) * 0.33;
-        if (Math.random() < dt * 30) this.G.fx.emit(sh, 1, { colors: ['#9aa0a6', '#c8ccd2'], speed: 3, life: 0.9, size: 5 });
+        if (Math.random() < dt * 30) this.G.fx.emit(sh, 1, { colors: hz.hot ? HOT_FX : SMOKE_FX, speed: 3, life: 0.9, size: hz.hot ? 7 : 5 });
       }
       if (k < 1) continue;
       this.release(i);
@@ -1101,106 +1111,165 @@ export const MOVES = {
     },
   },
 
-  // Magmadora (Volcano Land): under the lava (shield 0) for SERPENT.under s; SERPENT.warn s before she breaks, a ring
-  // marks where she'll come up and a smaller, darker one where she'll dive back in, either side of where you'll be.
-  // Then her head runs a parabola from one ring to the other, crossing your path with its top SERPENT.apex m over you,
-  // her body following along the same path (lay), and spits at the top. She carries on down into the lava until her
-  // tail is in. No ring fits the lava near your path: she waits (and says so once, if it goes on).
+  // Magmadora (Volcano Land), a round: under the lava (shield 0) for SERPENT.under s; SERPENT.warn s before she breaks, a
+  // ring on the lava well ahead of where you'll be (never closer than SERPENT.near m), on the other side of your path
+  // each time, so she circles round you. She bursts up out of it (rise) and rears there, swaying, head turned to you,
+  // for SERPENT.rear s: a big, slow target, hurling a fan of fireballs and a lob of lava bombs in turn, her jaw open
+  // and throat glowing before each throw. Then she throws herself into a loop the loop at you and dives back in past
+  // the ring, her body following through the loop, and hides again. No ring fits the lava ahead: she waits (and says
+  // so once, if it goes on).
   breach: {
     step(en, e, c) {
-      const G = en.G, WL = waterLine(), m = e.mv ||= { phase: 'under', t: 0, plan: null, waitT: 0, visible: false, dir: new THREE.Vector3(0, 0, 1) };
+      const G = en.G, WL = waterLine();
+      if (!e.mv && e.pos.y > WL - 20) e.pos.y = WL - 30; // a fresh start (or after a breakaway): under first
+      const m = e.mv ||= { phase: 'under', t: 0, plan: null, waitT: 0, visible: false, flip: 0, dir: new THREE.Vector3(0, 0, 1) };
       m.t += c.dt;
-      const under = (e.enraged ? SERPENT.underRage : SERPENT.under) * e.cdMul;
+      const p = c.p, under = (e.enraged ? SERPENT.underRage : SERPENT.under) * e.cdMul;
       if (m.phase === 'under') {
         if (!m.plan && m.t >= under - SERPENT.warn) {
-          m.plan = this.plan(en, e, c, WL);
+          const roll = Math.random() < 0.5 ? 1 : -1; // (one roll a look, as before: the first side is random)
+          m.plan = this.plan(en, e, c, WL, m.flip || roll);
           if (!m.plan) {
             m.t = under - SERPENT.warn - 0.5; // look again in half a second
             if ((m.waitT += 0.5) > 6 && !m.hinted) { m.hinted = true; G.ui.notify(`${e.short} only surfaces in the lava. Fly out over the lava sea!`, 'warn', 3.5, 0); }
             return true;
           }
-          m.waitT = 0;
-          e.pos.copy(this.at(m.plan, 0, WL)); // she swims there unseen
+          m.waitT = 0; m.flip = -m.plan.flip; // next time, the other side of your path
+          e.pos.copy(this.rise(m.plan, 0)); // she swims there unseen
           e.trail = null; // her body comes up out of the lava behind her
-          en.warn(m.plan.A.clone().setY(WL + 0.3), 14, '#ff6a1a', SERPENT.warn, null, { shape: 'ring', owner: e });
-          en.warn(m.plan.B.clone().setY(WL + 0.3), 10, '#8a2a10', SERPENT.warn, null, { shape: 'ring', owner: e });
-          G.fx.emit(m.plan.A.clone().setY(WL), 14, { colors: LAVA_FX, speed: 8, life: 1.4, size: 6, up: 6 }); // the lava bubbles
-          G.audio.noise(1.2, { vol: 0.1, freq: 140 }); // a low rumble
+          const R = m.plan.R.clone().setY(WL + 0.3);
+          en.warn(R, 18, '#ff6a1a', SERPENT.warn, null, { shape: 'ring', owner: e });
+          G.fx.emit(R, 20, { colors: LAVA_FX, speed: 9, life: 1.6, size: 7, up: 8 }); // the lava bubbles
+          G.audio.noise(1.4, { vol: 0.12, freq: 140 }); // a low rumble
         }
-        if (m.plan && m.t >= under) { m.phase = 'arc'; m.t = 0; m.spat = false; m.wind = false; }
+        if (m.plan && m.t >= under) { m.phase = 'rise'; m.t = 0; }
         return true;
       }
-      // The arc: u 0 (8 m under the near ring) → 0.5 (the top, over your path) → 1 (8 m under the far ring) and on down.
-      const u = m.t * e.speedMul / SERPENT.arc;
-      const next = this.at(m.plan, u + 0.01, WL);
-      e.pos.copy(this.at(m.plan, u, WL));
-      m.dir.subVectors(next, e.pos).normalize();
-      const wind = 0.5 - SERPENT.windup / SERPENT.arc;
-      if (!m.spat && u >= wind) m.wind = true; // her jaw opens and her throat glows
-      if (!m.spat && u >= 0.5) m.spitDue = true; // the attack switch spits (Enemies.bossBehave, see spit)
-      if (u > 0.85) { m.spitDue = false; m.wind = false; }
-      if ((u > 1.05 && !m.visible) || u > 3) { m.phase = 'under'; m.t = 0; m.plan = null; m.spitDue = false; m.wind = false; }
+      const pl = m.plan, prev = _a.copy(e.pos);
+      if (m.phase === 'rise') {
+        const k = Math.min(1, m.t * e.speedMul / SERPENT.rise);
+        e.pos.copy(this.rise(pl, 1 - (1 - k) ** 2)); // fast out of the lava, slowing at the top
+        if (k >= 1) { m.phase = 'rear'; m.t = 0; m.thrown = 0; G.audio.tone(110, 0.6, { type: 'sawtooth', vol: 0.06, slide: -40 }); }
+      } else if (m.phase === 'rear') {
+        // Swaying at the top, head to you; each throw winds up (jaw open, head drawn back) SERPENT.windup s first.
+        const rear = e.enraged ? SERPENT.rearRage : SERPENT.rear, next = SERPENT.throws[m.thrown] ?? Infinity;
+        const w = next < rear - 0.3 ? THREE.MathUtils.clamp(1 - (next - m.t) / SERPENT.windup, 0, 1) : 0;
+        e.pos.copy(pl.T).addScaledVector(pl.side, 4 * Math.sin(m.t * 1.6)).addScaledVector(Y, 2 * Math.sin(m.t * 2.2))
+          .addScaledVector(pl.f, -6 * w).addScaledVector(Y, 3 * w);
+        if (w >= 1 && !m.due) { m.due = m.thrown % 2 ? 'bombs' : 'spit'; m.thrown++; } // the attack switch throws (see hurl)
+        m.wind = w > 0 || !!m.due;
+        m.dir.subVectors(p.pos, e.pos).normalize();
+        if (m.t >= rear) { m.phase = 'loop'; m.t = 0; m.due = null; m.wind = false; G.audio.noise(0.6, { vol: 0.1, freq: 220 }); }
+        return true;
+      } else {
+        // The loop: up and over at you, then down past the ring and on under the lava until her tail is in.
+        e.pos.copy(this.loop(pl, m.t * e.speedMul / SERPENT.loop));
+        if ((m.t * e.speedMul > SERPENT.loop && !m.visible) || m.t > SERPENT.loop * 4) { m.phase = 'under'; m.t = 0; m.plan = null; return true; }
+      }
+      if (e.pos.distanceToSquared(prev) > 1e-6) m.dir.subVectors(e.pos, prev).normalize();
       return true;
     },
-    hold: (e) => !e.mv?.spitDue,
-    // Where her head is at u along a plan (see step).
-    at(plan, u, WL) {
-      return new THREE.Vector3().lerpVectors(plan.A, plan.B, u).setY(WL - 8 + (plan.H + 8) * 4 * u * (1 - u));
+    hold: (e) => !e.mv?.due,
+    // Her head on the way up (u 0 → 1): from 14 m under the ring, straight up, then leaning over toward you to the top.
+    rise(pl, u) {
+      const WL = waterLine(), S = pl.R.clone().addScaledVector(pl.f, -6).setY(WL - 14), C = pl.R.clone().setY(WL + pl.H * 0.9);
+      return S.multiplyScalar((1 - u) ** 2).addScaledVector(C, 2 * u * (1 - u)).addScaledVector(pl.T, u * u);
     },
-    // Two rings on lava either side of where you'll be at the top of her arc (or a bit before or past it), or null.
-    plan(en, e, c, WL) {
-      const G = en.G, p = c.p, f = flatFwd(p, new THREE.Vector3()), side = sideOf(f, new THREE.Vector3());
-      const look = (SERPENT.warn + SERPENT.arc * 0.5 / e.speedMul) / c.pace; // real s until the top
-      const X = p.pos.clone().addScaledVector(f, p.speed * look);
+    // Her head through the loop (u 0 → LOOP: a full circle of SERPENT.loopR m, at you first and up and over), then the
+    // dive (on past 1: toward you and down into the lava, and on down).
+    loop(pl, u) {
+      const LOOP = 0.65, r = SERPENT.loopR, out = pl.T.clone();
+      if (u < LOOP) {
+        const a = (u / LOOP) * TAU;
+        return out.addScaledVector(pl.f, r * Math.sin(a)).addScaledVector(Y, r - r * Math.cos(a));
+      }
+      const d = (u - LOOP) / (1 - LOOP);
+      return out.addScaledVector(pl.f, SERPENT.dive * d).addScaledVector(Y, -(pl.H + 16) * d * d);
+    },
+    // A ring well ahead of where you'll be when she's up, `flip` side of your path, on lava with room to rear and loop
+    // (and dive in toward you), never within SERPENT.near m of you; or null. f: from the ring toward where you'll be.
+    plan(en, e, c, WL, flip) {
+      const G = en.G, p = c.p, f0 = flatFwd(p, new THREE.Vector3());
+      const look = (SERPENT.warn + SERPENT.rise / e.speedMul) / c.pace; // real s until she's up
+      const X = p.pos.clone().addScaledVector(f0, p.speed * look);
       const lava = (v) => G.terrain.surfaceHeight(v.x, v.z) < WL - 2;
-      const H = THREE.MathUtils.clamp(p.pos.y + SERPENT.apex - WL, SERPENT.high[0], SERPENT.high[1]);
-      const flip = Math.random() < 0.5 ? 1 : -1, d = new THREE.Vector3();
-      for (const along of [0, 25, -25, 50, 80, 120]) for (const half of SERPENT.side) for (const tilt of [0, 0.35, -0.35]) {
-        const mid = X.clone().addScaledVector(f, along);
-        d.copy(side).applyAxisAngle(Y, tilt).multiplyScalar(half * flip);
-        const A = mid.clone().add(d), B = mid.clone().sub(d);
-        if (lava(A) && lava(B)) return { A, B, H };
+      const H = THREE.MathUtils.clamp(p.pos.y - WL + 5, SERPENT.height[0], SERPENT.height[1]);
+      const dir = new THREE.Vector3(), side = new THREE.Vector3(), R = new THREE.Vector3(), f = new THREE.Vector3(), v = new THREE.Vector3();
+      for (const tilt of [0, 0.4, -0.4, 0.8, -0.8]) for (const along of SERPENT.ahead) for (const off of SERPENT.off) {
+        dir.copy(f0).applyAxisAngle(Y, tilt);
+        sideOf(dir, side);
+        R.copy(X).addScaledVector(dir, along).addScaledVector(side, off * flip).setY(WL);
+        if (Math.hypot(R.x - p.pos.x, R.z - p.pos.z) < SERPENT.near) continue;
+        f.subVectors(X, R).setY(0).normalize();
+        sideOf(f, side);
+        const room = [[0, 0], [-25, 0], [SERPENT.dive, 0], [SERPENT.loopR, 0], [0, 25], [0, -25]];
+        if (!room.every(([a, s]) => lava(v.copy(R).addScaledVector(f, a).addScaledVector(side, s)))) continue;
+        const T = R.clone().addScaledVector(f, SERPENT.lean).setY(WL + H);
+        return { R: R.clone(), f: f.clone(), side: side.clone(), H, T, flip };
       }
       return null;
     },
-    // At the top of the arc: fireballs out of her mouth, led at where you'll be, in a narrow fan.
-    spit(en, e) {
+    // A throw (the attack switch, while she rears): 'spit', fireballs out of her mouth, led at where you'll be, in a
+    // narrow fan; 'bombs', lava bombs lobbed in a line across your path, each bursting where a red sphere warns. One
+    // fewer of either per frill shot off.
+    hurl(en, e) {
       const m = e.mv, G = en.G, p = G.player, u = e.mesh.userData;
-      if (!m?.spitDue) return;
-      m.spitDue = false; m.spat = true;
+      if (!m?.due) return;
+      const kind = m.due;
+      m.due = null; m.spat = true;
       e.mesh.updateMatrixWorld(true); // her head moved since it was last laid
-      const from = u.mouth.getWorldPosition(new THREE.Vector3());
-      const n = Math.max(1, (e.enraged ? SERPENT.spitRage : SERPENT.spit) - (e.broken?.frill || 0));
-      const tgt = p.pos.clone().addScaledVector(p.forward, p.speed * (from.distanceTo(p.pos) / SERPENT.spitSpeed) * 0.6);
-      const aim = tgt.sub(from), across = sideOf(aim.clone().setY(0).normalize(), new THREE.Vector3());
-      for (let k = 0; k < n; k++) {
-        const fan = (k - (n - 1) / 2) * 0.09 * aim.length();
-        en.fireOrb(from, aim.clone().addScaledVector(across, fan).add(_c.set(0, rand(-4, 4), 0)), SERPENT.spitSpeed, SERPENT.spitDmg, '#ff6a1a', 1.3).owner = e;
+      const from = u.mouth.getWorldPosition(new THREE.Vector3()), less = e.broken?.frill || 0;
+      if (kind === 'spit') {
+        const n = Math.max(1, (e.enraged ? SERPENT.spitRage : SERPENT.spit) - less);
+        const tgt = p.pos.clone().addScaledVector(p.forward, p.speed * (from.distanceTo(p.pos) / SERPENT.spitSpeed) * 0.6);
+        const aim = tgt.sub(from), across = sideOf(aim.clone().setY(0).normalize(), new THREE.Vector3());
+        for (let k = 0; k < n; k++) {
+          const fan = (k - (n - 1) / 2) * 0.09 * aim.length();
+          en.fireOrb(from, aim.clone().addScaledVector(across, fan).add(_c.set(0, rand(-4, 4), 0)), SERPENT.spitSpeed, SERPENT.spitDmg, '#ff6a1a', 1.3).owner = e;
+        }
+        G.audio.noise(0.4, { vol: 0.14, freq: 600 });
+      } else {
+        const n = Math.max(1, (e.enraged ? SERPENT.bombsRage : SERPENT.bombs) - less), f = flatFwd(p, new THREE.Vector3()), side = sideOf(f, new THREE.Vector3());
+        const mid = p.pos.clone().addScaledVector(p.forward, p.speed * SERPENT.bombFly);
+        for (let k = 0; k < n; k++) {
+          const at = mid.clone().addScaledVector(side, (k - (n - 1) / 2) * SERPENT.bombGap + rand(-6, 6)).add(_c.set(0, rand(-8, 8), 0));
+          at.y = Math.max(at.y, waterLine() + 6);
+          en.warn(at, SERPENT.bombR, '#ff3a0a', SERPENT.bombFly, (hz) => {
+            G.fx.explosion(hz.pos);
+            G.fx.emit(hz.pos, 26, { colors: LAVA_FX, speed: 22, life: 1, size: 8, gravity: 30 });
+            G.audio.noise(0.35, { vol: 0.14, freq: 500 });
+            if (!p.dead && p.pos.distanceTo(hz.pos) < SERPENT.bombR) p.damage(SERPENT.bombDmg);
+          }, { shape: 'sphere', owner: e, from, hot: true });
+        }
+        G.audio.tone(90, 0.5, { type: 'sawtooth', vol: 0.06, slide: 60 });
       }
       G.fx.emit(from, 18, { colors: ['#ffd23a', '#ff6a1a', '#ff3a0a'], speed: 22, life: 0.5, size: 7 }); // the flame out of her mouth
-      G.audio.noise(0.4, { vol: 0.14, freq: 600 });
       G.audio.tone(160, 0.35, { type: 'sawtooth', vol: 0.05, slide: -60 });
     },
-    // Per frame (Enemies.animate): lay her body along the path her head took, hide whatever is under the lava (bullets
-    // do nothing to her while all of her is), splash where each part crosses the surface, open the jaw for a spit.
+    // Per frame (Enemies.animate): lay her body along the path her head took (held still while she rears, so it stays a
+    // column out of the lava under her swaying head), hide whatever is under the lava (bullets do nothing to her while
+    // all of her is), splash where each part crosses the surface, open the jaw for a throw.
     lay(en, e, dt) {
       const G = en.G, u = e.mesh.userData, m = e.mv, s = e.mesh.scale.x, WL = waterLine(), step = (SERPENT_GAP * s) / 4;
       let tr = e.trail;
       if (!tr || tr.at(-1).distanceTo(e.pos) > 60) tr = e.trail = [e.pos.clone()]; // a fresh dive point
-      for (let last = tr.at(-1), d = last.distanceTo(e.pos); d >= step; d -= step) {
-        last = last.clone().lerp(e.pos, step / d);
-        tr.push(last);
+      if (m?.phase !== 'rear') {
+        for (let last = tr.at(-1), d = last.distanceTo(e.pos); d >= step; d -= step) {
+          last = last.clone().lerp(e.pos, step / d);
+          tr.push(last);
+        }
       }
       const keep = (u.segs.length + 2) * 4;
       if (tr.length > keep) tr.splice(0, tr.length - keep);
       e.mesh.updateMatrixWorld(true);
+      const moving = m && m.phase !== 'under';
       const splash = (at, big) => {
         const v = _a.set(at.x, WL + 0.5, at.z);
         G.fx.emit(v, big ? 22 : 5, { colors: LAVA_FX, speed: big ? 26 : 16, life: 0.9, size: big ? 8 : 6, up: big ? 30 : 18, gravity: 40 });
         if (big) G.audio.noise(0.5, { vol: 0.12, freq: 300 });
       };
       const headUp = e.pos.y > WL - 2 * s;
-      if (u.head.visible !== headUp && m?.phase === 'arc') splash(e.pos, true);
+      if (u.head.visible !== headUp && moving) splash(e.pos, true);
       u.head.visible = headUp;
       u.head.lookAt(_b.copy(e.pos).add(m?.dir || _c.set(0, 0, 1)));
       let visible = headUp;
@@ -1210,17 +1279,18 @@ export const MOVES = {
         sg.updateMatrixWorld();
         if (ahead.distanceToSquared(pt) > 0.01) sg.lookAt(ahead);
         const up = pt.y > WL - u.segR[k] * s * 1.2;
-        if (sg.visible !== up && m?.phase === 'arc') splash(pt, false);
+        if (sg.visible !== up && moving) splash(pt, false);
         sg.visible = up;
         if (up) visible = true;
       });
       if (m) m.visible = visible;
       e.shield = visible ? 1 : 0;
-      // Embers drip off her while she's up.
+      // Embers drip off her while she's up; the lava boils round her where she stands in it.
       if (visible && Math.random() < dt * 10) {
         const sg = u.segs[Math.floor(Math.random() * u.segs.length)];
         if (sg.visible) G.fx.emit(sg.getWorldPosition(_a), 1, { colors: ['#ffb03a', '#ff6a1a'], speed: 3, life: 1.3, size: 5, gravity: 25 });
       }
+      if (m?.phase === 'rear' && Math.random() < dt * 6) G.fx.emit(_a.set(m.plan.R.x + rand(-8, 8), WL + 0.5, m.plan.R.z + rand(-8, 8)), 3, { colors: LAVA_FX, speed: 10, life: 0.8, size: 6, up: 14, gravity: 30 });
       const open = m?.wind ? 0.6 : 0.06 + 0.04 * Math.sin(e.t * 3);
       u.jaw.rotation.x += (open - u.jaw.rotation.x) * (1 - Math.exp(-dt * 10));
       u.throat.material.opacity = m?.wind ? 0.95 : 0.45 + 0.1 * Math.sin(e.t * 2);
