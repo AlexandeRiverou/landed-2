@@ -1031,6 +1031,7 @@ export class Objectives {
     this.completed++;
     G.achievements?.objective(obj, { forced, underPar, noHints: stage === 0 });
     G.recap?.objective(obj, forced);
+    G.portals?.objective(obj, forced); // real play earns a secret portal (portals.js)
     G.persuasion.reset(null);
     obj.dispose(G);
     this.current = null;

@@ -282,6 +282,14 @@ hull; a **lore note** (a little paper plane) pays +150 and opens a short card, "
 away). The last of the 12 notes only turns up once you've read the other 11. Notes read and coins found are remembered
 between visits and shown on the title card.
 
+**Secret portals** (`src/portals.js`): earned by real play, one a flight. Beat a boss, or finish three objectives in one
+flight (never in Boss Rush or Flight School, and never from the developer menu's Complete), and a few seconds later a
+glowing violet ring opens somewhere hidden ahead for 90 s; it hums as you close in. Fly through it to the **Starfall
+Vault**: 22 stars weaving between crystal spires over a glowing floor, 32 s on the clock, while the world outside holds
+still. Stars pay +25 score each and never hangar coins. A **clean clear** (every star, no bump) adds +400 and exactly
+**one hangar coin**; touching the floor or a spire, running out of time or straying off the course sends you back with
+the stars' score only. Either way you come out at the ring, heading the same way.
+
 **Hangar and Lore shelf** (`src/hangar.js`): two buttons on the title card (and the Game Over card). The **Hangar**
 spends hidden coins on planes, each a sidegrade with its own low-poly shape and factory paint: Sky Pup (free,
 balanced), Dart (3 coins: +8% speed, boost refills 15% faster, 90 hull), Bumblebee (7: 125 hull, mends 25% faster, 6%
@@ -858,6 +866,7 @@ card.
   targets stay).
 - **Secrets:** trigger any of the 10 (it plays the effect and counts as found; hover a button for its hint), and
   **Forget found secrets** to start the hunt over.
+- **Secret portal:** open a portal 150 m ahead (uses this flight's portal), or jump straight into the Starfall Vault.
 - **Hidden finds:** hide a coin or a lore note in a real hiding spot ahead, or put one right in front of your nose, and
   **Forget lore and coins** to start collecting over.
 
