@@ -61,7 +61,7 @@ export class Recap {
     const G = this.G, el = document.getElementById('go-recap');
     const vals = Object.fromEntries(STATS.map((s) => [s.id, s.get(this.run, G)]));
     // Bests are free-flight records: a Boss Rush (bosses back to back) or a Daily Flight neither sets nor beats them.
-    const free = !G.rush?.on && !G.daily?.on;
+    const free = !G.rush?.on && !G.daily?.on && !G.campaign?.on; // nor a campaign chapter
     const hadBest = Object.keys(this.best).length > 0; // a first-ever run sets the bests quietly: no badge on every tile
     const beat = STATS.filter((s) => vals[s.id] > 0 && vals[s.id] > (Number(this.best[s.id]) || 0)).map((s) => s.id);
     if (free) for (const s of STATS) this.best[s.id] = Math.max(Number(this.best[s.id]) || 0, vals[s.id]);

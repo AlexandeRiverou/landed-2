@@ -5,6 +5,7 @@
 // A second, independent bend measures d along one world axis only (AXIS_CURVE across CURVE_AXIS):
 // negative, it lifts the ground on both sides like the inside of a ring and leaves the other axis flat.
 import * as THREE from 'three';
+import { WASH_VERTEX, addWash } from './paint.js';
 
 export const CURVE = { value: 0 };
 export const AXIS_CURVE = { value: 0 };
@@ -29,16 +30,18 @@ export function installCurvature() {
   THREE.Material.prototype.onBeforeCompile = function (shader) {
     if (this.userData.noCurve) return;
     let vs = shader.vertexShader;
-    if (vs.includes('#include <project_vertex>')) vs = vs.replace('#include <project_vertex>', `#include <project_vertex>${BEND}`);
+    const wash = this.userData.wash && vs.includes('#include <project_vertex>') && shader.fragmentShader.includes('#include <fog_fragment>') ? WASH_VERTEX : ''; // the campaign's paint (paint.js)
+    if (vs.includes('#include <project_vertex>')) vs = vs.replace('#include <project_vertex>', `#include <project_vertex>${wash}${BEND}`);
     else if (vs.includes('gl_Position = projectionMatrix * mvPosition;')) vs = vs.replace('gl_Position = projectionMatrix * mvPosition;', `gl_Position = projectionMatrix * mvPosition;${BEND}`); // sprites, particles
     else return;
     shader.uniforms.uCurve = CURVE;
     shader.uniforms.uAxisCurve = AXIS_CURVE;
     shader.uniforms.uCurveAxis = CURVE_AXIS;
     shader.vertexShader = `uniform float uCurve;\nuniform float uAxisCurve;\nuniform vec2 uCurveAxis;\n${vs}`;
+    if (wash) addWash(shader);
   };
   // Curved and flat variants of the same material type must not share a compiled program.
-  THREE.Material.prototype.customProgramCacheKey = function () { return this.userData.noCurve ? 'flat' : 'curved'; };
+  THREE.Material.prototype.customProgramCacheKey = function () { return this.userData.noCurve ? 'flat' : this.userData.wash ? 'curved-wash' : 'curved'; };
 }
 
 export function noCurve(material) { material.userData.noCurve = true; return material; }

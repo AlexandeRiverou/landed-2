@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { world, heightAt, groundHeight, ceilingAt, terrainInfo, CAT, addCrater, craterDepthAt, addPad, removePad, padAt, clearTunnels, clearCity, tunnelInBox, tunnelColumn, cityRoofAt } from './world.js';
 import { mulberry32, hash3 } from './noise.js';
 import { PROPS, propMaterial } from './models.js';
+import { washable } from './paint.js';
 import { buildCityMesh, cityProps } from './city.js';
 
 export const CHUNK = 320;
@@ -179,7 +180,7 @@ export class Terrain {
     this.rebuildAt = null; // a delayed rebuildAll() happens at this G.time
     this.dirty = new Set(); // chunks with fresh craters
     this.nextDirtyBuild = 0;
-    this.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.material = washable(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })); // washable: the campaign's paint (paint.js)
     this.water = new Water(G);
     this.islandCells = new Map(); // chunk key → the solid islands over that square (an island near an edge is in several)
     this.solidIslands = true; // (the smoke test turns them off so its other checks don't meet one by chance)
@@ -678,7 +679,7 @@ class Water {
   constructor(G) {
     const geo = new THREE.PlaneGeometry(12000, 12000, 60, 60); // subdivided so it can bend with the tiny-planet curvature
     geo.rotateX(-Math.PI / 2);
-    this.mat = new THREE.MeshPhongMaterial({ color: world.palette.waterHex, transparent: true, opacity: 0.82, shininess: 90, specular: '#ffffff' });
+    this.mat = washable(new THREE.MeshPhongMaterial({ color: world.palette.waterHex, transparent: true, opacity: 0.82, shininess: 90, specular: '#ffffff' }));
     this.mesh = new THREE.Mesh(geo, this.mat);
     this.mesh.position.y = world.seaLevel;
     this.target = new THREE.Color(world.palette.waterHex);

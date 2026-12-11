@@ -213,6 +213,7 @@ export class Zones {
 
   // Called once per completed objective. Returns lines for the success card when a new zone begins.
   onObjectiveComplete() {
+    if (this.G.campaign?.on) return null; // a campaign chapter stays in its land (campaign.js)
     if (++this.sinceZone < ZONE_EVERY) return null;
     this.sinceZone = 0;
     let next = this.index + 1;

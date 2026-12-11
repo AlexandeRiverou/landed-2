@@ -1,0 +1,354 @@
+// Story campaign (the title card's 📖 CAMPAIGN button): Grumbleglobe is draining the colour out of the lands, one at a
+// time, and you fly from the Autumn Woods out to space to take it back. Eight chapters, each one land:
+//   - the land starts washed out (paint.js). Flying over it paints a wide band of colour back, just ahead of the plane,
+//     at any normal height, all chapter long (the brush never stops, not even at a full meter or in the boss fight).
+//     The 🎨 meter fills with the paint laid down.
+//   - painting opens the objectives: one at 25%, 50%, 75% and 100% of the meter (CAMPAIGN.gates). Each one done
+//     throws a big splash of paint.
+//   - with every objective done the land's boss wakes. Beat it and the colour washes back over the whole land:
+//     CHAPTER CLEAR.
+//   - up to 3 stars a chapter: ⭐ for the clear, ⭐ under the chapter's par time, ⭐ without losing a plane. The next
+//     chapter opens with the clear. Stars and clears are kept on this device.
+// No zone changes, no random bosses and no mutators in a chapter (objectives.js, zones.js, mutators.js check `on`);
+// objectives, enemies and power-ups come as in a free flight. Chapters 1 to 3 are playable; the rest show as coming
+// soon on the chapter map until they're built.
+import { BOSSES } from './enemies.js';
+import { ZONES } from './zones.js';
+import { bossSpot, findOpenSea } from './objectives.js';
+import { SERPENT } from './bossmoves.js';
+import { Paint, PAINT, WASH } from './paint.js';
+import { waterLine } from './world.js';
+
+const STORE_KEY = 'landed-campaign';
+
+// land: the zone it's flown in; boss: its BOSSES key; paint: m² of paint that wakes the boss; par: s for the time star.
+export const CHAPTERS = [
+  {
+    id: 'woods', land: 'Autumn Woods', boss: 'harvestOwl', title: 'The Gray Leaves', paint: 700000, par: 300,
+    intro: ['Grumbleglobe has sucked the colour out of the Autumn Woods. The leaves are gray. The pumpkins are gray. Everyone is upset.', 'Fly over the land to paint it back. Lady Hootrude is guarding the stolen colour.'],
+    outro: 'The woods are orange again. Lady Hootrude says it was a misunderstanding. It was not.',
+  },
+  {
+    id: 'peaks', land: 'Frozen Peaks', boss: 'auroraRay', title: 'Colourless Cold', paint: 800000, par: 330,
+    intro: ['Next stop: the Frozen Peaks. The snow is still white, but the sky lost its blue and the snowmen lost their scarves.', 'Paint the peaks back and Glacierra will come out to complain.'],
+    outro: 'The aurora is back. The snowmen are still judgmental, but now in colour.',
+  },
+  {
+    id: 'volcano', land: 'Volcano Land', boss: 'lavaSerpent', title: 'Gray Lava', paint: 900000, par: 360,
+    intro: ['Volcano Land without colour is just a big gray barbecue. Grumbleglobe took the glow right out of the lava.', 'Paint it hot again. Magmadora lives in that lava, and she wants her orange back too. Just not from you.'],
+    outro: 'The lava glows again. Grumbleglobe felt that one. It is looking at you from very far away.',
+  },
+  { id: 'islands', land: 'Tropical Archipelago', bossName: 'Grandma Atolla', title: 'Faded Islands', soon: true },
+  { id: 'neon', land: 'Neon Grid', bossName: 'DJ Gigawatt', title: 'Unplugged', soon: true },
+  { id: 'sky', land: 'Sky Islands', bossName: 'Lord Thundermutton', title: 'Gray Skies', soon: true },
+  { id: 'moon', land: 'The Moon', bossName: 'Commodore Tuskworth', title: 'Dark Side', soon: true },
+  { id: 'globe', land: 'Grumbleglobe', bossName: 'Grumbleglobe', title: 'The Big Frown', soon: true },
+];
+export const PLAYABLE = CHAPTERS.filter((c) => !c.soon).length;
+
+// gates: objectives a chapter opens, evenly up the meter (4: at 25, 50, 75 and 100%); none come before the first
+// gate, and once the last is done the boss comes. splash: m radius of the paint an objective
+// throws down; wake: s from a full meter to the boss; retry/reroll: s between
+// tries at a spot for the boss and before its land is rolled afresh; finish: s the CHAPTER CLEAR banner shows before
+// the card; level: boss level (HP +20 a level) is the chapter number plus this.
+export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0 };
+
+export const zoneOf = (ch) => ZONES.findIndex((z) => z.name === ch.land);
+const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+export class Campaign {
+  constructor(G) {
+    this.G = G;
+    this.on = false;
+    this.paint = new Paint();
+    this.save = load(); // { stars: { woods: 3, ... } }
+    this.badgeT = 0;
+    this.buildMenu();
+  }
+
+  get chapter() { return CHAPTERS[this.index]; }
+  stars(id) { return this.save.stars[id] || 0; }
+  // A chapter opens once the one before it is cleared (and it's built).
+  unlocked(i) { return i >= 0 && i < PLAYABLE && (i === 0 || this.stars(CHAPTERS[i - 1].id) > 0); }
+  get totalStars() { return CHAPTERS.reduce((n, c) => n + this.stars(c.id), 0); }
+
+  // A fresh chapter (main.js flyCampaign calls this after the run reset, already in the chapter's land).
+  begin(i) {
+    if (!this.unlocked(i)) return false;
+    this.on = true;
+    this.index = i;
+    this.phase = 'paint'; // 'paint' | 'wake' | 'boss' | 'done'
+    this.painted = 0;
+    this.clock = 0;
+    this.wait = 0;
+    this.tries = 0;
+    this.won = false;
+    this.recorded = false;
+    this.done = 0;     // objectives done (each gate opens the next)
+    this.told = 0;     // gates announced
+    this.paint.start();
+    this.badge(true);
+    return true;
+  }
+
+  // Out of the campaign: full colour again.
+  end() {
+    this.on = false;
+    this.paint.off();
+    this.badge(true);
+  }
+
+  get goal() { return this.chapter.paint; }
+  // The chapter after this one when it isn't built yet (this is the last playable one): the story so far ends here.
+  get soonNext() { const c = CHAPTERS[this.index + 1]; return c?.soon ? c : null; }
+  get fill() { return Math.min(1, this.painted / this.goal); }
+  // The meter share the next objective opens at.
+  get gate() { return Math.min(this.done + 1, CAMPAIGN.gates) / CAMPAIGN.gates; }
+
+  // Paint counts all chapter long (the meter stops at 100%, the brush doesn't).
+  addPaint(m2) {
+    if (this.phase === 'done') return;
+    this.painted += m2;
+    if (this.phase !== 'paint') return;
+    // A gate reached: the next objective is on its way (next() lets it come).
+    const g = Math.min(CAMPAIGN.gates, Math.floor(this.fill * CAMPAIGN.gates + 1e-9));
+    if (g > this.told) {
+      this.told = g;
+      if (this.done < g && !this.G.objectives.current) { this.G.ui.notify(`🎨 ${Math.round(this.fill * 100)}% painted: an objective is on its way!`, 'good', 3, 1); this.G.audio.ding?.(0.6 + g * 0.1); }
+    }
+  }
+
+  // Every objective done: the boss wakes up (after a short warning).
+  wake() {
+    const G = this.G, def = BOSSES[this.chapter.boss];
+    this.phase = 'wake';
+    this.wait = 0;
+    G.ui.notify(`🎨 The land remembers its colour. ${def.short} wakes up!`, 'warn', 4, 2);
+    G.audio.success();
+    this.badge(true);
+  }
+
+  // Every frame of a chapter (objectives.update): the brush under the plane, the clock, the boss's wake-up.
+  update(dt) {
+    const G = this.G, p = G.player;
+    this.paint.update(dt);
+    if (this.phase === 'done') {
+      this.finishT -= dt;
+      if (this.finishT <= 0 && !G.gameOver) G.endRun();
+      return;
+    }
+    this.clock += dt;
+    if (!p.dead) {
+      const alt = p.pos.y - Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z, p.pos.y), waterLine()); // lava and sea paint too
+      if (alt < PAINT.reach) {
+        const r = PAINT.rMax + (PAINT.rMin - PAINT.rMax) * Math.max(0, alt) / PAINT.reach;
+        const fx = p.forward.x, fz = p.forward.z, f = Math.hypot(fx, fz) || 1; // ahead along the heading, flat
+        this.addPaint(this.paint.stamp(p.pos.x + (fx / f) * PAINT.ahead, p.pos.z + (fz / f) * PAINT.ahead, r));
+      }
+    }
+    if (this.phase === 'wake') this.wait += dt; // next() brings the boss once this is up and no objective is running
+    this.badgeT -= dt;
+    if (this.badgeT <= 0) this.badge();
+  }
+
+  // Objectives.next during a chapter: true when the campaign took this turn (its boss, or waiting for paint or for the
+  // boss). False lets a regular objective come (never a random boss: objectives.js skips those in a chapter): only
+  // once the meter has reached the next gate.
+  next() {
+    if (this.phase === 'paint') {
+      if (this.done < CAMPAIGN.gates && this.fill >= this.gate) return false;
+      this.G.objectives.cooldown = CAMPAIGN.retry;
+      return true;
+    }
+    // (In 'boss' with no boss up: it left without being beaten, so it comes again.)
+    if ((this.phase === 'wake' && this.wait >= CAMPAIGN.wake) || this.phase === 'boss') this.startBoss();
+    else this.G.objectives.cooldown = CAMPAIGN.retry;
+    return true;
+  }
+
+  // The land's boss, as soon as there's a place for it: Magmadora needs open lava (the plane is flown there, as in a
+  // Boss Rush), the others a spot ahead. After a while with no place, the land is rolled afresh.
+  startBoss() {
+    const G = this.G, o = G.objectives, kind = this.chapter.boss, def = BOSSES[kind];
+    if (o.current) return; // an objective under way finishes first
+    let spot = bossSpot(G, def);
+    if (!spot && (def.swim || def.sea) && this.tries * CAMPAIGN.retry >= 2) {
+      const sea = findOpenSea(G, 6000, def.swim ? SERPENT.clear : undefined), p = G.player;
+      if (sea) {
+        const dx = sea.x - p.pos.x, dz = sea.z - p.pos.z, d = Math.max(1, Math.hypot(dx, dz)), back = Math.max(0, d - (def.swim ? 300 : 600));
+        p.spawn(p.pos.x + (dx / d) * back, p.pos.z + (dz / d) * back, Math.atan2(-dx / d, -dz / d));
+        spot = def.swim ? sea.setY(sea.y - 30) : sea;
+      }
+    }
+    if (!spot) {
+      this.tries++;
+      o.cooldown = CAMPAIGN.retry;
+      if (this.tries * CAMPAIGN.retry >= CAMPAIGN.reroll) { this.tries = 0; G.zones.enter(G.zones.index); G.zones.sinceZone = 0; }
+      return;
+    }
+    this.tries = 0;
+    o.bossLevel = this.index + CAMPAIGN.level;
+    o.start(o.makeBoss(kind, { mod: null, duo: false, spot }), 'boss');
+    this.phase = 'boss';
+  }
+
+  // A regular objective done in a chapter: a big splash of paint round the plane. Returns the banner line.
+  objective(forced) {
+    if (this.phase !== 'paint') return null;
+    this.done++;
+    let line = null;
+    if (!forced) {
+      const p = this.G.player, before = this.fill;
+      this.addPaint(this.paint.stamp(p.pos.x, p.pos.z, CAMPAIGN.splash));
+      this.G.fx.confetti?.(p.pos.clone());
+      const gain = Math.round((this.fill - before) * 100);
+      if (gain > 0) line = `🎨 Paint splash +${gain}%`;
+    }
+    if (this.done >= CAMPAIGN.gates) this.wake();
+    return line;
+  }
+
+  // Objectives.complete, when the chapter's boss goes down: the colour comes back and the chapter is won. Banner lines.
+  cleared() {
+    const G = this.G, p = G.player;
+    this.phase = 'done';
+    this.won = true; // won now: a crash in the lava while the banner shows can't take the clear away
+    this.finishT = CAMPAIGN.finish;
+    this.paint.restore(p.pos.x, p.pos.z);
+    G.enemies.clearAll();
+    G.audio.success();
+    const soon = this.soonNext;
+    return ['🌈 The colour is back!', this.chapter.outro, ...(soon ? [`That's the story so far: chapter ${this.index + 2}, ${soon.land}, is coming soon!`] : [])];
+  }
+
+  // The run is over (main.js endRun): a won chapter keeps its stars. Lines for the Game Over card.
+  record() {
+    const ch = this.chapter, n = this.index + 1;
+    if (!this.recorded) {
+      this.recorded = true;
+      this.got = this.won ? 1 + (this.clock <= ch.par ? 1 : 0) + (this.G.stats.crashes === 0 ? 1 : 0) : 0;
+      this.newBest = this.got > this.stars(ch.id);
+      if (this.newBest) { this.save.stars[ch.id] = this.got; store(this.save); }
+      this.refresh();
+    }
+    const stars = '⭐'.repeat(this.got) + '☆'.repeat(3 - this.got);
+    const nextOpen = this.won && this.unlocked(this.index + 1);
+    return {
+      title: this.won ? 'Chapter Clear!' : 'Game Over',
+      line: `📖 Chapter ${n}: ${ch.title} · ${this.won ? `${stars} in ${fmt(this.clock)}` : `${Math.round(this.fill * 100)}% painted`}`,
+      best: this.won ? `⭐ clear · ⭐ under ${fmt(ch.par)} · ⭐ no planes lost${this.newBest ? ' · new best!' : ''}`
+        : `Best: ${'⭐'.repeat(this.stars(ch.id)) || 'not cleared yet'}`,
+      soon: this.won && this.soonNext ? `📖 The story so far ends here: chapter ${n + 1}, ${this.soonNext.land}, is coming soon!` : null,
+      again: this.won ? (nextOpen ? 'NEXT CHAPTER' : 'PLAY AGAIN') : 'RETRY CHAPTER',
+      nextIndex: this.won && nextOpen ? this.index + 1 : this.index,
+      finale: this.won && !nextOpen && this.index + 1 >= PLAYABLE,
+    };
+  }
+
+  // ---------- the chapter map ----------
+
+  buildMenu() {
+    const btn = document.getElementById('campaign');
+    btn?.addEventListener('click', () => this.open());
+    const el = (this.el = document.createElement('div'));
+    el.id = 'camp-panel';
+    el.className = 'overlay menu-panel hidden';
+    const card = document.createElement('div');
+    card.className = 'card';
+    const h = document.createElement('h2');
+    h.textContent = '📖 Campaign';
+    const sub = document.createElement('p');
+    sub.className = 'panel-sub';
+    sub.textContent = 'Grumbleglobe is stealing the colour from the lands. Fly over each land to paint it back: painting opens its objectives, and finishing them brings its boss.';
+    this.list = document.createElement('div');
+    this.list.className = 'camp-list';
+    CHAPTERS.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'camp-chip';
+      b.dataset.chapter = String(i);
+      b.innerHTML = `<span class="camp-name">${i + 1}. ${c.title.toUpperCase()} <i class="camp-stars"></i></span><span class="camp-desc">${c.land} · ${c.soon ? c.bossName : BOSSES[c.boss].short}</span>`;
+      b.addEventListener('click', () => { if (this.unlocked(i)) { this.close(); this.G.flyCampaign?.(i); } });
+      this.list.append(b);
+    });
+    this.total = document.createElement('p');
+    this.total.className = 'mut-total';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'panel-back';
+    back.textContent = 'BACK';
+    back.addEventListener('click', () => this.close());
+    card.append(h, sub, this.list, this.total, back);
+    el.append(card);
+    el.addEventListener('click', (e) => { if (e.target === el) this.close(); });
+    document.addEventListener('keydown', (e) => {
+      if (el.classList.contains('hidden')) return;
+      if (e.code === 'Escape') { this.close(); e.preventDefault(); }
+      e.stopPropagation(); // the game's keys sleep while the map is open; Enter and Space press the focused chapter
+    }, true);
+    document.body.append(el);
+    this.refresh();
+  }
+
+  isOpen() { return !!this.el && !this.el.classList.contains('hidden'); }
+
+  open() {
+    const G = this.G;
+    G.hangar?.close?.(); G.achievements?.close?.(); G.bossbook?.close?.(); G.postcards?.close?.(); G.gallery?.close?.(); G.controls?.close?.(); G.mutators?.close?.();
+    this.opener = document.activeElement;
+    this.refresh();
+    this.el.classList.remove('hidden');
+    const first = [...this.el.querySelectorAll('.camp-chip')].filter((c) => !c.disabled).pop();
+    first?.focus({ preventScroll: true });
+  }
+
+  close() {
+    if (!this.el || this.el.classList.contains('hidden')) return;
+    this.el.classList.add('hidden');
+    this.opener?.focus?.({ preventScroll: true });
+    this.opener?.blur?.();
+    this.opener = null;
+  }
+
+  refresh() {
+    this.el?.querySelectorAll('.camp-chip').forEach((b) => {
+      const i = Number(b.dataset.chapter), c = CHAPTERS[i], s = this.stars(c.id), open = this.unlocked(i);
+      b.disabled = !open;
+      b.classList.toggle('soon', !!c.soon);
+      b.classList.toggle('done', s > 0);
+      b.querySelector('.camp-stars').textContent = c.soon ? 'COMING SOON' : !open ? '🔒' : s ? '⭐'.repeat(s) + '☆'.repeat(3 - s) : 'NEW';
+    });
+    if (this.total) this.total.textContent = `⭐ ${this.totalStars} / ${PLAYABLE * 3} stars · ${PLAYABLE} of ${CHAPTERS.length} chapters ready`;
+    const btn = document.getElementById('campaign');
+    if (btn) btn.textContent = this.totalStars ? `📖 CAMPAIGN · ⭐ ${this.totalStars}` : '📖 CAMPAIGN';
+  }
+
+  // The HUD pill: "📖 Ch 1 · 🎨 12% · 🎯 1/4 at 25%" (the next objective), then the boss, then the win.
+  badge(now) {
+    this.badgeT = 0.25;
+    const b = document.getElementById('camp-badge');
+    if (!b) return;
+    b.classList.toggle('hidden', !this.on);
+    if (!this.on) { if (now) b.textContent = ''; return; }
+    const ch = `📖 Ch ${this.index + 1}`;
+    const k = `🎯 ${Math.min(this.done + 1, CAMPAIGN.gates)}/${CAMPAIGN.gates}`;
+    const next = this.fill >= this.gate ? `${k} now` : `${k} at ${Math.round(this.gate * 100)}%`;
+    b.textContent = this.phase === 'paint' ? `${ch} · 🎨 ${Math.floor(this.fill * 100)}% · ${next}`
+      : this.phase === 'done' ? `${ch} · 🌈 clear!` : `${ch} · 💀 ${BOSSES[this.chapter.boss].short}`;
+  }
+}
+
+// The wash is on only in a chapter (a stray value after a reload would gray out a free flight).
+WASH.value = 0;
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'), stars = {};
+    for (const c of CHAPTERS) { const s = d?.stars?.[c.id]; if (Number.isInteger(s) && s >= 1 && s <= 3) stars[c.id] = s; }
+    return { stars };
+  } catch { return { stars: {} }; }
+}
+
+function store(save) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch { /* private mode: the stars just aren't kept */ }
+}

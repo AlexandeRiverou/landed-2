@@ -77,7 +77,7 @@ export class Portals {
   // hidden finds off while they measure other systems; no surprise portals then either).
   allowed() {
     const G = this.G;
-    return !this.off && !G.finds?.off && !G.rush?.on && !G.objectives?.current?.lesson;
+    return !this.off && !G.finds?.off && !G.rush?.on && !G.campaign?.on && !G.objectives?.current?.lesson;
   }
 
   // objectives.js complete(): count real play. A boss earns the portal at once; otherwise PORTAL.need objectives do.

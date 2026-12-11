@@ -146,6 +146,13 @@ export class DevMenu {
     button(bosses, '📖 Book: all beaten', () => book(Object.keys(BOSSES), 'Boss Book: every page filled.'), 'Marks every boss beaten (unlocks Marathon, top rush pay)');
     button(bosses, '📖 Forget the Boss Book', () => book([], 'Boss Book emptied. Go beat them again.'), 'Bosses beaten forgotten (trophies won stay won)');
 
+    // The story campaign (campaign.js): wake a chapter's boss, open every built chapter, or forget the stars.
+    const camp = section('Campaign');
+    const campSave = (stars, text) => { G.campaign.save.stars = stars; try { localStorage.setItem('landed-campaign', JSON.stringify(G.campaign.save)); } catch { /* not kept */ } G.campaign.refresh(); G.ui.notify(text, 'info', 3, 2); };
+    button(camp, '💀 Wake the boss', () => { if (G.campaign.on && G.campaign.phase === 'paint') { G.campaign.addPaint(G.campaign.goal); G.campaign.done = 4; G.campaign.wake(); } else G.ui.notify('Not painting a campaign chapter.', 'warn', 3, 2); }, 'Mid chapter: full meter, objectives done, the land\'s boss wakes up');
+    button(camp, '📖 Open all chapters', () => campSave({ woods: 1, peaks: 1, volcano: 1 }, 'Chapters 1 to 3 marked cleared (1 star each).'), 'Marks the built chapters cleared with 1 star');
+    button(camp, '📖 Forget the campaign', () => campSave({}, 'Campaign stars forgotten.'), 'Back to chapter 1 only');
+
     const objectives = section('Objectives');
     for (const type of OBJECTIVE_TYPES) {
       const b = button(objectives, type, () => this.startObjective(type));
