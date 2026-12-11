@@ -8037,7 +8037,7 @@ try {
       t = 0; while (!(o.current?.type === 'boss') && t < 40) { if (o.current) o.complete(true); steps(0.5); t += 0.5; }
       out.boss = o.current?.boss; out.bossPhase = C.phase;
       let k = 0; while (o.current && k < 900) { for (const e of G.enemies.list) if (e.boss) e.hp = 0; G.step(1 / 30); k++; }
-      out.done = C.phase;
+      out.done = C.phase; out.wonAtClear = C.won; // won the moment the boss falls (a crash after it can't undo that)
       steps(3); out.ring = C.paint.ringT > 0;
       for (let j = 0; j < 30 * 8 && !G.gameOver; j++) G.step(1 / 30);
       out.over = G.gameOver; out.won = C.won;
@@ -8059,7 +8059,12 @@ try {
     await cp.click('#go-mode');
     camp.free = await cp.evaluate(async () => {
       const G = window.G, { WASH } = await import('./src/paint.js');
-      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden') };
+      // Chapter 3 is the last one built: its clear says the story so far ends there and chapter 4 is coming soon.
+      const C = G.campaign, saved = { ...C };
+      Object.assign(C, { index: 2, won: true, recorded: true, got: 3, clock: 100 });
+      const fin = C.record();
+      Object.assign(C, { index: saved.index, won: saved.won, recorded: saved.recorded, got: saved.got, clock: saved.clock });
+      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden'), soon: fin.soon, again: fin.again };
     });
     await ctx.close();
   }
@@ -9085,8 +9090,8 @@ try {
     [(({ map: m }) => m.open && m.n === 8 && m.first && m.second && m.soon === 5 && m.total.startsWith('⭐ 0 / 9 stars'))(camp), `campaign: 📖 CAMPAIGN opens an 8-chapter map, chapter 1 open, chapter 2 locked, 5 coming soon (${JSON.stringify(camp.map)})`],
     [(({ flight: f }) => f.start.on && f.start.land === 'Autumn Woods' && f.start.wash > 0.5 && f.start.phase === 'paint' && f.start.panel && f.high === 0 && f.mid > 15000 && f.cov > 0.9 && f.under === 0)(camp), `campaign: chapter 1 flies in a washed-out Autumn Woods and the plane paints a wide circle ahead of it at a normal flying height, not from way up (${JSON.stringify(camp.flight)})`],
     [(({ flight: f }) => f.gated && /^📖 Ch 1 · 🎨 \d+% · 🎯 1\/4 at 25%$/.test(f.badge0) && f.first && f.first !== 'boss' && f.splash > 5000 && f.banner.includes('🎨 Paint splash') && f.sameZone && ['obj0', 'obj1', 'obj2'].every((k) => f[k] && f[k] !== 'boss') && f.before4 === 'paint' && f.wake === 'wake' && f.past && /^📖 Ch 1 · 💀 /.test(f.badge))(camp), `campaign: painting opens the objectives (none before 25%, one per 25%); the 4th one done wakes the boss; they splash paint, stay in the chapter's land and bring no random boss; the brush keeps painting past a full meter (${JSON.stringify(camp.flight)})`],
-    [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
-    [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
+    [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.wonAtClear && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
+    [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge && /chapter 4, Tropical Archipelago, is coming soon/.test(f.soon || '') && f.again === 'PLAY AGAIN')(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],

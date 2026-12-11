@@ -244,7 +244,7 @@ function endRun() {
     `✔ ${plural(G.objectives.completed, 'objective')}`, // kills and the rest: the run recap tiles below
     ...(continuedFrom ? [`Continued from ${continuedFrom}`] : []),
     ...(G.daily.on ? [G.daily.summary().title] : []),
-    ...(rush ? [rush.line] : []),
+    ...(rush ? [rush.line, ...(rush.soon ? [rush.soon] : [])] : []),
     ...(G.mutators.summary() ? [G.mutators.summary()] : []),
   ].map((t) => { const d = document.createElement('div'); d.textContent = t; return d; }));
   const daily = G.daily.on && G.daily.summary();

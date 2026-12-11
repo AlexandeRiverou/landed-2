@@ -99,6 +99,8 @@ export class Campaign {
   }
 
   get goal() { return this.chapter.paint; }
+  // The chapter after this one when it isn't built yet (this is the last playable one): the story so far ends here.
+  get soonNext() { const c = CHAPTERS[this.index + 1]; return c?.soon ? c : null; }
   get fill() { return Math.min(1, this.painted / this.goal); }
   // The meter share the next objective opens at.
   get gate() { return Math.min(this.done + 1, CAMPAIGN.gates) / CAMPAIGN.gates; }
@@ -132,7 +134,7 @@ export class Campaign {
     this.paint.update(dt);
     if (this.phase === 'done') {
       this.finishT -= dt;
-      if (this.finishT <= 0 && !G.gameOver) { this.won = true; G.endRun(); }
+      if (this.finishT <= 0 && !G.gameOver) G.endRun();
       return;
     }
     this.clock += dt;
@@ -210,11 +212,13 @@ export class Campaign {
   cleared() {
     const G = this.G, p = G.player;
     this.phase = 'done';
+    this.won = true; // won now: a crash in the lava while the banner shows can't take the clear away
     this.finishT = CAMPAIGN.finish;
     this.paint.restore(p.pos.x, p.pos.z);
     G.enemies.clearAll();
     G.audio.success();
-    return ['🌈 The colour is back!', this.chapter.outro];
+    const soon = this.soonNext;
+    return ['🌈 The colour is back!', this.chapter.outro, ...(soon ? [`That's the story so far: chapter ${this.index + 2}, ${soon.land}, is coming soon!`] : [])];
   }
 
   // The run is over (main.js endRun): a won chapter keeps its stars. Lines for the Game Over card.
@@ -234,6 +238,7 @@ export class Campaign {
       line: `📖 Chapter ${n}: ${ch.title} · ${this.won ? `${stars} in ${fmt(this.clock)}` : `${Math.round(this.fill * 100)}% painted`}`,
       best: this.won ? `⭐ clear · ⭐ under ${fmt(ch.par)} · ⭐ no planes lost${this.newBest ? ' · new best!' : ''}`
         : `Best: ${'⭐'.repeat(this.stars(ch.id)) || 'not cleared yet'}`,
+      soon: this.won && this.soonNext ? `📖 The story so far ends here: chapter ${n + 1}, ${this.soonNext.land}, is coming soon!` : null,
       again: this.won ? (nextOpen ? 'NEXT CHAPTER' : 'PLAY AGAIN') : 'RETRY CHAPTER',
       nextIndex: this.won && nextOpen ? this.index + 1 : this.index,
       finale: this.won && !nextOpen && this.index + 1 >= PLAYABLE,
