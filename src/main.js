@@ -363,7 +363,7 @@ function flyCampaign(i = 0) {
   G.campaign.begin(i);
   G.mutators.showBadge(); // a chapter flies without mutators
   G.ui.banner(`CHAPTER ${i + 1}: ${ch.title.toUpperCase()}`, ch.intro, 7);
-  setTimeout(() => { if (G.campaign.on && G.campaign.index === i) G.ui.notify('🎨 Fly low over the gray land to paint it. Objectives splash paint too.', 'info', 6, 2); }, 7500);
+  setTimeout(() => { if (G.campaign.on && G.campaign.index === i) G.ui.notify('🎨 Fly over the gray land to paint it. Paint 20% to open the first objective.', 'info', 6, 2); }, 7500);
 }
 
 // The Game Over card's second button: out of a Daily Flight, a Boss Rush or a chapter into a free flight, or into today's Daily Flight.

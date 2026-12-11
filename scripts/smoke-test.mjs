@@ -7999,21 +7999,34 @@ try {
       p.god = true;
       const steps = (s) => { for (let k = 0; k < s * 30; k++) G.step(1 / 30); };
       out.start = { on: C.on, land: G.zones.current.name, wash: WASH.value, phase: C.phase, panel: document.getElementById('camp-panel').classList.contains('hidden') };
-      // Low over the ground the brush paints under the plane; high up it doesn't.
-      p.pos.y = G.terrain.surfaceHeight(p.pos.x, p.pos.z) + 400;
+      // The brush paints a wide circle ahead of the plane at a normal flying height (200 m up), not only low; way up
+      // past PAINT.reach it doesn't.
+      const { PAINT } = await import('./src/paint.js');
+      p.pos.addScaledVector(p.right, 1500); // fresh, unpainted land (the frames before this check painted where it was)
+      p.pos.y = G.terrain.surfaceHeight(p.pos.x, p.pos.z) + PAINT.reach + 300;
       let before = C.painted; G.step(1 / 30); out.high = C.painted - before;
-      p.pos.y = Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z), 0) + 20;
-      before = C.painted; G.step(1 / 30); out.low = C.painted - before;
-      out.cov = C.paint.coverage(p.pos.x, p.pos.z, 15);
-      p.pos.y += 200; // out of the way of the hills while the checks fly on
-      // An objective done splashes paint, stays in the land and never brings a random boss.
+      p.pos.y = Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z), 0) + 200;
+      before = C.painted; G.step(1 / 30); out.mid = C.painted - before;
+      const fl = Math.hypot(p.forward.x, p.forward.z) || 1;
+      out.cov = C.paint.coverage(p.pos.x + (p.forward.x / fl) * PAINT.ahead, p.pos.z + (p.forward.z / fl) * PAINT.ahead, 40);
+      out.under = C.paint.coverage(p.pos.x - (p.forward.x / fl) * 150, p.pos.z - (p.forward.z / fl) * 150, 20); // not behind
+      // No objective comes before 20% of the meter is painted; at 20% one does.
       const zone = G.zones.index;
-      let t = 0; while (!o.current && t < 20) { steps(0.5); t += 0.5; }
+      let t = 0; while (!o.current && t < 10) { steps(0.5); t += 0.5; }
+      out.gated = !o.current && C.fill < C.gate;
+      out.badge0 = document.getElementById('camp-badge').textContent;
+      const toGate = () => C.addPaint(Math.max(0, C.gate * C.goal - C.painted) + 1);
+      toGate();
+      t = 0; while (!o.current && t < 20) { steps(0.5); t += 0.5; }
       out.first = o.current?.type;
+      // An objective done splashes paint, stays in the land and never brings a random boss.
       before = C.painted; o.complete(false);
       out.splash = C.painted - before;
       out.banner = [...document.querySelectorAll('#banner li')].map((l) => l.textContent).join(' | ');
-      for (let k = 0; k < 4; k++) { t = 0; while (!o.current && t < 20) { steps(0.5); t += 0.5; } out[`obj${k}`] = o.current?.type; if (o.current) o.complete(true); }
+      for (let k = 0; k < 3; k++) { toGate(); t = 0; while (!o.current && t < 20) { steps(0.5); t += 0.5; } out[`obj${k}`] = o.current?.type; if (o.current) o.complete(true); }
+      // All four objectives done: the rest of the meter is painting, up to the boss.
+      t = 0; while (!o.current && t < 10) { steps(0.5); t += 0.5; }
+      out.after = !o.current && C.done === 4 && C.fill < 1;
       out.sameZone = G.zones.index === zone;
       out.badge = document.getElementById('camp-badge').textContent;
       // A full meter: the land's boss wakes up and comes.
@@ -9067,8 +9080,8 @@ try {
     [(({ lost: l }) => l.over && l.h1 === 'Game Over' && l.lines.includes('Boss Rush Sprint: reached boss 4/10') && l.best === 'No Sprint cleared yet' && l.again === 'RUSH AGAIN' && l.mode === '🛫 FREE FLIGHT' && l.cont && l.saved?.sprint?.runs === 1 && !l.saved.sprint.best)(rush), `boss rush: out of lives the Game Over card says how far you got, offers RUSH AGAIN and FREE FLIGHT, no Continue, and saves no time (${JSON.stringify(rush.lost)})`],
     [(({ win: w, won: c, free: f }) => w.got === 'kingDrone' && w.won && c.over && c.h1 === 'Boss Rush Clear!' && c.lines.includes('all 1 bosses in') && c.lines.includes('🪙 +1 coin (Bronze bounty)') && c.saved?.sprint?.paid?.join() === 'Bronze' && f.pay === 'Bronze bounty: claimed · beat 5 more bosses for Silver' && w.pay === 1 && w.saved === '1' && c.best.startsWith('🏆 New best Sprint time:') && c.saved?.sprint?.best > 0 && c.saved.sprint.runs === 2 && !f.on && !f.over && f.zone === 0 && f.badge && /^Best: Sprint \d:\d\d · Marathon —$/.test(f.best))(rush), `boss rush: clearing it shows BOSS RUSH CLEAR with a new best time and pays the Bronze bounty (1 coin, once) into the hangar, saved for its length and shown on the title card, and FREE FLIGHT leaves the rush (${JSON.stringify({ win: rush.win, won: rush.won, free: rush.free })})`],
     [(({ map: m }) => m.open && m.n === 8 && m.first && m.second && m.soon === 5 && m.total.startsWith('⭐ 0 / 9 stars'))(camp), `campaign: 📖 CAMPAIGN opens an 8-chapter map, chapter 1 open, chapter 2 locked, 5 coming soon (${JSON.stringify(camp.map)})`],
-    [(({ flight: f }) => f.start.on && f.start.land === 'Autumn Woods' && f.start.wash > 0.5 && f.start.phase === 'paint' && f.start.panel && f.high === 0 && f.low > 1000 && f.cov > 0.5)(camp), `campaign: chapter 1 flies in a washed-out Autumn Woods and the plane paints the ground only when it flies low (${JSON.stringify(camp.flight)})`],
-    [(({ flight: f }) => f.first && f.first !== 'boss' && f.splash > 10000 && f.banner.includes('🎨 Paint splash') && f.sameZone && ['obj0', 'obj1', 'obj2', 'obj3'].every((k) => f[k] && f[k] !== 'boss') && /^📖 Ch 1 · 🎨 \d+% · fly low$/.test(f.badge))(camp), `campaign: objectives splash paint, stay in the chapter's land and bring no random boss; the HUD pill shows the meter (${JSON.stringify(camp.flight)})`],
+    [(({ flight: f }) => f.start.on && f.start.land === 'Autumn Woods' && f.start.wash > 0.5 && f.start.phase === 'paint' && f.start.panel && f.high === 0 && f.mid > 15000 && f.cov > 0.9 && f.under === 0)(camp), `campaign: chapter 1 flies in a washed-out Autumn Woods and the plane paints a wide circle ahead of it at a normal flying height, not from way up (${JSON.stringify(camp.flight)})`],
+    [(({ flight: f }) => f.gated && /^📖 Ch 1 · 🎨 \d+% · 🎯 at 20%$/.test(f.badge0) && f.first && f.first !== 'boss' && f.splash > 40000 && f.banner.includes('🎨 Paint splash') && f.sameZone && ['obj0', 'obj1', 'obj2'].every((k) => f[k] && f[k] !== 'boss') && f.after && /^📖 Ch 1 · 🎨 \d+% · 💀 at 100%$/.test(f.badge))(camp), `campaign: painting opens the objectives (none before 20%, one per 20%, none after the 4th); they splash paint, stay in the chapter's land and bring no random boss; the HUD pill shows the next goal (${JSON.stringify(camp.flight)})`],
     [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: a full meter wakes Lady Hootrude; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],

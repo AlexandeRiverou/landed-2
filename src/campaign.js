@@ -1,7 +1,9 @@
 // Story campaign (the title card's 📖 CAMPAIGN button): Grumbleglobe is draining the colour out of the lands, one at a
 // time, and you fly from the Autumn Woods out to space to take it back. Eight chapters, each one land:
-//   - the land starts washed out (paint.js). Fly low and the plane paints the ground back to colour under it; every
-//     objective done there splashes a big circle of paint too. The 🎨 meter fills with the paint laid down.
+//   - the land starts washed out (paint.js). Flying over it paints a wide band of colour back, just ahead of the plane,
+//     at any normal height. The 🎨 meter fills with the paint laid down.
+//   - painting opens the objectives: one at 20%, 40%, 60% and 80% of the meter (CAMPAIGN.gates). Each one done throws
+//     a big splash of paint.
 //   - a full meter wakes the land's boss. Beat it and the colour washes back over the whole land: CHAPTER CLEAR.
 //   - up to 3 stars a chapter: ⭐ for the clear, ⭐ under the chapter's par time, ⭐ without losing a plane. The next
 //     chapter opens with the clear. Stars and clears are kept on this device.
@@ -20,17 +22,17 @@ const STORE_KEY = 'landed-campaign';
 // land: the zone it's flown in; boss: its BOSSES key; paint: m² of paint that wakes the boss; par: s for the time star.
 export const CHAPTERS = [
   {
-    id: 'woods', land: 'Autumn Woods', boss: 'harvestOwl', title: 'The Gray Leaves', paint: 170000, par: 300,
-    intro: ['Grumbleglobe has sucked the colour out of the Autumn Woods. The leaves are gray. The pumpkins are gray. Everyone is upset.', 'Fly low to paint the land back. Lady Hootrude is guarding the stolen colour.'],
+    id: 'woods', land: 'Autumn Woods', boss: 'harvestOwl', title: 'The Gray Leaves', paint: 700000, par: 300,
+    intro: ['Grumbleglobe has sucked the colour out of the Autumn Woods. The leaves are gray. The pumpkins are gray. Everyone is upset.', 'Fly over the land to paint it back. Lady Hootrude is guarding the stolen colour.'],
     outro: 'The woods are orange again. Lady Hootrude says it was a misunderstanding. It was not.',
   },
   {
-    id: 'peaks', land: 'Frozen Peaks', boss: 'auroraRay', title: 'Colourless Cold', paint: 210000, par: 330,
+    id: 'peaks', land: 'Frozen Peaks', boss: 'auroraRay', title: 'Colourless Cold', paint: 800000, par: 330,
     intro: ['Next stop: the Frozen Peaks. The snow is still white, but the sky lost its blue and the snowmen lost their scarves.', 'Paint the peaks back and Glacierra will come out to complain.'],
     outro: 'The aurora is back. The snowmen are still judgmental, but now in colour.',
   },
   {
-    id: 'volcano', land: 'Volcano Land', boss: 'lavaSerpent', title: 'Gray Lava', paint: 250000, par: 360,
+    id: 'volcano', land: 'Volcano Land', boss: 'lavaSerpent', title: 'Gray Lava', paint: 900000, par: 360,
     intro: ['Volcano Land without colour is just a big gray barbecue. Grumbleglobe took the glow right out of the lava.', 'Paint it hot again. Magmadora lives in that lava, and she wants her orange back too. Just not from you.'],
     outro: 'The lava glows again. Grumbleglobe felt that one. It is looking at you from very far away.',
   },
@@ -42,10 +44,12 @@ export const CHAPTERS = [
 ];
 export const PLAYABLE = CHAPTERS.filter((c) => !c.soon).length;
 
-// splash: m radius of the paint an objective throws down; wake: s from a full meter to the boss; retry/reroll: s between
+// gates: objectives a chapter opens, evenly up the meter (4: at 20, 40, 60 and 80%); none come before the first
+// gate or after the last, so the last stretch is painting up to the boss. splash: m radius of the paint an objective
+// throws down; wake: s from a full meter to the boss; retry/reroll: s between
 // tries at a spot for the boss and before its land is rolled afresh; finish: s the CHAPTER CLEAR banner shows before
 // the card; level: boss level (HP +20 a level) is the chapter number plus this.
-export const CAMPAIGN = { splash: 110, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0 };
+export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0 };
 
 export const zoneOf = (ch) => ZONES.findIndex((z) => z.name === ch.land);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -78,7 +82,8 @@ export class Campaign {
     this.tries = 0;
     this.won = false;
     this.recorded = false;
-    this.quarter = 0;  // meter quarters announced
+    this.done = 0;     // objectives done (each gate opens the next)
+    this.told = 0;     // gates announced
     this.paint.start();
     this.badge(true);
     return true;
@@ -93,13 +98,19 @@ export class Campaign {
 
   get goal() { return this.chapter.paint; }
   get fill() { return Math.min(1, this.painted / this.goal); }
+  // The meter share the next objective opens at (1 once every objective is done: the boss).
+  get gate() { return this.done < CAMPAIGN.gates ? (this.done + 1) / (CAMPAIGN.gates + 1) : 1; }
 
   addPaint(m2) {
     if (this.phase !== 'paint') return;
     this.painted += m2;
-    const q = Math.floor(this.fill * 4);
-    if (q > this.quarter && q < 4) { this.quarter = q; this.G.ui.notify(`🎨 ${q * 25}% painted. Keep going!`, 'good', 2.5, 1); this.G.audio.ding?.(0.6 + q * 0.1); }
-    if (this.fill >= 1) this.wake();
+    if (this.fill >= 1) { this.wake(); return; }
+    // A gate reached: the next objective is on its way (next() lets it come).
+    const g = Math.min(CAMPAIGN.gates, Math.floor(this.fill * (CAMPAIGN.gates + 1)));
+    if (g > this.told) {
+      this.told = g;
+      if (this.done < g && !this.G.objectives.current) { this.G.ui.notify(`🎨 ${Math.round(this.fill * 100)}% painted: an objective is on its way!`, 'good', 3, 1); this.G.audio.ding?.(0.6 + g * 0.1); }
+    }
   }
 
   // A full meter: the boss wakes up (after a short warning).
@@ -125,7 +136,8 @@ export class Campaign {
       const alt = p.pos.y - Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z, p.pos.y), waterLine()); // lava and sea paint too
       if (alt < PAINT.reach) {
         const r = PAINT.rMax + (PAINT.rMin - PAINT.rMax) * Math.max(0, alt) / PAINT.reach;
-        this.addPaint(this.paint.stamp(p.pos.x, p.pos.z, r));
+        const fx = p.forward.x, fz = p.forward.z, f = Math.hypot(fx, fz) || 1; // ahead along the heading, flat
+        this.addPaint(this.paint.stamp(p.pos.x + (fx / f) * PAINT.ahead, p.pos.z + (fz / f) * PAINT.ahead, r));
       }
     }
     if (this.phase === 'wake') this.wait += dt; // next() brings the boss once this is up and no objective is running
@@ -133,10 +145,15 @@ export class Campaign {
     if (this.badgeT <= 0) this.badge();
   }
 
-  // Objectives.next during a chapter: true when the campaign took this turn (its boss, or waiting for it). False lets a
-  // regular objective come (never a random boss: objectives.js skips those in a chapter).
+  // Objectives.next during a chapter: true when the campaign took this turn (its boss, or waiting for paint or for the
+  // boss). False lets a regular objective come (never a random boss: objectives.js skips those in a chapter): only
+  // once the meter has reached the next gate.
   next() {
-    if (this.phase === 'paint') return false;
+    if (this.phase === 'paint') {
+      if (this.done < CAMPAIGN.gates && this.fill >= this.gate) return false;
+      this.G.objectives.cooldown = CAMPAIGN.retry;
+      return true;
+    }
     // (In 'boss' with no boss up: it left without being beaten, so it comes again.)
     if ((this.phase === 'wake' && this.wait >= CAMPAIGN.wake) || this.phase === 'boss') this.startBoss();
     else this.G.objectives.cooldown = CAMPAIGN.retry;
@@ -171,7 +188,9 @@ export class Campaign {
 
   // A regular objective done in a chapter: a big splash of paint round the plane. Returns the banner line.
   objective(forced) {
-    if (this.phase !== 'paint' || forced) return null;
+    if (this.phase !== 'paint') return null;
+    this.done++;
+    if (forced) return null;
     const p = this.G.player, before = this.fill;
     this.addPaint(this.paint.stamp(p.pos.x, p.pos.z, CAMPAIGN.splash));
     this.G.fx.confetti?.(p.pos.clone());
@@ -227,7 +246,7 @@ export class Campaign {
     h.textContent = '📖 Campaign';
     const sub = document.createElement('p');
     sub.className = 'panel-sub';
-    sub.textContent = 'Grumbleglobe is stealing the colour from the lands. Fly low to paint each land back, then beat its boss.';
+    sub.textContent = 'Grumbleglobe is stealing the colour from the lands. Fly over each land to paint it back: painting opens its objectives, and a full meter brings its boss.';
     this.list = document.createElement('div');
     this.list.className = 'camp-list';
     CHAPTERS.forEach((c, i) => {
@@ -291,7 +310,7 @@ export class Campaign {
     if (btn) btn.textContent = this.totalStars ? `📖 CAMPAIGN · ⭐ ${this.totalStars}` : '📖 CAMPAIGN';
   }
 
-  // The HUD pill: "📖 Ch 1 · 🎨 42%", then the boss, then the win.
+  // The HUD pill: "📖 Ch 1 · 🎨 12% · 🎯 at 20%" (the next objective, or 💀 the boss at 100%), then the boss, then the win.
   badge(now) {
     this.badgeT = 0.25;
     const b = document.getElementById('camp-badge');
@@ -299,7 +318,8 @@ export class Campaign {
     b.classList.toggle('hidden', !this.on);
     if (!this.on) { if (now) b.textContent = ''; return; }
     const ch = `📖 Ch ${this.index + 1}`;
-    b.textContent = this.phase === 'paint' ? `${ch} · 🎨 ${Math.floor(this.fill * 100)}% · fly low`
+    const next = this.done < CAMPAIGN.gates ? (this.fill >= this.gate ? '🎯 objective' : `🎯 at ${Math.round(this.gate * 100)}%`) : '💀 at 100%';
+    b.textContent = this.phase === 'paint' ? `${ch} · 🎨 ${Math.floor(this.fill * 100)}% · ${next}`
       : this.phase === 'done' ? `${ch} · 🌈 clear!` : `${ch} · 💀 ${BOSSES[this.chapter.boss].short}`;
   }
 }

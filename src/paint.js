@@ -9,10 +9,11 @@
 // plane, enemies, bosses, set pieces and the sky keep their colours. Free flights never see any of it (WASH 0).
 import * as THREE from 'three';
 
-// size/cell: the paint texture; reach: m above the ground the plane still paints from; rMax/rMin: brush radius (m) at
-// ground level and at `reach`; wash: how washed out unpainted land is (0 none, 1 fully gray); upload: s between
+// size/cell: the paint texture; reach: m above the ground the plane still paints from (any normal flying height);
+// rMax/rMin: brush radius (m) at ground level and at `reach`; ahead: m in front of the plane the brush is centred, so
+// the fresh colour shows on screen; wash: how washed out unpainted land is (0 none, 1 fully gray); upload: s between
 // texture uploads while painting; ring: m/s the colour spreads back once a chapter is won; fade: s it takes after that.
-export const PAINT = { size: 512, cell: 8, reach: 80, rMax: 52, rMin: 26, wash: 0.82, upload: 0.08, ring: 450, fade: 4 };
+export const PAINT = { size: 512, cell: 8, reach: 1000, rMax: 110, rMin: 85, ahead: 90, wash: 0.82, upload: 0.08, ring: 450, fade: 4 };
 
 const N = PAINT.size;
 const data = new Uint8Array(N * N);
