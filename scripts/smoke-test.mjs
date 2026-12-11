@@ -1845,7 +1845,8 @@ try {
       delete r.frames;
       return r;
     };
-    // Where the player is (and back there): Glacierra's long checks shouldn't move every later boss's fight elsewhere.
+    // Where the player is (and back there): Glacierra's long checks (and Magmadora's whole round) shouldn't move every
+    // later boss's fight elsewhere.
     const place = () => ({ pos: G.player.pos.clone(), prev: G.player.prevPos.clone(), quat: G.player.quat.clone(), speed: G.player.speed });
     const putBack = (s) => { const p = G.player; p.pos.copy(s.pos); p.prevPos.copy(s.prev); p.quat.copy(s.quat); p.speed = s.speed; p.updateAxes(); };
     const startBoss = (kind, opts) => {
@@ -1888,7 +1889,7 @@ try {
       if (roof) Object.assign(G.world, { cave: kind === 'crystalSpider' ? 1 : 0, tunnels: 0, city: 0, underwater: false });
       if (sea || swim) seaUp();
       else if (ground) { Object.assign(G.world, { amp: 0.15, seaLevel: -400, spikes: walks && !strider ? spikes : 0 }, strider && { terrace: 0, mesa: 0, canyon: 0 }); G.terrain.rebuildAll(); step(30); }
-      const done0 = G.objectives.completed, spot0 = (kind === 'auroraRay' || kind === 'sunBeetle' || kind === 'harvestOwl' || kind === 'castleDragon' || kind === 'boomboxMech' || kind === 'hermitKing' || kind === 'cloudRam' || kind === 'moonWalrus') && place();
+      const done0 = G.objectives.completed, spot0 = (kind === 'auroraRay' || kind === 'lavaSerpent' || kind === 'sunBeetle' || kind === 'harvestOwl' || kind === 'castleDragon' || kind === 'boomboxMech' || kind === 'hermitKing' || kind === 'cloudRam' || kind === 'moonWalrus') && place();
       const list = startBoss(kind, { mod: null, duo: false });
       const e = list[0];
       let afloat = true;
