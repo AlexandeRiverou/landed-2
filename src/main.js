@@ -36,6 +36,7 @@ import { installDesktop } from './desktop.js';
 import { Mutators } from './mutators.js';
 import { Missiles } from './missiles.js';
 import { Damage } from './damage.js';
+import { Portals } from './portals.js';
 
 installCurvature(); // before anything compiles a shader
 
@@ -87,6 +88,7 @@ G.postcards = new Postcards(G); // a painted postcard from each land on its firs
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
 G.damage = new Damage(G); // visible damage: smoke and sputters as the hull drops
+G.portals = new Portals(G); // secret portals, earned by play, to the Prism Vault bonus course
 G.missiles = new Missiles(G); // 🚀 Lock-on Missiles: a Hangar upgrade, hold F / Y to lock on, let go to fire
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
@@ -273,6 +275,7 @@ function resetRun(zone, keepZone = false) {
   G.powerups.resetRun();
   G.missiles.resetRun();
   G.damage.reset();
+  G.portals.resetRun();
   G.finds.resetRun();
   G.achievements.resetRun();
   G.recap.resetRun();
@@ -441,7 +444,7 @@ function frame() {
     G.audio.update();
   } else if (G.hitStop > 0) G.hitStop -= dt; // hit-stop on a kill (enemies.js HIT_STOP): hold the frame a beat
   else step(dt);
-  renderer.render(scene, camera);
+  renderer.render(G.portals.active ? G.portals.scene : scene, camera); // the Prism Vault is its own scene
 }
 
 function step(dt) {
@@ -449,8 +452,20 @@ function step(dt) {
   const input = G.input.state(dt);
   const p = G.player;
   const scoreBefore = G.score;
+  if (G.portals.active) input.shoot = input.missile = false; // nothing to shoot in the Prism Vault
   p.update(dt, input);
   G.damage.update(dt); // after the plane: it shakes the model on a sputter
+  // In the Prism Vault (portals.js) the world holds still: only the plane, the vault, the camera and the HUD run.
+  if (G.portals.active) {
+    G.portals.update(dt);
+    p.events.length = 0;
+    G.fx.update(dt);
+    updateCamera(dt);
+    G.ui.update(dt);
+    G.audio.setEngine(p.speed / 100, !p.dead, THREE.MathUtils.clamp((p.speed - p.baseSpeed) / (0.7 * p.baseSpeed), 0, 1));
+    G.audio.update();
+    return;
+  }
   G.missiles.update(dt, input);
   G.pullup.update(dt);
   G.terrain.update(p.pos, G.terrain.stale ? 4 : 2);
@@ -459,6 +474,7 @@ function step(dt) {
   G.persuasion.update(dt);
   G.powerups.update(dt);
   G.finds.update(dt);
+  G.portals.update(dt);
   G.zones.update(dt);
   G.secrets.update(dt);
   G.mutators.update(dt);

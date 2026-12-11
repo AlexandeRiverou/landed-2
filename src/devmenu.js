@@ -167,6 +167,11 @@ export class DevMenu {
       button(hull, label, () => this.setHull(f), `${tip}. The hull holds there for a minute before mending`);
     }
 
+    // Secret portals (portals.js): open one straight ahead, or jump into the Prism Vault at once.
+    const portal = section('Secret portal');
+    button(portal, '🌀 Open a portal ahead', () => { const p = G.player; G.portals.open(p.pos.clone().addScaledVector(p.forward, 150)); this.close(); }, 'A portal 150 m ahead, facing you. Uses this flight\'s portal');
+    button(portal, '💎 Prism Vault now', () => { this.close(); G.portals.enter(); }, 'Straight into the bonus course');
+
     const cheats = section('Cheats & tools');
     this.godBtn = button(cheats, '', () => this.toggleGod(), 'No damage, no crashing');
     this.relaxBtn = button(cheats, '', () => { G.setRelax(!G.relax); this.refresh(); });

@@ -305,6 +305,8 @@ export class Player {
     const ground = G.terrain.surfaceHeight(this.pos.x, this.pos.z, this.pos.y);
     const sea = G.world.seaLevel;
     const ghost = G.powerups.has('ghost') || this.god;
+    // The Prism Vault's floor (portals.js): touching it ends the vault run, never a crash.
+    if (G.portals?.active && this.pos.y < ground + 1.8) { this.pos.y = ground + 1.8; G.portals.bump(); }
     if (this.pos.y < ground + 1.8) {
       if (ghost) this.pos.y = ground + 1.8; // Ghost Mode: skim the ground instead of hitting it
       else if (this.grace > 0 || this.invuln > 0) {
@@ -338,7 +340,7 @@ export class Player {
       else if (this.grace > 0 || this.invuln > 0) this.pos.y = Math.max(ground + 12, roof - 25);
       else { this.crash('roof'); return false; }
     }
-    if (!ghost) this.landingTip(ground);
+    if (!ghost && !G.portals?.active) this.landingTip(ground);
     return true;
   }
 

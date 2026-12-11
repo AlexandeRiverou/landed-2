@@ -330,6 +330,9 @@ html, body {
 #wave-call .call-sub { margin-top: 6px; font-size: clamp(14px, 2.2vw, 20px); font-weight: 600; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); }
 #wave-call .call-sub:empty { display: none; }
 #wave-call.pop .call-title { animation: callpop 0.35s ease-out; }
+#wave-call.gold .call-title { color: #ffd54a; text-shadow: 0 4px 0 var(--ink), 0 0 24px #ffd54acc; }
+#wave-call.gold .call-sub { color: #fff3c4; }
+body.in-vault #objective { display: none !important; } /* the Prism Vault: the world's objective steps aside */
 @keyframes callpop { 0% { transform: scale(1.6); } 70% { transform: scale(0.94); } 100% { transform: scale(1); } }
 
 #boss-bar {
@@ -1006,3 +1009,14 @@ body.touch #lesson-say { font-size: 14px; }
   color: #fff; background: linear-gradient(90deg, #2a2060, #6a4ad8); border: 2px solid var(--ink); border-radius: 999px;
 }
 .mut-arrow { display: inline-block; margin-left: 2px; transition: transform 0.2s linear; }
+
+/* Secret portals (src/portals.js): the Prism Vault's HUD pill (prisms and clock) and the white flash in and out. */
+#vault-hud {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none; white-space: nowrap;
+  padding: 4px 14px; font-size: 15px; font-weight: 700; letter-spacing: 1px; color: #fff;
+  background: linear-gradient(90deg, #3a1a8a, #8a4bff); border: 2px solid var(--ink); border-radius: 999px;
+}
+#vault-hud.late { background: linear-gradient(90deg, #8a1a4a, #ff4b8a); }
+#vault-flash { position: fixed; inset: 0; z-index: 7; pointer-events: none; opacity: 0; background: radial-gradient(circle, #fff, #e6d8ff); }
+body.photo #vault-hud, body.photo #vault-flash { display: none !important; }
+@media (max-width: 520px) { #vault-hud { font-size: 12px; padding: 3px 10px; } }

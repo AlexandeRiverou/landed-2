@@ -101,7 +101,7 @@ export class UI {
     if (title === null) { c.classList.remove('show', 'pop'); return; }
     c.querySelector('.call-title').textContent = title;
     c.querySelector('.call-sub').textContent = sub;
-    c.classList.remove('pop');
+    c.classList.remove('pop', 'gold'); // gold: the Prism Vault's coin callout (portals.js) adds it after
     void c.offsetWidth; // restart the pop
     c.classList.add('show');
     if (!this.G.comfort?.reducedMotion) c.classList.add('pop');
@@ -198,6 +198,14 @@ export class UI {
     if (this.flashA > 0) { this.flashA = Math.max(0, this.flashA - dt * 2); e.flash.style.opacity = this.flashA; }
     if (this.tintTimer > 0) { this.tintTimer -= dt; if (this.tintTimer <= 0) e.tint.style.opacity = 0; }
 
+    // In the Prism Vault (portals.js) the marker and arrow point at the next prism; the objective card is hidden (style.css).
+    if (G.portals?.active) {
+      const v = G.portals.target();
+      e.objDist.textContent = '';
+      if (!v || p.dead) { e.marker.style.display = 'none'; e.arrow.style.display = 'none'; }
+      else this.updatePointer(v, Math.round(p.pos.distanceTo(v)));
+      return;
+    }
     const obj = G.objectives.current;
     e.objProgress.textContent = obj ? obj.progress || '' : '';
     // Par countdown: whole seconds left, rounded up (never "0 s left" while the bonus is open); red in the last 3 s.
