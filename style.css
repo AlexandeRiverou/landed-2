@@ -1037,3 +1037,37 @@ body.photo #vault-hud, body.photo #vault-flash { display: none !important; }
   display: inline-block; margin-top: 4px; padding: 1px 8px; font-size: 10px; font-weight: 700; letter-spacing: 1px;
   color: #fff; background: linear-gradient(90deg, #8a8a96, #ff8a1f 60%, #ff5ab4); border: 2px solid var(--ink); border-radius: 999px;
 }
+
+/* ---------- Title card layout (main menu) ----------
+   Three main choices stacked at one width (Take Off, Campaign, Daily Flight), a slim stats strip, then every other
+   screen (Hangar, Lore, Trophies, Boss Book, Postcards, Photos, Controls, Mutators) as one compact tile grid, and the
+   small print in a quiet footer. hangar.js builds the tile row; the other menus append their buttons to it. */
+#title .title-card { max-width: 500px; padding: 20px 22px 14px; background: rgba(255, 255, 255, 0.96); }
+#title .title-card h1 { margin-bottom: 0; }
+#title .title-card .tag { margin: 2px 0 12px; font-size: 15px; opacity: 0.85; }
+#title .title-main { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#title .title-main > *, #title .title-main > div > .campaign-btn { width: min(440px, 100%); margin: 0; box-sizing: border-box; }
+#title #start { margin: 0; padding: 12px 20px; font-size: 26px; letter-spacing: 1px; border-radius: 16px;
+  background: linear-gradient(180deg, #ffd65c, var(--accent)); box-shadow: 0 6px 0 var(--ink); }
+#title #start:hover, #title #start:focus-visible { background: linear-gradient(180deg, #ffe27e, #ffb81a); }
+#title .campaign-btn { padding: 9px 20px; }
+#title .title-stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 14px; }
+#title .title-stats p { margin: 0; }
+#title .menu-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px auto 0;
+  padding-top: 12px; border-top: 2px dashed rgba(29, 27, 46, 0.18); width: min(440px, 100%); }
+#title .menu-row .menu-btn { margin: 0; min-height: 52px; padding: 6px 4px; font-size: 12px; line-height: 1.25;
+  border-radius: 12px; box-shadow: 0 3px 0 var(--ink); white-space: normal; overflow-wrap: anywhere; }
+#title .menu-row .menu-btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--ink); }
+#title .desktop-row button { margin-top: 10px; font-size: 13px; padding: 5px 14px; }
+#title .ctl-tip { margin: 12px 0 0; font-size: 12px; padding: 5px 8px; line-height: 1.7; }
+#title .ctl-tip b { font-size: 11px; }
+#title .title-foot { margin-top: 8px; }
+#title .title-foot p { margin: 2px 0 0; font-size: 11px; }
+@media (max-width: 480px) {
+  #title { padding: 10px; }
+  #title .title-card { padding: 16px 12px 10px; border-radius: 18px; }
+  #title .title-card .tag { font-size: 13px; margin-bottom: 10px; }
+  #title #start { font-size: 22px; padding: 10px 16px; }
+  #title .menu-row { gap: 6px; }
+  #title .menu-row .menu-btn { min-height: 48px; font-size: 11px; padding: 5px 2px; }
+}
