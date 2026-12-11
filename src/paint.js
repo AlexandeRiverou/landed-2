@@ -16,7 +16,13 @@ export const PAINT = { size: 512, cell: 8, reach: 80, rMax: 52, rMin: 26, wash: 
 
 const N = PAINT.size;
 const data = new Uint8Array(N * N);
-const tex = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
+// Three rolls Math.random for a texture's id: roll it from a fixed stream of its own, so loading this module shifts no
+// roll the game makes after it (the world seed at boot comes out as it would without the campaign).
+const tex = (() => {
+  const main = Math.random;
+  Math.random = () => 0.5;
+  try { return new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.UnsignedByteType); } finally { Math.random = main; }
+})();
 tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
 tex.magFilter = tex.minFilter = THREE.LinearFilter;
 tex.needsUpdate = true;

@@ -1048,7 +1048,7 @@ export class Objectives {
     const changes = rush || roll(G, `mut:${this.completed}`, () => G.mutations.celebrate(forced)); // a Daily Flight's mutations come from the day
     // At most 4 lines: points, one detail line, the headline change, and how many more. A new zone (it has its own
     // title card) keeps only its name, and of the details only the spare plane.
-    const zone = G.zones.sinceZone === 0 && changes.length > 0;
+    const zone = !G.campaign?.on && G.zones.sinceZone === 0 && changes.length > 0; // a chapter stays in its land
     const info = zone ? (spare ? [spare] : []) : detail;
     const lines = rush ? [`+${reward} points`, ...(spare ? [spare] : []), ...rush]
       : [`+${reward} points`, ...(info.length ? [info.join(' · ')] : []), ...changes.slice(0, 1)];
