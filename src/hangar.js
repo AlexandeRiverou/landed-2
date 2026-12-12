@@ -6,7 +6,8 @@
 // Paint Shop (top of the Hangar): liveries unlocked by your career-best rank (progression.js best.level), one per
 // rank. A livery paints whichever plane you fly, at once, and is remembered; Factory Paint keeps each plane's own.
 // Upgrades (under the planes): extras bought once with the same coins and kept for good, on every plane. The first
-// is Lock-on Missiles (missiles.js): you have no missiles until you buy them here.
+// is Lock-on Missiles (missiles.js): you have no missiles until you buy them here. The second is Engine Cut-off
+// (engine.js): an engine you can switch off mid-flight to glide.
 // Lore: every note you've read, in order; the ones still out there show as "???", the last one stays sealed until
 // the other eleven are found. All in-game coins only: nothing here costs money.
 import { LORE } from './finds.js';
@@ -29,6 +30,8 @@ const byId = (id) => PLANES.find((p) => p.id === id);
 export const UPGRADES = [
   { id: 'missiles', name: 'Lock-on Missiles', icon: '🚀', price: 8, look: 'One heavy homing missile under the belly. Reloads slowly, so save it for something big.',
     perks: 'Hold F (controller Y, touch 🚀) to lock on, let go to fire. 24 damage a hit (about 12 bursts of your guns); reloads in 50 s.' },
+  { id: 'engine', name: 'Engine Cut-off', icon: '🔑', price: 6, look: 'An ignition key on a string. Turn it, and listen to the wind.',
+    perks: 'Press G (controller B, touch 🔑) to cut the engine and glide; press again to restart. A dead-stick landing pays +150.' },
 ];
 const upgById = (id) => UPGRADES.find((u) => u.id === id);
 const loadIds = (key) => { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return new Set(Array.isArray(a) ? a.filter(upgById) : []); } catch { return new Set(); } };
@@ -120,8 +123,9 @@ export class Hangar {
     if (!u || this.upgrades.has(id) || this.wallet < u.price) return false;
     this.upgrades.add(id);
     saveIds(UPG_KEY, this.upgrades);
-    this.toast(`${u.icon} ${u.name} fitted. ${id === 'missiles' ? 'Hold F (controller Y) in flight to lock on.' : ''}`.trim());
+    this.toast(`${u.icon} ${u.name} fitted. ${id === 'missiles' ? 'Hold F (controller Y) in flight to lock on.' : id === 'engine' ? 'Press G (controller B) in flight to cut the engine.' : ''}`.trim());
     this.G.missiles?.refresh?.();
+    this.G.engine?.refresh?.();
     this.refresh();
     return true;
   }
@@ -134,6 +138,7 @@ export class Hangar {
     saveIds(UPG_KEY, this.upgrades);
     saveIds(UPG_FREE_KEY, this.freeUpgrades);
     this.G.missiles?.refresh?.();
+    this.G.engine?.refresh?.();
     this.refresh();
   }
 
