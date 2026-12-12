@@ -42,8 +42,8 @@ export const LORE = [
   { id: 'rule', stage: 1, title: 'The Only Rule', text: 'The lands stay bright only while someone flies over them. So someone has to keep flying.' },
   { id: 'meadow', stage: 1, title: 'The Big Field', text: 'The first field was too big and the plane was too small. I flew round the edge for a long time. Then I flew straight across, and it was not so big after all.' },
   { id: 'owl', stage: 1, title: 'The Owl\'s Eyes', text: 'The owl in these woods sees every mistake. I flew past her every day until she started looking the other way. Maybe she got bored. Maybe I got better.' },
-  { id: 'peaks', stage: 1, title: 'Nobody Waves Back', text: 'Up in the peaks, nobody waves back. I kept waving anyway. One morning the snowmen had scarves, and one of them waved.' },
-  { id: 'gary', stage: 1, title: 'The Faster One', text: 'There is always one pilot who flies faster and laughs louder. I raced him every day and lost every day. Then I stopped racing and just flew. He followed me.' },
+  { id: 'snowmen', stage: 1, title: 'Nobody Waves Back', text: 'Up in the peaks, nobody waves back. I kept waving anyway. One morning the snowmen had scarves, and one of them waved.' },
+  { id: 'faster', stage: 1, title: 'The Faster One', text: 'There is always one pilot who flies faster and laughs louder. I raced him every day and lost every day. Then I stopped racing and just flew. He followed me.' },
   { id: 'lights', stage: 1, title: 'Little Lights', text: 'Little lights fall from the sky when I try again. Nobody hands them out. They come when trying wins over sulking.' },
   { id: 'coins', stage: 1, title: 'Where Coins Hide', text: 'The best coins are tucked where nobody looks: behind a hill, under a ledge, way up high. I only find them when I slow down.' },
   { id: 'garden', stage: 1, title: 'The Giant\'s Garden', text: 'Everything in the garden is bigger than me. The flowers, the watering can, the steps. I keep coming back to see if I have grown. A little, I think.' },
@@ -66,7 +66,7 @@ export const LORE = [
   { id: 'mom', stage: 3, title: 'Under The Bed', text: 'Mom found the sketchbook under my bed and turned every page. She stopped at the frowning planet and did not ask. She just said the colours were getting better.' },
   { id: 'frown', stage: 3, title: 'The Frowning Planet', text: 'I drew the frowning planet the year I was angry at everything. I never wrote down who it was. Tonight I erased the frown and drew a small smile. It fits better now.' },
   { id: 'school', stage: 3, title: 'Last Day Of School', text: 'Last day of school. I flipped through every page from the start. The early ones are messy. I would not fix a single line.' },
-  { id: 'last', stage: 3, title: 'The Last Page', text: 'You found every page. They are all mine, from the first crooked tree to the last planet. I am not angry anymore. I am still drawing. Thank you for flying through.', last: true },
+  { id: 'lastpage', stage: 3, title: 'The Last Page', text: 'You found every page. They are all mine, from the first crooked tree to the last planet. I am not angry anymore. I am still drawing. Thank you for flying through.', last: true },
 ];
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Vector3();
