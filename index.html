@@ -83,12 +83,11 @@
   </div>
 
   <div id="title" class="overlay">
-    <div class="card">
+    <div class="card title-card">
       <h1 id="logo">Landed</h1>
       <p id="holiday"></p>
       <p class="tag">A casual flying game with an extremely needy objective system.</p>
-      <p class="ctl-tip key-rows"><b>W S</b> climb &amp; dive · <b>A D</b> turn · <b>Shift</b> boost · <b>Space</b> shoot · <b>V</b> 📷 photo · the rest in 🎮 CONTROLS</p>
-      <p class="ctl-tip touch-rows">Drag anywhere to steer · <b>BOOST</b> and <b>FIRE</b> on the right · the rest in 🎮 CONTROLS</p>
+      <div class="title-main">
       <button id="start">TAKE OFF</button>
       <div><button id="campaign" class="campaign-btn" type="button" title="Story campaign: paint the gray lands back to colour, then beat each land's boss">📖 CAMPAIGN</button></div>
       <button id="daily" class="daily-pass" type="button">
@@ -107,17 +106,21 @@
         <span id="rush-best" class="small"></span>
         <span id="rush-pay" class="small"></span>
       </div>
+      </div>
+      <div class="title-stats"><p id="best"></p><p id="furthest"></p></div>
+      <!-- hangar.js puts the secondary menu row (Hangar, Lore, Trophies, Boss Book...) here, as a tidy tile grid. -->
       <div class="desktop-row hidden">
         <button id="title-fullscreen" class="desktop-fs" type="button">FULLSCREEN</button>
         <button id="title-quit" class="desktop-quit" type="button">QUIT</button>
       </div>
-      <p id="best"></p>
-      <p id="furthest"></p>
-      <p id="secrets-count" class="small"></p>
-      <p id="finds-count" class="small"></p>
-      <p id="build-info" class="small"></p>
-      <p class="small">Grab spinning power-ups for a few seconds of chaos. Earn points to rank up and unlock perks.</p>
-      <p class="small">The world is generated fresh every flight. Results may vary. Ground may be hard.</p>
+      <p class="ctl-tip key-rows"><b>W S</b> climb &amp; dive · <b>A D</b> turn · <b>Shift</b> boost · <b>Space</b> shoot · <b>V</b> 📷 photo · the rest in 🎮 CONTROLS</p>
+      <p class="ctl-tip touch-rows">Drag anywhere to steer · <b>BOOST</b> and <b>FIRE</b> on the right · the rest in 🎮 CONTROLS</p>
+      <div class="title-foot">
+        <p id="secrets-count" class="small"></p>
+        <p id="finds-count" class="small"></p>
+        <p class="small">A fresh world every flight. Results may vary. Ground may be hard.</p>
+        <p id="build-info" class="small"></p>
+      </div>
     </div>
   </div>
 
