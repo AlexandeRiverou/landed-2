@@ -451,6 +451,7 @@ try {
     // Every objective type once, run for a bit, then completed normally (each triggers world mutations).
     // Stay in the first zone: space zones don't offer the ground objectives.
     const { OBJECTIVE_TYPES: types, BOSS_GAP } = window.OBJ_FOR_TEST;
+    const stockSpeed = G.player.baseSpeed; // before any win has sped the plane up (the boss loop starts from it)
     out.objectiveTypes = types.length;
     out.noHerd = !types.includes('herd') && types.includes('treasure');
     out.bannerMaxLines = 0;
@@ -1863,6 +1864,13 @@ try {
     // checks measure, or what the next boss's turn starts from. (The arches' own check comes later.)
     const SPa = G.zones.setPieces, ownUA = Object.hasOwn(SPa, 'updateArches'), ua0 = SPa.updateArches;
     SPa.updateArches = function (dt) { const p = G.player, d = p.dead; p.dead = true; try { return ua0.call(this, dt); } finally { p.dead = d; } }; // (it leaves a gone plane alone)
+    // The boss turns start from the stock plane speed and a sky with no stray islands: every objective round above
+    // reshapes the world (celebrate), and how many rounds there are (a new objective type adds one) mustn't decide
+    // whether a boss's checks pass. A faster plane changes every approach and timing; a sky island in the way eats
+    // orbs and blocks the lines the checks fly. Put back after the loop.
+    const bossSky = { islands: G.world.floatingIslands, speed: G.player.baseSpeed };
+    out.bossLoopFrom = { islands: bossSky.islands, speed: bossSky.speed, stock: stockSpeed };
+    G.world.floatingIslands = 0; G.player.baseSpeed = G.player.speed = stockSpeed; G.terrain.rebuildAll(); step(30);
     for (const kind of Object.keys(window.BOSSES_FOR_TEST)) {
       ownRolls(kind);
       // A Time Freeze or Slow-Mo grabbed from the last boss's drop would stop this one from attacking.
@@ -1990,6 +1998,7 @@ try {
       G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x));
     }
     if (ownUA) SPa.updateArches = ua0; else delete SPa.updateArches;
+    G.world.floatingIslands = bossSky.islands; G.player.baseSpeed = bossSky.speed; G.terrain.rebuildAll(); step(30);
     ownRolls('after the boss loop');
     if (!out.carrier) out.carrier = { spawned: false };
     if (!out.serpent) out.serpent = { spawned: false };
