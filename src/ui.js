@@ -117,7 +117,7 @@ export class UI {
     e.objDesc.textContent = obj.desc;
   }
 
-  // b: { name, hp, maxHp, enraged, away, note } for the current boss fight (twins share one bar), or null.
+  // b: { name, hp, maxHp, enraged, away, note, icon } (icon: 👑 unless given) for the current boss fight (twins share one bar), or null.
   bossBar(b) {
     const bar = document.getElementById('boss-bar');
     if (!b) { bar.classList.add('hidden'); return; }
@@ -125,7 +125,7 @@ export class UI {
     bar.classList.toggle('away', !!b.away); // dimmed while it has lost you
     bar.classList.toggle('long', !!b.long); // a long bar for a long fight (the carrier)
     // Called every frame: only touch the DOM when the title changes. The note ("(lost you)", "(your move)") stays on one line.
-    const title = `👑 ${b.name}${b.enraged ? ' (ENRAGED)' : ''}`, note = b.note ? `(${b.note})` : '';
+    const title = `${b.icon || '👑'} ${b.name}${b.enraged ? ' (ENRAGED)' : ''}`, note = b.note ? `(${b.note})` : '';
     if (title !== this.bossTitle || note !== this.bossNote) {
       this.bossTitle = title; this.bossNote = note;
       const name = document.getElementById('boss-name');
