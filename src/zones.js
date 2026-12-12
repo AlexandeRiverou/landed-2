@@ -220,6 +220,7 @@ export class Zones {
     if (next >= ZONES.length) { next = 0; this.lap++; }
     this.enter(next);
     this.G.progress.reachZone(next, this.lap);
+    this.G.aces?.landed(); // every few new lands, the Sour Kestrels come hunting (aces.js)
     const z = this.current;
     return [`New zone: ${z.name}${this.lap > 1 ? ` (lap ${this.lap})` : ''}!`, z.blurb];
   }

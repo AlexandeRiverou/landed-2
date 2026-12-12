@@ -141,6 +141,11 @@ export class DevMenu {
       for (const e of up) e.hp = Math.min(e.hp, e.maxHp * FINAL.at * 0.96);
       G.ui.notify(up.length ? 'Final form coming up. Close the menu to watch.' : 'No boss up to transform. Start one first.', up.length ? 'info' : 'warn', 3, 2);
     }, 'Every boss up drops under a quarter hull and transforms into its final form').dataset.final = '1';
+    // The Sour Kestrels (aces.js): their next visit now, behind you, without waiting for three new lands.
+    button(bosses, '🛩️ Ace squadron now', () => {
+      G.aces.start();
+      G.ui.notify(`The Sour Kestrels, visit ${G.aces.visit}, are behind you. Close the menu.`, 'info', 3, 2);
+    }, 'The three enemy aces arrive now (their next visit, a little tougher each time)').dataset.aces = '1';
     // The Boss Book and Boss Rush unlock from the bosses beaten (achievements.js): fill or empty it for testing.
     const book = (kinds, text) => {
       G.achievements.state.set.bosses = kinds;

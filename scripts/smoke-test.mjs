@@ -8762,9 +8762,99 @@ try {
     return out;
   });
 
+  // Ace squadron (aces.js): every ACES.every new lands, ACES.delay s after the last one, the Sour Kestrels (three named
+  // aces in a V) arrive from behind; regular spawns hold while they're up; near you the V breaks into attack runs and
+  // they fire bursts, then regroup; each one down is announced, all three down pays the squadron bonus (score only,
+  // no coins); the next visit is tougher; after ACES.stay s the ones left fly home. No visit in Relax. (Last on this
+  // page: a new page.evaluate before others would shift their seeds.)
+  report.aces = await page.evaluate(async () => {
+    const { ACES, SQUAD, visitStats } = await import('./src/aces.js');
+    const G = window.G, p = G.player, E = G.enemies, A = G.aces, O = G.objectives;
+    const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, cd: O.cooldown, notify: G.ui.notify, fireOrb: E.fireOrb };
+    Object.assign(G, { paused: false, gameOver: false, relax: false });
+    Object.assign(p, { god: true, dead: false, lives: 99 });
+    const out = {}, toasts = [];
+    const home = p.pos.clone();
+    home.y = Math.max(G.terrain.surfaceHeight(home.x, home.z), 0) + 160;
+    const stay = () => { p.pos.copy(home); p.prevPos.copy(home); p.landed = null; };
+    const run = (n, f) => { for (let k = 0; k < n; k++) { if (f?.()) return k; stay(); G.step(1 / 30); } return n; };
+    const aces = () => E.list.filter((e) => e.type === 'ace' && !e.dead);
+    let aceShots = 0;
+    G.ui.notify = function (text, ...rest) { toasts.push(text); return keep.notify.call(this, text, ...rest); };
+    E.fireOrb = function (from, dir, speed, dmg, color, size) { if (aces().some((a) => a.pos === from)) aceShots++; return keep.fireOrb.call(this, from, dir, speed, dmg, color, size); };
+    try {
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      O.cooldown = 1e9;
+      E.clearAll(); E.spawnTimer = 6; E.calmTimer = 0; E.frenzy = null;
+      A.reset();
+      stay(); G.step(1 / 30);
+      out.ready = A.ready();
+      out.gates = { started: G.started, campaign: !!G.campaign?.on, rush: !!G.rush?.on, vault: !!G.portals?.vault, planet: !!E.planet(), calm: !!O.current?.calm, boss: E.list.some((e) => e.boss) };
+      G.relax = true; out.relaxBlocks = !A.ready(); G.relax = false;
+      out.hook = G.zones.onObjectiveComplete.toString().includes('aces');
+      A.landed(); A.landed(); out.notYet = !A.due;
+      A.landed(); out.due = A.due && A.wait === ACES.delay;
+      out.early = run(Math.round(ACES.delay * 30) - 20, () => !!A.squad) < Math.round(ACES.delay * 30) - 20;
+      out.arrived = run(80, () => !!A.squad) < 80 && !out.early;
+      const sq = A.squad, s1 = visitStats(1);
+      if (!sq) return out;
+      const m = aces();
+      out.names = m.map((e) => e.name).join();
+      out.allNames = out.names === SQUAD.pilots.map((x) => x.name).join();
+      out.hp = m.map((e) => e.maxHp).join();
+      out.behind = m.every((e) => p.forward.dot(e.pos.clone().sub(home)) < 0);
+      out.bar = document.getElementById('boss-name').textContent;
+      out.arriveToast = toasts.some((t) => t.includes('Sour Kestrels') && t.includes('Captain Vinegar'));
+      // Regulars hold off while the squad is up.
+      E.list.filter((e) => e.type !== 'ace' && !e.boss).forEach((e) => E.removeEnemy(e));
+      out.breakFrames = run(900, () => sq.phase === 'attack');
+      out.regulars = E.list.filter((e) => e.type !== 'ace').length;
+      out.fired = run(450, () => aceShots >= 2) < 450;
+      out.regroup = run(450, () => sq.phase === 'regroup') < 450;
+      out.reform = run(300, () => sq.phase === 'form') < 300;
+      // Shoot them down one by one (no kill streak, so each pays its own score).
+      const score0 = G.score;
+      const down = (e) => { E.streakAt = -Infinity; e.hp = 0; run(1); };
+      down(m[0]);
+      out.downToast = toasts.some((t) => t.startsWith('Captain Vinegar is down!'));
+      out.angry = sq.angry;
+      out.newLead = aces()[0] === m[1];
+      down(m[1]);
+      out.lastToast = toasts.some((t) => t.includes('One Kestrel left: Huffle'));
+      const coins0 = G.hangar.coins, wallet0 = G.hangar.wallet;
+      down(m[2]);
+      out.gain = G.score - score0;
+      out.expect = s1.score * 3 + s1.bonus;
+      out.allToast = toasts.some((t) => t.startsWith('Squadron down!'));
+      out.over = !A.squad && A.last === sq && sq.won && A.downed === 1;
+      out.noCoins = G.hangar.coins === coins0 && G.hangar.wallet === wallet0;
+      out.barGone = document.getElementById('boss-bar').classList.contains('hidden');
+      // Visit 2: tougher. Its time up, the ones left fly home with no bonus.
+      const sq2 = A.start(), s2 = visitStats(2);
+      out.visit2 = sq2.visit === 2 && aces().every((e) => e.maxHp === s2.hp) && s2.hp > s1.hp && s2.speed > s1.speed && s2.fire < s1.fire && s2.bonus > s1.bonus;
+      out.later = [3, 5, 9, 30].map((v) => visitStats(v)).every((x) => x.hp <= ACES.hpMax && x.speed <= ACES.speedMax && x.fire >= ACES.fireMin && x.burst <= ACES.burstMax);
+      sq2.t = ACES.stay - 0.02; run(2);
+      out.fleeing = sq2.fleeing && sq2.phase === 'home' && toasts.some((t) => t.includes('flying home'));
+      const score1 = G.score;
+      out.homeFrames = run(1200, () => !A.squad);
+      out.wentHome = !A.squad && A.last === sq2 && !sq2.won && aces().length === 0 && A.downed === 1 && G.score === score1;
+      out.dev = !!document.querySelector('[data-aces]');
+    } finally {
+      G.ui.notify = keep.notify; E.fireOrb = keep.fireOrb;
+      A.reset();
+      E.clearAll(); E.spawnTimer = 6; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ aces: a }) => a && a.ready && a.relaxBlocks && a.hook && a.notYet && a.due && !a.early && a.arrived && a.allNames && a.hp === '5,5,5' && a.behind && a.bar.includes('Sour Kestrels') && a.arriveToast
+      && a.breakFrames < 900 && a.regulars === 0 && a.fired && a.regroup && a.reform && a.downToast && a.angry && a.newLead && a.lastToast && a.gain === a.expect && a.allToast && a.over && a.noCoins && a.barGone
+      && a.visit2 && a.later && a.fleeing && a.wentHome && a.dev)(report), `ace squadron: every 3 new lands, 10 s later, the Sour Kestrels (Captain Vinegar, Lieutenant Gripe, Lieutenant Huffle) arrive from behind with a bar, regulars hold off, the V breaks into attack runs that fire bursts, then regroups; each one down is called out, all three pay the squadron bonus (no coins); visit 2 is tougher; time up, the rest fly home (${JSON.stringify(report.aces)})`],
     [(({ islands: i }) => i.count >= 10 && i.kinds.split(',').length >= 4 && i.deck && i.roof && i.under && i.beside && i.inRock && i.canLand && i.crashed && i.at && i.dug === 0)(report), `sky islands: several shapes, and solid: the deck is ground you can land on, the underside a roof, flying into one crashes you and digs no crater below (${JSON.stringify(report.islands)})`],
     [(({ pad: p }) => p.idle.pitch === 0 && !p.idle.shoot && p.dead.pitch === 0 && p.dead.roll === 0 && p.climb.pitch > 0.95 && p.bank.roll > 0.95
       && p.fire.shoot && p.fire.boost && p.fire.yaw === 1 && p.stunt.length === 1 && p.stunt[0] === 'up' && p.cleared && p.pressed.join() === 'A,Start'

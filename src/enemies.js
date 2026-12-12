@@ -14,6 +14,7 @@ import { waterLine } from './world.js';
 import { MEGA, TINY } from './powerups.js';
 import { MOVES as BOSS_MOVES, Hazards, guardStep, animateBoss, endMoves, dropBoss, daze } from './bossmoves.js';
 import { SWARM } from './mutators.js';
+import { makeAce, flyAce } from './aces.js';
 
 export const TYPES = {
   drone: { hp: 2, radius: 5, dmg: 18, speed: 38, make: makeDrone, score: 50, minScore: 0, weight: 3, kamikaze: true, name: 'Angry Drone' },
@@ -56,6 +57,8 @@ export const TYPES = {
   gumdropPopper: { hp: 4, radius: 7, dmg: 15, speed: 0, make: makeGumdropPopper, score: 110, minScore: 0, weight: 1.6, kamikaze: false, vent: true, act: 'ambush', max: 3, markerUp: 10, trail: ['#ff4a8a', '#ffd23a', '#ffffff'], orb: '#ff6ad0', lands: ['Candy Kingdom'], name: 'Gumdrop Popper', intro: 'Gumdrop Poppers hide in the frosting. Bubbling sprinkles mean one is popping up to spit gumdrops. Shoot it while it\'s up. Do not lick.' },
   icicleLancer: { hp: 4, radius: 6, dmg: 26, speed: 50, make: makeIcicleLancer, score: 140, minScore: 0, weight: 1.8, kamikaze: false, act: 'charge', max: 3, trail: ['#e0fbff', '#9ad8ff', '#ffffff'], lands: ['Frozen Peaks', 'Hollow Peaks'], name: 'Icicle Lancer', intro: 'An Icicle Lancer! When it glows blue and hums, it charges where you\'re going. It is pointy on purpose.' },
   swordfish: { hp: 4, radius: 6, dmg: 24, speed: 52, make: makeSwordfish, score: 130, minScore: 0, weight: 2, kamikaze: false, act: 'charge', max: 3, trail: ['#bff8ff', '#7af0ff', '#ffffff'], lands: ['Tropical Archipelago', 'Sunken Reef'], name: 'Swordfish', intro: 'A Swordfish! When its gills glow, it charges. It has one idea and it\'s pointy.' },
+  // ace: only the Sour Kestrels (aces.js) fly these: three named aces in a V who come hunting every few lands.
+  ace: { hp: 5, radius: 6, dmg: 12, speed: 64, make: makeAce, score: 200, minScore: Infinity, weight: 0, kamikaze: false, quiet: true, name: 'Kestrel Ace' },
   dragonling: { hp: 5, radius: 6, dmg: 24, speed: 50, make: makeDragonling, score: 150, minScore: 0, weight: 1.8, kamikaze: false, act: 'charge', max: 2, trail: ['#ffd23a', '#ff6a1a', '#ff9ad0'], lands: ['Princess Kingdom', 'Cloud Kingdom', 'Sky Islands'], name: 'Dragonling', intro: 'A Dragonling! Tiny, pink and furious. When its mouth glows it charges. It thinks it\'s a big dragon. Do not tell it.' },
 };
 const SWARMS = { gull: 4, bee: 6, emberBat: 3, flyingSquirrel: 4, hailSprite: 4, crystalBat: 3, glitchBug: 4 };
@@ -1281,7 +1284,7 @@ export class Enemies {
 
   maybeSpawn(dt) {
     const G = this.G, p = G.player, F = this.frenzy;
-    if (this.calmTimer > 0 || p.dead || G.relax || G.rush?.on || this.planet() || G.objectives.current?.calm) return; // the planet fight (and a Boss Rush's bosses) bring their own company; Flight School none
+    if (this.calmTimer > 0 || p.dead || G.relax || G.rush?.on || this.planet() || G.objectives.current?.calm || G.aces?.squad) return; // the planet fight (and a Boss Rush's bosses) bring their own company; Flight School none
     if (F && F.phase !== 'wave') return; // the countdown, a wave's result: a breather
     if (F) this.sweep();
     const W = F && WAVES[F.wave - 1], easier = F?.easier || 0;
@@ -1701,6 +1704,7 @@ export class Enemies {
           if (e.stateT > 3.5) { e.state = 'idle'; e.stateT = 0; }
         }
         break;
+      case 'ace': flyAce(this, e, toP, dist, dt, steer); break; // the Sour Kestrels (aces.js)
       case 'rival':
         if (e.state !== 'extend') {
           steer(_w.copy(toP).normalize().multiplyScalar(d.speed), 1.6);
@@ -2353,7 +2357,7 @@ export class Enemies {
     this.streak = !p.dead && G.time - (this.streakAt ?? -Infinity) < STREAK_WINDOW ? (this.streak || 0) + 1 : 0;
     this.streakAt = G.time;
     const mult = STREAK_MULT[Math.min(this.streak, STREAK_MULT.length - 1)];
-    const pts = Math.round(e.def.score * (e.elite ? GARY.score : 1) * mult * (e.rammed ? MEGA.bonus : 1)); // Mega Ram: bonus
+    const pts = Math.round((e.score ?? e.def.score) * (e.elite ? GARY.score : 1) * mult * (e.rammed ? MEGA.bonus : 1)); // Mega Ram: bonus
     e.paid = true;
     G.score += pts;
     G.fx.popText(e.pos, `${e.rammed ? 'RAM! ' : ''}+${pts}${mult > 1 ? ` x${mult}` : ''}`);

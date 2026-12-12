@@ -35,6 +35,7 @@ import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
 import { Mutators } from './mutators.js';
+import { Aces } from './aces.js';
 import { Missiles } from './missiles.js';
 import { Engine } from './engine.js';
 import { Damage } from './damage.js';
@@ -94,6 +95,7 @@ G.damage = new Damage(G); // visible damage: smoke and sputters as the hull drop
 G.portals = new Portals(G); // secret portals, earned by play, to the Prism Vault bonus course
 G.missiles = new Missiles(G); // 🚀 Lock-on Missiles: a Hangar upgrade, hold F / Y to lock on, let go to fire
 G.engine = new Engine(G); // 🔑 Engine Cut-off: a Hangar upgrade, G / B cuts the engine to glide, again restarts it
+G.aces = new Aces(G); // 🛩️ the Sour Kestrels: three named enemy aces who hunt you every few lands, tougher each visit
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
 G.input = new Input(canvas);
@@ -287,6 +289,7 @@ function resetRun(zone, keepZone = false) {
   G.achievements.resetRun();
   G.recap.resetRun();
   G.objectives.resetRun();
+  G.aces.reset();
   G.enemies.clearAll();
   Object.assign(G.enemies, { spawnTimer: 6, calmTimer: 0, frenzy: null, hats: false }); // as on boot (hats: a mutation)
   if (!keepZone) G.zones.lap = 1;
@@ -500,6 +503,7 @@ function step(dt) {
   G.pullup.update(dt);
   G.terrain.update(p.pos, G.terrain.stale ? 4 : 2);
   G.enemies.update(dt);
+  G.aces.update(dt); // after the enemies: it counts the aces they shot down this frame
   G.objectives.update(dt);
   G.persuasion.update(dt);
   G.powerups.update(dt);
