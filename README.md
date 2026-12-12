@@ -171,6 +171,15 @@ enemy through it and it whirls it round and flings it out falling (+15 "Twister 
 Bosses, their guards and anything on the ground or in the water are left alone, and while a boss is up it catches
 nothing new (you and the boss's helpers included). Developer menu: Cheats & tools, 🌪 Twister ahead.
 
+**Land storms** (`src/storms.js`, `STORM`): a sandstorm in the Dune Sea, a blizzard in Frozen Peaks and an ash storm in
+Volcano Land roll in every minute or so (the first 22-38 s into the land). A rolling wall of sand, snow or ash shows
+upwind and comes your way; when it arrives the sky takes its haze, the view closes in to about half, the air fills
+with blowing sand, snow or ash and embers, the wind howls, and gusts push the plane sideways, buffet it up and down
+and rock the wings (you keep the stick). The sandstorm hides the cloud layer; the ash storm throws lightning. After
+22-32 s it blows over, and flying 10 s of the thick of it without crashing pays +25 "Weathered the storm!". No storm
+starts during a boss fight or in Relax Mode, and a boss arriving blows one over (no bonus). Developer menu: Cheats &
+tools, ⛈ Land storm.
+
 **Assets** (`src/models.js`): 80+ low-poly props built from primitives and drawn with one `InstancedMesh` per type per chunk.
 They include pines, round trees, birches, palms, dead trees, cacti, bushes, rocks, houses, windmills, lighthouses, castle
 towers, moai heads, pyramids, boats, buoys, floating islands, hot-air balloons, plus the themed ones: mushrooms,

@@ -203,6 +203,7 @@ export class DevMenu {
     button(cheats, 'Lose a life', () => this.loseLife(), 'Crash on the spot (costs a life even in god mode)');
     button(cheats, 'Clear enemies', () => this.clearEnemies());
     button(cheats, '🌪 Twister ahead', () => this.twister(), 'Jumps to the Dune Sea if needed, then a full-grown twister spins up just ahead');
+    button(cheats, '⛈ Land storm', () => this.storm(), 'Jumps to the Dune Sea if this land has no storm, then a sandstorm, blizzard or ash storm rolls in now');
     button(cheats, "📮 Show this land's postcard", () => { this.close(); G.postcards.preview(); }, 'Slides the card in; saves nothing');
     button(cheats, 'Forget postcards', () => { G.postcards.reset(); G.ui.notify('Postcards forgotten. Go collect them again.', 'info', 3, 2); });
 
@@ -306,6 +307,13 @@ export class DevMenu {
     if (!G.zones.current.twisters && dune >= 0) this.enterZone(dune);
     while (G.zones.twisters.list.length) G.zones.twisters.drop(0);
     G.zones.twisters.summon();
+    this.close();
+  }
+
+  storm() {
+    const G = this.G, sand = ZONES.findIndex((z) => z.storm);
+    if (!G.zones.current.storm && sand >= 0) this.enterZone(sand);
+    G.zones.storms.summon();
     this.close();
   }
 

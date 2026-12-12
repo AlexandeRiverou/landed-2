@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rand } from './texts.js';
 import { NIGHT } from './mutators.js';
 
-const _night = new THREE.Color();
+const _night = new THREE.Color(), _flash = new THREE.Color('#e8e4ff');
 
 // A zone change (Sky.shift, from Zones.enter): a fog bank rolls in fast (to `veil` of the usual fog distances), stays
 // for `hold` s (longer while the new land is still being built), then lifts slowly; the sky, light and fog colours
@@ -102,6 +102,9 @@ export class Sky {
     this.decor = new THREE.Group(); // planets and other sky junk, follows the camera
     G.scene.add(this.decor);
     this.preset = null;
+    // A land storm (storms.js) sets this: how far in it is (k, 0..1), its haze colour, how much of the view it takes
+    // (cut: share of the fog distances), how much of the cloud layer it hides, and a lightning flash (0..1).
+    this.haze = { k: 0, color: new THREE.Color('#ffffff'), cut: 0, clouds: 0, flash: 0 };
     this.weather = new Weather(G);
     this.clouds = new Clouds(G);
     this.setPreset('noon', true);
@@ -130,6 +133,12 @@ export class Sky {
     const night = (G.mutators?.night || 0) * NIGHT.mix, S = this.show;
     for (const k of COLOR_KEYS) { S[k].copy(this.cur[k]); if (night) S[k].lerp(_night.set(NIGHT.colors[k]), night); }
     for (const k of NUM_KEYS) S[k] = night && k in NIGHT.nums ? this.cur[k] + (NIGHT.nums[k] - this.cur[k]) * night : this.cur[k];
+    const hz = this.haze;
+    if (hz.k > 0.001) { // a storm: the whole sky turns its colour, the sun dims
+      for (const k of ['top', 'horizon', 'bottom', 'hemiSky']) S[k].lerp(hz.color, hz.k * (k === 'top' ? 0.7 : 0.88));
+      S.sunI *= 1 - 0.5 * hz.k;
+    }
+    if (hz.flash > 0.001) { S.horizon.lerp(_flash, hz.flash * 0.5); S.top.lerp(_flash, hz.flash * 0.35); S.hemiI += 1.4 * hz.flash; }
 
     const el = THREE.MathUtils.degToRad(this.cur.elev);
     const want = new THREE.Vector3(Math.cos(el) * Math.sin(this.azimuth), Math.sin(el), Math.cos(el) * Math.cos(this.azimuth));
@@ -162,8 +171,11 @@ export class Sky {
     if (this.veilHold > 0) this.veilHold -= dt * (G.terrain?.stale ? 0.25 : 1);
     const thick = this.veilHold > 0;
     this.veil += ((thick ? SHIFT.veil : 1) - this.veil) * (1 - Math.exp(-dt * (thick ? SHIFT.close : SHIFT.lift)));
-    G.scene.fog.near = Math.min(900, 260 * this.fogNow) * this.veil;
-    G.scene.fog.far = Math.min(1380, 1250 * this.fogNow) * this.veil;
+    const cut = 1 - hz.cut * hz.k; // a storm closes the view in
+    G.scene.fog.near = Math.min(900, 260 * this.fogNow) * this.veil * cut * cut;
+    G.scene.fog.far = Math.min(1380, 1250 * this.fogNow) * this.veil * cut;
+    this.clouds.mat.opacity = 0.92 * (1 - hz.k * hz.clouds);
+    this.clouds.mesh.visible = this.clouds.mat.opacity > 0.02;
 
     this.weather.update(dt, cam);
     this.clouds.update(dt, pp, S);
@@ -189,7 +201,7 @@ export const WEATHER = {
   spooky: { colors: ['#ff7a1a', '#9a4aff', '#1a1020'], size: 2.6, fall: 5, sway: 12, count: 1600, opacity: 0.9 }, // embers and bats (a secret, secrets.js)
 };
 
-function dotTexture() {
+export function dotTexture() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 32;
   const c = cv.getContext('2d');
