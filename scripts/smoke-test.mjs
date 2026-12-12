@@ -225,7 +225,6 @@ try {
     window.BOSSES_FOR_TEST = (await import('./src/enemies.js')).BOSSES;
     window.PACE_FOR_TEST = (await import('./src/enemies.js')).PACE;
     window.BOSS_MOVES_FOR_TEST = (await import('./src/bossmoves.js')).MOVES;
-    window.FINAL_FOR_TEST = await import('./src/finalform.js');
     window.MINE_FOR_TEST = (await import('./src/enemies.js')).MINE;
     window.TOAD_FEET_FOR_TEST = (await import('./src/models.js')).TOAD_FEET;
     window.DRAGON_FEET_FOR_TEST = (await import('./src/models.js')).DRAGON_FEET;
@@ -8545,8 +8544,9 @@ try {
   // Boss final forms (finalform.js): full hull, no change; under a quarter it transforms once (aura, swell, held fire),
   // then its signature goes off (King Drone's Supernova Ring: a ring of orbs); the dev button transforms any boss up;
   // every boss has a form with a known attack.
-  report.finalForm = await page.evaluate(() => {
-    const G = window.G, p = G.player, E = G.enemies, F = window.FINAL_FOR_TEST;
+  report.finalForm = await page.evaluate(async () => {
+    const F = await import('./src/finalform.js'), { BOSSES } = await import('./src/enemies.js'); // (the page may have reloaded since the globals were set)
+    const G = window.G, p = G.player, E = G.enemies;
     const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead };
     Object.assign(G, { paused: false, gameOver: false, relax: false });
     Object.assign(p, { god: true, dead: false });
@@ -8554,7 +8554,7 @@ try {
     const ahead = (m) => p.pos.clone().addScaledVector(p.forward, m).setY(p.pos.y + 20);
     try {
       E.clearAll(); E.spawnTimer = 999;
-      out.all = Object.keys(window.BOSSES_FOR_TEST).every((k) => F.FORMS[k] && F.ATTACKS[F.FORMS[k].attack]);
+      out.all = Object.keys(BOSSES).every((k) => F.FORMS[k] && F.ATTACKS[F.FORMS[k].attack]);
       const b = E.spawnBoss('kingDrone', ahead(200));
       run(30); out.calm = !b.final;
       b.hp = b.maxHp * 0.2; run(2);
