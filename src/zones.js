@@ -170,7 +170,7 @@ export const ZONES = [
   {
     name: 'Ringworld', blurb: 'You live on the inside of a giant ring. The ground goes up on both sides. Do not think about it.',
     world: { palette: 'Classic Countryside', axisCurve: -1 / 2000, curveAxis: 'x', amp: 0.8, seaLevel: 8, floatingIslands: 0, propDensity: 1.1 },
-    sky: 'noon', weather: 'clear', clouds: ['#ffffff', 20], fog: 1.1, mood: 'day', decor: 'ringArch', lock: [...LOCK, 'islands', 'decor'],
+    sky: 'noon', weather: 'clear', clouds: ['#ffffff', 20], fog: 1.1, mood: 'day', decor: 'ringArch', setPiece: 'spinkeeper', lock: [...LOCK, 'islands', 'decor'],
   },
   {
     name: 'Alien World', blurb: 'Purple grass, crystal forests, a lime sky. You are far from home.',
@@ -186,7 +186,7 @@ export class Zones {
     this.lap = 1;
     this.sinceZone = 0;
     this.asteroids = new Asteroids(G);
-    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's shipwreck, the Alien World's mothership, Blockland's block coaster, the Sky Islands' sky gondola, the Hollow Peaks' sleeping giant)
+    this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's shipwreck, the Alien World's mothership, Blockland's block coaster, the Sky Islands' sky gondola, the Hollow Peaks' sleeping giant, and the rest: one for every land, down to Ringworld's Spinkeeper)
     this.thermals = new Thermals(G); // rising warm air over Canyon Country and Volcano Land
     this.twisters = new Tornadoes(G); // roaming tornadoes in the Dune Sea
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome

@@ -719,6 +719,45 @@ const CAR_BASS = [131, 131, 147, 196, 196, 131, 196, 131].map((f) => f * 1.1225)
 const CAR_PUFF = { colors: ['#ffd6ec', '#d6f4ff', '#fff3b0'], speed: 2.5, life: 0.9, size: 1.4, gravity: 1.5, drag: 1 };
 const CAR_TOOT = [523, 659, 784, 1047, 784, 1047];
 
+// Ringworld: the Spinkeeper. The giant brass gyroscope that keeps the ring turning, on a stone pedestal in the meadow.
+// A brass yoke turns on the pedestal's turntable; in it the outer ring tumbles on its pins, in that the middle ring, in
+// that the inner one, each on its own axis at right angles to the last (a real gimbal: every part only ever sweeps its
+// own shell, so nothing passes through anything). Chasing bulbs run round the rings, little planets ride them spinning
+// in place, and the pedestal's gears tick as it goes. Every half a minute the bulbs count in, an arpeggio rises, the
+// rings ease to a stop all lined up, their open middle facing you, and hold there with a chord: fly through the middle
+// then for +40 once ("Spot on!", the chord every time). Get through the middle while it tumbles, touching nothing, for
+// +25 once. The pedestal, yoke, rings and pins are solid (a knock); the little planets are a soft boing. It waits to
+// spin up again while you're inside it, and for its first second spinning up a ring only boings. Brass orrery lamps
+// stand round it on the grass. Trees and props under it are cleared away while it stands.
+export const SPINKEEPER = {
+  near: 500, far: 800, side: 0.35, drop: 1400, wait: 15, // ahead of you once you've been flying 15 s
+  slope: 8, base: 10,          // the ground may rise and fall this much under it; its pedestal reaches this far down
+  pedestal: [22, 5, 14, 7],    // the stone drum: radius and top; its brass-banded step: radius and top
+  hub: [6, 8.5],               // the turntable the yoke turns on: radius and top
+  centre: 44,                  // the gyroscope's middle, this high
+  yoke: [36, 1.3],             // the yoke's arc: radius and thickness
+  rings: [[31, 1.5], [24, 1.5], [17, 1.5]], // outer, middle and inner ring: radius and thickness
+  spins: [0.15, 0.35, 0.5, 0.7], // yoke, outer, middle, inner: how fast they turn (rad/s)
+  cycle: [18, 4, 6, 2],        // tumbling, easing into line (the count-in), lined up, spinning up again (s)
+  first: 8,                    // the first tumble is this long, so it lines up soon after you see it
+  hold: 3,                     // it holds on up to this much longer while you're inside it
+  soft: 1,                     // for this long spinning up, a ring is only a boing
+  pin: 0.8, planet: 2.3,       // the gimbal pins' thickness; the little planets' size
+  lamps: [52, 8],              // orrery lamps round it: how far out, how many
+  hide: 60,                    // props within this of its middle are cleared while it stands
+  heart: 15,                   // its open middle: through this far from the centre (inside every ring) counts
+  alignScore: 40, threadScore: 25,
+  tick: 0.6, hear: 450,        // the gears tick this often, heard within 450 m
+  tip: 600, collide: 300, dmg: 6, bumpEvery: 1.5,
+};
+const SPK_BRASS = '#d9a441', SPK_DARK = '#9a6a24', SPK_STONE = ['#cfc8b4', '#bfb7a2', '#ddd6c2'];
+const SPK_ENAMEL = ['#3cc8c8', '#ff7fb8', '#9a7aff'];
+const SPK_BLINK = ['#fff3b0', '#6a5a40', '#9fe8ff', '#3a5060'].map((c) => new THREE.Color(c)); // bulbs, on and off
+const SPK_COUNT = [523, 659, 784];           // the count-in: C E G, rising
+const SPK_CHORD = [523, 659, 784, 1047];     // lined up: a C chord
+const SPK_THREAD = [587, 740, 880, 1175];    // threaded it while it tumbles
+const _spkR = new THREE.Matrix4(), _spkP = new THREE.Vector3(), _spkV = new THREE.Vector3(), _spkN = new THREE.Matrix3();
+
 const GUM_COLORS = ['#ff4d8d', '#ffd23a', '#4dc4ff', '#7aff7a', '#b07aff', '#ff8a3a', '#ffffff'];
 
 const _Y = new THREE.Vector3(0, 1, 0), _qb = new THREE.Quaternion(), _qa = new THREE.Quaternion();
@@ -818,6 +857,7 @@ export class SetPieces {
     this.bowl = null; this.bowlT = 0; this.bowlTip = false; this.bowlLandTip = false;
     this.bowlMats = null; // made with the first bowl
     this.carousel = null; this.carT = 0; this.carWait = 0; this.carouselTip = false;
+    this.spinkeeper = null; this.spkT = 0; this.spkWait = 0; this.spinkeeperTip = false; this.spkMats = null; // Ringworld's gyroscope
     this.carMats = null; // made with the first carousel
     this.shrooms = [];
     this.shroomT = 0;
@@ -927,6 +967,7 @@ export class SetPieces {
     this.dropCafe(); this.cafeT = 0;
     this.dropBowl(); this.bowlT = 0;
     this.dropCarousel(); this.carT = 0; this.carWait = CAROUSEL.wait;
+    this.dropSpinkeeper(); this.spkT = 0; this.spkWait = SPINKEEPER.wait;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -1032,6 +1073,7 @@ export class SetPieces {
     if (this.kind === 'cafe') { this.updateCafe(dt); return; }
     if (this.kind === 'bowl') { this.updateBowl(dt); return; }
     if (this.kind === 'carousel') { this.updateCarousel(dt); return; }
+    if (this.kind === 'spinkeeper') { this.updateSpinkeeper(dt); return; }
     if (this.kind !== 'geysers') return;
     const G = this.G, p = G.player;
     if (!G.terrain.stale) this.topUp(); // not while a new land is still forming under the fog bank
@@ -10719,8 +10761,8 @@ export class SetPieces {
   }
 
   // Trees, houses and the like standing where it stands are cleared (and come back when it goes).
-  carHideProps(h) {
-    const T = this.G.terrain, C = CAROUSEL, ox = h.pos.x, oz = h.pos.z;
+  carHideProps(h, hide = CAROUSEL.hide) {
+    const T = this.G.terrain, ox = h.pos.x, oz = h.pos.z;
     if (!T?.chunks) return;
     if (h.hidden.some(([im]) => !im.parent?.parent)) h.hidden = h.hidden.filter(([im]) => im.parent?.parent); // (chunks rebuilt since: theirs are gone)
     for (const c of T.chunks.values()) {
@@ -10734,7 +10776,7 @@ export class SetPieces {
           im.getMatrixAt(i, _m4);
           const e = _m4.elements, px = e[12], py = e[13], pz = e[14], s = Math.hypot(e[0], e[1], e[2]);
           if (s < 1e-6 || py > h.pos.y + 80 || py < h.pos.y - 200) continue; // (already gone, or up in the sky)
-          if (Math.hypot(px - ox, pz - oz) - (bs ? bs.radius * s : 0) > C.hide) continue;
+          if (Math.hypot(px - ox, pz - oz) - (bs ? bs.radius * s : 0) > hide) continue;
           h.hidden.push([im, i, _m4.clone()]);
           im.setMatrixAt(i, _m4.makeScale(0, 0, 0));
           touched = true;
@@ -10901,5 +10943,389 @@ export class SetPieces {
       }
     } else { h.prevW = null; h.inside = null; }
     if (dist < C.drop) this.poseCarousel(dt, dist);
+  }
+
+  // ---- Ringworld: the Spinkeeper -----------------------------------------------------------------------------------
+  get spinkeeperInfo() { return this.spinkeeper; }
+
+  dropSpinkeeper() {
+    const h = this.spinkeeper;
+    if (!h) return;
+    this.G.scene.remove(h.group);
+    for (const geo of new Set(h.geos)) geo.dispose();
+    for (const m of h.mats) m.dispose(); // its bulbs' and lamps' own
+    for (const [im, i, m] of h.hidden) if (im.parent?.parent) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } // the props come back (those still about)
+    this.spinkeeper = null;
+  }
+
+  // Dry, gently rolling meadow out ahead, its rim not rising over the pedestal.
+  placeSpinkeeper() {
+    const G = this.G, p = G.player, C = SPINKEEPER, f = p.forward.clone().setY(0), sea = G.world.seaLevel;
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    for (let tries = 0; tries < 30; tries++) {
+      const d = rand(C.near, C.far), s = rand(-C.side, C.side) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+      const yaw = Math.atan2(p.pos.x - x, p.pos.z - z); // its +z toward you
+      let hi = -Infinity, lo = Infinity, ok = true;
+      for (const R of [0, 8, 16, C.pedestal[0]]) for (let k = 0; k < (R ? 12 : 1); k++) {
+        const a = k * Math.PI / 6, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
+        hi = Math.max(hi, g); lo = Math.min(lo, g);
+      }
+      if (!Number.isFinite(hi) || hi - lo > C.slope || lo < sea + 2) continue;
+      // The lamps stand on the meadow round it: not under water, not up over the pedestal, not down a dip.
+      for (const R of [C.lamps[0], C.lamps[0] + 3]) for (let k = 0; k < 16 && ok; k++) {
+        const a = k * Math.PI / 8, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
+        if (g < sea + 1 || g > hi + 2 || g < hi - C.base + 2) ok = false;
+      }
+      if (ok) return this.buildSpinkeeper(x, hi, z, yaw);
+    }
+    return null;
+  }
+
+  buildSpinkeeper(x, y, z, yaw) {
+    const G = this.G, C = SPINKEEPER, lam = (o = {}) => new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true, vertexColors: true, ...o });
+    const M = (this.spkMats ||= { paint: lam() });
+    const basic = (c) => new THREE.MeshBasicMaterial({ color: c });
+    const bulbA = basic('#fff3b0'), bulbB = basic('#9fe8ff'), lampMat = basic('#ffe9a0');
+    const g = new THREE.Group(), geos = [], mats = [bulbA, bulbB, lampMat];
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    const part = (list, geo, color, m) => {
+      const q = geo.index ? geo.toNonIndexed() : geo;
+      if (q !== geo) geo.dispose();
+      if (q.attributes.uv) q.deleteAttribute('uv');
+      if (q.attributes.normal) q.deleteAttribute('normal');
+      if (m) q.applyMatrix4(m);
+      _col.set(color);
+      const n = q.attributes.position.count, c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { c[i * 3] = _col.r; c[i * 3 + 1] = _col.g; c[i * 3 + 2] = _col.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      list.push(q);
+      return q;
+    };
+    const mat = (px, py, pz, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { _eu.set(rx, ry, rz); return _m4.makeRotationFromEuler(_eu).scale(_s3.set(sx, sy, sz)).setPosition(px, py, pz); };
+    const merge = (list) => {
+      if (!list.length) return null;
+      const geo = mergeGeometries(list);
+      for (const q of list) q.dispose();
+      list.length = 0;
+      if (!geo) return null;
+      geo.computeVertexNormals();
+      geos.push(geo);
+      return geo;
+    };
+    const merged = (list, material, parent) => { const geo = merge(list); if (!geo) return null; const m = new THREE.Mesh(geo, material); parent.add(m); return m; };
+    const ball = (L, r, color, px, py, pz, sx = 1, sy = 1, sz = 1, seg = 10) => part(L, new THREE.SphereGeometry(r, seg, Math.max(4, seg * 0.7 | 0)), color, mat(px, py, pz, 0, 0, 0, sx, sy, sz));
+    const cyl = (L, r0, r1, len, color, px, py, pz, ry = 0, rx = 0, rz = 0, seg = 10) => part(L, new THREE.CylinderGeometry(r0, r1, len, seg), color, mat(px, py, pz, ry, rx, rz));
+    const box = (L, w, hh, d, color, px, py, pz, ry = 0, rx = 0, rz = 0) => part(L, new THREE.BoxGeometry(w, hh, d), color, mat(px, py, pz, ry, rx, rz));
+    const [pR, pY, sR, sY] = C.pedestal, [hR, hY] = C.hub, cy = C.centre, [yR, yT] = C.yoke;
+    // ----- the stone pedestal: a banded drum, a ring of flowers, a brass-edged step -----
+    const S = [];
+    part(S, new THREE.CylinderGeometry(pR, pR + 1, C.base + pY, 48), SPK_STONE[0], mat(0, (pY - C.base) / 2, 0));
+    for (const by of [pY - 0.3, 0.6]) part(S, new THREE.TorusGeometry(pR + 0.15, 0.45, 6, 48), by > 1 ? SPK_BRASS : SPK_DARK, mat(0, by, 0, 0, Math.PI / 2));
+    for (let k = 0; k < 24; k++) { const a = (k + 0.5) * Math.PI / 12; box(S, 0.5, 2.6, 0.3, SPK_STONE[1], Math.sin(a) * (pR + 0.1), pY - 1.9, Math.cos(a) * (pR + 0.1), a); } // stone joints
+    for (let k = 0; k < 40; k++) { // flower clumps round the drum's top
+      const a = (k + 0.5) * Math.PI / 20, fr = (sR + pR) / 2 + 1, fx = Math.sin(a) * fr, fz = Math.cos(a) * fr;
+      ball(S, 1, '#4aa84a', fx, pY + 0.4, fz, 1.3, 0.6, 1.3, 6);
+      for (let j = 0; j < 3; j++) ball(S, 0.42, ['#ff7fb8', '#ffd23a', '#9a7aff', '#ff9a3a', '#ffffff'][(k + j) % 5], fx + Math.cos(a + j * 2.1) * 0.7, pY + 1, fz - Math.sin(a + j * 2.1) * 0.7, 1, 1, 1, 5);
+    }
+    part(S, new THREE.CylinderGeometry(sR, sR + 0.6, sY - pY, 40), SPK_STONE[2], mat(0, (pY + sY) / 2, 0));
+    part(S, new THREE.TorusGeometry(sR + 0.35, 0.45, 6, 40), SPK_BRASS, mat(0, sY - 0.15, 0, 0, Math.PI / 2));
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; part(S, new THREE.OctahedronGeometry(0.9), SPK_ENAMEL[k % 3], mat(Math.sin(a) * (sR + 0.5), (pY + sY) / 2, Math.cos(a) * (sR + 0.5), a, 0, 0, 1, 1.2, 0.35)); } // enamel studs
+    // ----- brass orrery lamps on the grass round it -----
+    const ground = (lx, lz) => this.carGround(x, z, yaw, lx, lz) - y;
+    const LMP = [], lampList = [], orrs = [];
+    const OR = [];
+    cyl(OR, 0.12, 0.12, 2.6, SPK_DARK, 1.3, 0.2, 0, 0, 0, Math.PI / 2, 4); ball(OR, 0.6, '#4f9ee8', 2.6, 0.2, 0, 1, 1, 1, 8); ball(OR, 0.35, '#ff9a3a', -1.4, -0.3, 0, 1, 1, 1, 6); cyl(OR, 0.08, 0.08, 1.4, SPK_DARK, -0.7, -0.05, 0, 0, 0, Math.PI / 2, 4);
+    const orrGeo = merge(OR);
+    for (let k = 0; k < C.lamps[1]; k++) {
+      const a = (k + 0.5) * Math.PI * 2 / C.lamps[1], lr = C.lamps[0], lx = Math.sin(a) * lr, lz = Math.cos(a) * lr, gy = ground(lx, lz);
+      cyl(S, 0.45, 0.6, 11.5, SPK_DARK, lx, gy + 5.5, lz, 0, 0, 0, 8);
+      cyl(S, 1.1, 1.3, 0.8, SPK_DARK, lx, gy + 0.2, lz, 0, 0, 0, 8);
+      part(S, new THREE.TorusGeometry(0.9, 0.18, 4, 12), SPK_BRASS, mat(lx, gy + 10.8, lz, 0, Math.PI / 2));
+      ball(LMP, 1.2, '#ffffff', lx, gy + 12, lz, 1, 1, 1, 10);
+      const o = new THREE.Mesh(orrGeo, M.paint);
+      o.position.set(lx, gy + 12, lz);
+      o.rotation.y = a;
+      g.add(o);
+      orrs.push(o);
+      lampList.push([lx, gy, lz]);
+    }
+    merged(LMP, lampMat, g);
+    merged(S, M.paint, g);
+    // ----- the pedestal's gears, ticking round on the drum's face -----
+    const GR = [];
+    part(GR, new THREE.CylinderGeometry(2.2, 2.2, 0.8, 16), SPK_BRASS, mat(0, 0, 0, 0, Math.PI / 2));
+    for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; box(GR, 0.8, 0.9, 0.8, SPK_BRASS, Math.cos(a) * 2.45, Math.sin(a) * 2.45, 0, 0, 0, a); }
+    cyl(GR, 0.7, 0.7, 1.4, SPK_DARK, 0, 0, 0.2, 0, Math.PI / 2, 0, 8);
+    for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5; box(GR, 0.35, 1.5, 0.3, SPK_DARK, Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0.35, 0, 0, a + Math.PI / 2); } // spokes
+    const gearGeo = merge(GR), gears = [];
+    for (let k = 0; k < 6; k++) {
+      const a = (k + 0.25) * Math.PI / 3, m = new THREE.Mesh(gearGeo, M.paint);
+      m.position.set(Math.sin(a) * (pR + 0.6), 2.2, Math.cos(a) * (pR + 0.6));
+      m.rotation.y = a;
+      g.add(m);
+      gears.push(m);
+    }
+    // ----- the yoke, turning on the turntable: its arc, end housings with finials, and the outer ring's pins -----
+    const yoke = new THREE.Group(), Y = [], R0 = C.rings[0][0];
+    yoke.position.set(0, cy, 0);
+    g.add(yoke);
+    cyl(Y, hR, hR + 0.4, hY - sY, SPK_DARK, 0, (sY + hY) / 2 - cy, 0, 0, 0, 0, 32);
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; box(Y, 0.6, 0.8, 0.9, SPK_BRASS, Math.sin(a) * (hR + 0.5), hY - 0.7 - cy, Math.cos(a) * (hR + 0.5), a); } // its teeth
+    cyl(Y, 3, 3.4, 9.5 - hY, SPK_BRASS, 0, (hY + 9.5) / 2 - cy, 0, 0, 0, 0, 16); // its collar (just under the rings' lowest sweep)
+    part(Y, new THREE.TorusGeometry(yR, yT, 8, 48, Math.PI), SPK_BRASS, mat(0, 0, 0, 0, 0, Math.PI)); // the lower half
+    for (const s of [-1, 1]) {
+      part(Y, new THREE.TorusGeometry(yR, 0.4, 4, 48, Math.PI), SPK_ENAMEL[0], mat(0, 0, s * (yT - 0.1), 0, 0, Math.PI));
+      ball(Y, 2.2, SPK_DARK, s * yR, 0, 0, 1, 1, 1, 12);
+      part(Y, new THREE.ConeGeometry(0.9, 3.2, 8), SPK_BRASS, mat(s * yR, 3.4, 0));
+      ball(Y, 0.6, SPK_ENAMEL[1], s * yR, 5.2, 0, 1, 1, 1, 8);
+      cyl(Y, C.pin, C.pin, yR - R0, SPK_DARK, s * (yR + R0) / 2, 0, 0, 0, 0, Math.PI / 2, 8);
+    }
+    merged(Y, M.paint, yoke);
+    // ----- the rings, each in the last, with their pins, bulbs and little planets -----
+    const axes = ['x', 'y', 'x'], ringG = [], planets = [];
+    const P0 = [], P1 = [], P2 = [];
+    ball(P0, 1, '#4f9ee8', 0, 0, 0, 1, 1, 1, 12); for (let k = 0; k < 5; k++) { const a = k * 1.3, b = (ghash(k, 4, 9) - 0.5) * 2; ball(P0, 0.42, '#5aaa3a', Math.cos(b) * Math.sin(a) * 0.78, Math.sin(b) * 0.78, Math.cos(b) * Math.cos(a) * 0.78, 1.4, 0.9, 1.4, 6); }
+    ball(P1, 1, '#ff9a3a', 0, 0, 0, 1, 1, 1, 12); for (let k = 0; k < 3; k++) cyl(P1, 1.01 - k * 0.05, 1.01 - k * 0.05, 0.16, '#e86a2a', 0, -0.4 + k * 0.4, 0, 0, 0, 0, 12); // stripes
+    ball(P2, 1, '#b07aff', 0, 0, 0, 1, 1, 1, 12); for (let k = 0; k < 6; k++) { const a = k * 1.05, b = (ghash(k, 7, 3) - 0.5) * 2.2; ball(P2, 0.22, '#e8d8ff', Math.cos(b) * Math.sin(a) * 0.92, Math.sin(b) * 0.92, Math.cos(b) * Math.cos(a) * 0.92, 1, 1, 0.5, 6); }
+    const pGeo = [merge(P0), merge(P1), merge(P2)];
+    let parent = yoke;
+    for (let i = 0; i < 3; i++) {
+      const rg = new THREE.Group(), L = [], BA = [], BB = [], [R, t] = C.rings[i];
+      parent.add(rg);
+      part(L, new THREE.TorusGeometry(R, t, 10, 72), SPK_BRASS);
+      for (const s of [-1, 1]) part(L, new THREE.TorusGeometry(R, 0.35, 4, 72), SPK_DARK, mat(0, 0, s * (t - 0.2)));
+      part(L, new THREE.TorusGeometry(R - t * 0.7, 0.45, 4, 72), SPK_ENAMEL[i]);
+      const at = (ax, v) => (ax === 'x' ? [v, 0] : [0, v]);
+      for (const s of [-1, 1]) {
+        const [a1, b1] = at(axes[i], s * R);
+        ball(L, t + 0.4, SPK_DARK, a1, b1, 0, 1, 1, 1, 10); // where its own pins come in
+        if (i < 2) {
+          const [Rn] = C.rings[i + 1], ax = axes[i + 1], [a2, b2] = at(ax, s * R), [cx, cy2] = at(ax, s * (R + Rn) / 2);
+          ball(L, t + 0.4, SPK_DARK, a2, b2, 0, 1, 1, 1, 10); // and where the next ring's pins go in
+          cyl(L, C.pin, C.pin, R - Rn, SPK_DARK, cx, cy2, 0, 0, 0, ax === 'x' ? Math.PI / 2 : 0, 8);
+        }
+      }
+      const n = [28, 22, 16][i];
+      for (let k = 0; k < n; k++) {
+        const ph = (k + 0.5) * Math.PI * 2 / n;
+        if (Math.min(Math.abs(Math.sin(ph)), Math.abs(Math.cos(ph))) < 0.21) continue; // (clear of the pins)
+        ball(k % 2 ? BB : BA, 0.45, '#ffffff', Math.cos(ph) * (R + t + 0.3), Math.sin(ph) * (R + t + 0.3), 0, 1, 1, 1, 6);
+      }
+      merged(L, M.paint, rg); merged(BA, bulbA, rg); merged(BB, bulbB, rg);
+      for (const ang of i < 2 ? [Math.PI / 4, Math.PI * 5 / 4] : [Math.PI / 2, Math.PI * 3 / 2]) {
+        const holder = new THREE.Group(), m = new THREE.Mesh(pGeo[(planets.length) % 3], M.paint);
+        holder.rotation.z = ang - Math.PI / 2; // its +y out from the ring's middle
+        holder.position.set(Math.cos(ang) * R, Math.sin(ang) * R, 0);
+        m.scale.setScalar(C.planet);
+        holder.add(m);
+        rg.add(holder);
+        planets.push({ holder, m, f: i + 1, R, ang, ph: planets.length * 1.7 });
+      }
+      ringG.push(rg);
+      parent = rg;
+    }
+    G.scene.add(g);
+    const h = (this.spinkeeper = {
+      group: g, geos, mats, pos: g.position, yaw, yoke, ringG, planets, gears, orrs, lampList, bulbA, bulbB,
+      a: [0, 0, 0, 0], es: [0, 0, 0, 0], et: [0, 0, 0, 0], phase: 'spin', pt: 0, spinFor: C.first, rate: 1, hop: 0, extra: 0, gearA: 0,
+      frames: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()],
+      inv: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()],
+      t: 0, hidden: [], seenProps: new WeakSet(), hideT: 0, tickT: 0, ticks: 0, counts: 0, aligned: 0,
+      inOuter: false, passHit: false, entry: null, spots: 0, threads: 0, spotGot: false, threadGot: false,
+      bumpT: 0, knocks: 0, boings: 0, boingT: 0, seen: false,
+    });
+    this.spkFrames(h);
+    return h;
+  }
+
+  // Where each moving part is: the yoke's frame, then the outer, middle and inner ring's, in its own frame.
+  spkFrames(h) {
+    const a = h.a, F = h.frames;
+    F[0].makeRotationY(a[0]).setPosition(0, SPINKEEPER.centre, 0);
+    F[1].multiplyMatrices(F[0], _spkR.makeRotationX(a[1]));
+    F[2].multiplyMatrices(F[1], _spkR.makeRotationY(a[2]));
+    F[3].multiplyMatrices(F[2], _spkR.makeRotationX(a[3]));
+    for (let i = 0; i < 4; i++) h.inv[i].copy(F[i]).invert();
+  }
+
+  // Tumbling, easing into line facing you, holding, spinning up again.
+  spkTurn(h, dt, L, dC, dist, vol) {
+    const G = this.G, C = SPINKEEPER, [, tEase, tHold, tUp] = C.cycle, TAU = Math.PI * 2;
+    h.pt += dt;
+    if (h.phase === 'spin' || h.phase === 'up') {
+      const k = h.phase === 'up' ? Math.min(1, h.pt / tUp) : 1;
+      for (let i = 0; i < 4; i++) h.a[i] = (h.a[i] + C.spins[i] * k * dt) % TAU;
+      h.rate = k;
+      if (h.phase === 'up' && h.pt >= tUp) { h.phase = 'spin'; h.pt = 0; }
+      else if (h.phase === 'spin' && h.pt >= h.spinFor) {
+        h.phase = 'ease'; h.pt = 0; h.counts++;
+        const face = Math.atan2(L.x, L.z); // its open middle toward you, wherever you are now
+        for (let i = 0; i < 4; i++) { // the next lined-up angle a little ahead, so it eases on without turning back
+          const s = h.a[i], want = i ? 0 : face, lead = s + C.spins[i] * tEase / 2;
+          h.es[i] = s; h.et[i] = want + (i ? Math.ceil : Math.round)((lead - want) / Math.PI) * Math.PI; // (the yoke takes the nearer face: a quarter turn at most)
+        }
+        if (dist < C.hear) SPK_COUNT.forEach((f, j) => G.audio?.tone?.(f, 0.4, { type: 'triangle', vol: 0.035 * vol, delay: j * tEase / 3 }));
+      }
+    } else if (h.phase === 'ease') {
+      const u = Math.min(1, h.pt / tEase), u2 = u * u, u3 = u2 * u, h10 = u3 - 2 * u2 + u, h01 = 3 * u2 - 2 * u3; // slowing from its spin to a stop, right on the line
+      for (let i = 0; i < 4; i++) h.a[i] = h.es[i] + C.spins[i] * tEase * h10 + (h.et[i] - h.es[i]) * h01;
+      h.rate = 1 - u;
+      if (u >= 1) {
+        h.phase = 'hold'; h.pt = 0; h.aligned++;
+        for (let i = 0; i < 4; i++) h.a[i] = h.et[i] % TAU;
+        if (dist < C.hear) SPK_CHORD.forEach((f, j) => G.audio?.tone?.(f, 1.6, { type: 'triangle', vol: 0.03 * vol, delay: j * 0.05 }));
+      }
+    } else if (h.phase === 'hold') {
+      h.rate = 0;
+      if (h.pt >= tHold && !(dC < C.yoke[0] && h.pt < tHold + C.hold)) { h.phase = 'up'; h.pt = 0; h.spinFor = C.cycle[0]; } // (it waits for you while you're inside it)
+    }
+    h.hop = h.phase === 'hold' ? 0.8 * Math.abs(Math.sin(h.pt * 5)) : 0; // the little planets hop for joy
+  }
+
+  // Solid: the pedestal, the turntable, the yoke, the rings and their pins, the lamp posts; the little planets boing. L is in its frame.
+  spkSolid(h, L, r, push) {
+    const C = SPINKEEPER, dd = Math.hypot(L.x, L.z);
+    if (dd > C.lamps[0] + 6 + r || L.y > C.centre + C.yoke[0] + 8 + r) return;
+    const drum = (R, y0, y1) => { // an upright cylinder about its middle
+      const d = Math.hypot(L.x, L.z);
+      if (d >= R + r || L.y <= y0 - r || L.y >= y1 + r) return;
+      const up = y1 + r - L.y, down = L.y - (y0 - r), out = R + r - d;
+      if (up <= out && up <= down) push(0, up, 0);
+      else if (out <= down && d > 1e-3) push(L.x / d * out, 0, L.z / d * out);
+      else if (out <= down) push(out, 0, 0);
+      else push(0, -down, 0);
+    };
+    const inFrame = (f) => (f < 0 ? _spkP.copy(L) : _spkP.copy(L).applyMatrix4(h.inv[f]));
+    const out = (f, vx, vy, vz, soft) => { _spkV.set(vx, vy, vz); if (f >= 0) _spkV.applyMatrix3(_spkN.setFromMatrix4(h.frames[f])); push(_spkV.x, _spkV.y, _spkV.z, soft); };
+    const seg = (f, ax, ay, az, bx, by, bz, rad, soft = false) => {
+      const P = inFrame(f), ux = bx - ax, uy = by - ay, uz = bz - az, uu = ux * ux + uy * uy + uz * uz;
+      const k = uu > 0 ? Math.min(1, Math.max(0, ((P.x - ax) * ux + (P.y - ay) * uy + (P.z - az) * uz) / uu)) : 0;
+      const dx = P.x - (ax + ux * k), dy = P.y - (ay + uy * k), dz = P.z - (az + uz * k), d = Math.hypot(dx, dy, dz), R = rad + r;
+      if (d < R) { if (d > 1e-3) { const m = (R - d) / d; out(f, dx * m, dy * m, dz * m, soft); } else out(f, R, 0, 0, soft); }
+    };
+    const torus = (f, R, t, soft, arc = false) => { // a ring in its frame's xy plane (the yoke's: only its lower half)
+      const P = inFrame(f), q = Math.hypot(P.x, P.y);
+      if (Math.abs(P.z) > t + r || Math.abs(q - R) > t + r) return;
+      let cx, cy;
+      if (arc && P.y > 0) { cx = P.x >= 0 ? R : -R; cy = 0; } // (past its ends)
+      else if (q > 1e-6) { cx = P.x / q * R; cy = P.y / q * R; } else { cx = R; cy = 0; }
+      const dx = P.x - cx, dy = P.y - cy, dz = P.z, d = Math.hypot(dx, dy, dz), RR = t + r;
+      if (d < RR) { if (d > 1e-4) { const m = (RR - d) / d; out(f, dx * m, dy * m, dz * m, soft); } else out(f, 0, 0, RR, soft); }
+    };
+    const [pR, pY, sR, sY] = C.pedestal, [hR, hY] = C.hub, [yR, yT] = C.yoke;
+    drum(pR + 0.8, -C.base, pY); drum(sR + 0.6, pY, sY); drum(hR + 0.9, sY, hY); drum(3.4, hY, 9.5);
+    if (Math.hypot(L.x, L.y - C.centre, L.z) < yR + 6 + r) {
+      torus(0, yR, yT, false, true);
+      for (const s of [-1, 1]) { seg(0, s * yR, 0, 0, s * yR, 0, 0, 2.2); seg(0, s * yR, 0, 0, s * yR, 5.2, 0, 0.9); seg(0, s * C.rings[0][0], 0, 0, s * yR, 0, 0, C.pin); }
+      const soft = h.phase === 'up' && h.pt < C.soft; // just spinning up: a ring only boings
+      const axes = ['x', 'y', 'x'];
+      for (let i = 0; i < 3; i++) {
+        const [R, t] = C.rings[i];
+        torus(i + 1, R, t, soft);
+        if (i < 2) { // the next ring's pins, in this one's frame
+          const Rn = C.rings[i + 1][0], ax = axes[i + 1];
+          for (const s of [-1, 1]) {
+            if (ax === 'x') seg(i + 1, s * Rn, 0, 0, s * R, 0, 0, C.pin, soft);
+            else seg(i + 1, 0, s * Rn, 0, 0, s * R, 0, C.pin, soft);
+          }
+        }
+      }
+      for (const q of h.planets) { const pr = q.R + h.hop, px = Math.cos(q.ang) * pr, py = Math.sin(q.ang) * pr; seg(q.f, px, py, 0, px, py, 0, C.planet, true); }
+    }
+    if (dd > C.lamps[0] - 6 - r) {
+      for (const [lx, gy, lz] of h.lampList) {
+        if (Math.abs(lx - L.x) > 6 + r || Math.abs(lz - L.z) > 6 + r) continue;
+        seg(-1, lx, gy, lz, lx, gy + 12, lz, 0.6);
+        seg(-1, lx, gy + 12, lz, lx, gy + 12, lz, 1.4);
+      }
+    }
+  }
+
+  // The moving parts, while you're in sight of it.
+  poseSpinkeeper() {
+    const h = this.spinkeeper, t = h.t;
+    h.yoke.rotation.y = h.a[0]; h.ringG[0].rotation.x = h.a[1]; h.ringG[1].rotation.y = h.a[2]; h.ringG[2].rotation.x = h.a[3];
+    for (let k = 0; k < h.gears.length; k++) h.gears[k].rotation.z = (k % 2 ? -1 : 1) * h.gearA;
+    for (let k = 0; k < h.orrs.length; k++) h.orrs[k].rotation.y = t * 0.8 + k;
+    for (const q of h.planets) { const pr = q.R + h.hop; q.holder.position.set(Math.cos(q.ang) * pr, Math.sin(q.ang) * pr, 0); q.m.rotation.x = t * 1.5 + q.ph; } // (rolling along the ring, like a bead on a wire)
+    // The bulbs: a lazy chase while it tumbles, a fast count-in as it lines up, all bright when it's lined up.
+    const on = h.phase === 'hold' ? -1 : Math.floor(t * (h.phase === 'ease' ? 6 : 2.5)) % 2;
+    h.bulbA.color.copy(on !== 1 ? SPK_BLINK[0] : SPK_BLINK[1]);
+    h.bulbB.color.copy(on !== 0 ? SPK_BLINK[2] : SPK_BLINK[3]);
+  }
+
+  updateSpinkeeper(dt) {
+    if (!Number.isFinite(dt)) dt = 0;
+    const G = this.G, p = G.player, C = SPINKEEPER;
+    if (this.spinkeeper && Math.hypot(this.spinkeeper.pos.x - p.pos.x, this.spinkeeper.pos.z - p.pos.z) > C.drop) this.dropSpinkeeper();
+    if (!p.landed && !p.dead) this.spkWait -= dt;
+    if (!this.spinkeeper && this.spkWait <= 0 && !G.terrain.stale && (this.spkT -= dt) <= 0) { this.spkT = 0.5; this.placeSpinkeeper(); }
+    const h = this.spinkeeper;
+    if (!h) return;
+    const dist = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z), vol = Math.max(0, 1 - dist / C.hear);
+    h.t += dt;
+    h.bumpT = Math.max(0, h.bumpT - dt); h.boingT = Math.max(0, h.boingT - dt);
+    if ((h.hideT -= dt) <= 0) { h.hideT = 0.5; this.carHideProps(h, C.hide); }
+    const L = this.archLocal(h, _local);
+    this.spkTurn(h, dt, L, Math.hypot(L.x, L.y - C.centre, L.z), dist, vol);
+    this.spkFrames(h);
+    h.gearA += dt * (0.4 + 1.4 * h.rate);
+    // The gears tick while it tumbles.
+    if (dist < C.hear && (h.phase === 'spin' || h.phase === 'up') && (h.tickT -= dt) <= 0) {
+      h.tickT = C.tick;
+      G.audio?.tone?.(h.ticks++ % 2 ? 900 : 1200, 0.04, { type: 'square', vol: 0.012 * vol });
+    }
+    if (!h.seen && dist < C.tip) {
+      h.seen = true;
+      if (!this.spinkeeperTip) { this.spinkeeperTip = true; G.ui.notify('The Spinkeeper! When its rings line up, fly through the middle.', 'info', 4, 1); }
+    }
+    if (!p.dead && dist < C.collide) {
+      const r = 2.5 * (p.sizeScale || 1), cs = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+      let hit = false, hard = false, boing = false, allUp = true;
+      this.spkSolid(h, L, r, (mx, my, mz, rubber) => { p.pos.x += mx * cs + mz * sn; p.pos.z += -mx * sn + mz * cs; p.pos.y += my; this.archLocal(h, L); hit = true; if (rubber) boing = true; else { hard = true; if (mx || mz || my <= 0) allUp = false; } });
+      const soft = hit && (!hard || (allUp && !!p.canLandOn?.(p.pos.y, dt))); // a planet (a boing), or a gentle, level touch on the pedestal: no knock
+      if (boing && h.boingT <= 0) {
+        h.boingT = 0.4; h.boings++;
+        G.audio?.tone?.(330, 0.25, { type: 'sine', vol: 0.05, slide: 220 });
+        G.fx.emit(p.pos, 8, { colors: ['#fff3b0', '#9fe8ff'], speed: 6, life: 0.5, size: 1.2, drag: 1 });
+      }
+      // Through its open middle: in one side of its heart and out the other, having touched nothing on the way.
+      const dx = L.x, dy = L.y - C.centre, dz = L.z, dC = Math.hypot(dx, dy, dz);
+      if (dC < C.yoke[0]) { if (!h.inOuter) { h.inOuter = true; h.passHit = false; } } else h.inOuter = false;
+      if (hit && !soft) h.passHit = true;
+      if (dC < C.heart) { if (!h.entry && dC > 1e-3) h.entry = [dx / dC, dy / dC, dz / dC]; }
+      else if (h.entry) {
+        const dot = h.entry[0] * dx + h.entry[1] * dy + h.entry[2] * dz;
+        if (dot < 0 && !h.passHit) {
+          const lined = h.phase === 'hold' || (h.phase === 'up' && h.pt < C.soft);
+          if (lined) {
+            h.spots++;
+            G.audio?.sparkle?.();
+            SPK_CHORD.forEach((f, j) => G.audio?.tone?.(f * 2, 0.6, { type: 'triangle', vol: 0.035, delay: j * 0.07 }));
+            G.fx.emit(p.pos, 40, { colors: [SPK_BRASS, '#fff3b0', '#9fe8ff', '#ffffff'], speed: 14, life: 1.2, size: 1.8, gravity: -2, drag: 0.6 });
+            if (!h.spotGot) { h.spotGot = true; G.score += C.alignScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.alignScore} Spot on!`); }
+            else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Spot on!');
+          } else {
+            h.threads++;
+            SPK_THREAD.forEach((f, j) => G.audio?.tone?.(f, j === SPK_THREAD.length - 1 ? 0.5 : 0.12, { type: 'square', vol: 0.025, delay: j * 0.09 }));
+            G.fx.emit(p.pos, 30, { colors: [SPK_BRASS, '#ff7fb8', '#3cc8c8'], speed: 12, life: 1, size: 1.6, gravity: -2, drag: 0.7 });
+            if (!h.threadGot) { h.threadGot = true; G.score += C.threadScore; G.fx.popText(p.pos.clone().setY(p.pos.y + 6), `+${C.threadScore} Threaded it!`); }
+            else G.fx.popText(p.pos.clone().setY(p.pos.y + 6), 'Threaded it!');
+          }
+        }
+        h.entry = null;
+      }
+      if (hit && !soft && h.bumpT <= 0) {
+        h.bumpT = C.bumpEvery; h.knocks++;
+        p.damage(C.dmg);
+        G.audio?.tone?.(150, 0.22, { type: 'triangle', vol: 0.07, slide: -60 });
+        G.audio?.tone?.(75, 0.3, { type: 'sine', vol: 0.05 });
+        G.fx.emit(p.pos, 14, { colors: [SPK_BRASS, '#fff3b0', '#ffffff'], speed: 10, life: 0.7, size: 1.6, drag: 0.8 });
+      }
+    } else { h.entry = null; h.inOuter = false; }
+    if (dist < C.drop) this.poseSpinkeeper();
   }
 }
