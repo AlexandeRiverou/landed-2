@@ -310,6 +310,11 @@ hold `F` (controller `Y`, touch 🚀) and a ring closes on the enemy nearest you
 LOCKED, let go and one homing missile flies at it for 24 damage (a regular enemy in one hit, a big chunk of a boss). It reloads slowly (50 s,
 `MISSILE.recharge`, a press too soon says it's still reloading; on touch the 🚀 button is gray with a blue ring filling round it), so it's a shot to save for something big. Without the upgrade
 there is no missile, no bar and no touch button. The developer menu's Upgrades section fits it free or reloads it.
+The second is **Engine Cut-off** (6 coins, `src/engine.js`): press `G` (controller `B`, touch 🔑) to cut the engine
+mid-flight. The prop winds down and the plane glides: no boost, a dive builds speed, a climb bleeds it, and it always
+sinks a little (`ENGINE`). Too slow and it stalls, the nose dropping on its own. Press again to restart (a one-second
+cough). A touchdown with the engine off is a dead-stick landing, +150 on top of the grade; on the ground it rolls to a
+stop and won't take off until you restart. A respawn, a new run or the Prism Vault always has it running.
 Saved in `localStorage` (`landed.hangar`, `landed.plane`, `landed.paint`, `landed.upgrades`).
 
 **Boss Book** (`src/bossbook.js`): Boss Rush's buttons on top (kept off the title card), then a page per boss in `BOSSES`, each a locked "???" (with only a vague hint: the

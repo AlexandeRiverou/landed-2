@@ -6,7 +6,7 @@
 export const SECTIONS = [
   ['✈️ Flying', 'keys', [
     ['W / ↑', 'climb'], ['S / ↓', 'dive'], ['A D / ← →', 'bank & turn'], ['Q E', 'rudder'],
-    ['Shift', 'boost'], ['Space / click', 'shoot'], ['F (hold, let go)', '🚀 lock-on missile (Hangar upgrade)'],
+    ['Shift', 'boost'], ['Space / click', 'shoot'], ['F (hold, let go)', '🚀 lock-on missile (Hangar upgrade)'], ['G', '🔑 engine off / on (Hangar upgrade)'],
     ['Double-tap ↑', 'turn back'], ['Double-tap ↓', 'dive back'], ['Double-tap ← →', 'barrel roll'],
     ['Land', 'slow, level, gentle sink'], ['W / ↑ on the ground', 'take off'],
   ]],
@@ -20,7 +20,7 @@ export const SECTIONS = [
     ['G', 'thirds grid'], ['L', '🖼️ your photos'], ['H', 'hide hints'], ['R', 'reset camera'], ['Space', 'snap'], ['V / Esc', 'back'],
   ]],
   ['🎮 Controller', 'all', [
-    ['Left stick', 'fly'], ['RT / A', 'shoot'], ['LT / X', 'boost'], ['Y (hold, let go)', '🚀 missile (Hangar upgrade)'], ['LB RB', 'rudder'], ['Right stick', 'stunts'],
+    ['Left stick', 'fly'], ['RT / A', 'shoot'], ['LT / X', 'boost'], ['Y (hold, let go)', '🚀 missile (Hangar upgrade)'], ['B', '🔑 engine off / on (Hangar upgrade)'], ['LB RB', 'rudder'], ['Right stick', 'stunts'],
     ['View', 'invert pitch'], ['Start', 'pause'], ['Y (paused)', '📷 Photo Mode'],
   ]],
   ['🎮 Controller in Photo Mode', 'all', [
@@ -29,7 +29,7 @@ export const SECTIONS = [
     ['View', '🖼️ your photos'], ['R3', 'hide hints'], ['B', 'back'],
   ]],
   ['📱 Touch', 'touch', [
-    ['Drag', 'steer, anywhere on the screen'], ['BOOST · FIRE', 'buttons on the right'], ['🚀 (hold, let go)', 'lock-on missile (Hangar upgrade)'],
+    ['Drag', 'steer, anywhere on the screen'], ['BOOST · FIRE', 'buttons on the right'], ['🚀 (hold, let go)', 'lock-on missile (Hangar upgrade)'], ['🔑', 'engine off / on (Hangar upgrade)'],
     ['Flick twice ← →', 'barrel roll'], ['Flick twice ↑', 'turn back'], ['Flick twice ↓', 'dive back'],
     ['☁️ button', 'Relax Mode'], ['Drag up on the ground', 'take off'],
     ['Photo Mode', 'drag to look, hold ⟲ ⟳ to orbit, pinch to zoom'],

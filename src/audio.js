@@ -39,14 +39,14 @@ export class Sfx {
   update() { this.music?.update(); }
 
   // wind01: 0 at cruise, 1 at full boost (main.js step).
-  setEngine(ratio, on, wind01 = 0) {
+  setEngine(ratio, on, wind01 = 0, windOn = on) { // windOn: the wind can blow with the engine cut (engine.js)
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.eng.frequency.setTargetAtTime(50 + ratio * 30, t, 0.3);
     this.eng2.frequency.setTargetAtTime(25 + ratio * 15, t, 0.3);
     this.engFilter.frequency.setTargetAtTime(120 + ratio * 160, t, 0.3);
     this.engGain.gain.setTargetAtTime(on ? 0.015 : 0, t, 0.4); // quiet: no droning
-    this.windGain.gain.setTargetAtTime(on ? 0.09 * wind01 : 0, t, 0.3);
+    this.windGain.gain.setTargetAtTime(windOn ? 0.09 * wind01 : 0, t, 0.3);
   }
 
   tone(freq, dur, { type = 'sine', vol = 0.2, slide = 0, delay = 0, pan = 0 } = {}) {
