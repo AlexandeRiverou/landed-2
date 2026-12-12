@@ -1541,6 +1541,8 @@ try {
       const p = G.player, V = p.pos.constructor, u = e.mesh.userData, T = G.terrain, mv = () => e.mv || {};
       const r = { volleys: [], onGround: 0, frames: 0, walked: 0, lift: [9, -9], trail: 0, sideOn: 0, faceYou: 0 };
       const feet = () => window.HERMIT_FEET_FOR_TEST * e.mesh.scale.x, leg = u.crabLegs[1];
+      const made = [], fireOrb = G.enemies.fireOrb, ownFO = Object.hasOwn(G.enemies, 'fireOrb');
+      G.enemies.fireOrb = function (...a) { const o = fireOrb.apply(this, a); made.push(o); return o; };
       // 150 m from him, 40 m up, facing him (his Geyser Row only comes from in front of you).
       const park = () => {
         const d = new V(p.pos.x - e.pos.x, 0, p.pos.z - e.pos.z);
@@ -1558,9 +1560,12 @@ try {
       const clear = () => { G.enemies.shots.splice(0).forEach((x) => G.scene.remove(x.mesh)); G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x)); };
       const fly = (n, until = () => false) => {
         for (let i = 0; i < n; i++) {
-          const shots0 = new Set(G.enemies.shots), v0 = mv().volleys, at = e.pos.clone();
+          const v0 = mv().volleys, at = e.pos.clone();
+          made.length = 0;
           p.grace = 1; p.health = p.maxHealth; e.hp = e.maxHp; park(); step(1);
-          if (mv().volleys > v0) r.volleys.push(G.enemies.shots.filter((x) => !shots0.has(x) && x.src === e).length);
+          // A volley is the bubbles he fires, counted as they leave him: one that bursts on a bump of the seabed in
+          // the same frame still came out in the volley (`burst` counts those).
+          if (mv().volleys > v0) { const mine = made.filter((x) => x.src === e); r.volleys.push(mine.length); r.burst = (r.burst || 0) + mine.filter((x) => !G.enemies.shots.includes(x)).length; }
           r.frames++;
           if (Math.abs(e.pos.y - feet() - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) r.onGround++;
           r.walked += Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
@@ -1637,6 +1642,7 @@ try {
       for (const c of u.parts.filter((x) => x.name === 'pincer')) { let n = 0; while (!c.broken && n < 60) { G.enemies.damagePart(e, c, 1, c.obj.getWorldPosition(new V())); n++; } r.clawHits = n; }
       r.bare = row('gap');
       r.volleys = r.volleys.slice(0, 4);
+      if (ownFO) G.enemies.fireOrb = fireOrb; else delete G.enemies.fireOrb;
       r.onGround = r.frames ? +(r.onGround / r.frames).toFixed(2) : 0;
       delete r.frames;
       return r;
