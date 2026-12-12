@@ -7975,8 +7975,8 @@ try {
   }
   report.rush = rush;
 
-  // Story campaign (campaign.js, paint.js): the title card's 📖 CAMPAIGN opens an 8-chapter map (chapter 1 open, 2 and
-  // 3 locked until the one before is cleared, the rest coming soon). A chapter flies in its own land, washed out; flying
+  // Story campaign (campaign.js, paint.js): the title card's 📖 CAMPAIGN opens an 8-chapter map (chapter 1 open, the
+  // others locked until the one before is cleared). A chapter flies in its own land, washed out; flying
   // low paints the ground under the plane, objectives splash paint and never change the land or bring a random boss; a
   // full meter wakes the land's boss, and beating it brings the colour back and clears the chapter (stars saved, NEXT
   // CHAPTER opens chapter 2, no Continue); FREE FLIGHT leaves the campaign in full colour.
@@ -8059,13 +8059,38 @@ try {
     await cp.click('#go-mode');
     camp.free = await cp.evaluate(async () => {
       const G = window.G, { WASH } = await import('./src/paint.js');
-      // Chapter 3 is the last one built: its clear says the story so far ends there and chapter 4 is coming soon.
-      const C = G.campaign, saved = { ...C };
-      Object.assign(C, { index: 2, won: true, recorded: true, got: 3, clock: 100 });
-      const fin = C.record();
-      Object.assign(C, { index: saved.index, won: saved.won, recorded: saved.recorded, got: saved.got, clock: saved.clock });
-      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden'), soon: fin.soon, again: fin.again };
+      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden') };
     });
+    // Chapter 8 (every chapter before it cleared): Grumbleglobe itself, no paint and no objectives, the planet comes
+    // after the intro. Beat it and the ending plays: home to the Meadowlands, no enemies, no planes lost, the credit
+    // cards, then THE END, and the Rainbow Restorer paint unlocks in the Hangar.
+    camp.finale = await cp.evaluate(() => {
+      const G = window.G, C = G.campaign, o = G.objectives, p = G.player, out = {};
+      const steps = (s) => { for (let k = 0; k < s * 30; k++) G.step(1 / 30); };
+      out.lockedPaint = G.hangar.unlocked({ story: true }) === false;
+      C.save.stars = Object.fromEntries(C.chapters.slice(0, -1).map((c) => [c.id, 1]));
+      C.refresh();
+      out.open = !document.querySelector('#camp-panel .camp-chip[data-chapter="7"]').disabled;
+      G.endRun(); // out of the free flight, onto the Game Over card, where a chapter can start
+      G.flyCampaign(7);
+      out.start = { on: C.on, land: G.zones.current.name, phase: C.phase, badge: document.getElementById('camp-badge').textContent };
+      steps(3); out.early = !o.current; // the intro first
+      let t = 0; while (!o.current?.siege && t < 20) { steps(0.5); t += 0.5; }
+      out.siege = !!o.current?.siege; out.phase = C.phase;
+      o.complete(false); // the planet beaten
+      out.done = C.phase; out.won = C.won;
+      steps(6.5);
+      out.credits = C.phase; out.finished = C.finished; out.paint = G.hangar.unlocked({ story: true });
+      steps(5);
+      out.home = G.zones.current.name; out.badge = document.getElementById('camp-badge').textContent;
+      out.card = document.querySelector('#banner h1')?.textContent;
+      const lives = p.lives; p.god = false; p.crash('ground'); out.free = p.lives === lives; p.god = true;
+      out.calm = G.enemies.calmTimer > 0 && !G.enemies.list.some((e) => !e.dead && e.boss);
+      let k = 0; while (!G.gameOver && k < 30 * 60) { G.step(1 / 30); k++; }
+      out.over = G.gameOver;
+      return out;
+    }).catch((e) => ({ error: String(e) }));
+    camp.end = await card();
     await ctx.close();
   }
   report.camp = camp;
@@ -9060,8 +9085,8 @@ try {
     [shop.before.open && shop.before.rows.pup.text === 'FLYING' && shop.before.rows.dart.text === 'BUY' && !shop.before.rows.dart.off && shop.before.rows.hornet.text === 'NEED 7 MORE' && shop.before.rows.hornet.off, `hangar: Sky Pup flying, Dart (3) for sale, Twin Hornet (12) out of reach with 5 coins (${JSON.stringify(shop.before)})`],
     [shop.after.wallet === 2 && shop.after.kind === 'dart' && Math.abs(shop.after.speed - 44 * 1.08) < 0.01 && shop.after.hull === 90 && Math.abs(shop.after.regen - 1.15) < 1e-9 && shop.after.rows.dart.text === 'FLYING' && shop.after.rows.pup.text === 'FLY THIS' && shop.after.sub.startsWith('🪙 2 coins'), `hangar: buying the Dart takes 3 coins and flies it at once (+8% speed, 90 hull, boost refills 15% faster) (${JSON.stringify(shop.after)})`],
     [!shop.enterStarted && shop.closed && shop.titleAfter[0] === '🛩️ HANGAR · 🪙 2', `hangar: Enter in a panel doesn't take off, Escape closes it, the title button shows the new wallet (${JSON.stringify({ enter: shop.enterStarted, closed: shop.closed, title: shop.titleAfter })})`],
-    [shop.paint.fresh.factory.on && !shop.paint.fresh.factory.off && shop.paint.fresh.paper.off && shop.paint.fresh.paper.text.includes('Lv 2') && Object.keys(shop.paint.fresh).length === 12 && Object.values(shop.paint.fresh).filter((t) => t.off).length === 11 && shop.paint.freshCoat.name === 'Dart' && shop.paint.freshCoat.head.includes('1/12') && !shop.paint.lockedPick, `paint shop: a fresh save shows 12 liveries, Factory Paint on (the Dart's own paint) and 11 locked by rank; a locked one can't be picked (${JSON.stringify({ fresh: shop.paint.fresh.paper, coat: shop.paint.freshCoat, lockedPick: shop.paint.lockedPick })})`],
-    [Object.values(shop.paint.five).filter((t) => !t.off).length === 5 && shop.paint.five.storm && !shop.paint.five.storm.off && shop.paint.five.sorbet.off === false && shop.paint.five.cola.off && shop.paint.storm.name === 'Storm Chaser' && !shop.paint.storm.glow && shop.paint.storm.tiles.storm.on && !shop.paint.storm.tiles.factory.on && shop.paint.storm.head.includes('5/12') && shop.paint.storm.caption.startsWith('Storm Chaser'), `paint shop: a career best of Level 5 unlocks five liveries; Storm Chaser paints the plane at once, no glow (${JSON.stringify(shop.paint.storm)})`],
+    [shop.paint.fresh.factory.on && !shop.paint.fresh.factory.off && shop.paint.fresh.paper.off && shop.paint.fresh.paper.text.includes('Lv 2') && Object.keys(shop.paint.fresh).length === 13 && Object.values(shop.paint.fresh).filter((t) => t.off).length === 12 && shop.paint.fresh.rainbow?.text.includes('Story') && shop.paint.freshCoat.name === 'Dart' && shop.paint.freshCoat.head.includes('1/13') && !shop.paint.lockedPick, `paint shop: a fresh save shows 13 liveries, Factory Paint on (the Dart's own paint), 11 locked by rank and Rainbow Restorer by the story; a locked one can't be picked (${JSON.stringify({ fresh: shop.paint.fresh.paper, coat: shop.paint.freshCoat, lockedPick: shop.paint.lockedPick })})`],
+    [Object.values(shop.paint.five).filter((t) => !t.off).length === 5 && shop.paint.five.storm && !shop.paint.five.storm.off && shop.paint.five.sorbet.off === false && shop.paint.five.cola.off && shop.paint.storm.name === 'Storm Chaser' && !shop.paint.storm.glow && shop.paint.storm.tiles.storm.on && !shop.paint.storm.tiles.factory.on && shop.paint.storm.head.includes('5/13') && shop.paint.storm.caption.startsWith('Storm Chaser'), `paint shop: a career best of Level 5 unlocks five liveries; Storm Chaser paints the plane at once, no glow (${JSON.stringify(shop.paint.storm)})`],
     [shop.paint.phoenix.name === 'Phoenix' && shop.paint.phoenix.glow && shop.paint.paper.name === 'Paper Plane' && !shop.paint.paper.glow, `paint shop: Phoenix's trim glows, and Paper Plane after it leaves no glow (${JSON.stringify({ phoenix: shop.paint.phoenix, paper: shop.paint.paper })})`],
     [shop.reloaded.livery === 'paper' && shop.reloaded.skin === 'Paper Plane' && shop.flight.skin === 'Paper Plane' && shop.newPaint, `paint shop: the livery survives a reload and a fresh run, and a career-best promotion announces new paint (${JSON.stringify({ livery: shop.reloaded.livery, skin: shop.reloaded.skin, flight: shop.flight.skin, newPaint: shop.newPaint })})`],
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
@@ -9087,11 +9112,13 @@ try {
     [(({ flight: f }) => f.killed2 && f.third === 'sunBeetle' && f.lands.includes(f.land3) && f.killed3 && f.fourth === 'carrier' && f.sea4 && /^💀 Boss 4\/10 · \d:\d\d$/.test(f.badge) && f.objectivesLeft === 3)(rush), `boss rush: a land boss is fought in its own land and the carrier on open sea, and the pill counts the bosses (${JSON.stringify(rush.flight)})`],
     [(({ lost: l }) => l.over && l.h1 === 'Game Over' && l.lines.includes('Boss Rush Sprint: reached boss 4/10') && l.best === 'No Sprint cleared yet' && l.again === 'RUSH AGAIN' && l.mode === '🛫 FREE FLIGHT' && l.cont && l.saved?.sprint?.runs === 1 && !l.saved.sprint.best)(rush), `boss rush: out of lives the Game Over card says how far you got, offers RUSH AGAIN and FREE FLIGHT, no Continue, and saves no time (${JSON.stringify(rush.lost)})`],
     [(({ win: w, won: c, free: f }) => w.got === 'kingDrone' && w.won && c.over && c.h1 === 'Boss Rush Clear!' && c.lines.includes('all 1 bosses in') && c.lines.includes('🪙 +1 coin (Bronze bounty)') && c.saved?.sprint?.paid?.join() === 'Bronze' && f.pay === 'Bronze bounty: claimed · beat 5 more bosses for Silver' && w.pay === 1 && w.saved === '1' && c.best.startsWith('🏆 New best Sprint time:') && c.saved?.sprint?.best > 0 && c.saved.sprint.runs === 2 && !f.on && !f.over && f.zone === 0 && f.badge && /^Best: Sprint \d:\d\d · Marathon —$/.test(f.best))(rush), `boss rush: clearing it shows BOSS RUSH CLEAR with a new best time and pays the Bronze bounty (1 coin, once) into the hangar, saved for its length and shown on the title card, and FREE FLIGHT leaves the rush (${JSON.stringify({ win: rush.win, won: rush.won, free: rush.free })})`],
-    [(({ map: m }) => m.open && m.n === 8 && m.first && m.second && m.soon === 5 && m.total.startsWith('⭐ 0 / 9 stars'))(camp), `campaign: 📖 CAMPAIGN opens an 8-chapter map, chapter 1 open, chapter 2 locked, 5 coming soon (${JSON.stringify(camp.map)})`],
+    [(({ map: m }) => m.open && m.n === 8 && m.first && m.second && m.soon === 0 && m.total === '⭐ 0 / 24 stars · 8 chapters')(camp), `campaign: 📖 CAMPAIGN opens an 8-chapter map, chapter 1 open, chapter 2 locked, none coming soon (${JSON.stringify(camp.map)})`],
     [(({ flight: f }) => f.start.on && f.start.land === 'Autumn Woods' && f.start.wash > 0.5 && f.start.phase === 'paint' && f.start.panel && f.high === 0 && f.mid > 15000 && f.cov > 0.9 && f.under === 0)(camp), `campaign: chapter 1 flies in a washed-out Autumn Woods and the plane paints a wide circle ahead of it at a normal flying height, not from way up (${JSON.stringify(camp.flight)})`],
     [(({ flight: f }) => f.gated && /^📖 Ch 1 · 🎨 \d+% · 🎯 1\/4 at 25%$/.test(f.badge0) && f.first && f.first !== 'boss' && f.splash > 5000 && f.banner.includes('🎨 Paint splash') && f.sameZone && ['obj0', 'obj1', 'obj2'].every((k) => f[k] && f[k] !== 'boss') && f.before4 === 'paint' && f.wake === 'wake' && f.past && /^📖 Ch 1 · 💀 /.test(f.badge))(camp), `campaign: painting opens the objectives (none before 25%, one per 25%); the 4th one done wakes the boss; they splash paint, stay in the chapter's land and bring no random boss; the brush keeps painting past a full meter (${JSON.stringify(camp.flight)})`],
     [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.wonAtClear && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
-    [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge && /chapter 4, Tropical Archipelago, is coming soon/.test(f.soon || '') && f.again === 'PLAY AGAIN')(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
+    [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
+    [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],
+    [(({ finale: f, end: c }) => f.credits === 'credits' && f.finished && f.paint && f.home === 'Meadowlands' && f.badge === '🌈 The End' && ['HOME AGAIN', 'STARRING'].includes(f.card) && f.free && f.calm && f.over && c.h1 === 'The End' && c.lines.includes('Story complete!') && c.saved?.finished === true)(camp), `campaign: the ending flies home to the Meadowlands with no enemies and no planes lost, shows the credits, ends on THE END and unlocks the Rainbow Restorer paint (${JSON.stringify({ finale: camp.finale, end: camp.end })})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
