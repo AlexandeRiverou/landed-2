@@ -158,7 +158,7 @@ export class DevMenu {
       Object.assign(c, { won: true, crashes: G.stats.crashes });
       c.credits();
     }, 'Mid chapter 8: skips the planet and plays the flight home, the credits and THE END');
-    button(camp, '📖 Forget the campaign', () => { G.campaign.save.finished = false; campSave({}, 'Campaign stars and the ending forgotten.'); G.hangar?.refresh?.(); }, 'Back to chapter 1 only (and the Rainbow Restorer paint locked again)');
+    button(camp, '📖 Forget the campaign', () => { G.campaign.save.finished = false; G.campaign.save.played = {}; campSave({}, 'Campaign stars and the ending forgotten.'); G.hangar?.refresh?.(); }, 'Back to chapter 1 only (and the Rainbow Restorer paint locked again)');
 
     const objectives = section('Objectives');
     for (const type of OBJECTIVE_TYPES) {

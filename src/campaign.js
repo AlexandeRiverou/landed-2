@@ -99,7 +99,7 @@ export class Campaign {
     this.G = G;
     this.on = false;
     this.paint = new Paint();
-    this.save = load(); // { stars: { woods: 3, ... }, finished: true once the ending has played }
+    this.save = load(); // { stars: { woods: 3, ... }, played: { woods: ['hoop', ...] }, finished: true once the ending has played }
     this.badgeT = 0;
     this.buildMenu();
   }
@@ -125,6 +125,7 @@ export class Campaign {
     this.recorded = false;
     this.done = 0;     // objectives done (each gate opens the next)
     this.told = 0;     // gates announced
+    this.save.played[this.chapter.id] = []; // this try's objectives (later chapters skip them: pool())
     this.crashes = null; // planes lost by the clear (the banner and the ending after it don't count)
     this.paint.start();
     if (this.chapter.siege) { this.phase = 'wake'; this.wait = -CAMPAIGN.siegeIn; this.done = CAMPAIGN.gates; this.painted = this.goal; } // no paint: the planet comes after the intro
@@ -161,6 +162,22 @@ export class Campaign {
       this.told = g;
       if (this.done < g && !this.G.objectives.current) { this.G.ui.notify(`🎨 ${Math.round(this.fill * 100)}% painted: an objective is on its way!`, 'good', 3, 1); this.G.audio.ding?.(0.6 + g * 0.1); }
     }
+  }
+
+  // Objectives.next in a chapter: no plain hoop after chapter 1, and none of the types the chapters before this one
+  // played, so each chapter brings objectives you haven't flown in the story yet (all of them again if the land has
+  // nothing new left). `list` is objectives.js TYPES rows ([type, weight, maker]).
+  pool(list) {
+    const used = new Set(CHAPTERS.slice(0, this.index).flatMap((c) => this.save.played[c.id] || []));
+    if (this.index > 0) used.add('hoop');
+    const fresh = list.filter((t) => !used.has(t[0]));
+    return fresh.length ? fresh : list.filter((t) => t[0] !== 'hoop').length ? list.filter((t) => t[0] !== 'hoop') : list;
+  }
+
+  // Objectives.start: an objective type this chapter played (kept on this device for pool()).
+  played(type) {
+    const l = (this.save.played[this.chapter.id] ||= []);
+    if (!l.includes(type)) { l.push(type); store(this.save); }
   }
 
   // Every objective done: the boss wakes up (after a short warning).
@@ -423,8 +440,10 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'), stars = {};
     for (const c of CHAPTERS) { const s = d?.stars?.[c.id]; if (Number.isInteger(s) && s >= 1 && s <= 3) stars[c.id] = s; }
-    return { stars, finished: d?.finished === true };
-  } catch { return { stars: {}, finished: false }; }
+    const played = {};
+    for (const c of CHAPTERS) { const l = d?.played?.[c.id]; if (Array.isArray(l)) played[c.id] = l.filter((t) => typeof t === 'string').slice(0, 12); }
+    return { stars, played, finished: d?.finished === true };
+  } catch { return { stars: {}, played: {}, finished: false }; }
 }
 
 function store(save) {
