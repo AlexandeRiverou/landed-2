@@ -225,6 +225,7 @@ try {
     window.BOSSES_FOR_TEST = (await import('./src/enemies.js')).BOSSES;
     window.PACE_FOR_TEST = (await import('./src/enemies.js')).PACE;
     window.BOSS_MOVES_FOR_TEST = (await import('./src/bossmoves.js')).MOVES;
+    window.FINAL_FOR_TEST = await import('./src/finalform.js');
     window.MINE_FOR_TEST = (await import('./src/enemies.js')).MINE;
     window.TOAD_FEET_FOR_TEST = (await import('./src/models.js')).TOAD_FEET;
     window.DRAGON_FEET_FOR_TEST = (await import('./src/models.js')).DRAGON_FEET;
@@ -8541,6 +8542,40 @@ try {
     return out;
   });
 
+  // Boss final forms (finalform.js): full hull, no change; under a quarter it transforms once (aura, swell, held fire),
+  // then its signature goes off (King Drone's Supernova Ring: a ring of orbs); the dev button transforms any boss up;
+  // every boss has a form with a known attack.
+  report.finalForm = await page.evaluate(() => {
+    const G = window.G, p = G.player, E = G.enemies, F = window.FINAL_FOR_TEST;
+    const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead };
+    Object.assign(G, { paused: false, gameOver: false, relax: false });
+    Object.assign(p, { god: true, dead: false });
+    const out = {}, run = (n, f) => { for (let k = 0; k < n; k++) { if (f?.()) return k; G.step(1 / 30); } return n; };
+    const ahead = (m) => p.pos.clone().addScaledVector(p.forward, m).setY(p.pos.y + 20);
+    try {
+      E.clearAll(); E.spawnTimer = 999;
+      out.all = Object.keys(window.BOSSES_FOR_TEST).every((k) => F.FORMS[k] && F.ATTACKS[F.FORMS[k].attack]);
+      const b = E.spawnBoss('kingDrone', ahead(200));
+      run(30); out.calm = !b.final;
+      b.hp = b.maxHp * 0.2; run(2);
+      out.form = b.final?.form.name; out.state = b.final?.state; out.aura = !!b.final && b.mesh.children.includes(b.final.aura);
+      out.held = b.cd >= 0.3;
+      const shots0 = E.shots.length;
+      out.frames = run(400, () => b.final.fired >= 1);
+      out.ring = E.shots.length - shots0;
+      run(20); out.grew = +b.mesh.children[0].scale.x.toFixed(2); out.next = b.final.state;
+      E.clearAll();
+      const g = E.spawnBoss('gooseQueen', ahead(250)); run(3);
+      document.querySelector('[data-final]')?.click(); run(3);
+      out.dev = g.final?.form.name;
+    } finally {
+      E.clearAll(); E.spawnTimer = 6;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   // Engine Cut-off (engine.js): nothing happens on G without the Hangar upgrade. Fitted, a press of G cuts the engine:
   // the prop winds down, boost does nothing, the plane sinks while it glides, too slow it stalls and the nose drops,
   // a touchdown with it off is a dead-stick landing (+ENGINE.deadStick), and a second press restarts it after a cough.
@@ -8741,6 +8776,7 @@ try {
       && q.clear && q.clear.why === 'clear' && q.clear.got === 22 && q.clear.coin === 3 && q.clear.coins === 3 && q.clear.stored && q.clear.score === 22 * 25 + 400 && q.clear.gained >= q.clear.score && q.back
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
       && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
+    [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
     [(({ engine: e }) => e && e.hidden && !e.offWithout && e.shown && e.off && e.touchCut && e.noBoost && e.spin < 0.3 && e.sank > 3 && e.stalled && e.noseDrops && e.deadStick === 150 && e.coughing && e.restarted && e.spinBack && e.pauseIgnored)(report), `engine cut-off: nothing without the Hangar upgrade; fitted, G cuts the engine (prop winds down, no boost, the plane sinks while it glides, too slow it stalls and the nose drops), a landing with it off pays the dead-stick bonus, and G again restarts it after a cough (${JSON.stringify(report.engine)})`],
     [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.touchGray && m.reloading && m.bossDmg === 24)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and it carries a flat 24 damage, boss or not (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],

@@ -5,6 +5,7 @@ import { BOSSES, BOSS_MODS } from './enemies.js';
 import { OBJECTIVE_TYPES, findOpenSea } from './objectives.js';
 import { POWERUPS } from './powerups.js';
 import { SERPENT } from './bossmoves.js';
+import { FINAL } from './finalform.js';
 import { xpForLevel } from './progression.js';
 import { SECRETS } from './secrets.js';
 import { MUTATORS } from './mutators.js';
@@ -134,6 +135,12 @@ export class DevMenu {
     for (const [kind, def] of Object.entries(BOSSES)) button(bosses, def.short, () => this.startBoss(kind), def.desc).dataset.boss = kind;
     // The world boss: its own zone, its own fight (no modifiers, no twins).
     button(bosses, 'Grumbleglobe', () => this.startSiege(), 'Jump to its zone and start the planet fight').dataset.boss = 'grumbleglobe';
+    // Final forms (finalform.js): every boss up drops just under a quarter hull, so it transforms on its next update.
+    button(bosses, '🔥 Final form now', () => {
+      const up = G.enemies.list.filter((e) => e.boss && !e.dead && !e.planet && !e.final);
+      for (const e of up) e.hp = Math.min(e.hp, e.maxHp * FINAL.at * 0.96);
+      G.ui.notify(up.length ? 'Final form coming up. Close the menu to watch.' : 'No boss up to transform. Start one first.', up.length ? 'info' : 'warn', 3, 2);
+    }, 'Every boss up drops under a quarter hull and transforms into its final form').dataset.final = '1';
     // The Boss Book and Boss Rush unlock from the bosses beaten (achievements.js): fill or empty it for testing.
     const book = (kinds, text) => {
       G.achievements.state.set.bosses = kinds;
