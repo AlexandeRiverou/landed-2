@@ -31,20 +31,42 @@ export const FINDS = {
 export const COIN = { points: 120, hull: 20 };   // and boost refilled to full
 export const NOTE = { points: 150, minShow: 7, perWord: 0.32 };
 
-// Short, original notes from around the world. The last one only turns up once every other note is found.
+// The lore, in two layers. On the surface: a plane came down into a gray world and paints it back as it flies. Underneath,
+// note by note, the lands turn out to be a sketchbook a kid kept while growing up: each boss a hard stretch they got
+// through, each find (coins, lights, planes, doors) something they learned. Notes come in stages: every stage 1 note is
+// found before any stage 2, and so on, so the early ones stay cryptic and the later ones say more. The last one only
+// turns up once every other note is found.
 export const LORE = [
-  { id: 'dent', title: 'The First Landing', text: 'Nobody remembers who landed here first. The grass remembers. It still has the dent.' },
-  { id: 'honk', title: 'Professor Honk\'s Notebook', text: 'Theory: the world goes on forever because nobody has told it to stop. Note to self: do not tell it to stop.' },
-  { id: 'gary', title: 'Gary\'s Diary', text: 'Dear diary. Flew past a pilot today. Did not shoot them. Nobody wrote it down, so I am writing it down. Gary.' },
-  { id: 'list', title: 'A Shopping List', text: 'Propeller grease. Duck food (the good kind). Something for the noise the left wing makes. A map? There is no map.' },
-  { id: 'weather', title: 'Weather Report', text: 'Today: palette change around noon, snow by the third hoop, a fair chance of the sky turning purple. Bring a scarf.' },
-  { id: 'peaks', title: 'On Mountains', text: 'The mountains here grow when nobody is looking. That is why old pilots always look.' },
-  { id: 'globe', title: 'A Warning, Scratched In Tin', text: 'The Grumbleglobe was a nice planet once. Then somebody ignored its objectives. Do not ignore your objectives.' },
-  { id: 'bottle', title: 'Note In A Bottle (Airborne)', text: 'If you found this in the sky, the sky is working as intended. If you found it in the sea, please put it back in the sky.' },
-  { id: 'rule7', title: 'Flight School, Rule 7', text: 'Any runway is the right runway if you land on it gently enough. Rule 8: there is no Rule 8, we lost it in a loop.' },
-  { id: 'postcard', title: 'A Lost Postcard', text: 'Wish you were here. Here is everywhere, actually, it just keeps going. Love, a pilot who missed the last turn.' },
-  { id: 'hoops', title: 'Old Graffiti', text: 'THE HOOPS WERE HERE BEFORE US, carved deep in the rock. Under it, smaller: and they will be here after.' },
-  { id: 'last', title: 'The Last Page', text: 'You found every note. The world has no edge, but this pile of paper does. Thank you for looking around.', last: true },
+  { id: 'landing', stage: 1, title: 'The First Landing', text: 'A plane came down out of nowhere and touched the grass. Wherever it flew, the gray gave way to green. Nobody here had seen that colour before.' },
+  { id: 'paint', stage: 1, title: 'Wet Paint', text: 'The trail behind the plane is not smoke. Touch it and your finger comes away blue.' },
+  { id: 'rule', stage: 1, title: 'The Only Rule', text: 'The lands stay bright only while someone flies over them. So someone has to keep flying.' },
+  { id: 'meadow', stage: 1, title: 'The Big Field', text: 'The first field was too big and the plane was too small. I flew round the edge for a long time. Then I flew straight across, and it was not so big after all.' },
+  { id: 'owl', stage: 1, title: 'The Owl\'s Eyes', text: 'The owl in these woods sees every mistake. I flew past her every day until she started looking the other way. Maybe she got bored. Maybe I got better.' },
+  { id: 'peaks', stage: 1, title: 'Nobody Waves Back', text: 'Up in the peaks, nobody waves back. I kept waving anyway. One morning the snowmen had scarves, and one of them waved.' },
+  { id: 'gary', stage: 1, title: 'The Faster One', text: 'There is always one pilot who flies faster and laughs louder. I raced him every day and lost every day. Then I stopped racing and just flew. He followed me.' },
+  { id: 'lights', stage: 1, title: 'Little Lights', text: 'Little lights fall from the sky when I try again. Nobody hands them out. They come when trying wins over sulking.' },
+  { id: 'coins', stage: 1, title: 'Where Coins Hide', text: 'The best coins are tucked where nobody looks: behind a hill, under a ledge, way up high. I only find them when I slow down.' },
+  { id: 'garden', stage: 1, title: 'The Giant\'s Garden', text: 'Everything in the garden is bigger than me. The flowers, the watering can, the steps. I keep coming back to see if I have grown. A little, I think.' },
+  { id: 'lava', stage: 2, title: 'Hot Lava', text: 'The lava runs hottest after I lose. Today I lost, and I clapped for the winner anyway. Down in the volcano, something went quiet.' },
+  { id: 'move', stage: 2, title: 'A New Sky', text: 'We moved, so I drew a new sky. The clouds here do not know me yet. I am learning their names one storm at a time.' },
+  { id: 'planes', stage: 2, title: 'New Wings', text: 'Every time I learn something new, a little light shows up in the sky. Yesterday it was a whole new plane.' },
+  { id: 'mushrooms', stage: 2, title: 'The Quiet Ones', text: 'In the mushroom forest, the quiet ones glow the brightest. I did not talk much that year. I glowed a little anyway.' },
+  { id: 'gray', stage: 2, title: 'Gray Pages', text: 'Some lands I left gray. Not because I forgot. I will colour them when I am ready.' },
+  { id: 'candy', stage: 2, title: 'The Sick Week', text: 'I drew a whole kingdom out of sweets the week I had a cold and stayed in bed. It is silly. I still like it best.' },
+  { id: 'doors', stage: 2, title: 'Small Doors', text: 'Some doors only open after a hard day is done. I drew them small, so you have to look for them.' },
+  { id: 'neon', stage: 2, title: 'Everybody\'s Songs', text: 'The loud one plays the songs everyone else already knows. I learned them on my own, slowly. Now the grid lights up when I fly through.' },
+  { id: 'buddy', stage: 2, title: 'Picked Last', text: 'The little plane beside you showed up the year I met my best friend. We were both picked last that day. Nobody gets picked last up here.' },
+  { id: 'hangar', stage: 2, title: 'The Shelf', text: 'The hangar fills up the way my shelf does: one new thing at a time, each one earned. I keep the old planes too. They got me here.' },
+  { id: 'caves', stage: 2, title: 'Wrong Turns', text: 'Down in the caves, every wrong turn sparkles. I got lost so many times I started drawing the sparkles on purpose.' },
+  { id: 'moon', stage: 3, title: 'The Team', text: 'I did not make the team the first year. So I drew the walrus in charge and put him far away, on the dark side of the moon. The next year I made it. I left him there anyway. He looks happy.' },
+  { id: 'island', stage: 3, title: 'Grandma\'s Island', text: 'I drew Grandma\'s island the summer she taught me to swim. In here she guards it fiercely. Back then she just held my hands until I let go.' },
+  { id: 'space', stage: 3, title: 'Far Away', text: 'When I started drawing space, I was old enough to know how far away it is. I drew it anyway. Far is not the same as never.' },
+  { id: 'map', stage: 3, title: 'No Map', text: 'There was never a map, because I never knew where the next page would go. I still do not. That is the fun part.' },
+  { id: 'box', stage: 3, title: 'The Box', text: 'Found my old sketchbook in a box today. The owl, the snowmen, the lava lady. I used to think they were monsters. They were just the hard parts, drawn big.' },
+  { id: 'mom', stage: 3, title: 'Under The Bed', text: 'Mom found the sketchbook under my bed and turned every page. She stopped at the frowning planet and did not ask. She just said the colours were getting better.' },
+  { id: 'frown', stage: 3, title: 'The Frowning Planet', text: 'I drew the frowning planet the year I was angry at everything. I never wrote down who it was. Tonight I erased the frown and drew a small smile. It fits better now.' },
+  { id: 'school', stage: 3, title: 'Last Day Of School', text: 'Last day of school. I flipped through every page from the start. The early ones are messy. I would not fix a single line.' },
+  { id: 'last', stage: 3, title: 'The Last Page', text: 'You found every page. They are all mine, from the first crooked tree to the last planet. I am not angry anymore. I am still drawing. Thank you for flying through.', last: true },
 ];
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -132,7 +154,9 @@ export class Finds {
   nextNote() {
     const left = this.loreLeft();
     if (!left.length) return null;
-    const pool = left.length > 1 ? left.filter((n) => !n.last) : left;
+    const open = left.length > 1 ? left.filter((n) => !n.last) : left;
+    const stage = Math.min(...open.map((n) => n.stage || 1)); // the earliest stage with notes still to find
+    const pool = open.filter((n) => (n.stage || 1) === stage);
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
