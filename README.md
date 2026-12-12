@@ -184,7 +184,16 @@ antennas, helipads, spires on the tallest towers and cranes on building sites.
 
 **Enemies** (`src/enemies.js`): angry drones, spiky balloon mines, a seagull gang, bee swarms, orb-spitting UFOs, ad
 blimps that drop "special offers", zapping sky jellyfish, grumpy ground cannons, Rival Pilot Gary (strafing runs), grumpy
-storm clouds, and evil top-hat pigeons. Harder types unlock as your score grows. Enemies spawn in a narrow cone straight
+storm clouds, and evil top-hat pigeons. Harder types unlock as your score grows.
+
+**Ace squadron** (`src/aces.js`): every 3 new lands you reach by flying objectives, 10 s after you arrive, the Sour
+Kestrels come hunting: Captain Vinegar, Lieutenant Gripe and Lieutenant Huffle, three named aces in a V with coloured
+trails and a squadron bar. They close in from behind, break into attack runs (the leader straight in, the wings
+scissoring in from each side) firing short bursts, pull away, regroup and come again. Down one and the others get
+angry (faster). All three down pays a squadron bonus (score only, never coins); after 75 s the ones left fly home.
+Each visit they're tougher: more hull, faster, quicker on the trigger, longer bursts (tuning in `ACES`). Regular
+enemies hold off while they're up, and they never come in Relax, a Boss Rush, a campaign chapter, Hold The Line, a
+boss fight or the Prism Vault. Dev menu: **🛩️ Ace squadron now**. Enemies spawn in a narrow cone straight
 ahead of you and carry a small red marker, so you see them coming. Five of them have their own trick:
 
 - **Umbrella Goon:** bullets bounce off its umbrella. Circle round and shoot it in the back.
