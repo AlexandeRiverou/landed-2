@@ -1391,7 +1391,8 @@ export class Enemies {
         if (Math.random() < 0.5) G.fx.emit(e.pos, 1, { color: '#555555', speed: 4, life: 1.2, size: 6 });
       } else if (e.guard) {
         if (guardStep(this, e)) { this.remove(i); continue; } // a boss's bodyguard holds its slot (or pops with its boss)
-      } else if (e.boss) this.bossBehave(e, toP, dist, dt);
+      } else if (e.steer) e.steer(e, dt); // an objective runs this one's move (escort.js raiders)
+      else if (e.boss) this.bossBehave(e, toP, dist, dt);
       else this.behave(e, toP, dist, dt);
       if (e.boom) { this.mineBlast(e); this.kill(i, false); continue; }
 

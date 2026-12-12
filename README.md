@@ -726,6 +726,10 @@ pays 1.5× a regular boss and a spare plane, and its par is 100 s.
   keys, flattened into the ground 520–820 m ahead. Touch down on it, then roll along it for 2 s or slow below
   12 m/s. If there's no dry land nearby, it makes you a little runway island. Not offered in Hollow Peaks, Metropolis,
   Sunken Reef or the zones with no ground.
+- *Escort* (`src/escort.js`): guard a big cargo blimp (100 hull, health bar at the top and over the blimp) 1.4 km to a
+  green drop-off ring. Up to 7 raiders (evil pigeons and drones, 3 at a time) circle it; one at a time, a raider stops,
+  glows red and draws a red line to the blimp for 1.4 s, then dives (14 hull if it lands). The blimp waits while you're
+  more than 650 m away. Zero hull fails it. Not offered in Crystal Caverns or Sunken Reef. Tuning: `ESCORT`.
 - *Fights:* the pigeon hunt, pest control (shoot down any 5 enemies), and Hold The Line: survive 5 waves
   ("🛡 WAVE 2/5 · 14 s · 6 left"), about 2.5 minutes in all. Each wave opens with a big centred countdown (PREPARE FOR
   WAVE n, a joke, then 3, 2, 1, GO!) and nothing spawns until it ends. The clocks run 14, 20, 24, 28 and 32 s, the

@@ -453,6 +453,7 @@ try {
     // Every objective type once, run for a bit, then completed normally (each triggers world mutations).
     // Stay in the first zone: space zones don't offer the ground objectives.
     const { OBJECTIVE_TYPES: types, BOSS_GAP } = window.OBJ_FOR_TEST;
+    const stockSpeed = G.player.baseSpeed; // before any win has sped the plane up (the boss loop starts from it)
     out.objectiveTypes = types.length;
     out.noHerd = !types.includes('herd') && types.includes('treasure');
     out.bannerMaxLines = 0;
@@ -1542,6 +1543,8 @@ try {
       const p = G.player, V = p.pos.constructor, u = e.mesh.userData, T = G.terrain, mv = () => e.mv || {};
       const r = { volleys: [], onGround: 0, frames: 0, walked: 0, lift: [9, -9], trail: 0, sideOn: 0, faceYou: 0 };
       const feet = () => window.HERMIT_FEET_FOR_TEST * e.mesh.scale.x, leg = u.crabLegs[1];
+      const made = [], fireOrb = G.enemies.fireOrb, ownFO = Object.hasOwn(G.enemies, 'fireOrb');
+      G.enemies.fireOrb = function (...a) { const o = fireOrb.apply(this, a); made.push(o); return o; };
       // 150 m from him, 40 m up, facing him (his Geyser Row only comes from in front of you).
       const park = () => {
         const d = new V(p.pos.x - e.pos.x, 0, p.pos.z - e.pos.z);
@@ -1559,9 +1562,12 @@ try {
       const clear = () => { G.enemies.shots.splice(0).forEach((x) => G.scene.remove(x.mesh)); G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x)); };
       const fly = (n, until = () => false) => {
         for (let i = 0; i < n; i++) {
-          const shots0 = new Set(G.enemies.shots), v0 = mv().volleys, at = e.pos.clone();
+          const v0 = mv().volleys, at = e.pos.clone();
+          made.length = 0;
           p.grace = 1; p.health = p.maxHealth; e.hp = e.maxHp; park(); step(1);
-          if (mv().volleys > v0) r.volleys.push(G.enemies.shots.filter((x) => !shots0.has(x) && x.src === e).length);
+          // A volley is the bubbles he fires, counted as they leave him: one that bursts on a bump of the seabed in
+          // the same frame still came out in the volley (`burst` counts those).
+          if (mv().volleys > v0) { const mine = made.filter((x) => x.src === e); r.volleys.push(mine.length); r.burst = (r.burst || 0) + mine.filter((x) => !G.enemies.shots.includes(x)).length; }
           r.frames++;
           if (Math.abs(e.pos.y - feet() - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) r.onGround++;
           r.walked += Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
@@ -1638,6 +1644,7 @@ try {
       for (const c of u.parts.filter((x) => x.name === 'pincer')) { let n = 0; while (!c.broken && n < 60) { G.enemies.damagePart(e, c, 1, c.obj.getWorldPosition(new V())); n++; } r.clawHits = n; }
       r.bare = row('gap');
       r.volleys = r.volleys.slice(0, 4);
+      if (ownFO) G.enemies.fireOrb = fireOrb; else delete G.enemies.fireOrb;
       r.onGround = r.frames ? +(r.onGround / r.frames).toFixed(2) : 0;
       delete r.frames;
       return r;
@@ -1865,6 +1872,13 @@ try {
     // checks measure, or what the next boss's turn starts from. (The arches' own check comes later.)
     const SPa = G.zones.setPieces, ownUA = Object.hasOwn(SPa, 'updateArches'), ua0 = SPa.updateArches;
     SPa.updateArches = function (dt) { const p = G.player, d = p.dead; p.dead = true; try { return ua0.call(this, dt); } finally { p.dead = d; } }; // (it leaves a gone plane alone)
+    // The boss turns start from the stock plane speed and a sky with no stray islands: every objective round above
+    // reshapes the world (celebrate), and how many rounds there are (a new objective type adds one) mustn't decide
+    // whether a boss's checks pass. A faster plane changes every approach and timing; a sky island in the way eats
+    // orbs and blocks the lines the checks fly. Put back after the loop.
+    const bossSky = { islands: G.world.floatingIslands, speed: G.player.baseSpeed };
+    out.bossLoopFrom = { islands: bossSky.islands, speed: bossSky.speed, stock: stockSpeed };
+    G.world.floatingIslands = 0; G.player.baseSpeed = G.player.speed = stockSpeed; G.terrain.rebuildAll(); step(30);
     for (const kind of Object.keys(window.BOSSES_FOR_TEST)) {
       ownRolls(kind);
       // A Time Freeze or Slow-Mo grabbed from the last boss's drop would stop this one from attacking.
@@ -1992,6 +2006,7 @@ try {
       G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x));
     }
     if (ownUA) SPa.updateArches = ua0; else delete SPa.updateArches;
+    G.world.floatingIslands = bossSky.islands; G.player.baseSpeed = bossSky.speed; G.terrain.rebuildAll(); step(30);
     ownRolls('after the boss loop');
     if (!out.carrier) out.carrier = { spawned: false };
     if (!out.serpent) out.serpent = { spawned: false };
@@ -8634,6 +8649,70 @@ try {
     return out;
   });
 
+  // Escort missions (escort.js): a big cargo blimp with a health bar flies its route; raiders circle it, and each dive
+  // is told first (a red glow and a red line to the blimp, ESCORT.tell s) and only one dives at a time; a dive that
+  // lands costs ESCORT.dmg hull. Far from you the blimp waits; at the drop-off it's done; at zero hull it fails.
+  report.escort = await page.evaluate(async () => {
+    const { ESCORT } = await import('./src/escort.js');
+    const G = window.G, p = G.player, E = G.enemies, O = G.objectives;
+    const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, cd: O.cooldown };
+    Object.assign(G, { paused: false, gameOver: false, relax: false });
+    Object.assign(p, { god: true, dead: false });
+    const out = {};
+    let o = null, off = new p.pos.constructor(0, 250, -60);
+    const stay = () => { if (o?.blimp) { p.pos.copy(o.blimp.position).add(off); p.prevPos.copy(p.pos); } };
+    const run = (n, f) => { for (let k = 0; k < n; k++) { if (f?.()) return k; stay(); G.step(1 / 30); } return n; };
+    const raiders = () => E.list.filter((e) => e.steer && !e.dead);
+    try {
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      E.clearAll(); E.spawnTimer = 999; O.cooldown = 1e9;
+      O.startType('escort');
+      o = O.current;
+      out.type = o?.type; out.inScene = G.scene.children.includes(o.blimp) && G.scene.children.includes(o.dock);
+      out.size = Math.round(new (p.pos.constructor)().setFromMatrixScale(o.blimp.matrixWorld).x * 46);
+      const x0 = o.blimp.position.clone();
+      run(3);
+      out.bar = document.getElementById('boss-name').textContent;
+      out.barShown = !document.getElementById('boss-bar').classList.contains('hidden');
+      out.spawned = run(300, () => raiders().length > 0) < 300;
+      let tellers = 0, maxTell = 0, line = false;
+      const hp0 = o.health();
+      out.toHit = run(900, () => {
+        const r = raiders(), t = r.filter((e) => e.mode === 'tell' || e.mode === 'dive').length;
+        maxTell = Math.max(maxTell, t);
+        if (r.some((e) => e.mode === 'tell')) { tellers++; line ||= r.some((e) => e.warn && G.scene.children.includes(e.warn.line)); }
+        return o.health() < hp0;
+      });
+      out.hit = hp0 - o.health(); out.told = +(tellers / 30).toFixed(2); out.line = line; out.oneAtATime = maxTell === 1;
+      out.moved = Math.round(Math.hypot(o.blimp.position.x - x0.x, o.blimp.position.z - x0.z));
+      // Far away it waits.
+      off = new p.pos.constructor(0, 50, -(ESCORT.wait + 300));
+      run(5);
+      const w0 = o.blimp.position.clone();
+      run(60);
+      out.waits = Math.hypot(o.blimp.position.x - w0.x, o.blimp.position.z - w0.z) < 0.01;
+      out.waitNote = /waiting/.test(document.getElementById('boss-name').textContent);
+      off = new p.pos.constructor(0, 250, -60);
+      // Zero hull: it fails, and the blimp, the bar and its raiders go.
+      const blimp = o.blimp;
+      o.hurtBy(1000); run(2);
+      out.failed = O.current !== o && !G.scene.children.includes(blimp) && raiders().length === 0 && document.getElementById('boss-bar').classList.contains('hidden');
+      // At the drop-off: done.
+      o = null; O.startType('escort'); o = O.current;
+      const done0 = O.completed;
+      o.blimp.position.set(o.dock.position.x + 2, o.blimp.position.y, o.dock.position.z);
+      run(3);
+      out.delivered = O.completed === done0 + 1;
+      out.reward = ESCORT.dmg === out.hit;
+    } finally {
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      E.clearAll(); E.spawnTimer = 6; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   // Engine Cut-off (engine.js): nothing happens on G without the Hangar upgrade. Fitted, a press of G cuts the engine:
   // the prop winds down, boost does nothing, the plane sinks while it glides, too slow it stalls and the nose drops,
   // a touchdown with it off is a dead-stick landing (+ENGINE.deadStick), and a second press restarts it after a cough.
@@ -8836,6 +8915,8 @@ try {
       && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
     [(({ storms: s }) => s && s.meadow === null && s.noSummon && s.kinds === 'sand,snow,ash' && s.summoned && s.front && s.frontDist > 500 && s.peak === 'peak' && s.k > 0.9 && s.haze > 0.9 && s.fogCut < 0.6 && s.cloudsHidden && s.motes && s.pushed > 60 && s.rocked > 0.03 && s.flown >= 10 && s.over === 'calm' && s.paid === 1 && s.bonus === 25 && s.cleared && s.bossOut === 'out' && s.bossPaid === 0 && s.snow === 'snow' && s.snowName === 'blizzard' && s.ash === 'ash storm' && s.bolts >= 1 && s.dev)(report), `land storms: the Dune Sea, Frozen Peaks and Volcano Land each have one (Meadowlands none); its front rolls in from upwind, then the sky hazes over, the view closes in, the sandstorm hides the clouds, sand streams past, the wind pushes the plane sideways and rocks the wings; it blows over paying +25 for flying through it; a boss arriving blows it over unpaid; the ash storm throws lightning; the dev button starts one (${JSON.stringify(report.storms)})`],
+    [(({ escort: x }) => x && x.type === 'escort' && x.inScene && x.size >= 40 && x.barShown && x.bar.includes('Cargo Blimp') && x.spawned && x.line && x.told >= 1.2 && x.oneAtATime
+      && x.reward && x.moved > 20 && x.waits && x.waitNote && x.failed && x.delivered)(report), `escort missions: a big cargo blimp with a health bar flies its route; raiders telegraph each dive (red glow and line, one at a time) and a hit costs the blimp hull; far from you it waits; zero hull fails, the drop-off ring completes it (${JSON.stringify(report.escort)})`],
     [(({ engine: e }) => e && e.hidden && !e.offWithout && e.shown && e.off && e.touchCut && e.noBoost && e.spin < 0.3 && e.sank > 3 && e.stalled && e.noseDrops && e.deadStick === 150 && e.coughing && e.restarted && e.spinBack && e.pauseIgnored)(report), `engine cut-off: nothing without the Hangar upgrade; fitted, G cuts the engine (prop winds down, no boost, the plane sinks while it glides, too slow it stalls and the nose drops), a landing with it off pays the dead-stick bonus, and G again restarts it after a cough (${JSON.stringify(report.engine)})`],
     [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.touchGray && m.reloading && m.bossDmg === 24)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and it carries a flat 24 damage, boss or not (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],
