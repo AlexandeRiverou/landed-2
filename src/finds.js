@@ -37,7 +37,7 @@ export const NOTE = { points: 150, minShow: 7, perWord: 0.32 };
 // found before any stage 2, and so on, so the early ones stay cryptic and the later ones say more. The last one only
 // turns up once every other note is found.
 export const LORE = [
-  { id: 'landing', stage: 1, title: 'The First Landing', text: 'A plane came down out of nowhere and touched the grass. Wherever it flew, the gray gave way to green. Nobody here had seen that colour before.' },
+  { id: 'dent', stage: 1, title: 'The First Landing', text: 'A plane came down out of nowhere and touched the grass. Wherever it flew, the gray gave way to green. Nobody here had seen that colour before.' },
   { id: 'paint', stage: 1, title: 'Wet Paint', text: 'The trail behind the plane is not smoke. Touch it and your finger comes away blue.' },
   { id: 'rule', stage: 1, title: 'The Only Rule', text: 'The lands stay bright only while someone flies over them. So someone has to keep flying.' },
   { id: 'meadow', stage: 1, title: 'The Big Field', text: 'The first field was too big and the plane was too small. I flew round the edge for a long time. Then I flew straight across, and it was not so big after all.' },
