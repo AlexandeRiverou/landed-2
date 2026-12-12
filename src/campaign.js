@@ -9,9 +9,12 @@
 //     CHAPTER CLEAR.
 //   - up to 3 stars a chapter: ⭐ for the clear, ⭐ under the chapter's par time, ⭐ without losing a plane. The next
 //     chapter opens with the clear. Stars and clears are kept on this device.
+//   - chapter 8 is Grumbleglobe itself: no paint and no objectives, the planet comes straight away (its world boss
+//     fight, planetboss.js). Beat it and the ending plays: a calm flight home to the Meadowlands under the credits
+//     (no enemies, no planes lost), then THE END, and the Rainbow Restorer paint in the Hangar (hangar.js `story`).
 // No zone changes, no random bosses and no mutators in a chapter (objectives.js, zones.js, mutators.js check `on`);
-// objectives, enemies and power-ups come as in a free flight. Chapters 1 to 3 are playable; the rest show as coming
-// soon on the chapter map until they're built.
+// objectives, enemies and power-ups come as in a free flight. A chapter marked `soon` would show as coming soon on the
+// chapter map (all eight are built).
 import { BOSSES } from './enemies.js';
 import { ZONES } from './zones.js';
 import { bossSpot, findOpenSea } from './objectives.js';
@@ -38,20 +41,55 @@ export const CHAPTERS = [
     intro: ['Volcano Land without colour is just a big gray barbecue. Grumbleglobe took the glow right out of the lava.', 'Paint it hot again. Magmadora lives in that lava, and she wants her orange back too. Just not from you.'],
     outro: 'The lava glows again. Grumbleglobe felt that one. It is looking at you from very far away.',
   },
-  { id: 'islands', land: 'Tropical Archipelago', bossName: 'Grandma Atolla', title: 'Faded Islands', soon: true },
-  { id: 'neon', land: 'Neon Grid', bossName: 'DJ Gigawatt', title: 'Unplugged', soon: true },
-  { id: 'sky', land: 'Sky Islands', bossName: 'Lord Thundermutton', title: 'Gray Skies', soon: true },
-  { id: 'moon', land: 'The Moon', bossName: 'Commodore Tuskworth', title: 'Dark Side', soon: true },
-  { id: 'globe', land: 'Grumbleglobe', bossName: 'Grumbleglobe', title: 'The Big Frown', soon: true },
+  {
+    id: 'islands', land: 'Tropical Archipelago', boss: 'islandTurtle', title: 'Faded Islands', paint: 900000, par: 360,
+    intro: ['The Tropical Archipelago has gone the colour of old dishwater. The sea is gray. The parrots are furious.', 'Paint the islands back. Grandma Atolla is napping somewhere out there, and one of those islands is her.'],
+    outro: 'The sea is blue again. Grandma Atolla says she was only resting her eyes. For three chapters.',
+  },
+  {
+    id: 'neon', land: 'Neon Grid', boss: 'boomboxMech', title: 'Unplugged', paint: 950000, par: 380,
+    intro: ['Somebody pulled the plug on the Neon Grid. No glow, no stripes, no synth. Just a very sad 1986.', 'Paint it bright again. DJ Gigawatt hates the silence, and he will blame you for it.'],
+    outro: 'The Grid is glowing again. DJ Gigawatt drops one last beat and calls it a remix.',
+  },
+  {
+    id: 'sky', land: 'Sky Islands', boss: 'cloudRam', title: 'Gray Skies', paint: 900000, par: 390,
+    intro: ['Up in the Sky Islands even the waterfalls went gray. The islands float about looking embarrassed.', 'Paint them back as you fly between them. Lord Thundermutton thinks gray is very distinguished. He is wrong.'],
+    outro: 'The islands are green again. Lord Thundermutton insists he preferred it before. His fleece disagrees.',
+  },
+  {
+    id: 'moon', land: 'The Moon', boss: 'moonWalrus', title: 'Dark Side', paint: 1000000, par: 420,
+    intro: ['Grumbleglobe drained the Moon too. Yes, the Moon was already gray. Now it is grayer. That takes effort.', 'Paint the craters back to silver. Commodore Tuskworth is out on his course and does not want to be disturbed.'],
+    outro: 'The Moon shines again. Commodore Tuskworth points at a tiny frowning planet nearby. Grumbleglobe. Go.',
+  },
+  {
+    id: 'globe', land: 'Grumbleglobe', boss: 'grumbleglobe', siege: true, title: 'The Big Frown', paint: 1, par: 420,
+    intro: ['Here it is: Grumbleglobe, the little planet with a big frown, holding all the colour it stole.', 'No painting this time. Pop its moons, hit its eye, and give everyone their colour back.'],
+    outro: 'Grumbleglobe lets go of every colour at once. For the first time in a very long time, it smiles.',
+  },
 ];
+// The chapter's boss by name (chapter 8's is the world boss, not in BOSSES).
+const bossShort = (c) => c.siege ? 'Grumbleglobe' : c.soon ? c.bossName : BOSSES[c.boss].short;
+
+// The ending after chapter 8 (Campaign.credits): each card shows for `gap` s, then THE END.
+export const CREDITS = {
+  gap: 5,
+  cards: [
+    ['HOME AGAIN', ['Every land has its colour back.', 'Take the long way home over the Meadowlands. Nothing out here wants to fight you any more.']],
+    ['STARRING', ['You, a small plane with very big opinions', 'Lady Hootrude · Glacierra · Magmadora']],
+    ['ALSO STARRING', ['Grandma Atolla · DJ Gigawatt · Lord Thundermutton', 'Commodore Tuskworth, and Grumbleglobe as itself']],
+    ['PAINT BY', ['Everyone who ever flew over a gray field and thought: no.']],
+    ['THANKS FOR FLYING', ['🎨 New paint in the Hangar: Rainbow Restorer', 'The story is done. The sky is still open.']],
+  ],
+};
 export const PLAYABLE = CHAPTERS.filter((c) => !c.soon).length;
 
 // gates: objectives a chapter opens, evenly up the meter (4: at 25, 50, 75 and 100%); none come before the first
 // gate, and once the last is done the boss comes. splash: m radius of the paint an objective
 // throws down; wake: s from a full meter to the boss; retry/reroll: s between
 // tries at a spot for the boss and before its land is rolled afresh; finish: s the CHAPTER CLEAR banner shows before
-// the card; level: boss level (HP +20 a level) is the chapter number plus this.
-export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0 };
+// the card; level: boss level (HP +20 a level) is the chapter number plus this; siegeIn: s more before chapter 8's
+// planet comes (its intro banner shows first).
+export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0, siegeIn: 5 };
 
 export const zoneOf = (ch) => ZONES.findIndex((z) => z.name === ch.land);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -61,12 +99,13 @@ export class Campaign {
     this.G = G;
     this.on = false;
     this.paint = new Paint();
-    this.save = load(); // { stars: { woods: 3, ... } }
+    this.save = load(); // { stars: { woods: 3, ... }, played: { woods: ['hoop', ...] }, finished: true once the ending has played }
     this.badgeT = 0;
     this.buildMenu();
   }
 
   get chapter() { return CHAPTERS[this.index]; }
+  get chapters() { return CHAPTERS; }
   stars(id) { return this.save.stars[id] || 0; }
   // A chapter opens once the one before it is cleared (and it's built).
   unlocked(i) { return i >= 0 && i < PLAYABLE && (i === 0 || this.stars(CHAPTERS[i - 1].id) > 0); }
@@ -77,7 +116,7 @@ export class Campaign {
     if (!this.unlocked(i)) return false;
     this.on = true;
     this.index = i;
-    this.phase = 'paint'; // 'paint' | 'wake' | 'boss' | 'done'
+    this.phase = 'paint'; // 'paint' | 'wake' | 'boss' | 'done' | 'credits' (after chapter 8 only)
     this.painted = 0;
     this.clock = 0;
     this.wait = 0;
@@ -86,7 +125,10 @@ export class Campaign {
     this.recorded = false;
     this.done = 0;     // objectives done (each gate opens the next)
     this.told = 0;     // gates announced
+    this.save.played[this.chapter.id] = []; // this try's objectives (later chapters skip them: pool())
+    this.crashes = null; // planes lost by the clear (the banner and the ending after it don't count)
     this.paint.start();
+    if (this.chapter.siege) { this.phase = 'wake'; this.wait = -CAMPAIGN.siegeIn; this.done = CAMPAIGN.gates; this.painted = this.goal; } // no paint: the planet comes after the intro
     this.badge(true);
     return true;
   }
@@ -101,6 +143,10 @@ export class Campaign {
   get goal() { return this.chapter.paint; }
   // The chapter after this one when it isn't built yet (this is the last playable one): the story so far ends here.
   get soonNext() { const c = CHAPTERS[this.index + 1]; return c?.soon ? c : null; }
+  // The last chapter: its clear plays the ending.
+  get finale() { return this.index === CHAPTERS.length - 1; }
+  // The ending has played once on this device (the Rainbow Restorer paint).
+  get finished() { return !!this.save.finished; }
   get fill() { return Math.min(1, this.painted / this.goal); }
   // The meter share the next objective opens at.
   get gate() { return Math.min(this.done + 1, CAMPAIGN.gates) / CAMPAIGN.gates; }
@@ -118,12 +164,28 @@ export class Campaign {
     }
   }
 
+  // Objectives.next in a chapter: no plain hoop after chapter 1, and none of the types the chapters before this one
+  // played, so each chapter brings objectives you haven't flown in the story yet (all of them again if the land has
+  // nothing new left). `list` is objectives.js TYPES rows ([type, weight, maker]).
+  pool(list) {
+    const used = new Set(CHAPTERS.slice(0, this.index).flatMap((c) => this.save.played[c.id] || []));
+    if (this.index > 0) used.add('hoop');
+    const fresh = list.filter((t) => !used.has(t[0]));
+    return fresh.length ? fresh : list.filter((t) => t[0] !== 'hoop').length ? list.filter((t) => t[0] !== 'hoop') : list;
+  }
+
+  // Objectives.start: an objective type this chapter played (kept on this device for pool()).
+  played(type) {
+    const l = (this.save.played[this.chapter.id] ||= []);
+    if (!l.includes(type)) { l.push(type); store(this.save); }
+  }
+
   // Every objective done: the boss wakes up (after a short warning).
   wake() {
-    const G = this.G, def = BOSSES[this.chapter.boss];
+    const G = this.G;
     this.phase = 'wake';
     this.wait = 0;
-    G.ui.notify(`🎨 The land remembers its colour. ${def.short} wakes up!`, 'warn', 4, 2);
+    G.ui.notify(`🎨 The land remembers its colour. ${bossShort(this.chapter)} wakes up!`, 'warn', 4, 2);
     G.audio.success();
     this.badge(true);
   }
@@ -134,7 +196,17 @@ export class Campaign {
     this.paint.update(dt);
     if (this.phase === 'done') {
       this.finishT -= dt;
-      if (this.finishT <= 0 && !G.gameOver) G.endRun();
+      if (this.finishT <= 0 && !G.gameOver) { if (this.finale) this.credits(); else G.endRun(); }
+      return;
+    }
+    if (this.phase === 'credits') {
+      G.enemies.calm(5); // nothing spawns on the way home
+      this.creditT -= dt;
+      if (this.creditT <= 0 && !G.gameOver) {
+        const card = CREDITS.cards[this.card++];
+        if (card) { G.ui.banner(card[0], card[1], CREDITS.gap - 0.5); this.creditT = CREDITS.gap; }
+        else G.endRun();
+      }
       return;
     }
     this.clock += dt;
@@ -169,8 +241,10 @@ export class Campaign {
   // The land's boss, as soon as there's a place for it: Magmadora needs open lava (the plane is flown there, as in a
   // Boss Rush), the others a spot ahead. After a while with no place, the land is rolled afresh.
   startBoss() {
-    const G = this.G, o = G.objectives, kind = this.chapter.boss, def = BOSSES[kind];
+    const G = this.G, o = G.objectives, kind = this.chapter.boss;
     if (o.current) return; // an objective under way finishes first
+    if (this.chapter.siege) { o.bossLevel = this.index + CAMPAIGN.level; o.startSiege(); this.phase = 'boss'; return; } // the planet itself
+    const def = BOSSES[kind];
     let spot = bossSpot(G, def);
     if (!spot && (def.swim || def.sea) && this.tries * CAMPAIGN.retry >= 2) {
       const sea = findOpenSea(G, 6000, def.swim ? SERPENT.clear : undefined), p = G.player;
@@ -213,6 +287,7 @@ export class Campaign {
     const G = this.G, p = G.player;
     this.phase = 'done';
     this.won = true; // won now: a crash in the lava while the banner shows can't take the clear away
+    this.crashes = G.stats.crashes; // and the no-planes-lost star counts up to now
     this.finishT = CAMPAIGN.finish;
     this.paint.restore(p.pos.x, p.pos.z);
     G.enemies.clearAll();
@@ -221,27 +296,47 @@ export class Campaign {
     return ['🌈 The colour is back!', this.chapter.outro, ...(soon ? [`That's the story so far: chapter ${this.index + 2}, ${soon.land}, is coming soon!`] : [])];
   }
 
+  // Chapter 8 won and its banner done: the ending. Home to the Meadowlands in full colour (the zone shift as in a free
+  // flight), no enemies and no planes lost (player.js `free`), the credit cards, then THE END (update() calls endRun).
+  credits() {
+    const G = this.G;
+    this.phase = 'credits';
+    this.card = 0;
+    this.creditT = 4; // the first card once the new land is forming
+    this.paint.off();
+    G.enemies.clearAll();
+    G.enemies.calm(5);
+    if (G.zones.index !== 0) G.zones.enter(0);
+    const fresh = !this.save.finished;
+    this.save.finished = true;
+    store(this.save);
+    if (fresh) G.hangar?.refresh?.();
+    G.audio.cheer?.();
+    this.badge(true);
+  }
+
   // The run is over (main.js endRun): a won chapter keeps its stars. Lines for the Game Over card.
   record() {
     const ch = this.chapter, n = this.index + 1;
     if (!this.recorded) {
       this.recorded = true;
-      this.got = this.won ? 1 + (this.clock <= ch.par ? 1 : 0) + (this.G.stats.crashes === 0 ? 1 : 0) : 0;
+      this.got = this.won ? 1 + (this.clock <= ch.par ? 1 : 0) + ((this.crashes ?? this.G.stats.crashes) === 0 ? 1 : 0) : 0;
       this.newBest = this.got > this.stars(ch.id);
       if (this.newBest) { this.save.stars[ch.id] = this.got; store(this.save); }
       this.refresh();
     }
     const stars = '⭐'.repeat(this.got) + '☆'.repeat(3 - this.got);
-    const nextOpen = this.won && this.unlocked(this.index + 1);
+    const nextOpen = this.won && this.unlocked(this.index + 1), end = this.won && this.finale;
     return {
-      title: this.won ? 'Chapter Clear!' : 'Game Over',
+      title: end ? 'The End' : this.won ? 'Chapter Clear!' : 'Game Over',
       line: `📖 Chapter ${n}: ${ch.title} · ${this.won ? `${stars} in ${fmt(this.clock)}` : `${Math.round(this.fill * 100)}% painted`}`,
       best: this.won ? `⭐ clear · ⭐ under ${fmt(ch.par)} · ⭐ no planes lost${this.newBest ? ' · new best!' : ''}`
         : `Best: ${'⭐'.repeat(this.stars(ch.id)) || 'not cleared yet'}`,
-      soon: this.won && this.soonNext ? `📖 The story so far ends here: chapter ${n + 1}, ${this.soonNext.land}, is coming soon!` : null,
+      soon: end ? `🌈 Story complete! ⭐ ${this.totalStars} / ${PLAYABLE * 3} stars across all ${CHAPTERS.length} chapters.`
+        : this.won && this.soonNext ? `📖 The story so far ends here: chapter ${n + 1}, ${this.soonNext.land}, is coming soon!` : null,
       again: this.won ? (nextOpen ? 'NEXT CHAPTER' : 'PLAY AGAIN') : 'RETRY CHAPTER',
       nextIndex: this.won && nextOpen ? this.index + 1 : this.index,
-      finale: this.won && !nextOpen && this.index + 1 >= PLAYABLE,
+      finale: end,
     };
   }
 
@@ -267,7 +362,7 @@ export class Campaign {
       b.type = 'button';
       b.className = 'camp-chip';
       b.dataset.chapter = String(i);
-      b.innerHTML = `<span class="camp-name">${i + 1}. ${c.title.toUpperCase()} <i class="camp-stars"></i></span><span class="camp-desc">${c.land} · ${c.soon ? c.bossName : BOSSES[c.boss].short}</span>`;
+      b.innerHTML = `<span class="camp-name">${i + 1}. ${c.title.toUpperCase()} <i class="camp-stars"></i></span><span class="camp-desc">${c.land} · ${bossShort(c)}</span>`;
       b.addEventListener('click', () => { if (this.unlocked(i)) { this.close(); this.G.flyCampaign?.(i); } });
       this.list.append(b);
     });
@@ -318,7 +413,7 @@ export class Campaign {
       b.classList.toggle('done', s > 0);
       b.querySelector('.camp-stars').textContent = c.soon ? 'COMING SOON' : !open ? '🔒' : s ? '⭐'.repeat(s) + '☆'.repeat(3 - s) : 'NEW';
     });
-    if (this.total) this.total.textContent = `⭐ ${this.totalStars} / ${PLAYABLE * 3} stars · ${PLAYABLE} of ${CHAPTERS.length} chapters ready`;
+    if (this.total) this.total.textContent = `⭐ ${this.totalStars} / ${PLAYABLE * 3} stars · ${PLAYABLE < CHAPTERS.length ? `${PLAYABLE} of ${CHAPTERS.length} chapters ready` : this.finished ? '🌈 story complete' : `${CHAPTERS.length} chapters`}`;
     const btn = document.getElementById('campaign');
     if (btn) btn.textContent = this.totalStars ? `📖 CAMPAIGN · ⭐ ${this.totalStars}` : '📖 CAMPAIGN';
   }
@@ -334,7 +429,7 @@ export class Campaign {
     const k = `🎯 ${Math.min(this.done + 1, CAMPAIGN.gates)}/${CAMPAIGN.gates}`;
     const next = this.fill >= this.gate ? `${k} now` : `${k} at ${Math.round(this.gate * 100)}%`;
     b.textContent = this.phase === 'paint' ? `${ch} · 🎨 ${Math.floor(this.fill * 100)}% · ${next}`
-      : this.phase === 'done' ? `${ch} · 🌈 clear!` : `${ch} · 💀 ${BOSSES[this.chapter.boss].short}`;
+      : this.phase === 'credits' ? '🌈 The End' : this.phase === 'done' ? `${ch} · 🌈 clear!` : `${ch} · 💀 ${bossShort(this.chapter)}`;
   }
 }
 
@@ -345,8 +440,10 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'), stars = {};
     for (const c of CHAPTERS) { const s = d?.stars?.[c.id]; if (Number.isInteger(s) && s >= 1 && s <= 3) stars[c.id] = s; }
-    return { stars };
-  } catch { return { stars: {} }; }
+    const played = {};
+    for (const c of CHAPTERS) { const l = d?.played?.[c.id]; if (Array.isArray(l)) played[c.id] = l.filter((t) => typeof t === 'string').slice(0, 12); }
+    return { stars, played, finished: d?.finished === true };
+  } catch { return { stars: {}, played: {}, finished: false }; }
 }
 
 function store(save) {

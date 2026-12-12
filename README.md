@@ -103,7 +103,7 @@ setup, the SteamPipe templates in `electron/steam/` and the release checklist ar
 | Controls menu | 🎮 CONTROLS on the title and pause cards lists every key, controller button and touch gesture, grouped (flying, modes, Photo Mode, controller, touch, planes). The title card keeps a one-line tip. Edit the list in `src/controls.js` `SECTIONS` |
 | Boss Book | **📖 BOSS BOOK** on the title and Game Over cards: Boss Rush on top, then a page per boss you've beaten |
 | Boss Rush | in the Boss Book: **SPRINT · 10** (after 10 bosses beaten) or **MARATHON** (after 15); on the Game Over card RUSH AGAIN, or FREE FLIGHT to leave it |
-| Campaign | **📖 CAMPAIGN** under TAKE OFF: a chapter map. Each chapter's land is washed out; flying over it paints it back (the brush never stops), every 25% of the meter opens an objective (each splashes more paint), and the 4th one done wakes its boss, beat it to clear the chapter (up to 3 stars). Chapters 1 to 3 are built; on the Game Over card NEXT CHAPTER / RETRY CHAPTER, or FREE FLIGHT to leave it |
+| Campaign | **📖 CAMPAIGN** under TAKE OFF: a chapter map. Each chapter's land is washed out; flying over it paints it back (the brush never stops), every 25% of the meter opens an objective (each splashes more paint), and the 4th one done wakes its boss, beat it to clear the chapter (up to 3 stars). All 8 chapters are built: Autumn Woods, Frozen Peaks, Volcano Land, Tropical Archipelago, Neon Grid, Sky Islands and The Moon, then chapter 8 is Grumbleglobe itself (no painting, the planet fight straight away). Beating it plays the ending: a calm flight home to the Meadowlands under the credits, THE END, and the Rainbow Restorer paint in the Hangar. On the Game Over card NEXT CHAPTER / RETRY CHAPTER, or FREE FLIGHT to leave it |
 | Daily Flight | on the title card: the 📅 DAILY FLIGHT boarding pass (`Tab` to it and `Enter`, or `Y` on a pad); on the Game Over card the second button switches between a Daily Flight and a free one |
 | Fly again | on the Game Over card: the FLY AGAIN button, or `Enter` / `Space` (after 1 s, so a stray shot can't skip the card) |
 | Continue | on the Game Over card, once you got past the first zone: the CONTINUE FROM *ZONE* button, or `C` (same 1 s lock) |
@@ -298,9 +298,10 @@ spends hidden coins on planes, each a sidegrade with its own low-poly shape and 
 balanced), Dart (3 coins: +8% speed, boost refills 15% faster, 90 hull), Bumblebee (7: 125 hull, mends 25% faster, 6%
 slower, boost drains 10% faster) and Twin Hornet (12: +12% fire rate, boost lasts 10% longer, 90 hull). Your wallet is
 the coins you've ever found minus the price of the planes you own. The plane you pick is remembered and flies from the
-next fresh run (at once on the title card). Above the planes, the **Paint Shop** has 12 liveries (`LIVERIES`), one per
-rank: Factory Paint (each plane's own) at Level 1, then a new one each time your career-best level reaches 2 to 12
-(Paper Plane, Mint Choc Chip, ... Neon Night, Phoenix and Starlight Gold, whose trim glows). A promotion past your best
+next fresh run (at once on the title card). Above the planes, the **Paint Shop** has 13 liveries (`LIVERIES`): one per
+rank, Factory Paint (each plane's own) at Level 1, then a new one each time your career-best level reaches 2 to 12
+(Paper Plane, Mint Choc Chip, ... Neon Night, Phoenix and Starlight Gold, whose trim glows), plus Rainbow Restorer for
+finishing the 📖 story campaign. A promotion past your best
 says "🎨 New paint in the Hangar". The livery you pick paints every plane, at once, and comes back each fresh run (the
 skin mutation and rainbow mode still repaint for a while). The **Lore** shelf shows every note you've read; the rest
 are "???" and the last page stays sealed until the other 11 are found. Under the planes, **Upgrades** (`UPGRADES`) are

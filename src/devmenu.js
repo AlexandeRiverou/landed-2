@@ -150,8 +150,15 @@ export class DevMenu {
     const camp = section('Campaign');
     const campSave = (stars, text) => { G.campaign.save.stars = stars; try { localStorage.setItem('landed-campaign', JSON.stringify(G.campaign.save)); } catch { /* not kept */ } G.campaign.refresh(); G.ui.notify(text, 'info', 3, 2); };
     button(camp, '💀 Wake the boss', () => { if (G.campaign.on && G.campaign.phase === 'paint') { G.campaign.addPaint(G.campaign.goal); G.campaign.done = 4; G.campaign.wake(); } else G.ui.notify('Not painting a campaign chapter.', 'warn', 3, 2); }, 'Mid chapter: full meter, objectives done, the land\'s boss wakes up');
-    button(camp, '📖 Open all chapters', () => campSave({ woods: 1, peaks: 1, volcano: 1 }, 'Chapters 1 to 3 marked cleared (1 star each).'), 'Marks the built chapters cleared with 1 star');
-    button(camp, '📖 Forget the campaign', () => campSave({}, 'Campaign stars forgotten.'), 'Back to chapter 1 only');
+    button(camp, '📖 Open all chapters', () => campSave(Object.fromEntries(G.campaign.chapters.slice(0, -1).map((c) => [c.id, 1])), `Chapters 1 to ${G.campaign.chapters.length - 1} marked cleared (1 star each).`), 'Marks every chapter but the last cleared with 1 star, so all of them open');
+    button(camp, '🌈 Play the ending', () => {
+      const c = G.campaign;
+      if (!c.on || !c.finale || c.phase === 'credits') { G.ui.notify('Fly chapter 8 first (Open all chapters, then pick it on the map).', 'warn', 3, 2); return; }
+      this.clearObjective();
+      Object.assign(c, { won: true, crashes: G.stats.crashes });
+      c.credits();
+    }, 'Mid chapter 8: skips the planet and plays the flight home, the credits and THE END');
+    button(camp, '📖 Forget the campaign', () => { G.campaign.save.finished = false; G.campaign.save.played = {}; campSave({}, 'Campaign stars and the ending forgotten.'); G.hangar?.refresh?.(); }, 'Back to chapter 1 only (and the Rainbow Restorer paint locked again)');
 
     const objectives = section('Objectives');
     for (const type of OBJECTIVE_TYPES) {

@@ -34,7 +34,7 @@ const upgById = (id) => UPGRADES.find((u) => u.id === id);
 const loadIds = (key) => { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return new Set(Array.isArray(a) ? a.filter(upgById) : []); } catch { return new Set(); } };
 const saveIds = (key, set) => { try { localStorage.setItem(key, JSON.stringify([...set])); } catch { /* no storage: lasts this session */ } };
 
-// One livery per rank (progression.js RANKS): `level` is the career-best level that unlocks it. Colours paint the
+// One livery per rank (progression.js RANKS): `level` is the career-best level that unlocks it (a `story` one: the campaign's ending). Colours paint the
 // plane's three materials (models.js makePlane); `glow` lights the accent trim from within (top tiers only).
 export const LIVERIES = [
   { id: 'factory', level: 1, name: 'Factory Paint', line: 'Exactly as the brochure promised.' },
@@ -49,6 +49,8 @@ export const LIVERIES = [
   { id: 'neon', level: 10, name: 'Neon Night', body: '#2a1a5a', wing: '#3a2a7a', accent: '#3affe0', glow: '#3affe0', line: 'Visible from space. And from next door.' },
   { id: 'phoenix', level: 11, name: 'Phoenix', body: '#e8401a', wing: '#ffb21a', accent: '#fff06a', glow: '#ff7a1a', line: 'Rises from the ashes. Please stop testing this.' },
   { id: 'starlight', level: 12, name: 'Starlight Gold', body: '#1a1440', wing: '#e8c25a', accent: '#ffe680', glow: '#ffd84a', line: 'Woven from real stars. The stars have complained.' },
+  // story: unlocked by finishing the 📖 campaign (campaign.js, the ending after chapter 8), not by rank.
+  { id: 'rainbow', story: true, name: 'Rainbow Restorer', body: '#ff4a6a', wing: '#3ac8ff', accent: '#ffe23a', glow: '#7aff9a', line: 'Every colour Grumbleglobe gave back, all at once.' },
 ];
 const paintById = (id) => LIVERIES.find((l) => l.id === id);
 
@@ -97,7 +99,7 @@ export class Hangar {
   }
   get wallet() { return Math.max(0, this.coins - this.spent); }
   get bestLevel() { return this.G.progress?.best?.level || 1; }
-  unlocked(l) { return !!l && l.level <= this.bestLevel; }
+  unlocked(l) { return !!l && (l.story ? !!this.G.campaign?.finished : l.level <= this.bestLevel); }
   openPanel() { return Object.keys(this.panels).find((k) => !this.panels[k].el.classList.contains('hidden')) || null; }
 
   buy(id) {
@@ -317,17 +319,18 @@ export class Hangar {
   }
 
   fillPaint() {
-    const P = this.panels.hangar, best = this.bestLevel;
-    const n = LIVERIES.filter((l) => l.level <= best).length;
+    const P = this.panels.hangar;
+    const n = LIVERIES.filter((l) => this.unlocked(l)).length;
     P.paintHead.textContent = `🎨 Paint Shop · ${n}/${LIVERIES.length} unlocked · fits every plane`;
     const ranks = this.G.progress?.ranks || [];
     const kind = this.selected;
     const say = (l) => {
-      P.paintCaption.textContent = l.level <= this.bestLevel ? `${l.name}: ${l.line}`
+      P.paintCaption.textContent = this.unlocked(l) ? `${l.name}: ${l.line}`
+        : l.story ? `🔒 ${l.name}: finish the 📖 story campaign to unlock.`
         : `🔒 ${l.name}: reach Level ${l.level} (${ranks[l.level - 1] || 'a new rank'}) to unlock.`;
     };
     P.paintGrid.replaceChildren(...LIVERIES.map((l) => {
-      const open = l.level <= best, on = this.livery === l.id;
+      const open = this.unlocked(l), on = this.livery === l.id;
       const b = button('paint-tile', () => this.paint(l.id));
       b.dataset.paint = l.id;
       b.classList.toggle('on', on);
@@ -338,8 +341,8 @@ export class Hangar {
       const name = document.createElement('b');
       name.textContent = open ? l.name : `🔒 ${l.name}`;
       const sub = document.createElement('span');
-      sub.textContent = on ? '✓ ON' : `Lv ${l.level}`; // the caption names the rank
-      b.setAttribute('aria-label', open ? `${l.name}${on ? ', on your plane' : ''}` : `${l.name}, locked: reach Level ${l.level}`);
+      sub.textContent = on ? '✓ ON' : l.story ? 'Story' : `Lv ${l.level}`; // the caption names the rank (or the story)
+      b.setAttribute('aria-label', open ? `${l.name}${on ? ', on your plane' : ''}` : `${l.name}, locked: ${l.story ? 'finish the story campaign' : `reach Level ${l.level}`}`);
       b.append(swatch(kind, open ? this.colours(l) : null), name, sub);
       // The caption under the grid says the livery's line for whatever you point at, tap or focus; on a locked
       // tile, what unlocks it (paint() refuses a locked livery).

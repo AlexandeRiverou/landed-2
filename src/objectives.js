@@ -875,7 +875,10 @@ export class Objectives {
       this.pendingBoss = false;
       return this.start(roll(G, `boss:${this.bossLevel}`, () => this.makeBoss()), 'boss');
     }
-    const eligible = n === 0 ? TYPES.filter((t) => t[0] === 'hoop') : TYPES.filter((t) => G.zones.allowsObjective(t[0]));
+    // A chapter after the first doesn't open on the easy first hoop, and skips what earlier chapters played (campaign.js).
+    const firstHoop = n === 0 && !(camp && G.campaign.index > 0);
+    let eligible = firstHoop ? TYPES.filter((t) => t[0] === 'hoop') : TYPES.filter((t) => G.zones.allowsObjective(t[0]));
+    if (camp && !firstHoop) eligible = G.campaign.pool(eligible);
     const [type, , make] = roll(G, `pick:${n}`, () => pickType(eligible, this.recent)) || TYPES[0];
     this.start(roll(G, `layout:${n}`, () => make(G)), type);
   }
@@ -953,6 +956,7 @@ export class Objectives {
   start(obj, type) {
     const G = this.G;
     if (type !== 'boss') this.recent = [type, ...this.recent].slice(0, RECENT); // a boss doesn't push a type out
+    if (type !== 'boss' && G.campaign?.on) G.campaign.played(type);
     this.current = obj;
     obj.par ??= parFor(obj, type); // an objective may bring its own (the world boss's fight is longer)
     G.persuasion.reset(obj);

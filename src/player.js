@@ -767,7 +767,8 @@ export class Player {
     this.gale.set(0, 0, 0);
     G.stats.crashes++;
     G.input?.rumble?.(1, 450);
-    const free = G.relax || this.god; // Relax Mode is no-pressure, and god mode is for testing: no life lost
+    // Relax Mode is no-pressure, god mode is for testing, and the campaign's ending flight home is a lap of honour: no life lost
+    const free = G.relax || this.god || (G.campaign?.on && G.campaign.phase === 'credits');
     if (!free) this.lives = Math.max(0, this.lives - 1);
     const isle = (reason === 'ground' || reason === 'roof') && G.terrain.islandAt(this.pos.x, this.pos.y, this.pos.z);
     if (isle && !text) text = pick(T.crashIsland);
