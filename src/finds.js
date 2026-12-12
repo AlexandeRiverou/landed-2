@@ -66,7 +66,7 @@ export const LORE = [
   { id: 'mom', stage: 3, title: 'Under The Bed', text: 'Mom found the sketchbook under my bed and turned every page. She stopped at the frowning planet and did not ask. She just said the colours were getting better.' },
   { id: 'frown', stage: 3, title: 'The Frowning Planet', text: 'I drew the frowning planet the year I was angry at everything. I never wrote down who it was. Tonight I erased the frown and drew a small smile. It fits better now.' },
   { id: 'school', stage: 3, title: 'Last Day Of School', text: 'Last day of school. I flipped through every page from the start. The early ones are messy. I would not fix a single line.' },
-  { id: 'lastpage', stage: 3, title: 'The Last Page', text: 'You found every page. They are all mine, from the first crooked tree to the last planet. I am not angry anymore. I am still drawing. Thank you for flying through.', last: true },
+  { id: 'lastpage', stage: 3, title: 'The Last Page', text: 'You found every page. I had forgotten this old sketchbook. Tonight, all grown up, I turned the pages one by one, and wherever I looked, the colour came back. The little plane was me all along, remembering. Thank you for flying through.', last: true },
 ];
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Vector3();
