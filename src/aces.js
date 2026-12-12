@@ -149,6 +149,7 @@ export class Aces {
       sq.members.push(e);
     });
     this.squad = sq;
+    this.watch(0); // the squadron's bar shows the moment they arrive
     G.ui.notify(ARRIVE[Math.min(visit - 1, ARRIVE.length - 1)].replace('{n}', visit), 'warn', 5, 2);
     G.audio.tone(520, 0.5, { type: 'sawtooth', vol: 0.05, slide: -260 });
     return sq;
