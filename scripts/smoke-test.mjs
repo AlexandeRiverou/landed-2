@@ -1869,6 +1869,9 @@ try {
       G.powerups.active.clear();
       G.powerups.pickups.splice(0).forEach((k) => G.scene.remove(k.mesh));
       G.powerups.timer = 1e9;
+      // The loop's boss kills count as objectives and reach new lands, so an ace squadron (aces.js) would come due and
+      // join a later boss's turn (and its arrival stops regular spawns, moving that turn's rolls): none here.
+      G.aces?.reset();
       // The fort needs flat land: calm the mountains for its turn so the test never depends on the terrain roll.
       // (Flat land may sit below the sea, and forts can't swim, so drain the sea too.)
       // The carrier needs open sea: calm land under a deep sea for its turn (see seaUp).
