@@ -8,6 +8,7 @@
 // Regular enemies spawn in a cone in front of the player (Hold The Line also sends them from the flanks and above).
 import * as THREE from 'three';
 import { makeDrone, makeMine, makeGull, makeUfo, makeStorm, makePigeon, makeGoose, makeCrown, makeBlimp, makeBee, makeJelly, makeCannon, makeRivalJet, makeOctopus, makeCrab, makePuffer, makeUmbrella, makeGrudgeRock, makePebble, makeGrumbling, makeOwl, makeKite, makeMoth, makeCarrier, makeFort, makeDeckFighter, makeEmberBat, makeMagmaSpitter, makeCometCharger, makeFlyingSquirrel, makeCrystalBat, makeHailSprite, makeGlitchBug, makeSporePopper, makeSandNoodle, makeGumdropPopper, makeIcicleLancer, makeSwordfish, makeDragonling, makeLavaSerpent, makeAuroraRay, makeSunBeetle, makeHarvestOwl, makeToadBaron, makeCastleDragon, makeIslandTurtle, makeCrystalSpider, makeBoomboxMech, makeHermitKing, makeCloudRam, makeMoonWalrus, CARRIER_HULL, CARRIER_DECK, FORT_HULL, deckSpot, disposeTree } from './models.js';
+import { finalStep, finalHold } from './finalform.js';
 import { pick, rand, T } from './texts.js';
 import { waterLine } from './world.js';
 import { MEGA, TINY } from './powerups.js';
@@ -789,6 +790,7 @@ export class Enemies {
       G.ui.notify(`${e.short} is ENRAGED! ${pick(d.rage)}`, 'bad', 4);
       G.audio.zap();
     }
+    finalStep(this, e, dt, dist, BOSS_MOVES[d.move]); // below a quarter hull: its final form and signature attack (finalform.js)
     // Movement: its signature move (bossmoves.js) while engaged, else circle the player (dashing bosses sometimes charge
     // straight through), or sit tight if dug in. A break (loose, coming back, waiting) overrides every move.
     if (!d.ground) this.breakState(e, toP, dist, dt);
@@ -862,6 +864,7 @@ export class Enemies {
     // No attacks (shots, summons, dashes) while it's on a break, nor from a lead boss still swinging back round in front.
     if (e.chase || (d.lead && e.behind)) e.cd = Math.max(e.cd, CHASE_HOLD);
     if (move?.hold?.(e)) e.cd = Math.max(e.cd, 0.3); // mid-move (a blink, a dive, a joust, ducked...): attacks wait
+    if (finalHold(e)) e.cd = Math.max(e.cd, 0.5); // transforming, or telling its signature attack
     if (e.cd > 0 || dist > 650 || p.dead) return;
     e.attacks++;
     const aim = (spread) => _w.copy(toP).normalize().add(new THREE.Vector3(rand(-spread, spread), rand(-spread, spread), rand(-spread, spread)));

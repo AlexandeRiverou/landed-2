@@ -496,8 +496,8 @@ const BEAM_GEO = new THREE.CylinderGeometry(0.12, 1, 1, 20, 1, true); // narrow 
 export function animateBoss(en, e, dt) {
   const m = e.mv, body = e.mesh.children[0], ease = 1 - Math.exp(-dt * 8);
   // Body squash (jelly bell, octopus squeeze, Mother Spiky inflating), the fort's duck, Gary's barrel roll.
-  const s = m?.bodyS || [1, 1, 1];
-  body.scale.set(body.scale.x + (s[0] - body.scale.x) * ease, body.scale.y + (s[1] - body.scale.y) * ease, body.scale.z + (s[2] - body.scale.z) * ease);
+  const s = m?.bodyS || [1, 1, 1], g = e.final?.grow || 1; // a final form swells (finalform.js)
+  body.scale.set(body.scale.x + (s[0] * g - body.scale.x) * ease, body.scale.y + (s[1] * g - body.scale.y) * ease, body.scale.z + (s[2] * g - body.scale.z) * ease);
   body.position.y += (-(m?.sink || 0) * 4 - body.position.y) * (1 - Math.exp(-dt * 5));
   body.rotation.z = m?.rollT > 0 ? (1 - m.rollT / 0.8) * TAU : 0;
   if (m?.blur && e.mesh.userData.legs) e.mesh.userData.legs.forEach((l, k) => { l.rotation.x = Math.sin(e.t * 30 + k * 1.3) * 0.5; });
