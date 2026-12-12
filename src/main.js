@@ -36,6 +36,7 @@ import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
 import { Mutators } from './mutators.js';
 import { Missiles } from './missiles.js';
+import { Engine } from './engine.js';
 import { Damage } from './damage.js';
 import { Portals } from './portals.js';
 
@@ -92,6 +93,7 @@ G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards:
 G.damage = new Damage(G); // visible damage: smoke and sputters as the hull drops
 G.portals = new Portals(G); // secret portals, earned by play, to the Prism Vault bonus course
 G.missiles = new Missiles(G); // 🚀 Lock-on Missiles: a Hangar upgrade, hold F / Y to lock on, let go to fire
+G.engine = new Engine(G); // 🔑 Engine Cut-off: a Hangar upgrade, G / B cuts the engine to glide, again restarts it
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
 G.input = new Input(canvas);
@@ -278,6 +280,7 @@ function resetRun(zone, keepZone = false) {
   G.progress.resetRun();
   G.powerups.resetRun();
   G.missiles.resetRun();
+  G.engine.reset();
   G.damage.reset();
   G.portals.resetRun();
   G.finds.resetRun();
@@ -479,6 +482,7 @@ function step(dt) {
   const p = G.player;
   const scoreBefore = G.score;
   if (G.portals.active) input.shoot = input.missile = false; // nothing to shoot in the Prism Vault
+  G.engine.update(dt, input); // before the plane: it flies on what this says
   p.update(dt, input);
   G.damage.update(dt); // after the plane: it shakes the model on a sputter
   // In the Prism Vault (portals.js) the world holds still: only the plane, the vault, the camera and the HUD run.
@@ -488,7 +492,7 @@ function step(dt) {
     G.fx.update(dt);
     updateCamera(dt);
     G.ui.update(dt);
-    G.audio.setEngine(p.speed / 100, !p.dead, THREE.MathUtils.clamp((p.speed - p.baseSpeed) / (0.7 * p.baseSpeed), 0, 1));
+    engineSound(p);
     G.audio.update();
     return;
   }
@@ -516,8 +520,14 @@ function step(dt) {
   updateCamera(dt);
   G.sky.update(dt);
   G.ui.update(dt);
-  G.audio.setEngine(p.speed / 100, !p.dead, THREE.MathUtils.clamp((p.speed - p.baseSpeed) / (0.7 * p.baseSpeed), 0, 1)); // wind: 0 at cruise, 1 at full boost
+  engineSound(p); // wind: 0 at cruise, 1 at full boost
   G.audio.update();
+}
+
+// The engine hum (off while it's cut, see engine.js) and the wind: 0 at cruise, 1 at full boost; gliding, a soft hiss.
+function engineSound(p) {
+  const cut = G.engine.off, wind = THREE.MathUtils.clamp((p.speed - p.baseSpeed) / (0.7 * p.baseSpeed), 0, 1);
+  G.audio.setEngine(p.speed / 100, !p.dead && !cut, cut ? Math.max(0.35, wind) : wind, !p.dead);
 }
 
 G.step = step; // console/debug: advance the simulation without rendering

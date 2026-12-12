@@ -8541,6 +8541,54 @@ try {
     return out;
   });
 
+  // Engine Cut-off (engine.js): nothing happens on G without the Hangar upgrade. Fitted, a press of G cuts the engine:
+  // the prop winds down, boost does nothing, the plane sinks while it glides, too slow it stalls and the nose drops,
+  // a touchdown with it off is a dead-stick landing (+ENGINE.deadStick), and a second press restarts it after a cough.
+  report.engine = await page.evaluate(() => {
+    const G = window.G, p = G.player, EN = G.engine, inp = G.input, H = G.hangar, E = G.enemies;
+    const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, score: G.score, ever: p.everLanded, air: p.airTime };
+    Object.assign(G, { paused: false, gameOver: false, relax: false });
+    Object.assign(p, { god: true, dead: false });
+    const out = {}, btn = document.getElementById('t-engine');
+    const run = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.step(1 / 30); } };
+    const press = () => { inp.keys.add('KeyG'); run(2); inp.keys.delete('KeyG'); run(1); };
+    const lift = () => {
+      p.spawn(p.pos.x, p.pos.z, Math.atan2(-p.forward.x, -p.forward.z));
+      const T = G.terrain, f = p.forward, at = (d) => T.surfaceHeight(p.pos.x + f.x * d, p.pos.z + f.z * d, 1e4);
+      p.pos.y = Math.min(Math.max(p.pos.y, at(150) + 160, at(300) + 160, at(450) + 160), T.ceilingHeight(p.pos.x, p.pos.z) - 40);
+      p.prevPos.copy(p.pos);
+    };
+    try {
+      E.clearAll(); E.spawnTimer = 999;
+      H.devUpgrade('engine', false); lift(); run(3);
+      out.hidden = btn.classList.contains('hidden');
+      press(); out.offWithout = EN.off;
+      H.devUpgrade('engine', true); lift(); run(3);
+      out.shown = !btn.classList.contains('hidden');
+      const y0 = p.pos.y;
+      press(); out.off = EN.off; out.touchCut = btn.classList.contains('cut');
+      inp.keys.add('ShiftLeft'); run(60); inp.keys.delete('ShiftLeft');
+      out.noBoost = !p.boosting && p.speed < p.baseSpeed;
+      out.spin = +EN.spin.toFixed(2); out.sank = +(y0 - p.pos.y).toFixed(1);
+      p.speed = 10; run(5); out.stalled = p.stalled; const fy = p.forward.y; run(5); out.noseDrops = p.forward.y < fy;
+      // A dead-stick touchdown: its grade pays the bonus on top (grade() is what both landings use).
+      p.airTime = 30; p.prevPos.copy(p.pos); p.prevPos.y += 0.04;
+      const g = p.grade(1 / 30); out.deadStick = g.deadStick; out.landedEngineOff = p.lastLanding.deadStick;
+      press(); out.coughing = EN.off && EN.restartT > 0;
+      run(40); out.restarted = !EN.off; run(40); out.spinBack = EN.spin > 0.8;
+      // Running, the press that closes the pause card doesn't count: only a fresh press mid-flight does.
+      inp.keys.add('KeyG'); EN.seenAt = performance.now() - 1000; run(3); inp.keys.delete('KeyG'); run(1); // as if the game was paused a moment ago
+      out.pauseIgnored = !EN.off;
+    } finally {
+      inp.keys.delete('KeyG'); inp.keys.delete('ShiftLeft');
+      E.spawnTimer = 6;
+      H.devUpgrade('engine', false);
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax, score: keep.score });
+      Object.assign(p, { god: keep.god, dead: keep.dead, everLanded: keep.ever, airTime: keep.air });
+    }
+    return out;
+  });
+
   // Visible damage (damage.js): a full hull trails nothing; each stage below DAMAGE.light trails smoke, heavier the
   // lower it goes, and heavy or critical damage makes the engine sputter (the prop all but stalls).
   report.damage = await page.evaluate(() => {
@@ -8693,6 +8741,7 @@ try {
       && q.clear && q.clear.why === 'clear' && q.clear.got === 22 && q.clear.coin === 3 && q.clear.coins === 3 && q.clear.stored && q.clear.score === 22 * 25 + 400 && q.clear.gained >= q.clear.score && q.back
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
       && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
+    [(({ engine: e }) => e && e.hidden && !e.offWithout && e.shown && e.off && e.touchCut && e.noBoost && e.spin < 0.3 && e.sank > 3 && e.stalled && e.noseDrops && e.deadStick === 150 && e.coughing && e.restarted && e.spinBack && e.pauseIgnored)(report), `engine cut-off: nothing without the Hangar upgrade; fitted, G cuts the engine (prop winds down, no boost, the plane sinks while it glides, too slow it stalls and the nose drops), a landing with it off pays the dead-stick bonus, and G again restarts it after a cough (${JSON.stringify(report.engine)})`],
     [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.touchGray && m.reloading && m.bossDmg === 24)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and it carries a flat 24 damage, boss or not (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],
     [(({ finds: { spots: s } }) => ['low', 'peak', 'sky'].every((k) => s[k].kinds.length === 1 && s[k].kinds[0] === k && s[k].minD > 150 && s[k].maxD < 1000)

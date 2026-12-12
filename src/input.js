@@ -1,4 +1,4 @@
-// Keyboard, mouse, touch and gamepad → { pitch, roll, yaw, boost, shoot, missile, gesture }.
+// Keyboard, mouse, touch and gamepad → { pitch, roll, yaw, boost, shoot, missile, engine, gesture }.
 // A gesture is a double tap of a direction key, or two quick flicks of the touch stick the same way.
 // Keyboard: a tap is a press released within KEY_TAP_HOLD_MS; the gesture fires on the next press of the same
 // direction (W/↑ and S/↓ etc. count as one) if it starts within KEY_DOUBLE_TAP_MS of that release. Pressing any
@@ -14,7 +14,7 @@ const FLICK_MS = 220; // ...and gets there within this of leaving FLICK_BACK (a 
 
 // Gamepad (Gamepad API, "standard" mapping; names are the Xbox / Steam Deck layout):
 // left stick flies (up climbs, like touch; I or View inverts), LB / RB rudder, RT or A shoots, LT or X boosts, Y held
-// locks a missile on (let go to fire),
+// locks a missile on (let go to fire), B cuts or restarts the engine (Engine Cut-off upgrade),
 // a push of the right stick is a stunt that way, the D-pad steers and double-taps like the arrow keys.
 // Menus: A takes off / flies again / resumes, Start pauses (or takes off), B resumes, Y continues, View inverts pitch.
 const PAD_DEAD = 0.18;       // stick deadzone (radial); the rest of the throw is rescaled to 0..1
@@ -97,6 +97,7 @@ export class Input {
     btn('t-fire', 'touchFire');
     btn('t-boost', 'touchBoost');
     btn('t-missile', 'touchMissile'); // Lock-on Missiles (missiles.js): hidden until bought
+    btn('t-engine', 'touchEngine'); // Engine Cut-off (engine.js): hidden until bought
   }
 
   on(code, fn) { this.handlers[code] = fn; }
@@ -204,6 +205,7 @@ export class Input {
       boost: k.has('ShiftLeft') || k.has('ShiftRight') || this.touchBoost || !!(b[PAD.LT] || b[PAD.X]),
       shoot: k.has('Space') || k.has('KeyJ') || this.mouseFire || this.touchFire || !!(b[PAD.RT] || b[PAD.A]),
       missile: k.has('KeyF') || this.touchMissile || !!b[PAD.Y], // hold to lock on, let go to fire (missiles.js)
+      engine: k.has('KeyG') || this.touchEngine || !!b[PAD.B], // a press cuts or restarts the engine (engine.js)
       gesture: this.gestures.shift() || null,
     };
   }

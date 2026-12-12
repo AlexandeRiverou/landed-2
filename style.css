@@ -239,7 +239,11 @@ html, body {
 .track { flex: 1; height: 10px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: #fff; }
 #hp-fill { height: 100%; background: var(--good); width: 100%; transition: width 0.15s; }
 #boost-fill { height: 100%; background: #3aa8ff; width: 100%; }
-#t-missile.hidden { display: none; }
+#t-missile.hidden, #t-engine.hidden { display: none; }
+/* Touch 🔑 (Engine Cut-off, engine.js): a smaller button under the rest; dark while the engine is cut. */
+#t-engine { width: 60px; height: 60px; font-size: 24px; align-self: center; }
+#t-engine.cut { background: rgba(40, 40, 60, 0.7); box-shadow: 0 0 0 3px #ffd23a; }
+@media (max-height: 420px) { .tbtn { width: 70px; height: 70px; } #t-engine { width: 52px; height: 52px; } #touch-controls { gap: 10px; } }
 /* Touch 🚀 while reloading: grayed out, a circle fills round the edge (--reload, set by missiles.js). */
 #t-missile { position: relative; font-size: 30px; }
 #t-missile.reloading { background: rgba(120, 120, 130, 0.55); color: rgba(255, 255, 255, 0.45); }

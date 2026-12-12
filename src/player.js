@@ -5,6 +5,7 @@ import { pick, T } from './texts.js';
 import { waterLine } from './world.js';
 import { MEGA } from './powerups.js';
 import { GLASS } from './mutators.js';
+import { ENGINE } from './engine.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _d = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -125,6 +126,7 @@ export class Player {
     this.landed = null;      // on the ground: { yaw, t, ground } (see taxi); on a carrier's deck also { deck, local, rel } (see rollDeck)
     this.onGlide = false;    // on a runway's glide path this frame: easing down to APPROACH_SLOW (see fly)
     this.glideNoted = null;  // the runway objective whose glide-path note already showed
+    this.stalled = false;    // engine cut and too slow (see glide)
     this.onChain = false;    // near a chain's next link this frame: easing down to CHAIN_SLOW (see fly)
     this.chainNoted = null;  // the chain objective whose slow-down note already showed
     this.lastLanding = null; // the latest touchdown: { grade, title, sink, bank, points, x, z }
@@ -241,7 +243,7 @@ export class Player {
     g.quaternion.copy(this.quat);
     g.scale.setScalar(THREE.MathUtils.lerp(g.scale.x, this.sizeScale, 1 - Math.exp(-dt * 4)));
     g.visible = this.invuln <= 0 || Math.floor(G.time * 12) % 2 === 0;
-    this.model.prop.rotation.z += dt * (30 + this.speed * 0.5) * (this.propMul ?? 1); // a sputter all but stalls it (damage.js)
+    this.model.prop.rotation.z += dt * (30 + this.speed * 0.5) * (this.propMul ?? 1) * (this.G.engine?.spin ?? 1); // a sputter all but stalls it (damage.js)
     if (this.boosting && Math.random() < 0.6) G.fx.trail(_v.copy(this.pos).addScaledVector(this.forward, -6), '#7ad8ff');
   }
 
@@ -269,26 +271,12 @@ export class Player {
       G.ui.notify('Roof! Pull harder!', 'warn', 1.5, 2);
     }
 
-    // Speed + boost.
-    const boosting = this.throttle(dt, input);
-    const glide = !boosting && !!G.objectives.current?.onGlidePath?.(this);
-    if (glide && this.glideNoted !== G.objectives.current) { // once per runway
-      this.glideNoted = G.objectives.current;
-      G.ui.notify('On the glide path: easing the throttle for you.', 'info', 2.5, 1);
-    }
-    this.onGlide = glide;
-    const cur = G.objectives.current, link = !boosting && !glide && cur?.chainSlow ? cur.target() : null;
-    const chain = !!link && link.distanceToSquared(this.pos) < CHAIN_SLOW_RANGE * CHAIN_SLOW_RANGE;
-    if (chain && this.chainNoted !== cur) { // once per chain
-      this.chainNoted = cur;
-      G.ui.notify('Chain ahead: easing the throttle so you can steer. Boost to go full speed.', 'info', 2.5, 1);
-    }
-    this.onChain = chain;
-    const cruise = glide ? APPROACH_SLOW : chain ? CHAIN_SLOW : 1;
-    const target = (boosting ? this.baseSpeed * this.boostMul() : this.baseSpeed * cruise) - this.forward.y * 10;
-    this.speed += (target - this.speed) * (1 - Math.exp(-dt * (boosting ? 2.5 : 1.2)));
+    // Speed: the engine's throttle and boost, or a glide with the engine cut (engine.js, a Hangar upgrade).
+    if (G.engine?.off) this.glide(dt);
+    else this.cruise(dt, input);
 
     this.prevPos.copy(this.pos);
+    if (G.engine?.off) this.pos.y -= (ENGINE.sink + (this.stalled ? ENGINE.stallSink : 0)) * dt; // a glide always sinks a little
     this.pos.addScaledVector(this.forward, this.speed * dt).addScaledVector(this.wind, dt).addScaledVector(this.gust, dt).addScaledVector(this.gale, dt);
     if (this.gust.lengthSq() > 0.25) {
       // A gust's drift stops short of a hill or a wall rather than carrying you into it.
@@ -396,6 +384,45 @@ export class Player {
     this.updateAxes();
   }
 
+  // Engine running: boost, and the throttle easing on a runway's glide path or near a chain's next link.
+  cruise(dt, input) {
+    const G = this.G;
+    const boosting = this.throttle(dt, input);
+    const glide = !boosting && !!G.objectives.current?.onGlidePath?.(this);
+    if (glide && this.glideNoted !== G.objectives.current) { // once per runway
+      this.glideNoted = G.objectives.current;
+      G.ui.notify('On the glide path: easing the throttle for you.', 'info', 2.5, 1);
+    }
+    this.onGlide = glide;
+    const cur = G.objectives.current, link = !boosting && !glide && cur?.chainSlow ? cur.target() : null;
+    const chain = !!link && link.distanceToSquared(this.pos) < CHAIN_SLOW_RANGE * CHAIN_SLOW_RANGE;
+    if (chain && this.chainNoted !== cur) { // once per chain
+      this.chainNoted = cur;
+      G.ui.notify('Chain ahead: easing the throttle so you can steer. Boost to go full speed.', 'info', 2.5, 1);
+    }
+    this.onChain = chain;
+    const cruise = glide ? APPROACH_SLOW : chain ? CHAIN_SLOW : 1;
+    const target = (boosting ? this.baseSpeed * this.boostMul() : this.baseSpeed * cruise) - this.forward.y * 10;
+    this.speed += (target - this.speed) * (1 - Math.exp(-dt * (boosting ? 2.5 : 1.2)));
+  }
+
+  // Gliding with the engine cut (engine.js): the tank refills, a dive speeds you up and a climb slows you down. Too
+  // slow and it stalls: extra sink, and the nose drops on its own until you're flying fast enough again.
+  glide(dt) {
+    const G = this.G;
+    this.boosting = false; this.onGlide = false; this.onChain = false;
+    this.boost = Math.min(1, this.boost + dt * BOOST_REGEN * this.stats.boostRegen);
+    const target = this.baseSpeed * ENGINE.cruise - this.forward.y * ENGINE.dive;
+    this.speed = Math.max(ENGINE.minSpeed, this.speed + (target - this.speed) * (1 - Math.exp(-dt * ENGINE.ease)));
+    const stalled = this.speed < this.baseSpeed * ENGINE.stall;
+    if (stalled && !this.stalled) G.ui.notify('Stall! Nose down to pick up speed, or restart the engine.', 'warn', 2.5, 2);
+    this.stalled = stalled;
+    if (stalled && !this.maneuver && this.forward.y > ENGINE.noseFloor) {
+      this.quat.premultiply(_q.setFromAxisAngle(this.right, -ENGINE.stallNose * dt));
+      this.updateAxes();
+    }
+  }
+
   // Boost: drains while held (free boost and Turbo cost nothing), recharges otherwise. Returns whether it's on.
   // Pressing it yourself goes whoosh (at most every WHOOSH_GAP s); free boost stays quiet. Turbo only acts while you
   // hold boost: faster (TURBO_BOOST) and free, so you pick when to go fast.
@@ -448,21 +475,23 @@ export class Player {
     const grade = this.grade(dt);
     this.landed = { yaw: Math.atan2(-this.forward.x, -this.forward.z), t: 0 };
     this.sitOnGround(ground);
-    this.landingFx(grade);
+    this.landingFx(grade, grade.deadStick ? `🔑 Dead-stick landing! ${grade.title} No engine, no problem. +${grade.points}` : '');
   }
 
   // How soft this touchdown was: its LANDING_GRADES entry, and the points it pays (none for a hop). Records lastLanding.
   grade(dt) {
     const sink = Math.max(0, (this.prevPos.y - this.pos.y) / dt), bank = Math.abs(this.bank());
     const grade = LANDING_GRADES.find((g) => sink <= g.sink && bank <= g.bank);
-    const points = this.airTime >= BONUS_AIRTIME ? grade.points : 0; // no farming points by hopping
-    this.lastLanding = { grade: grade.id, title: grade.title, sink: +sink.toFixed(2), bank: +((bank * 180) / PI).toFixed(1), points, x: this.pos.x, z: this.pos.z };
+    const flown = this.airTime >= BONUS_AIRTIME; // no farming points by hopping
+    const deadStick = !!this.G.engine?.off && flown ? ENGINE.deadStick : 0; // engine cut (engine.js): a dead-stick landing
+    const points = (flown ? grade.points : 0) + deadStick;
+    this.lastLanding = { grade: grade.id, title: grade.title, sink: +sink.toFixed(2), bank: +((bank * 180) / PI).toFixed(1), points, x: this.pos.x, z: this.pos.z, deadStick: !!deadStick };
     this.everLanded = true;
     this.airTime = 0;
     this.events.push('landed');
     this.gust.set(0, 0, 0);
     this.G.score += points;
-    return { ...grade, points };
+    return { ...grade, points, deadStick };
   }
 
   // Dust, a thump and the grade's line (`extra` follows it, for a deck landing).
@@ -523,8 +552,11 @@ export class Player {
     const G = this.G, L = this.landed;
     L.t += dt;
     if (L.deck) L.yaw = L.deck.mesh.rotation.y + L.rel; // the carrier turned under you
-    const boosting = this.throttle(dt, input), pull = input.pitch > 0.3;
-    const target = boosting ? this.baseSpeed * this.boostMul() : pull ? this.baseSpeed : TAXI_SPEED;
+    const cut = !!G.engine?.off; // engine cut (engine.js): roll to a stop, no boost, no take-off until it restarts
+    if (cut && input.pitch > 0.3 && !G.engine.taxiNoted) { G.engine.taxiNoted = true; G.ui.notify('The engine is off. Press G (controller B) to start it, then pull up.', 'info', 3, 1); }
+    const boosting = !cut && this.throttle(dt, input), pull = !cut && input.pitch > 0.3;
+    if (cut) this.boosting = false;
+    const target = cut ? 0 : boosting ? this.baseSpeed * this.boostMul() : pull ? this.baseSpeed : TAXI_SPEED;
     const rate = this.speed > target ? BRAKE * (L.deck ? DECK.brake : 1) : boosting ? THROTTLE * 1.5 : THROTTLE;
     this.speed += THREE.MathUtils.clamp(target - this.speed, -rate * dt, rate * dt);
     L.yaw -= THREE.MathUtils.clamp(input.roll + input.yaw, -1, 1) * TAXI_TURN * dt;
