@@ -135,7 +135,8 @@ export class Sky {
     for (const k of NUM_KEYS) S[k] = night && k in NIGHT.nums ? this.cur[k] + (NIGHT.nums[k] - this.cur[k]) * night : this.cur[k];
     const hz = this.haze;
     if (hz.k > 0.001) { // a storm: the whole sky turns its colour, the sun dims
-      for (const k of ['top', 'horizon', 'bottom', 'hemiSky']) S[k].lerp(hz.color, hz.k * (k === 'top' ? 0.7 : 0.88));
+      // Every band of the sky goes the same way, so the dome turns one even colour (no blue top over a sand horizon).
+      for (const k of ['top', 'horizon', 'bottom', 'hemiSky']) S[k].lerp(hz.color, hz.k * 0.9);
       S.sunI *= 1 - 0.5 * hz.k;
     }
     if (hz.flash > 0.001) { S.horizon.lerp(_flash, hz.flash * 0.5); S.top.lerp(_flash, hz.flash * 0.35); S.hemiI += 1.4 * hz.flash; }
@@ -174,8 +175,11 @@ export class Sky {
     const cut = 1 - hz.cut * hz.k; // a storm closes the view in
     G.scene.fog.near = Math.min(900, 260 * this.fogNow) * this.veil * cut * cut;
     G.scene.fog.far = Math.min(1380, 1250 * this.fogNow) * this.veil * cut;
-    this.clouds.mat.opacity = 0.92 * (1 - hz.k * hz.clouds);
-    this.clouds.mesh.visible = this.clouds.mat.opacity > 0.02;
+    // The cloud layer melts away into the storm: each puff shrinks and takes the haze colour. (Fading them out instead
+    // leaves see-through puffs that overlap and flicker.)
+    this.clouds.storm = hz.k * hz.clouds;
+    this.clouds.haze.copy(hz.color);
+    this.clouds.mesh.visible = this.clouds.storm < 0.98;
 
     this.weather.update(dt, cam);
     this.clouds.update(dt, pp, S);
@@ -303,6 +307,8 @@ class Clouds {
     this.v = new THREE.Vector3();
     this.s = new THREE.Vector3();
     this.initialized = false;
+    this.storm = 0;                     // how far a land storm has melted the clouds away (0..1, sky.js)
+    this.haze = new THREE.Color();      // and the storm's colour
   }
 
   setStyle(color, count, altitude) {
@@ -320,6 +326,8 @@ class Clouds {
     this.tint.lerp(this.target, 1 - Math.exp(-dt));
     this.mat.color.copy(this.tint).lerp(sky.horizon, 0.25);
     this.mat.emissive.copy(this.tint).multiplyScalar(0.5).lerp(sky.horizon, 0.5);
+    const melt = Math.min(1, this.storm), keep = 1 - melt;
+    if (melt > 0) { this.mat.color.lerp(this.haze, melt); this.mat.emissive.lerp(this.haze, melt * 0.6); }
     let n = 0;
     for (let i = 0; i < this.count; i++) {
       const c = this.list[i];
@@ -329,7 +337,8 @@ class Clouds {
       if (dz > CLOUD_R) c.pos.z -= 2 * CLOUD_R; else if (dz < -CLOUD_R) c.pos.z += 2 * CLOUD_R;
       for (const p of c.puffs) {
         this.v.set(c.pos.x + p.x * c.size, c.pos.y + p.y * c.size, c.pos.z + p.z * c.size);
-        this.s.set(p.s * c.size, p.s * c.size * 0.65, p.s * c.size);
+        const r = p.s * c.size * keep;
+        this.s.set(r, r * 0.65, r);
         this.mesh.setMatrixAt(n++, this.m.compose(this.v, this.q, this.s));
       }
     }

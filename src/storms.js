@@ -8,7 +8,7 @@
 // you. The ash storm also crackles with volcanic lightning. After half a minute or so it blows over, and if you flew
 // through the thick of it without crashing, "+25 Weathered the storm!".
 //
-// The sandstorm hides the cloud layer (no clouds in a desert storm, just haze). No storm starts while a boss is up
+// Each storm melts the cloud layer away into its haze (no clouds in a desert storm, just haze). No storm starts while a boss is up
 // or in Relax Mode, and one that's blowing dies down when a boss arrives, so it never changes a fight. Like the
 // thermals it rolls its own dice (a small seeded generator), so the land's rolls and the smoke test's seeded worlds
 // stay the same.
@@ -40,27 +40,67 @@ export const STORM = {
 // it hides, the wind (m/s), and the blowing stuff: motes (points) and streaks (lines).
 const LOOKS = {
   sand: {
-    name: 'sandstorm', haze: '#c9a26e', front: ['#b88a54', '#d4ae78', '#a47a4a'], cut: 0.62, clouds: 1, wind: 15,
-    motes: { n: 1300, colors: ['#e2c08e', '#c9a06c', '#b0875a', '#f0d6aa'], size: 1.6, opacity: 0.85, fall: 0.5, speed: [1.2, 2.3] },
-    streaks: { n: 420, colors: ['#f0d6aa', '#d8b482'], len: [3, 8], opacity: 0.55 },
+    name: 'sandstorm', haze: '#c9a26e', front: '#bf9662', cut: 0.62, clouds: 1, wind: 15,
+    motes: { n: 1300, colors: ['#d6b382', '#cba674'], size: 1.6, opacity: 0.8, fall: 0.5, speed: [1.2, 2.3] },
+    streaks: { n: 420, colors: ['#dcbb8a'], len: [3, 8], opacity: 0.5 },
     tip: 'A sandstorm is rolling in! It cuts the view and pushes you about. Fly through it for a bonus.',
   },
   snow: {
-    name: 'blizzard', haze: '#dfe8f2', front: ['#eef3fa', '#d6e2ee', '#ffffff'], cut: 0.68, clouds: 0.6, wind: 12,
-    motes: { n: 1500, colors: ['#ffffff', '#eef6ff', '#dbe8f6'], size: 2.3, opacity: 0.95, fall: 5, speed: [0.9, 1.8] },
+    name: 'blizzard', haze: '#dfe8f2', front: '#e6edf5', cut: 0.68, clouds: 1, wind: 12,
+    motes: { n: 1500, colors: ['#ffffff', '#eef4fb'], size: 2.3, opacity: 0.95, fall: 5, speed: [0.9, 1.8] },
     streaks: { n: 300, colors: ['#ffffff'], len: [2, 5], opacity: 0.45 },
     tip: 'A blizzard is rolling in! It cuts the view and pushes you about. Fly through it for a bonus.',
   },
   ash: {
-    name: 'ash storm', haze: '#4f403a', front: ['#3e3230', '#5a4842', '#2e2624'], cut: 0.56, clouds: 0.35, wind: 11,
-    motes: { n: 1300, colors: ['#5a5a5a', '#8a8a8a', '#3a3a3a', '#6e6660', '#ff8a2a', '#ffb040'], size: 2, opacity: 0.9, fall: 3, speed: [0.8, 1.7] },
-    streaks: { n: 240, colors: ['#ff7a1a', '#ffa84a', '#7a6a62'], len: [2, 5], opacity: 0.6 },
+    name: 'ash storm', haze: '#4f403a', front: '#463834', cut: 0.56, clouds: 1, wind: 11,
+    // Grey ash with the odd ember (one mote in eight).
+    motes: { n: 1300, colors: ['#5e5652', '#6a625c', '#58504c', '#625a55', '#5e5652', '#6a625c', '#58504c', '#ff8a2a'], size: 2, opacity: 0.85, fall: 3, speed: [0.8, 1.7] },
+    streaks: { n: 240, colors: ['#6e625c'], len: [2, 5], opacity: 0.5 },
     lightning: [2.5, 6],  // s between flashes in the thick of it
     tip: 'An ash storm is rolling in! It cuts the view, pushes you about and crackles with lightning. Fly through it for a bonus.',
   },
 };
 
-const COLS = 18, LAYERS = 4;
+// The front is a curved wall of churning dust round you, upwind: two sheets of the same colour scrolling at their own
+// speeds, so it boils as it comes. It takes the fog like the land does, so it melts into the haze instead of standing
+// out in its own colours.
+const ARC = 2.6;          // rad of the circle round you that the wall covers
+const SHEETS = 2;
+
+// A seamless strip of soft billows: solid at the foot, boiling up into nothing at the top.
+function billowTexture(rng) {
+  const W = 512, H = 256, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const blob = (x, y, r, a) => {
+    for (const dx of [-W, 0, W]) {
+      const g = c.createRadialGradient(x + dx, y, 0, x + dx, y, r);
+      g.addColorStop(0, `rgba(255,255,255,${a})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g;
+      c.fillRect(x + dx - r, y - r, r * 2, r * 2);
+    }
+  };
+  for (let i = 0; i < 260; i++) {
+    const u = rng();
+    blob(rng() * W, H * (0.25 + 0.75 * Math.sqrt(u)), 18 + rng() * 46, 0.18 + rng() * 0.22);
+  }
+  // Solid at the foot, fading out over the top half.
+  c.globalCompositeOperation = 'source-over';
+  const base = c.createLinearGradient(0, H, 0, H * 0.35);
+  base.addColorStop(0, 'rgba(255,255,255,0.95)');
+  base.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = base; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'destination-in';
+  const top = c.createLinearGradient(0, 0, 0, H);
+  top.addColorStop(0, 'rgba(0,0,0,0)');
+  top.addColorStop(0.35, 'rgba(0,0,0,0.85)');
+  top.addColorStop(1, 'rgba(0,0,0,1)');
+  c.fillStyle = top; c.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
 
 export class Storms {
   constructor(G) {
@@ -135,17 +175,19 @@ export class Storms {
     };
     const motes = new THREE.Points(mk(max, 1), new THREE.PointsMaterial({ size: 2, map: tex, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }));
     const streaks = new THREE.LineSegments(mk(maxS, 2), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
-    // The front: a wide rolling wall of billows, in layers that turn at their own speeds.
-    const front = new THREE.Group(), layers = [];
-    for (let l = 0; l < LAYERS; l++) {
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, color: '#ffffff' });
-      const sprites = [];
-      for (let i = 0; i < COLS; i++) {
-        const s = new THREE.Sprite(mat);
-        s.userData = { side: (i / (COLS - 1)) * 2 - 1 + this.R(-0.03, 0.03), size: this.R(150, 230) * (1 - l * 0.12), ph: this.R(0, 9), back: this.R(0, 60) };
-        front.add(s); sprites.push(s);
-      }
-      layers.push({ mat, sprites, spin: (l % 2 ? -1 : 1) * this.R(0.15, 0.35) });
+    // The front: a curved wall of churning dust (see ARC).
+    const front = new THREE.Group(), layers = [], tex2 = billowTexture(this.rng);
+    const geo = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true, -ARC / 2, ARC);
+    geo.translate(0, 0.5, 0); // its foot at y = 0
+    for (let l = 0; l < SHEETS; l++) {
+      const map = l ? tex2.clone() : tex2;
+      map.repeat.set(l ? 2.3 : 3, 1);
+      const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: '#ffffff', fog: true });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = -1; // behind the land's own see-through bits
+      front.add(mesh);
+      layers.push({ mat, mesh, map, scroll: (l ? -1 : 1) * this.R(0.012, 0.02), grow: 1 + l * 0.06 });
     }
     front.visible = false;
     // A lightning bolt (the ash storm): a jagged line from the murk down to the ground.
@@ -181,7 +223,7 @@ export class Storms {
     fill(b.motes, L.motes, 1, (i) => { b.speed[i] = this.R(...L.motes.speed); b.ph[i] = this.R(0, 50); });
     fill(b.streaks, L.streaks, 2, (i) => { b.len[i] = this.R(...L.streaks.len); b.sp2[i] = this.R(1.8, 2.8); });
     b.motes.material.size = L.motes.size;
-    b.layers.forEach((l, i) => l.mat.color.set(L.front[i % L.front.length]));
+    b.layers.forEach((l) => l.mat.color.set(L.front));
     this.G.sky.haze.color.set(L.haze);
   }
 
@@ -313,19 +355,19 @@ export class Storms {
     const D = this.frontDist(), f = b.front;
     f.visible = !!L && D !== null;
     if (!f.visible) return;
-    const G = this.G, p = G.player.pos, ux = -wx, uz = -wz; // upwind
+    const G = this.G, p = G.player.pos;
     const vis = Math.min(1, Math.max(0, (STORM.frontFar + 80 - D) / 200)) * Math.min(1, Math.max(0, (D - 20) / 160));
+    const ground = G.terrain.surfaceHeight(p.x, p.z), foot = Math.min(ground, p.y) - 150;
+    const tall = Math.max(0, p.y - foot) + 420;
+    const face = Math.atan2(-wx, -wz); // the wall's middle sits upwind of you
     for (const [li, l] of b.layers.entries()) {
-      l.mat.opacity = 0.82 * vis * (1 - li * 0.1);
-      l.mat.rotation += l.spin * dt;
-      for (const s of l.sprites) {
-        const u = s.userData, side = u.side * STORM.frontWide, dd = D + u.back + li * 25;
-        const x = p.x + ux * dd - uz * side, z = p.z + uz * dd + ux * side;
-        const g = G.terrain.surfaceHeight(x, z);
-        const roll = Math.sin(T * 0.9 + u.ph);
-        s.position.set(x, Math.max(g, p.y - 200) + 40 + li * u.size * 0.55 + roll * 14, z);
-        s.scale.setScalar(u.size * (1 + 0.12 * Math.sin(T * 1.3 + u.ph * 2)));
-      }
+      l.mat.opacity = vis * (li ? 0.55 : 0.9);
+      l.map.offset.x += l.scroll * this.gust * dt; // it boils sideways along the wall
+      l.map.offset.y = 0.03 * Math.sin(T * (0.5 + li * 0.3) + li * 2);
+      const r = Math.max(30, D + li * 30);
+      l.mesh.position.set(p.x, foot, p.z);
+      l.mesh.rotation.y = face;
+      l.mesh.scale.set(r, tall * l.grow * (1 + 0.04 * Math.sin(T * 0.8 + li)), r);
     }
   }
 }
