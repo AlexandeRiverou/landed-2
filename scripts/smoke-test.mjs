@@ -54,6 +54,8 @@ const seedRandom = async (page) => {
     // (LESSON, below) clears this and runs the lesson on purpose.
     try { localStorage.setItem('landed.lesson', '1'); } catch { /* no storage: no lesson anyway */ }
     Object.defineProperty(window, '__smokeSeed', { value: (n) => { a = n >>> 0; } });
+    // Land storms (storms.js) don't roll in by themselves here: the storm check starts them by hand.
+    Object.defineProperty(window, '__smokeStormsOff', { value: true });
     // A page's own seed, so a check can start its own stream from it (see the boss loop) without rolling from this one.
     Object.defineProperty(window, '__smokeBase', { value: s >>> 0 });
     // Side streams for code whose rolls are paced by a real clock (the music picks its next notes by the audio clock,
@@ -8594,6 +8596,62 @@ try {
     return out;
   });
 
+  // Land storms (storms.js): the Dune Sea, Frozen Peaks and Volcano Land each get one (Meadowlands none). Summoned,
+  // its front shows upwind and rolls in; in the thick of it the sky takes its haze, the view closes in, a sandstorm
+  // hides the clouds, sand streams past, the wind pushes the plane sideways and rocks the wings; it blows over and
+  // pays +STORM.score for flying through it. The ash storm throws lightning. A boss arriving blows it over, unpaid.
+  report.storms = await page.evaluate(async () => {
+    const { ZONES } = await import('./src/zones.js'), { STORM } = await import('./src/storms.js');
+    const G = window.G, p = G.player, E = G.enemies, S = G.zones.storms, TW = G.zones.twisters, hz = G.sky.haze;
+    const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, score: G.score, timer: E.spawnTimer };
+    Object.assign(G, { paused: false, gameOver: false, relax: false });
+    Object.assign(p, { god: true, dead: false });
+    const out = {};
+    const zi = (n) => ZONES.findIndex((z) => z.name === n);
+    const clear = () => { E.list.filter((x) => !x.boss).forEach((x) => E.removeEnemy(x)); E.shots.splice(0).forEach((x) => G.scene.remove(x.mesh)); while (TW.list.length) TW.drop(0); TW.placeT = 1e9; };
+    const lift = () => { p.pos.y = Math.max(p.pos.y, G.terrain.surfaceHeight(p.pos.x, p.pos.z) + 150); };
+    const run = (n) => { for (let k = 0; k < n; k++) { clear(); lift(); G.objectives.cooldown = 1e9; G.step(1 / 30); } };
+    const into = (n) => { G.zones.enter(zi(n)); clear(); };
+    try {
+      E.clearAll?.(); E.spawnTimer = 1e9;
+      into('Meadowlands'); out.meadow = S.kind; out.noSummon = !S.summon();
+      out.kinds = ['Dune Sea', 'Frozen Peaks', 'Volcano Land'].map((n) => ZONES[zi(n)].storm).join();
+      into('Dune Sea'); run(300); // the zone change's fog bank lifts
+      const far0 = G.scene.fog.far;
+      out.summoned = S.summon() && S.state === 'warn';
+      run(30); out.front = S.built.front.visible; out.frontDist = Math.round(S.frontDist());
+      run(Math.round((STORM.warn + STORM.build) * 30));
+      out.peak = S.state; const d0 = S.drift, x5 = S.built.motes.geometry.attributes.position.getX(5);
+      run(360);
+      out.k = +S.k.toFixed(2); out.haze = +hz.k.toFixed(2);
+      out.fogCut = +(G.scene.fog.far / far0).toFixed(2);
+      out.cloudsHidden = !G.sky.clouds.mesh.visible;
+      out.motes = S.built.motes.visible && Math.abs(S.built.motes.geometry.attributes.position.getX(5) - x5) > 0.01;
+      out.pushed = Math.round(S.drift - d0); out.rocked = +S.rocked.toFixed(3);
+      out.flown = +S.flown.toFixed(1);
+      const s0 = G.score, paid0 = S.paid;
+      S.t = S.peakFor; run(Math.round((STORM.out + 1) * 30));
+      out.over = S.state; out.paid = S.paid - paid0; out.bonus = G.score - s0;
+      run(90); out.cleared = hz.k < 0.1 && G.sky.clouds.mesh.visible;
+      // A boss arriving blows it over, unpaid.
+      S.summon(); S.state = 'peak'; S.t = 0; S.flown = STORM.earn + 5; run(5);
+      const b = E.spawnBoss('kingDrone', p.pos.clone().addScaledVector(p.forward, 250).setY(p.pos.y + 20)); run(3);
+      out.bossOut = S.state; const paid1 = S.paid; E.clearAll(); b.dead = true; run(Math.round((STORM.out + 1) * 30));
+      out.bossPaid = S.paid - paid1;
+      into('Frozen Peaks'); out.snow = S.kind; out.snowName = S.summon() && S.name;
+      // The ash storm's lightning.
+      into('Volcano Land'); S.summon(); S.state = 'peak'; S.t = 0; S.k = 1; run(270);
+      out.ash = S.name; out.bolts = S.bolts;
+      out.dev = (G.devmenu.storm(), into('Meadowlands'), G.devmenu.storm(), G.zones.current.name === 'Dune Sea' && S.state === 'warn');
+    } finally {
+      E.clearAll?.(); E.spawnTimer = keep.timer;
+      G.zones.enter(0);
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax, score: keep.score });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   // Escort missions (escort.js): a big cargo blimp with a health bar flies its route; raiders circle it, and each dive
   // is told first (a red glow and a red line to the blimp, ESCORT.tell s) and only one dives at a time; a dive that
   // lands costs ESCORT.dmg hull. Far from you the blimp waits; at the drop-off it's done; at zero hull it fails.
@@ -8949,6 +9007,7 @@ try {
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
       && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
+    [(({ storms: s }) => s && s.meadow === null && s.noSummon && s.kinds === 'sand,snow,ash' && s.summoned && s.front && s.frontDist > 500 && s.peak === 'peak' && s.k > 0.9 && s.haze > 0.9 && s.fogCut < 0.6 && s.cloudsHidden && s.motes && s.pushed > 60 && s.rocked > 0.03 && s.flown >= 10 && s.over === 'calm' && s.paid === 1 && s.bonus === 25 && s.cleared && s.bossOut === 'out' && s.bossPaid === 0 && s.snow === 'snow' && s.snowName === 'blizzard' && s.ash === 'ash storm' && s.bolts >= 1 && s.dev)(report), `land storms: the Dune Sea, Frozen Peaks and Volcano Land each have one (Meadowlands none); its front rolls in from upwind, then the sky hazes over, the view closes in, the sandstorm hides the clouds, sand streams past, the wind pushes the plane sideways and rocks the wings; it blows over paying +25 for flying through it; a boss arriving blows it over unpaid; the ash storm throws lightning; the dev button starts one (${JSON.stringify(report.storms)})`],
     [(({ escort: x }) => x && x.type === 'escort' && x.inScene && x.size >= 40 && x.barShown && x.bar.includes('Cargo Blimp') && x.spawned && x.line && x.told >= 1.2 && x.oneAtATime
       && x.reward && x.moved > 20 && x.waits && x.waitNote && x.failed && x.delivered)(report), `escort missions: a big cargo blimp with a health bar flies its route; raiders telegraph each dive (red glow and line, one at a time) and a hit costs the blimp hull; far from you it waits; zero hull fails, the drop-off ring completes it (${JSON.stringify(report.escort)})`],
     [(({ engine: e }) => e && e.hidden && !e.offWithout && e.shown && e.off && e.touchCut && e.noBoost && e.spin < 0.3 && e.sank > 3 && e.stalled && e.noseDrops && e.deadStick === 150 && e.coughing && e.restarted && e.spinBack && e.pauseIgnored)(report), `engine cut-off: nothing without the Hangar upgrade; fitted, G cuts the engine (prop winds down, no boost, the plane sinks while it glides, too slow it stalls and the nose drops), a landing with it off pays the dead-stick bonus, and G again restarts it after a cough (${JSON.stringify(report.engine)})`],

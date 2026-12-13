@@ -33,10 +33,25 @@ export class Sfx {
     const wf = c.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 900; wf.Q.value = 0.7;
     wind.connect(wf); wf.connect(this.windGain); this.windGain.connect(this.master);
     wind.start();
+    // A land storm's howl (storms.js): the same noise, lower and broader, with a slow wobble on its filter.
+    this.stormGain = c.createGain();
+    this.stormGain.gain.value = 0;
+    const howl = c.createBufferSource(); howl.buffer = this.noiseBuf; howl.loop = true;
+    this.stormFilter = c.createBiquadFilter(); this.stormFilter.type = 'bandpass'; this.stormFilter.frequency.value = 380; this.stormFilter.Q.value = 1.1;
+    howl.connect(this.stormFilter); this.stormFilter.connect(this.stormGain); this.stormGain.connect(this.master);
+    howl.start();
     this.music = new Music(c, this.master);
   }
 
   update() { this.music?.update(); }
+
+  // level: 0 calm to 1 in the thick of a storm; pitch moves the howl's filter (gusts whistle higher).
+  setStorm(level, pitch = 1) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.stormGain.gain.setTargetAtTime(0.16 * level, t, 0.5);
+    this.stormFilter.frequency.setTargetAtTime(380 * pitch, t, 0.4);
+  }
 
   // wind01: 0 at cruise, 1 at full boost (main.js step).
   setEngine(ratio, on, wind01 = 0, windOn = on) { // windOn: the wind can blow with the engine cut (engine.js)

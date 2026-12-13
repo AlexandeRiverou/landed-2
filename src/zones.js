@@ -7,6 +7,7 @@ import { Asteroids } from './asteroids.js';
 import { SetPieces } from './setpieces.js';
 import { Thermals } from './thermals.js';
 import { Tornadoes } from './tornadoes.js';
+import { Storms } from './storms.js';
 import { CURVE, AXIS_CURVE, CURVE_AXIS, noCurve } from './curve.js';
 import { disposeTree } from './models.js';
 
@@ -39,12 +40,12 @@ export const ZONES = [
   {
     name: 'Dune Sea', blurb: 'Endless golden dunes. Somewhere out here, a cactus is very lonely.',
     world: { palette: 'dunes', tempBias: 1.3, amp: 0.2, roughness: 1.8, terrace: 0, mesa: 0.3, canyon: 0, spikes: 0.1, seaLevel: -40, propDensity: 0.5, floatingIslands: 0 },
-    sky: 'noon', weather: 'dust', clouds: ['#fff8e8', 10], fog: 0.85, mood: 'day', setPiece: 'caravan', twisters: true, lock: [...LOCK, 'weather', 'sea'],
+    sky: 'noon', weather: 'dust', clouds: ['#fff8e8', 10], fog: 0.85, mood: 'day', setPiece: 'caravan', twisters: true, storm: 'sand', lock: [...LOCK, 'weather', 'sea'],
   },
   {
     name: 'Frozen Peaks', blurb: 'Jagged ice-cold mountains. The snowmen here are judgmental.',
     world: { palette: 'Winter Wonderland', amp: 1.9, terrace: 0.9, snowLine: 60, tempBias: -0.5 },
-    sky: 'dawn', weather: 'snow', clouds: ['#e8f0ff', 55], mood: 'frost', setPiece: 'arches', lock: [...LOCK, 'weather'],
+    sky: 'dawn', weather: 'snow', clouds: ['#e8f0ff', 55], mood: 'frost', setPiece: 'arches', storm: 'snow', lock: [...LOCK, 'weather'],
   },
   {
     name: 'Hollow Peaks', blurb: 'Huge mountains with holes clean through them. Yes, you can fly in there. The mountain is fine with it.',
@@ -62,7 +63,7 @@ export const ZONES = [
   {
     name: 'Volcano Land', blurb: 'Lava seas and falling ash. Do not land. Really, do not.',
     world: { palette: 'volcanic', amp: 1.4, spikes: 1.5, seaLevel: 25, propTheme: 'spooky', propDensity: 0.6 },
-    sky: 'volcano', weather: 'ash', clouds: ['#5a4a48', 50], fog: 0.75, mood: 'ember', setPiece: 'geysers', thermals: 'ash', lock: [...LOCK, 'weather', 'sea'],
+    sky: 'volcano', weather: 'ash', clouds: ['#5a4a48', 50], fog: 0.75, mood: 'ember', setPiece: 'geysers', thermals: 'ash', storm: 'ash', lock: [...LOCK, 'weather', 'sea'],
   },
   {
     name: 'Tropical Archipelago', blurb: 'A thousand islands, palm trees, and suspiciously calm whales.',
@@ -189,6 +190,7 @@ export class Zones {
     this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's shipwreck, the Alien World's mothership, Blockland's block coaster, the Sky Islands' sky gondola, the Hollow Peaks' sleeping giant)
     this.thermals = new Thermals(G); // rising warm air over Canyon Country and Volcano Land
     this.twisters = new Tornadoes(G); // roaming tornadoes in the Dune Sea
+    this.storms = new Storms(G); // sandstorms, blizzards and ash storms that roll in mid-flight
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })
@@ -258,6 +260,7 @@ export class Zones {
     this.setPieces.configure(z.setPiece);
     this.thermals.configure(z.thermals);
     this.twisters.configure(z.twisters);
+    this.storms.configure(z.storm);
     this.buildDecor(z.decor, !instant);
     if (!instant) {
       G.terrain.rebuildAll(ZONE_SHIFT.REBUILD_DELAY);
@@ -380,6 +383,7 @@ export class Zones {
     this.setPieces.update(dt);
     this.thermals.update(dt);
     this.twisters.update(dt);
+    this.storms.update(dt);
     const cam = G.camera.position;
     this.decor.position.copy(cam);
     if (this.fading) this.fading.group.position.copy(cam);
