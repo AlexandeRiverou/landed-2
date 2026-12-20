@@ -22,6 +22,7 @@ import { Finds } from './finds.js';
 import { Hangar } from './hangar.js';
 import { Achievements } from './achievements.js';
 import { Recap } from './recap.js';
+import { StyleMeter } from './style.js';
 import { Postcards } from './postcards.js';
 import { Daily } from './daily.js';
 import { BossRush, fmtTime, RUSH_UNLOCK } from './bossrush.js';
@@ -84,6 +85,7 @@ G.campaign = new Campaign(G); // 📖 CAMPAIGN: chapters through washed-out land
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
+G.style = new StyleMeter(G); // stunt combos: chained tricks fill the style meter and pay a bonus
 G.recap = new Recap(G); // the Game Over card's run recap: eight stats that count up, with per-stat bests
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
 G.bossbook = new BossBook(G); // the Boss Book: a page per boss, locked until it's beaten in a normal flight
@@ -288,6 +290,7 @@ function resetRun(zone, keepZone = false) {
   G.finds.resetRun();
   G.achievements.resetRun();
   G.recap.resetRun();
+  G.style.resetRun();
   G.objectives.resetRun();
   G.aces.reset();
   G.enemies.clearAll();
@@ -514,6 +517,7 @@ function step(dt) {
   G.mutators.update(dt);
   G.achievements.update(dt); // reads this frame's player events, so before they're cleared
   G.recap.update(dt); // so does the run recap
+  G.style.update(dt); // and the stunt combo meter
   G.postcards.update(dt); // after achievements: a dev-menu flight collects nothing
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.

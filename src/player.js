@@ -671,6 +671,8 @@ export class Player {
       slideDir: new THREE.Vector3(this.right.x, 0, this.right.z).normalize().multiplyScalar(M.slide || 0), slideT: 0,
     };
     this.dodging = !!M.dodge;
+    this.lastStunt = M.name;
+    this.events.push('stunt'); // style.js: a trick for the stunt combo
     // The first time, explain the move; after that, just name it.
     if (this.maneuversSeen.has(M.name)) G.ui.notify(`${M.name}!`, 'good', 1.5, 0);
     else { this.maneuversSeen.add(M.name); G.ui.notify(M.text, 'good', 3, 1); }
