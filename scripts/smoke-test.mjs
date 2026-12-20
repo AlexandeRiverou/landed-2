@@ -7592,6 +7592,10 @@ try {
       out.spkParts = { planets: sk.planets.length, gears: sk.gears.length, lamps: sk.lampList.length, rings: sk.ringG.length };
       p.speed = v0; p.wind.copy(w0);
     }
+    { // let Ringworld's sideways bend ease right out (a few seconds) before the checks after this, which read other lands' bends
+      const { AXIS_CURVE: spkBend } = await import('./src/curve.js');
+      into('Meteor Belt'); for (let n = 0; n < 60 && Math.abs(spkBend.value) > 1e-7; n++) step(15);
+    }
     into('Meteor Belt'); step(30); out.belt = SP.list.length; out.beltCastle = !!SP.castleInfo; out.beltMeteors = SP.meteorList.length; out.beltArches = SP.archList.length; out.beltWhales = SP.whaleList.length; out.beltShrooms = SP.shroomList.length; out.beltMill = !!SP.millInfo; out.beltTrestle = !!SP.trestleInfo; out.beltGumball = !!SP.gumballInfo; out.beltCaravan = !!SP.caravanInfo; out.beltBarn = !!SP.barnInfo; out.beltCan = !!SP.canInfo; out.beltFlock = !!SP.flockInfo; out.beltHarp = !!SP.harpInfo; out.beltStation = !!SP.stationInfo; out.beltNeon = !!SP.neonInfo; out.beltBalloon = !!SP.balloonInfo; out.beltJelly = !!SP.jellyInfo; out.beltWreck = !!SP.wreckInfo; out.beltSaucer = !!SP.saucerInfo; out.beltCoaster = !!SP.coasterInfo; out.beltGondola = !!SP.gondolaInfo; out.beltGiant = !!SP.giantInfo; out.beltGeode = !!SP.geodeInfo; out.beltClock = !!SP.clockInfo; out.beltSpinkeeper = !!SP.spinkeeperInfo;
     window.__smokeBarn = false; // the checks after this one fly the Meadowlands again: no barn in their way
     window.__smokeSaucer = false; // nor a mothership in theirs, should one fly the Alien World
