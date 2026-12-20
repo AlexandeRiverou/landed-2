@@ -1123,11 +1123,12 @@ export class Enemies {
     const def = TYPES[type];
     const mesh = def.make(this.hats);
     mesh.position.copy(pos);
+    const tough = !opts.quest && this.G.campaign?.tough; // hard mode: regulars take more hits
     // In a cave, nothing starts inside the roof (the per-frame clamp in update() only kicks in after the first move).
     if (!def.ground) mesh.position.y = Math.min(mesh.position.y, this.G.terrain.ceilingHeight(pos.x, pos.z) - 10);
     this.G.scene.add(mesh);
     const e = {
-      type, def, mesh, pos: mesh.position, vel: new THREE.Vector3(), hp: def.hp, radius: def.radius * (opts.scale || 1),
+      type, def, mesh, pos: mesh.position, vel: new THREE.Vector3(), hp: tough ? Math.ceil(def.hp * tough.hp) : def.hp, radius: def.radius * (opts.scale || 1),
       t: Math.random() * 10, seed: Math.random() * 6.283, cd: rand(1, 3), state: 'idle', stateT: 0, quest: !!opts.quest, anchor: opts.anchor ? opts.anchor.clone() : pos.clone(), dead: false,
     };
     if (opts.scale) mesh.scale.setScalar(opts.scale);
@@ -1194,7 +1195,7 @@ export class Enemies {
   // Under a cave roof, a tunnel's or the sea's: no room for long strings, nor for spawns from above.
   roofed(at) { return Number.isFinite(this.G.terrain.ceilingHeight(at.x, at.z, at.y)); }
 
-  leadK() { return this.frenzy ? RUSH_LEAD / PACE : LEAD; } // orbs fly at PACE too
+  leadK() { return this.frenzy ? RUSH_LEAD / PACE : this.G.campaign?.tough?.lead ?? LEAD; } // orbs fly at PACE too; hard mode aims closer
   // A shooter's top speed (enemy units). In Hold The Line it keeps up with you (RUSH_KEEP × your speed), so flying
   // straight on doesn't leave it behind.
   keepUp(d) { return this.frenzy ? Math.max(d.speed, (RUSH_KEEP * this.G.player.speed) / PACE) : d.speed; }
@@ -1272,8 +1273,8 @@ export class Enemies {
   // 0.4 × minScore, and RUSH_FREE types have none. A forced pick (`only`) ignores the score if nothing on its list is
   // unlocked yet.
   pickType(only = null) {
-    const G = this.G, gate = this.frenzy ? 0.4 : 1;
-    const ok = ([k, d], g) => d.weight > 0 && G.score >= d.minScore * (this.frenzy && RUSH_FREE.includes(k) ? 0 : g) && G.zones.allowsEnemy(d) && (!d.lands || d.lands.includes(G.zones.current.name)) && (!only || only.includes(k)) && !(d.max && this.count(k) >= d.max);
+    const G = this.G, gate = this.frenzy ? 0.4 : 1, score = G.score + (G.campaign?.tough?.unlock || 0); // hard mode: the tougher types early
+    const ok = ([k, d], g) => d.weight > 0 && score >= d.minScore * (this.frenzy && RUSH_FREE.includes(k) ? 0 : g) && G.zones.allowsEnemy(d) && (!d.lands || d.lands.includes(G.zones.current.name)) && (!only || only.includes(k)) && !(d.max && this.count(k) >= d.max);
     let avail = Object.entries(TYPES).filter((t) => ok(t, gate));
     if (!avail.length && only) avail = Object.entries(TYPES).filter((t) => ok(t, 0));
     if (!avail.length) return null;
@@ -1294,9 +1295,10 @@ export class Enemies {
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
     const swarm = !W && G.mutators?.has('swarm'); // Swarm Season (mutators.js): regulars twice as often, more at once
+    const hard = !W && G.campaign?.tough; // hard mode (campaign.js HARD): sooner and more at once
     // Out of a frenzy enemies arrive every 3-6 s (enemy time); a wave's interval is in real s (dt runs at PACE).
-    this.spawnTimer = W ? rand(...W.every) * PACE * EASIER_SLOW ** easier * (F.push ? PUSH_FAST : 1) : rand(3, 6) * (swarm ? SWARM.every : 1);
-    const max = W ? Math.max(2, W.cap - EASIER_CAP * easier) + (W.bonus ? Math.min(4, Math.floor(F.score / 600)) : 0) + (F.push ? W.pushCap ?? PUSH_CAP : 0) : 3 + Math.min(7, Math.floor(G.score / 400)) + (swarm ? SWARM.cap : 0);
+    this.spawnTimer = W ? rand(...W.every) * PACE * EASIER_SLOW ** easier * (F.push ? PUSH_FAST : 1) : rand(3, 6) * (swarm ? SWARM.every : 1) * (hard ? hard.every : 1);
+    const max = W ? Math.max(2, W.cap - EASIER_CAP * easier) + (W.bonus ? Math.min(4, Math.floor(F.score / 600)) : 0) + (F.push ? W.pushCap ?? PUSH_CAP : 0) : 3 + Math.min(7, Math.floor(G.score / 400)) + (swarm ? SWARM.cap : 0) + (hard ? hard.cap : 0);
     if ((W ? this.active() : this.regulars().length) >= max) return;
     const needShooter = W?.shooter && !this.list.some((e) => !e.quest && SHOOTERS.includes(e.type));
     // A shooter from the wave's list if one's due (else any shooter), else anything on the list, else anything at all.

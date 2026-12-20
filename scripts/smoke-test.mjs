@@ -8437,6 +8437,32 @@ try {
       return out;
     }).catch((e) => ({ error: String(e) }));
     camp.end = await card();
+    // Hard mode (campaign.js HARD): once the ending has played, the chapter map shows a 🔥 HARD MODE switch. On, the
+    // chapters open in order again on hard: regulars lead their shots, take more hits, come sooner and the late types
+    // early, the boss is 3 levels up; a hard clear with all three stars is the chapter's 🥇 gold rank and opens the next.
+    camp.hard = await cp.evaluate(() => {
+      const G = window.G, C = G.campaign, E = G.enemies, out = {};
+      const panel = document.getElementById('camp-panel'), btn = panel.querySelector('.camp-hard');
+      C.open();
+      out.shown = !btn.classList.contains('hidden');
+      btn.click();
+      const chips = [...panel.querySelectorAll('.camp-chip')];
+      out.pick = C.hardPick; out.first = !chips[0].disabled; out.second = chips[1].disabled;
+      out.total = panel.querySelector('.mut-total').textContent;
+      chips[0].click(); // flies chapter 1 on hard
+      out.on = C.on && C.hard && C.index === 0; out.lead = E.leadK(); out.boss = C.bossLevel;
+      out.badge = document.getElementById('camp-badge').textContent;
+      out.hp = E.spawn('ufo', G.player.pos.clone().add(G.player.forward.clone().multiplyScalar(300))).hp;
+      C.won = true; C.crashes = 0; C.clock = 10;
+      G.endRun();
+      out.h1 = document.querySelector('#gameover h1').textContent; out.again = document.getElementById('again').textContent;
+      out.saved = JSON.parse(localStorage.getItem('landed-campaign') || 'null')?.hard;
+      out.next = C.unlocked(1, true); C.refresh();
+      out.chip = panel.querySelector('.camp-chip[data-chapter="0"] .camp-stars').textContent;
+      out.normal = C.stars('woods'); // the story's own stars untouched
+      C.end(); out.off = !C.tough && E.leadK() === 0.5;
+      return out;
+    }).catch((e) => ({ error: String(e) }));
     await ctx.close();
   }
   report.camp = camp;
@@ -9720,6 +9746,7 @@ try {
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],
     [(({ finale: f, end: c }) => f.credits === 'credits' && f.finished && f.paint && f.home === 'Meadowlands' && f.badge === '🌈 The End' && ['HOME AGAIN', 'STARRING'].includes(f.card) && f.free && f.calm && f.over && c.h1 === 'The End' && c.lines.includes('Story complete!') && c.saved?.finished === true)(camp), `campaign: the ending flies home to the Meadowlands with no enemies and no planes lost, shows the credits, ends on THE END and unlocks the Rainbow Restorer paint (${JSON.stringify({ finale: camp.finale, end: camp.end })})`],
+    [(({ hard: h }) => !h.error && h.shown && h.pick && h.first && h.second && h.total.includes('🥇 0 / 8 gold') && h.on && h.lead === 0.9 && h.boss === 3 && h.badge.startsWith('🔥 📖 Ch 1') && h.hp === 6 && h.h1 === 'Gold Rank!' && h.again === 'NEXT CHAPTER' && h.saved?.woods === 3 && h.next && h.chip === '🥇 GOLD' && h.normal === 1 && h.off)(camp), `campaign: after the ending, 🔥 HARD MODE on the chapter map flies chapter 1 against smarter, tougher enemies and a stronger boss; three stars on hard is gold rank and opens chapter 2 on hard (${JSON.stringify(camp.hard)})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],

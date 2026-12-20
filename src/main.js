@@ -323,7 +323,7 @@ function flyAgain(keepZone = false) {
   if (!G.gameOver) return;
   if (G.daily.on) return flyDaily();
   if (G.rush.on) return flyRush(G.rush.length);
-  if (G.campaign.on) return flyCampaign(G.campaign.record().nextIndex); // the next chapter after a clear, else this one again
+  if (G.campaign.on) return flyCampaign(G.campaign.record().nextIndex, G.campaign.hard); // the next chapter after a clear, else this one again (hard mode stays on)
   resetRun(keepZone ? G.zones.index : 0, keepZone);
   G.ui.notify(pick(keepZone ? T.continueRun : T.flyAgain), 'info', 4, 2);
 }
@@ -361,18 +361,18 @@ function flyRush(length = 'sprint') {
 
 // Campaign (the title card's 📖 CAMPAIGN map, NEXT CHAPTER / RETRY CHAPTER on the Game Over card): a fresh run in the
 // chapter's land, washed out until you paint it back (campaign.js). No Continue: a chapter is short, retry it instead.
-function flyCampaign(i = 0) {
+function flyCampaign(i = 0, hard = false) {
   if (G.started && !G.gameOver) return;
   const ch = CHAPTERS[i];
-  if (!ch || !G.campaign.unlocked(i)) { G.ui.notify(ch?.soon ? `📖 Chapter ${i + 1} is coming soon.` : `🔒 Clear chapter ${i} first.`, 'warn', 3, 2); return; }
+  if (!ch || !G.campaign.unlocked(i, hard)) { G.ui.notify(ch?.soon ? `📖 Chapter ${i + 1} is coming soon.` : `🔒 Clear chapter ${i} first.`, 'warn', 3, 2); return; }
   if (!G.started) start(true);
   G.daily.end();
   G.rush.end();
   G.campaign.end();
   resetRun(zoneOf(ch));
-  G.campaign.begin(i);
+  G.campaign.begin(i, hard);
   G.mutators.showBadge(); // a chapter flies without mutators
-  G.ui.banner(`CHAPTER ${i + 1}: ${ch.title.toUpperCase()}`, ch.intro, 7);
+  G.ui.banner(`${hard ? '🔥 HARD · ' : ''}CHAPTER ${i + 1}: ${ch.title.toUpperCase()}`, hard ? [...ch.intro, 'Hard mode: enemies aim where you are going. Keep weaving.'] : ch.intro, 7);
   if (!ch.siege) setTimeout(() => { if (G.campaign.on && G.campaign.index === i) G.ui.notify('🎨 Fly over the gray land to paint it. Paint 25% to open the first objective.', 'info', 6, 2); }, 7500);
 }
 
