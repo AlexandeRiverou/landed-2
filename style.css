@@ -1039,6 +1039,9 @@ body.photo #vault-hud, body.photo #vault-flash { display: none !important; }
 .camp-chip.soon { opacity: 0.7; }
 .camp-desc { font-size: 12px; font-weight: 400; letter-spacing: 0; opacity: 0.8; }
 .camp-stars { font-style: normal; font-size: 12px; margin-left: 4px; }
+.camp-hard { width: 100%; font-size: 13px; padding: 6px 10px; margin: 6px 0 0; }
+.camp-hard.on { background: linear-gradient(135deg, #ffe08a, #ff9a3a); }
+#camp-panel.hard .camp-chip.done { background: linear-gradient(135deg, #fff6d8, #ffd77a); }
 #camp-badge {
   display: inline-block; margin-top: 4px; padding: 1px 8px; font-size: 10px; font-weight: 700; letter-spacing: 1px;
   color: #fff; background: linear-gradient(90deg, #8a8a96, #ff8a1f 60%, #ff5ab4); border: 2px solid var(--ink); border-radius: 999px;

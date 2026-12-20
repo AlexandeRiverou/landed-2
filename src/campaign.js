@@ -12,6 +12,9 @@
 //   - chapter 8 is Grumbleglobe itself: no paint and no objectives, the planet comes straight away (its world boss
 //     fight, planetboss.js). Beat it and the ending plays: a calm flight home to the Meadowlands under the credits
 //     (no enemies, no planes lost), then THE END, and the Rainbow Restorer paint in the Hangar (hangar.js `story`).
+// Hard mode (unlocks once the ending has played): the 🔥 HARD MODE switch on the chapter map flies the chapters again,
+// in order, against smarter enemies (HARD below: their shots lead you, more of them, tougher, the late-game ones from
+// the start) and stronger bosses. A hard clear keeps its own stars; three of them is the chapter's 🥇 gold rank.
 // No zone changes, no random bosses and no mutators in a chapter (objectives.js, zones.js, mutators.js check `on`);
 // objectives, enemies and power-ups come as in a free flight. A chapter marked `soon` would show as coming soon on the
 // chapter map (all eight are built).
@@ -90,6 +93,11 @@ export const PLAYABLE = CHAPTERS.filter((c) => !c.soon).length;
 // the card; level: boss level (HP +20 a level) is the chapter number plus this; siegeIn: s more before chapter 8's
 // planet comes (its intro banner shows first).
 export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0, siegeIn: 5 };
+// Hard mode (enemies.js reads it through Campaign.tough): lead: how far ahead of you regulars aim (× your speed × the
+// orb's flight time; a normal flight's is 0.5, so weaving matters); hp: × a regular's hit points; every: × the time
+// between spawns; cap: more regulars at once; unlock: points added to the score the enemy unlocks check (the
+// tougher types from the first minute); boss: levels added to the chapter's boss (HP +20 a level).
+export const HARD = { lead: 0.9, hp: 1.5, every: 0.7, cap: 2, unlock: 800, boss: 3 };
 
 export const zoneOf = (ch) => ZONES.findIndex((z) => z.name === ch.land);
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -99,22 +107,30 @@ export class Campaign {
     this.G = G;
     this.on = false;
     this.paint = new Paint();
-    this.save = load(); // { stars: { woods: 3, ... }, played: { woods: ['hoop', ...] }, finished: true once the ending has played }
+    this.save = load(); // { stars: { woods: 3, ... }, hard: { woods: 3, ... }, played: { woods: ['hoop', ...] }, finished: true once the ending has played }
+    this.hard = false;     // this chapter is flown in hard mode
+    this.hardPick = false; // the chapter map's 🔥 HARD MODE switch
     this.badgeT = 0;
     this.buildMenu();
   }
 
   get chapter() { return CHAPTERS[this.index]; }
   get chapters() { return CHAPTERS; }
-  stars(id) { return this.save.stars[id] || 0; }
-  // A chapter opens once the one before it is cleared (and it's built).
-  unlocked(i) { return i >= 0 && i < PLAYABLE && (i === 0 || this.stars(CHAPTERS[i - 1].id) > 0); }
+  stars(id, hard = false) { return (hard ? this.save.hard : this.save.stars)[id] || 0; }
+  // A chapter opens once the one before it is cleared (and it's built); in hard mode, cleared on hard, and only once the
+  // ending has played.
+  unlocked(i, hard = false) { return (!hard || this.finished) && i >= 0 && i < PLAYABLE && (i === 0 || this.stars(CHAPTERS[i - 1].id, hard) > 0); }
   get totalStars() { return CHAPTERS.reduce((n, c) => n + this.stars(c.id), 0); }
+  // Chapters with the 🥇 gold rank: all three stars on hard.
+  get golds() { return CHAPTERS.filter((c) => this.stars(c.id, true) === 3).length; }
+  // The hard-mode numbers while a hard chapter is flown, else null (enemies.js).
+  get tough() { return this.on && this.hard ? HARD : null; }
 
   // A fresh chapter (main.js flyCampaign calls this after the run reset, already in the chapter's land).
-  begin(i) {
-    if (!this.unlocked(i)) return false;
+  begin(i, hard = false) {
+    if (!this.unlocked(i, hard)) return false;
     this.on = true;
+    this.hard = !!hard;
     this.index = i;
     this.phase = 'paint'; // 'paint' | 'wake' | 'boss' | 'done' | 'credits' (after chapter 8 only)
     this.painted = 0;
@@ -136,6 +152,7 @@ export class Campaign {
   // Out of the campaign: full colour again.
   end() {
     this.on = false;
+    this.hard = false;
     this.paint.off();
     this.badge(true);
   }
@@ -196,7 +213,7 @@ export class Campaign {
     this.paint.update(dt);
     if (this.phase === 'done') {
       this.finishT -= dt;
-      if (this.finishT <= 0 && !G.gameOver) { if (this.finale) this.credits(); else G.endRun(); }
+      if (this.finishT <= 0 && !G.gameOver) { if (this.finale && !this.hard) this.credits(); else G.endRun(); } // the ending plays once, after the story run
       return;
     }
     if (this.phase === 'credits') {
@@ -243,7 +260,7 @@ export class Campaign {
   startBoss() {
     const G = this.G, o = G.objectives, kind = this.chapter.boss;
     if (o.current) return; // an objective under way finishes first
-    if (this.chapter.siege) { o.bossLevel = this.index + CAMPAIGN.level; o.startSiege(); this.phase = 'boss'; return; } // the planet itself
+    if (this.chapter.siege) { o.bossLevel = this.bossLevel; o.startSiege(); this.phase = 'boss'; return; } // the planet itself
     const def = BOSSES[kind];
     let spot = bossSpot(G, def);
     if (!spot && (def.swim || def.sea) && this.tries * CAMPAIGN.retry >= 2) {
@@ -261,10 +278,13 @@ export class Campaign {
       return;
     }
     this.tries = 0;
-    o.bossLevel = this.index + CAMPAIGN.level;
+    o.bossLevel = this.bossLevel;
     o.start(o.makeBoss(kind, { mod: null, duo: false, spot }), 'boss');
     this.phase = 'boss';
   }
+
+  // The chapter's boss level: its number, more in hard mode.
+  get bossLevel() { return this.index + CAMPAIGN.level + (this.hard ? HARD.boss : 0); }
 
   // A regular objective done in a chapter: a big splash of paint round the plane. Returns the banner line.
   objective(forced) {
@@ -321,22 +341,25 @@ export class Campaign {
     if (!this.recorded) {
       this.recorded = true;
       this.got = this.won ? 1 + (this.clock <= ch.par ? 1 : 0) + ((this.crashes ?? this.G.stats.crashes) === 0 ? 1 : 0) : 0;
-      this.newBest = this.got > this.stars(ch.id);
-      if (this.newBest) { this.save.stars[ch.id] = this.got; store(this.save); }
+      this.newBest = this.got > this.stars(ch.id, this.hard);
+      if (this.newBest) { (this.hard ? this.save.hard : this.save.stars)[ch.id] = this.got; store(this.save); }
       this.refresh();
     }
     const stars = '⭐'.repeat(this.got) + '☆'.repeat(3 - this.got);
-    const nextOpen = this.won && this.unlocked(this.index + 1), end = this.won && this.finale;
+    const hard = this.hard, nextOpen = this.won && this.unlocked(this.index + 1, hard), end = this.won && this.finale && !hard;
+    const gold = hard && this.won && this.got === 3;
     return {
-      title: end ? 'The End' : this.won ? 'Chapter Clear!' : 'Game Over',
-      line: `📖 Chapter ${n}: ${ch.title} · ${this.won ? `${stars} in ${fmt(this.clock)}` : `${Math.round(this.fill * 100)}% painted`}`,
-      best: this.won ? `⭐ clear · ⭐ under ${fmt(ch.par)} · ⭐ no planes lost${this.newBest ? ' · new best!' : ''}`
-        : `Best: ${'⭐'.repeat(this.stars(ch.id)) || 'not cleared yet'}`,
-      soon: end ? `🌈 Story complete! ⭐ ${this.totalStars} / ${PLAYABLE * 3} stars across all ${CHAPTERS.length} chapters.`
+      title: end ? 'The End' : gold ? 'Gold Rank!' : this.won ? 'Chapter Clear!' : 'Game Over',
+      line: `${hard ? '🔥 Hard · ' : ''}📖 Chapter ${n}: ${ch.title} · ${this.won ? `${stars} in ${fmt(this.clock)}` : `${Math.round(this.fill * 100)}% painted`}`,
+      best: this.won ? `⭐ clear · ⭐ under ${fmt(ch.par)} · ⭐ no planes lost${hard ? ' · all 3 on hard: 🥇 gold' : ''}${this.newBest ? ' · new best!' : ''}`
+        : `Best: ${'⭐'.repeat(this.stars(ch.id, hard)) || 'not cleared yet'}`,
+      soon: end ? `🌈 Story complete! ⭐ ${this.totalStars} / ${PLAYABLE * 3} stars. 🔥 Hard mode is open on the chapter map.`
+        : hard && this.won && this.finale ? `🔥 Hard run complete! 🥇 ${this.golds} / ${PLAYABLE} chapters at gold rank.`
         : this.won && this.soonNext ? `📖 The story so far ends here: chapter ${n + 1}, ${this.soonNext.land}, is coming soon!` : null,
       again: this.won ? (nextOpen ? 'NEXT CHAPTER' : 'PLAY AGAIN') : 'RETRY CHAPTER',
       nextIndex: this.won && nextOpen ? this.index + 1 : this.index,
       finale: end,
+      hard,
     };
   }
 
@@ -363,17 +386,22 @@ export class Campaign {
       b.className = 'camp-chip';
       b.dataset.chapter = String(i);
       b.innerHTML = `<span class="camp-name">${i + 1}. ${c.title.toUpperCase()} <i class="camp-stars"></i></span><span class="camp-desc">${c.land} · ${bossShort(c)}</span>`;
-      b.addEventListener('click', () => { if (this.unlocked(i)) { this.close(); this.G.flyCampaign?.(i); } });
+      b.addEventListener('click', () => { if (this.unlocked(i, this.hardPick)) { this.close(); this.G.flyCampaign?.(i, this.hardPick); } });
       this.list.append(b);
     });
     this.total = document.createElement('p');
     this.total.className = 'mut-total';
+    // Hard mode's switch: only once the story is complete (refresh shows it), so the map stays as it was until then.
+    const hard = (this.hardBtn = document.createElement('button'));
+    hard.type = 'button';
+    hard.className = 'camp-hard hidden';
+    hard.addEventListener('click', () => { this.hardPick = !this.hardPick; this.refresh(); });
     const back = document.createElement('button');
     back.type = 'button';
     back.className = 'panel-back';
     back.textContent = 'BACK';
     back.addEventListener('click', () => this.close());
-    card.append(h, sub, this.list, this.total, back);
+    card.append(h, sub, hard, this.list, this.total, back);
     el.append(card);
     el.addEventListener('click', (e) => { if (e.target === el) this.close(); });
     document.addEventListener('keydown', (e) => {
@@ -406,14 +434,24 @@ export class Campaign {
   }
 
   refresh() {
+    if (!this.finished) this.hardPick = false;
+    const hard = this.hardPick;
+    if (this.hardBtn) {
+      this.hardBtn.classList.toggle('hidden', !this.finished);
+      this.hardBtn.classList.toggle('on', hard);
+      this.hardBtn.setAttribute('aria-pressed', String(hard));
+      this.hardBtn.textContent = hard ? '🔥 HARD MODE: ON · smarter enemies, tougher bosses' : '🔥 HARD MODE: OFF';
+    }
+    this.el?.classList.toggle('hard', hard);
     this.el?.querySelectorAll('.camp-chip').forEach((b) => {
-      const i = Number(b.dataset.chapter), c = CHAPTERS[i], s = this.stars(c.id), open = this.unlocked(i);
+      const i = Number(b.dataset.chapter), c = CHAPTERS[i], s = this.stars(c.id, hard), open = this.unlocked(i, hard);
       b.disabled = !open;
       b.classList.toggle('soon', !!c.soon);
       b.classList.toggle('done', s > 0);
-      b.querySelector('.camp-stars').textContent = c.soon ? 'COMING SOON' : !open ? '🔒' : s ? '⭐'.repeat(s) + '☆'.repeat(3 - s) : 'NEW';
+      b.querySelector('.camp-stars').textContent = c.soon ? 'COMING SOON' : !open ? '🔒' : hard && s === 3 ? '🥇 GOLD' : s ? '⭐'.repeat(s) + '☆'.repeat(3 - s) : 'NEW';
     });
-    if (this.total) this.total.textContent = `⭐ ${this.totalStars} / ${PLAYABLE * 3} stars · ${PLAYABLE < CHAPTERS.length ? `${PLAYABLE} of ${CHAPTERS.length} chapters ready` : this.finished ? '🌈 story complete' : `${CHAPTERS.length} chapters`}`;
+    if (this.total) this.total.textContent = hard ? `🔥 Hard mode · 🥇 ${this.golds} / ${PLAYABLE} gold · three stars on hard is gold rank`
+      : `⭐ ${this.totalStars} / ${PLAYABLE * 3} stars · ${PLAYABLE < CHAPTERS.length ? `${PLAYABLE} of ${CHAPTERS.length} chapters ready` : this.finished ? '🌈 story complete' : `${CHAPTERS.length} chapters`}`;
     const btn = document.getElementById('campaign');
     if (btn) btn.textContent = this.totalStars ? `📖 CAMPAIGN · ⭐ ${this.totalStars}` : '📖 CAMPAIGN';
   }
@@ -425,7 +463,7 @@ export class Campaign {
     if (!b) return;
     b.classList.toggle('hidden', !this.on);
     if (!this.on) { if (now) b.textContent = ''; return; }
-    const ch = `📖 Ch ${this.index + 1}`;
+    const ch = `${this.hard ? '🔥 ' : ''}📖 Ch ${this.index + 1}`;
     const k = `🎯 ${Math.min(this.done + 1, CAMPAIGN.gates)}/${CAMPAIGN.gates}`;
     const next = this.fill >= this.gate ? `${k} now` : `${k} at ${Math.round(this.gate * 100)}%`;
     b.textContent = this.phase === 'paint' ? `${ch} · 🎨 ${Math.floor(this.fill * 100)}% · ${next}`
@@ -440,10 +478,12 @@ function load() {
   try {
     const d = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'), stars = {};
     for (const c of CHAPTERS) { const s = d?.stars?.[c.id]; if (Number.isInteger(s) && s >= 1 && s <= 3) stars[c.id] = s; }
+    const hard = {};
+    for (const c of CHAPTERS) { const s = d?.hard?.[c.id]; if (Number.isInteger(s) && s >= 1 && s <= 3) hard[c.id] = s; }
     const played = {};
     for (const c of CHAPTERS) { const l = d?.played?.[c.id]; if (Array.isArray(l)) played[c.id] = l.filter((t) => typeof t === 'string').slice(0, 12); }
-    return { stars, played, finished: d?.finished === true };
-  } catch { return { stars: {}, played: {}, finished: false }; }
+    return { stars, hard, played, finished: d?.finished === true };
+  } catch { return { stars: {}, hard: {}, played: {}, finished: false }; }
 }
 
 function store(save) {
