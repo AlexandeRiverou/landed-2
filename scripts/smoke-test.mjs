@@ -167,6 +167,14 @@ try {
       for (const k of [place, up]) window.__smokeAside(SP, k);
     }
     window.__smokeAside(SP, 'spawnGumball');
+    // The two newest lands' landmarks (hollowtemple.js: the Haunted Hollow's Lantern Tree, the Lost Temple's rolling
+    // stones) stay out of the checks the same way, until their own check sets __smokeHollow and __smokeTemple.
+    const HT = window.G.zones.hollowTemple;
+    for (const [up, place, flag] of [['updateTree', 'placeTree', '__smokeHollow'], ['updateTemple', 'placeTemple', '__smokeTemple']]) {
+      const f = HT[up];
+      HT[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
+      for (const k of [place, up]) window.__smokeAside(HT, k);
+    }
   });
   // The first gift shows up within 25 s of a fresh flight (was 40 s), so new players meet power-ups early.
   const firstPowerupTimer = await page.evaluate(() => {
@@ -2959,7 +2967,10 @@ try {
     }
     out.zoneBanner = [...document.querySelectorAll('#banner li')].map((l) => l.textContent);
     out.zones = [];
-    const zoneCount = (await import('./src/zones.js')).ZONES.length;
+    const { ZONES: ALL } = await import('./src/zones.js'), zoneCount = ALL.length;
+    // The Haunted Hollow and the Lost Temple (the last two) load in their own check below, so this loop takes the same
+    // rolls and ends in the same land (Alien World) as before they existed, and the checks after it fly the same world.
+    const LATE = ['Haunted Hollow', 'Lost Temple'];
     const { CURVE, AXIS_CURVE, CURVE_AXIS } = await import('./src/curve.js');
     const { PROPS } = await import('./src/models.js');
     const instances = (type, fn) => { // every placed (not blown-away) instance of a prop type in the loaded chunks
@@ -2973,6 +2984,7 @@ try {
     const COUNTRY = ['picnicTable', 'tractor', 'camperVan', 'skiLift', 'gasStation'];
     out.countrySeen = {};
     for (let i = 0; i < zoneCount; i++) {
+      if (LATE.includes(ALL[i].name)) continue;
       G.zones.enter(i);
       step(90);
       const z = G.zones.current, pp = G.player.pos;
@@ -5854,10 +5866,15 @@ try {
     const { TYPES } = await import('./src/enemies.js');
     const own = Object.keys(TYPES).filter((k) => TYPES[k].lands);
     out.perLand = {}; out.stray = [];
+    // The Haunted Hollow and the Lost Temple (the last two lands) are read without flying there, their picks rolled
+    // aside, so this check takes the same rolls and ends in the same world as before they existed.
+    const LATE = ['Haunted Hollow', 'Lost Temple'];
+    const late = { picks: (z) => { const i0 = G.zones.index, seen = new Set(); G.zones.index = ZONES.indexOf(z); try { for (let k = 0; k < 800; k++) seen.add(E.pickType()); } finally { G.zones.index = i0; } return seen; } };
+    window.__smokeAside(late, 'picks');
     for (const z of ZONES) {
       if (z.siege) continue;
-      into(z.name);
-      const seen = new Set(); for (let k = 0; k < 800; k++) seen.add(E.pickType());
+      const seen = LATE.includes(z.name) ? late.picks(z) : (into(z.name), new Set());
+      if (!LATE.includes(z.name)) for (let k = 0; k < 800; k++) seen.add(E.pickType());
       out.perLand[z.name] = own.filter((t) => seen.has(t));
       for (const t of out.perLand[z.name]) if (!TYPES[t].lands.includes(z.name)) out.stray.push(`${t}@${z.name}`);
     }
@@ -7494,6 +7511,119 @@ try {
     G.zones.enter(0);
     return out;
   });
+
+  // The two newest lands (hollowtemple.js). Haunted Hollow: the Lantern Tree stands on the ground ahead; through its
+  // hollow trunk is +30 once, the trunk is solid (one knock, pushed clear), buzzing a ghost is +10 and spins it, and its
+  // lanterns swing and ghosts circle. Lost Temple: a stone rolls out of the shrine, down the stairs, along the
+  // causeway and into the pit; through the shrine is +30 once; the temple and a stone are solid; a close clean pass is
+  // +15. Neither shows up in another land. A plain expression, so it takes no seed from the checks after it.
+  report.hollowTemple = await page.evaluate(`(${async () => {
+    const G = window.G, p = G.player, E = G.enemies, HT = G.zones.hollowTemple, out = {};
+    const { ZONES } = await import('./src/zones.js');
+    const { LANTERN, TEMPLE } = await import('./src/hollowtemple.js');
+    const step = (n) => { for (let k = 0; k < n; k++) G.step(1 / 30); };
+    const god = p.god, damage = p.damage, timer = E.spawnTimer, score = G.score, cool = G.objectives.cooldown;
+    let hits = [];
+    p.god = true; p.damage = function (n) { hits.push(n); };
+    E.spawnTimer = 1e9;
+    const clear = () => { E.list.slice().forEach((x) => E.removeEnemy(x)); E.shots.splice(0).forEach((s) => G.scene.remove(s.mesh)); };
+    const into = (name) => { G.zones.enter(ZONES.findIndex((z) => z.name === name)); G.objectives.cooldown = 1e9; clear(); };
+    const find = (k) => { for (let n = 0; n < 60 && !HT[k]; n++) { step(15); p.pos.addScaledVector(p.forward, 40); } return HT[k]; };
+    const V = p.pos.constructor, w = new V(), loc = new V();
+    const { CURVE, AXIS_CURVE, CURVE_AXIS } = await import('./src/curve.js');
+    out.rows = []; // the same per-zone readings as the "every zone loads" loop, which leaves these two lands to this check
+    const row = () => {
+      step(90);
+      const z = G.zones.current, pp = p.pos, ground = G.terrain.surfaceHeight(pp.x, pp.z), roof = G.terrain.ceilingHeight(pp.x, pp.z);
+      out.rows.push({
+        name: z.name, ground: Math.round(ground), asteroids: G.zones.asteroids.list.length,
+        roof: Number.isFinite(roof) ? Math.round(roof) : null, gap: Number.isFinite(roof) ? Math.round(roof - ground) : null,
+        planeUnderRoof: pp.y < roof, curve: +(CURVE.value * 1e4).toFixed(2),
+        axisCurve: +(AXIS_CURVE.value * 1e4).toFixed(2), axis: [CURVE_AXIS.value.x, CURVE_AXIS.value.y], sea: G.world.seaLevel,
+      });
+    };
+    window.__smokeHollow = true; window.__smokeTemple = true;
+    out.zones = ZONES.slice(-2).map((z) => `${z.name}:${z.setPiece}`).join();
+    into('Meadowlands'); step(30); out.meadow = !!(HT.tree || HT.temple);
+    // ---- Haunted Hollow
+    into('Haunted Hollow'); row();
+    const tr = find('tree');
+    out.tree = !!tr;
+    if (tr) {
+      const at = (x, y, z) => p.pos.copy(HT.world(tr, x, y, z, w));
+      out.treeSunk = +(G.terrain.surfaceHeight(tr.pos.x, tr.pos.z) - tr.pos.y).toFixed(2);
+      const sw0 = tr.lanterns[0].swing.rotation.z, a0 = tr.ghosts[0].a;
+      p.pos.set(tr.pos.x + 600, tr.pos.y + 300, tr.pos.z); step(30);
+      out.treeMoves = { swing: Math.abs(tr.lanterns[0].swing.rotation.z - sw0) > 1e-3, orbit: tr.ghosts[0].a - a0 > 0.1 };
+      const mid = (LANTERN.hole[0] + LANTERN.hole[1]) / 2;
+      let s0 = G.score; hits = []; tr.prevZ = null;
+      for (let z = 40; z >= -40; z -= 4) { at(0, mid, z); HT.updateTree(0); }
+      out.hollow = { score: G.score - s0, hits: hits.length, threaded: tr.threaded, x: Math.abs(HT.local(tr, loc).x) < 1 };
+      s0 = G.score; tr.prevZ = null;
+      for (let z = -40; z <= 40; z += 4) { at(0, mid, z); HT.updateTree(0); }
+      out.hollowAgain = G.score - s0;
+      hits = []; tr.bumpT = 0;
+      const R = HT.trunkR(60);
+      at(0, 60, R - 2); HT.updateTree(0);
+      HT.local(tr, loc);
+      out.trunk = { hits: hits.length, clear: Math.hypot(loc.x, loc.z) >= R + 2 };
+      const gh = tr.ghosts[0]; gh.boopT = 0; s0 = G.score; hits = [];
+      HT.ghostPos(tr, gh, loc); at(loc.x + 3, loc.y, loc.z); HT.updateTree(0);
+      out.boop = { score: G.score - s0, spin: gh.spinT > 0, hits: hits.length };
+    }
+    // ---- Lost Temple
+    into('Lost Temple'); row();
+    const tp = find('temple');
+    out.temple = !!tp && !HT.tree;
+    if (tp) {
+      const at = (x, y, z) => p.pos.copy(HT.world(tp, x, y, z, w));
+      out.templeSunk = +(G.terrain.surfaceHeight(tp.pos.x, tp.pos.z) - tp.pos.y).toFixed(2);
+      const top = HT.topY, b = tp.balls[0];
+      tp.balls.forEach((o) => { o.state = 'wait'; o.t = 99; o.mesh.visible = false; });
+      b.t = 0;
+      at(400, 300, -400); hits = [];
+      const roll = { started: false, glow: false, ys: [], zs: [], sank: false, back: false };
+      for (let k = 0; k < 30 * 40 && !roll.back; k++) {
+        HT.updateTemple(1 / 30);
+        if (b.state === 'roll') { roll.started = true; roll.ys.push(b.mesh.position.y); roll.zs.push(b.mesh.position.z); }
+        if (tp.glowT > 0) roll.glow = true;
+        if (b.state === 'sink') roll.sank = true;
+        if (roll.sank && b.state === 'wait') roll.back = true;
+      }
+      out.roll = {
+        started: roll.started, glow: roll.glow, sank: roll.sank, back: roll.back, hits: hits.length,
+        topY: +(roll.ys[0] - top).toFixed(1), drop: +(roll.ys[0] - Math.min(...roll.ys)).toFixed(1), far: +Math.max(...roll.zs).toFixed(1),
+        need: TEMPLE.half + TEMPLE.causeway - 10, outwards: roll.zs.every((z, k) => !k || z >= roll.zs[k - 1] - 1e-6),
+      };
+      let s0 = G.score; hits = []; tp.prevZ = null;
+      for (let z = 20; z >= -20; z -= 2) { at(0, top + TEMPLE.shrine.openH / 2, z); HT.updateTemple(0); }
+      out.shrine = { score: G.score - s0, hits: hits.length, threaded: tp.threaded };
+      s0 = G.score; tp.prevZ = null;
+      for (let z = -20; z <= 20; z += 2) { at(0, top + TEMPLE.shrine.openH / 2, z); HT.updateTemple(0); }
+      out.shrineAgain = G.score - s0;
+      hits = []; tp.bumpT = 0;
+      at(30, 6, TEMPLE.half - 3); HT.updateTemple(0);
+      HT.local(tp, loc);
+      out.wall = { hits: hits.length, clear: Math.abs(loc.z) >= TEMPLE.half || loc.y >= TEMPLE.tierH };
+      // A stone on the causeway: touching it knocks you clear; passing close and clean is a dodge.
+      b.state = 'roll'; b.s = 200; b.hit = false; b.dodged = false; b.mesh.visible = true;
+      HT.updateTemple(0);
+      const bp = b.mesh.position.clone();
+      hits = []; tp.bumpT = 0; s0 = G.score;
+      at(bp.x + TEMPLE.ball + 1, bp.y, bp.z); HT.updateTemple(0);
+      HT.local(tp, loc);
+      out.stone = { hits: hits.length, clear: loc.distanceTo(bp) >= TEMPLE.ball + 2.4, score: G.score - s0 };
+      b.hit = false; b.dodged = false; s0 = G.score; hits = [];
+      at(bp.x + TEMPLE.ball + 8, bp.y, bp.z); HT.updateTemple(0);
+      out.dodge = { score: G.score - s0, hits: hits.length, again: (HT.updateTemple(0), G.score - s0) };
+      b.state = 'wait'; b.t = 99; b.mesh.visible = false;
+    }
+    window.__smokeHollow = false; window.__smokeTemple = false;
+    p.damage = damage; p.god = god; E.spawnTimer = timer; G.score = score; G.objectives.cooldown = cool;
+    G.zones.enter(0);
+    return out;
+  }})()`);
+  report.zones.push(...(report.hollowTemple.rows || []));
 
   // Thermals: rising warm air over Canyon Country and Volcano Land (no other land). A column on dry ground lifts you
   // hard, eased in (strongest at the core, nothing outside it), "+10 Riding the thermal!" once per column after 1.2 s;
@@ -9360,7 +9490,7 @@ try {
     [(({ landEnemies: { spitter: s, consts: k } }) => s.shieldUnder === 0 && s.shieldUp === 1 && s.states.join() === 'under,rise,up,sink,under' && s.fired >= k.shots && s.firedIn === 'up')(report), `land enemies: a Magma Spitter is out of reach under the lava, rises, spits a fan of fireballs and sinks again (${JSON.stringify(report.landEnemies?.spitter)})`],
     [(({ landEnemies: { bats: b } }) => b.states.includes('flare') && b.states.includes('swoop') && b.popped >= 1 && b.hits.length >= 1 && b.hits.every((n) => n === 12))(report), `land enemies: an Ember Bat flares, swoops into you for 12 hull and pops (${JSON.stringify(report.landEnemies?.bats)})`],
     [(({ landEnemies: { squirrels: q } }) => q.behind.flares.length === 0 && q.behind.bumps === 0 && q.dive.state === 'peel' && q.dive.harmless && q.dive.backIn != null && q.dive.backIn <= 5 && q.dive.nose > 0.3 && q.dive.hits === 0 && q.roll.state === 'peel' && q.roll.told && q.front.states.includes('flare') && q.front.hits.length >= 1 && q.front.hits.every((n) => n === 12))(report), `land enemies: a Flying Squirrel behind you never dives or bumps you, peels off harmlessly when it ends up on your tail or you roll, comes back round in front, and still hits from the front (${JSON.stringify(report.landEnemies?.squirrels)})`],
-    [(({ landEnemies: { perLand: q, stray } }) => Object.keys(q).length === 29 && Object.values(q).every((t) => t.length >= 1) && stray.length === 0 && q['Frozen Peaks'].length >= 2 && q['Alien World'].length >= 2)(report), `land enemies: every land (but Grumbleglobe, which has its Grumblings) spawns at least one enemy of its own, none outside its lands (${JSON.stringify(report.landEnemies && { perLand: report.landEnemies.perLand, stray: report.landEnemies.stray })})`],
+    [(({ landEnemies: { perLand: q, stray } }) => Object.keys(q).length === 31 && Object.values(q).every((t) => t.length >= 1) && stray.length === 0 && q['Frozen Peaks'].length >= 2 && q['Alien World'].length >= 2)(report), `land enemies: every land (but Grumbleglobe, which has its Grumblings) spawns at least one enemy of its own, none outside its lands (${JSON.stringify(report.landEnemies && { perLand: report.landEnemies.perLand, stray: report.landEnemies.stray })})`],
     [(({ landEnemies: { moves: m } }) => Object.keys(m).length === 10 && Object.values(m).every((v) => (v.act === 'swoop' && v.states.includes('flare')) || (v.act === 'ambush' && v.states.includes('rise') && v.states.includes('up') && v.shieldUp === 1) || (v.act === 'charge' && v.states.includes('wind') && v.states.includes('dash'))))(report), `land enemies: each new land enemy goes through its move in its own land (${JSON.stringify(report.landEnemies?.moves)})`],
     [(({ setPieces: q }) => q.meadow === 0 && q.count >= 3 && q.dry && q.belt === 0)(report), `set pieces: Volcano Land keeps 3+ fire geysers on dry rock, other lands none (${JSON.stringify(report.setPieces && { meadow: report.setPieces.meadow, count: report.setPieces.count, dry: report.setPieces.dry, belt: report.setPieces.belt })})`],
     [(({ thermals: { tw: q } = {} }) => q && q.canyon === 0 && q.dune === 1 && q.roam > 15 && q.whirl && q.caught && q.falling && q.tossed === 1 && q.tossScore === 15 && q.crashed && q.killScore >= 15 + 120 && q.held && q.thrown === 1 && q.throwV > 100 && q.flung > 30 && q.clear && q.rose > 10 && q.spun > 1.5 && q.youScore === 20 && q.level < 0.3 && q.again === q.thrown + 1 && q.onceScore === 20 && q.gone)(report), `twisters: the Dune Sea has a roaming tornado (Canyon Country none) that roams and whirls; an enemy it catches is flung out falling (+15) and crashes for your kill; you, flown in, are carried up, spun and thrown well clear (out of the funnel, the throw alone carrying you 30 m+ outward within a second; +20 once per twister, wings level again after), and it catches you again after its cooldown; dying down, it goes (${JSON.stringify(report.thermals?.tw)})`],
@@ -9385,6 +9515,8 @@ try {
     [(({ setPieces: q }) => q.cafe && !q.metroCafe && q.cfSite?.below > 0 && q.cfSite.ground >= q.cfSite.need && q.cfDonut?.score === q.cfDonut.need && q.cfDonut.n === 1 && q.cfDonut.hits === 0 && q.cfDonut.again === 0 && q.cfDonut.n2 === 2 && q.cfDonut.hits2 === 0 && q.cfRings?.scores.join() === [q.cfRings.need, q.cfRings.need, q.cfRings.need, 0].join() && q.cfRings.got === q.cfRings.most && q.cfRings.hits === 0 && q.cfShip?.top >= q.cfShip.loop - 0.5 && q.cfShip.parkOff < 0.01 && q.cfShip.flameParked === 0 && q.cfShip.flown > 0 && ['cfRock', 'cfWall', 'cfFrost', 'cfPole', 'cfShipHit'].every((k) => q[k]?.hits === 1 && q[k].off) && q.cfBounce?.inside === 0 && q.cfBounce.back > 0 && q.cfParts?.rings === 3 && q.cfParts.rim === 24 && q.cfParts.flames === 2 && q.cfParts.crystals > 0 && q.cfParts.strings > 0 && q.cfMove?.cars === 3 && q.cfMove.moons === 7 && q.cfMove.car > q.cfMove.speed * 0.8 && q.cfMove.car < q.cfMove.speed * 1.2 && Math.abs(q.cfMove.carR - 52.5) < 0.01 && q.cfMove.moon > 3 && ['cfCar', 'cfMoon'].every((k) => q[k]?.hits === 1 && q[k].off) && q.cfMini?.score === q.cfMini.need && q.cfMini.hits === 0 && q.cfMini.again === 0 && q.cfMini.hits2 === 0)(report), `set pieces: the Meteor Belt has Cosmo's Comet Café (Metropolis doesn't), on an asteroid well under you; through its donut is +30 once, a chime again, no knock; through its rising steam rings is +10 each, three at most; its rocket sits on its pad with its flame out, flies its loop and lands back on the pad; its cars drive round the rim and its moonlets orbit, through a little donut moonlet is +5 once with no knock; the rock, the diner, the donut, the pole, the rocket, a car and a moonlet are solid: one knock and you're pushed clear; a rock thrown at it bounces off (${JSON.stringify(report.setPieces && { cafe: report.setPieces.cafe, metro: report.setPieces.metroCafe, site: report.setPieces.cfSite, donut: report.setPieces.cfDonut, rings: report.setPieces.cfRings, ship: report.setPieces.cfShip, rock: report.setPieces.cfRock, wall: report.setPieces.cfWall, frost: report.setPieces.cfFrost, pole: report.setPieces.cfPole, shipHit: report.setPieces.cfShipHit, bounce: report.setPieces.cfBounce, parts: report.setPieces.cfParts, move: report.setPieces.cfMove, mini: report.setPieces.cfMini, car: report.setPieces.cfCar, moon: report.setPieces.cfMoon })})`],
     [(({ setPieces: q }) => q.bowl && !q.beltBowl && !q.bowlWait && Math.abs(q.bwSite?.off - 600) < 1 && Math.abs(q.bwSite.dy + 70) < 1 && q.bwSite.faces > 0.999 && q.bwSite.ground >= q.bwSite.need && q.bwSite.you > q.bwSite.rock + 100 && q.bwSite.moonGap > q.bwSite.rock + 40 && q.bwBreak?.cheers === 1 && q.bwBreak.launches === 3 && q.bwBreak.wave && q.bwBreak.frac === 0.4 && q.bwBreak.moons === 2 && Math.abs(q.bwBreak.fill - q.bwBreak.full * 0.4) < 0.01 && q.bwBreak.flying === 0 && q.bwAfter?.same && !q.bwAfter.globe && q.bwBuzz?.score === q.bwBuzz.need && q.bwBuzz.n === 1 && q.bwBuzz.hits === 0 && q.bwBuzz.again === 0 && q.bwBuzz.n2 === 2 && q.bwBuzz.high === 2 && q.bwBuzz.cheer && q.bwBuzz.lift < 0.05 && q.bwUnder?.score === q.bwUnder.need && q.bwUnder.n === 1 && q.bwUnder.hits === 0 && q.bwUnder.again === 0 && q.bwUnder.n2 === 2 && q.bwUnder.hits2 === 0 && ['bwRock', 'bwFront', 'bwBack', 'bwLeg', 'bwTower', 'bwBlimp', 'bwTrophy'].every((k) => q[k]?.hits === 1 && q[k].off) && q.bwMove?.blimp > q.bwMove.speed * 0.8 && q.bwMove.blimp < q.bwMove.speed * 1.2 && Math.abs(q.bwMove.loop - 62) < 0.01 && q.bwMove.trophy > 0.2 && q.bwParts?.fans > 400 && q.bwParts.sections === 12 && q.bwParts.towers === 4 && q.bwParts.mortars === 8 && q.bwParts.dots === 3)(report), `set pieces: Grumbleglobe has the Grumble Bowl (the Meteor Belt doesn't); it waits for the planet, then sits 600 m off its side, 70 m under its middle, its open end facing it, clear of its moons; a gadget breaking sets the crowd cheering (a wave, three fireworks) and its scoreboard follows the planet's bar and moons; it stays once the planet's gone; buzzing the crowd low is +20 once (a cheer again, none from high up; the fans right under you don't jump up through you), under the scoreboard +30 once, no knock; the rock, the stands, a board leg, a tower, the blimp and the trophy are solid: one knock and you're pushed clear; its blimp goes round and its trophy turns (${JSON.stringify(report.setPieces && { bowl: report.setPieces.bowl, belt: report.setPieces.beltBowl, wait: report.setPieces.bowlWait, site: report.setPieces.bwSite, brk: report.setPieces.bwBreak, after: report.setPieces.bwAfter, buzz: report.setPieces.bwBuzz, under: report.setPieces.bwUnder, rock: report.setPieces.bwRock, front: report.setPieces.bwFront, back: report.setPieces.bwBack, leg: report.setPieces.bwLeg, tower: report.setPieces.bwTower, blimp: report.setPieces.bwBlimp, trophy: report.setPieces.bwTrophy, move: report.setPieces.bwMove, parts: report.setPieces.bwParts })})`],
     [(({ setPieces: q }) => q.carousel && !q.beltCarousel && q.carLater?.none && q.carLater.wait && q.carSite?.you >= 400 && q.carSite.gap <= 0 && q.carSite.sunk <= 0 && q.carSite.sea > 2 && q.carSite.props === 0 && q.carLane > 3.4 && q.carUnder?.score === q.carUnder.need && q.carUnder.n === 1 && q.carUnder.hits === 0 && q.carUnder.toot && q.carUnder.again === 0 && q.carUnder.n2 === 2 && q.carUnder.hits2 === 0 && q.carUnder.back === 2 && q.carRing?.score === q.carRing.need && q.carRing.n === 1 && q.carRing.off && q.carRing.hits === 0 && q.carRing.gone === 1 && q.carRing.back && q.carRing.again === 0 && q.carRing.n2 === 2 && q.carRing.hits2 === 0 && ['carPlinth', 'carCore', 'carTop', 'carLamp', 'carPost'].every((k) => q[k]?.hits === 1 && q[k].off) && ['carCanopy', 'carPole', 'carRider'].every((k) => q[k]?.hits === 0 && q[k].boing === 1 && q[k].off) && Math.abs(q.carMove?.turn - q.carMove.need) < 0.02 && q.carMove.bob > 5 && q.carMove.notes > 0 && q.carParts?.riders === 26 && q.carParts.lamps === 10 && q.carParts.pipes === 9)(report), `set pieces: Planet Pebble has the Pebble Carousel (the Meteor Belt doesn't); not the moment you arrive, then out ahead on dry ground, its plinth on the meadow all round with nothing standing under it; under its canopy, in one side and out the other, is +30 once (a toot again, nothing for in and back out), through the brass ring +20 once (gone a while, then back); the plinth, column, canopy top, a lamp post and the ring's post are solid: one knock and you're pushed clear; under the canopy a pole, a rider or the ceiling is a soft boing, no knock; it turns, its riders bob and its organ plays (${JSON.stringify(report.setPieces && { carousel: report.setPieces.carousel, belt: report.setPieces.beltCarousel, later: report.setPieces.carLater, site: report.setPieces.carSite, lane: report.setPieces.carLane, under: report.setPieces.carUnder, ring: report.setPieces.carRing, plinth: report.setPieces.carPlinth, core: report.setPieces.carCore, canopy: report.setPieces.carCanopy, top: report.setPieces.carTop, pole: report.setPieces.carPole, rider: report.setPieces.carRider, lamp: report.setPieces.carLamp, post: report.setPieces.carPost, move: report.setPieces.carMove, parts: report.setPieces.carParts })})`],
+    [(({ hollowTemple: q }) => q.zones === 'Haunted Hollow:lanternTree,Lost Temple:temple' && !q.meadow && q.tree && q.treeSunk >= 0 && q.treeMoves?.swing && q.treeMoves.orbit && q.hollow?.threaded && q.hollow.score === 30 && q.hollow.hits === 0 && q.hollowAgain === 0 && q.trunk?.hits === 1 && q.trunk.clear && q.boop?.score === 10 && q.boop.spin && q.boop.hits === 0)(report), `Haunted Hollow: the Lantern Tree stands on the ground ahead, its lanterns swing and ghosts circle; through the hollow +30 once, the trunk knocks you clear, buzzing a ghost +10 and a spin (${JSON.stringify(report.hollowTemple && { zones: report.hollowTemple.zones, meadow: report.hollowTemple.meadow, sunk: report.hollowTemple.treeSunk, moves: report.hollowTemple.treeMoves, hollow: report.hollowTemple.hollow, again: report.hollowTemple.hollowAgain, trunk: report.hollowTemple.trunk, boop: report.hollowTemple.boop })})`],
+    [(({ hollowTemple: q }) => q.temple && q.templeSunk >= 0 && q.roll?.started && q.roll.glow && q.roll.sank && q.roll.back && q.roll.hits === 0 && Math.abs(q.roll.topY - 7) < 0.5 && q.roll.drop > 25 && q.roll.far >= q.roll.need && q.roll.outwards && q.shrine?.threaded && q.shrine.score === 30 && q.shrine.hits === 0 && q.shrineAgain === 0 && q.wall?.hits === 1 && q.wall.clear && q.stone?.hits === 1 && q.stone.clear && q.stone.score === 0 && q.dodge?.score === 15 && q.dodge.hits === 0 && q.dodge.again === 15)(report), `Lost Temple: a stone rolls out of the shrine (its eyes light up), down the stairs, along the causeway and into the pit; through the shrine +30 once; the temple and the stones knock you clear; a close clean pass +15 once (${JSON.stringify(report.hollowTemple && { temple: report.hollowTemple.temple, sunk: report.hollowTemple.templeSunk, roll: report.hollowTemple.roll, shrine: report.hollowTemple.shrine, again: report.hollowTemple.shrineAgain, wall: report.hollowTemple.wall, stone: report.hollowTemple.stone, dodge: report.hollowTemple.dodge })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],
@@ -9444,11 +9576,11 @@ try {
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
     [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/25', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
-    [pc.boot.count === 2 && pc.boot.total === 30 && pc.boot.got === 'Meadowlands,Dune Sea' && pc.boot.at === 0 && !pc.boot.toast && pc.title.text === '📮 POSTCARDS · 2/30' && pc.title.isNew && pc.title.over === 1, `postcards: lands from the old trophy save are in the Album quietly at boot (an unknown one dropped), and the title and Game Over cards get a POSTCARDS 2/30 button (${JSON.stringify({ boot: pc.boot, title: pc.title })})`],
-    [(({ home: h, early: e, arrived: a }) => h.count === 2 && !h.show && !h.pending && e.count === 2 && e.card && a.count === 3 && a.has && a.show && a.kicker.includes('NEW POSTCARD') && a.kicker.includes('3/30 lands found') && a.img)(pc.fly), `postcards: no card in a land you have; a new land's card waits for its name card, then slides in with 3/30 (${JSON.stringify(pc.fly)})`],
+    [pc.boot.count === 2 && pc.boot.total === 32 && pc.boot.got === 'Meadowlands,Dune Sea' && pc.boot.at === 0 && !pc.boot.toast && pc.title.text === '📮 POSTCARDS · 2/32' && pc.title.isNew && pc.title.over === 1, `postcards: lands from the old trophy save are in the Album quietly at boot (an unknown one dropped), and the title and Game Over cards get a POSTCARDS 2/32 button (${JSON.stringify({ boot: pc.boot, title: pc.title })})`],
+    [(({ home: h, early: e, arrived: a }) => h.count === 2 && !h.show && !h.pending && e.count === 2 && e.card && a.count === 3 && a.has && a.show && a.kicker.includes('NEW POSTCARD') && a.kicker.includes('3/32 lands found') && a.img)(pc.fly), `postcards: no card in a land you have; a new land's card waits for its name card, then slides in with 3/32 (${JSON.stringify(pc.fly)})`],
     [pc.fly.trophyWaits && pc.fly.gone && pc.fly.dev.count === 3 && pc.fly.dev.has && !pc.fly.dev.show && pc.fly.preview.show && pc.fly.preview.count === 3 && !pc.fly.preview.has && pc.fly.preview.kicker.includes('PREVIEW'), `postcards: a trophy toast waits for the card, which leaves on its own; flying back into a land you have gives no new card, and the dev preview saves nothing (${JSON.stringify(pc.fly)})`],
-    [pc.over === '📮 POSTCARDS · 3/30' && pc.album.open && pc.album.tiles === 30 && pc.album.got === '0,2,3' && pc.album.fresh === '0,2,3' && pc.album.painted && pc.album.flipped && pc.album.back.includes('Where it all began') && pc.album.back.includes('Found on an earlier trip') && pc.album.missing === '?Zone 2' && pc.album.sub.startsWith('3/30 lands found') && pc.closed && !pc.titleAfter, `postcards: the Album shows 30 cards in journey order, flips a found one to its note, hides missing names, closes on Escape and clears NEW (${JSON.stringify({ over: pc.over, album: pc.album, closed: pc.closed })})`],
-    [pc.art.ok && pc.art.distinct === 30 && pc.reloaded.count === 3 && pc.reloaded.got === 'Meadowlands,Dune Sea,Canyon Country' && pc.reloaded.dated, `postcards: all 30 cards paint and differ, and the Album survives a reload (${JSON.stringify({ art: pc.art, reloaded: pc.reloaded })})`],
+    [pc.over === '📮 POSTCARDS · 3/32' && pc.album.open && pc.album.tiles === 32 && pc.album.got === '0,2,3' && pc.album.fresh === '0,2,3' && pc.album.painted && pc.album.flipped && pc.album.back.includes('Where it all began') && pc.album.back.includes('Found on an earlier trip') && pc.album.missing === '?Zone 2' && pc.album.sub.startsWith('3/32 lands found') && pc.closed && !pc.titleAfter, `postcards: the Album shows 32 cards in journey order, flips a found one to its note, hides missing names, closes on Escape and clears NEW (${JSON.stringify({ over: pc.over, album: pc.album, closed: pc.closed })})`],
+    [pc.art.ok && pc.art.distinct === 32 && pc.reloaded.count === 3 && pc.reloaded.got === 'Meadowlands,Dune Sea,Canyon Country' && pc.reloaded.dated, `postcards: all 32 cards paint and differ, and the Album survives a reload (${JSON.stringify({ art: pc.art, reloaded: pc.reloaded })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 5 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],

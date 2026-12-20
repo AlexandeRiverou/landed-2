@@ -7,6 +7,7 @@ import { Asteroids } from './asteroids.js';
 import { SetPieces } from './setpieces.js';
 import { Thermals } from './thermals.js';
 import { Tornadoes } from './tornadoes.js';
+import { HollowTemple } from './hollowtemple.js';
 import { CURVE, AXIS_CURVE, CURVE_AXIS, noCurve } from './curve.js';
 import { disposeTree } from './models.js';
 
@@ -177,6 +178,18 @@ export const ZONES = [
     world: { palette: 'Alien Planet', amp: 1.5, spikes: 1, propTheme: 'crystal', propDensity: 1.2 },
     sky: 'alien', weather: 'glitter', clouds: ['#b0ffe8', 35], mood: 'wonder', decor: 'twoMoons', setPiece: 'saucer', lock: [...LOCK, 'weather'],
   },
+  {
+    // Back down to Earth at twilight: the Lantern Tree (hollowtemple.js), friendly ghosts and a pumpkin patch.
+    name: 'Haunted Hollow', blurb: 'Glowing pumpkins, crooked trees and ghosts who just want to say hi. Mostly "Boo!".',
+    world: { palette: 'hollow', propTheme: 'spooky', propDensity: 1.1, amp: 0.9, mesa: 0.2, spikes: 0.3, tempBias: -0.2 },
+    sky: 'hollow', weather: 'wisps', clouds: ['#c8b8e8', 30], fog: 0.85, mood: 'dusk', setPiece: 'lanternTree', lock: [...LOCK, 'weather'],
+  },
+  {
+    // A jungle temple: the Temple of Rolling Stones (hollowtemple.js).
+    name: 'Lost Temple', blurb: 'Vines, ruins and a very old temple that rolls stones at visitors. It has been doing it for centuries. It is very good at it.',
+    world: { palette: 'Deep Jungle', propTheme: 'temple', propDensity: 1.4, amp: 0.7, mesa: 0.3, canyon: 0.2, seaLevel: -10, tempBias: -0.1 },
+    sky: 'jungle', weather: 'pollen', clouds: ['#f0fff0', 40], fog: 0.9, mood: 'day', setPiece: 'temple', lock: [...LOCK, 'weather'],
+  },
 ];
 
 export class Zones {
@@ -189,6 +202,7 @@ export class Zones {
     this.setPieces = new SetPieces(G); // landmarks that belong to one land (Volcano Land's fire geysers, Princess Kingdom's castle, meteors on the Moon and Mars, Frozen Peaks' ice arches, the Tropical Archipelago's breaching whales, the Mushroom Forest's bounce mushrooms, the Autumn Woods' great windmill, Canyon Country's railway trestle, the Candy Kingdom's gumball machine, the Dune Sea's camel caravan, the Meadowlands' big red barn, the Giant's Garden watering can, the Salt Mirror's flamingo flock, the Cloud Kingdom's golden harp, the Low Orbit space station, the Neon Grid's neon gate, the Stratosphere's research balloon, the Gas Giant's sky jellyfish, the Sunken Reef's shipwreck, the Alien World's mothership, Blockland's block coaster, the Sky Islands' sky gondola, the Hollow Peaks' sleeping giant)
     this.thermals = new Thermals(G); // rising warm air over Canyon Country and Volcano Land
     this.twisters = new Tornadoes(G); // roaming tornadoes in the Dune Sea
+    this.hollowTemple = new HollowTemple(G); // the Haunted Hollow's Lantern Tree and the Lost Temple
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })
@@ -258,6 +272,7 @@ export class Zones {
     this.setPieces.configure(z.setPiece);
     this.thermals.configure(z.thermals);
     this.twisters.configure(z.twisters);
+    this.hollowTemple.configure(z.setPiece);
     this.buildDecor(z.decor, !instant);
     if (!instant) {
       G.terrain.rebuildAll(ZONE_SHIFT.REBUILD_DELAY);
@@ -380,6 +395,7 @@ export class Zones {
     this.setPieces.update(dt);
     this.thermals.update(dt);
     this.twisters.update(dt);
+    this.hollowTemple.update(dt);
     const cam = G.camera.position;
     this.decor.position.copy(cam);
     if (this.fading) this.fading.group.position.copy(cam);

@@ -28,6 +28,7 @@ export const PALETTES = [
 
 // Palettes only zones use (random world changes never pick these).
 export const ZONE_PALETTES = {
+  hollow: palette('Hollow', { grass: '#4a5a4a', grass2: '#5a4a6a', forest: '#3a2a4a', sand: '#8a7a6a', desert: '#7a5a4a', desert2: '#6a4a3a', rock: '#4a4258', rock2: '#3a3448', snow: '#d8d0e8', seabed: '#2a3040', water: '#3a4a7a', bands: ['#4a3a5a', '#3a4a4a', '#5a4a3a', '#2a2a3a'] }),
   volcanic: palette('Volcanic', { grass: '#3a3030', grass2: '#4a3a34', forest: '#2a2424', sand: '#5a4a40', desert: '#6a3a2a', desert2: '#4a2a20', rock: '#2a2628', rock2: '#1a1618', snow: '#8a8484', seabed: '#ff6a1a', water: '#ff4a0a', waterGlow: true, bands: ['#3a2a2a', '#5a2a1a', '#2a1a1a', '#7a3a1a'] }),
   princess: palette('Royal Pastel', { grass: '#b8f0c8', grass2: '#d8ffd8', forest: '#ff9ad0', sand: '#fff4d0', desert: '#ffd8f0', desert2: '#f0c0e8', rock: '#c8b0f0', rock2: '#a890e0', snow: '#ffffff', seabed: '#f0d0f0', water: '#9ad8ff', bands: ['#ffb0d8', '#d8c0ff', '#ffe8a0', '#ffd0e8'] }),
   cavern: palette('Cavern', { grass: '#4a6a5a', grass2: '#5a7a6a', forest: '#3a5a60', sand: '#7a7088', desert: '#6a6078', desert2: '#5a5068', rock: '#5a5070', rock2: '#4a4260', snow: '#a0e8ff', seabed: '#1a3a4a', water: '#1a9ac0', waterGlow: true, bands: ['#5a4a7a', '#3a5a7a', '#6a4a8a', '#2a4a5a'] }),

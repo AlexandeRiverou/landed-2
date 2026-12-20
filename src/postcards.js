@@ -1,7 +1,7 @@
-// Zone postcards: a painted "Greetings from" postcard for each of the 30 lands. The first time you fly in a land you
+// Zone postcards: a painted "Greetings from" postcard for each land. The first time you fly in a land you
 // have never had, its postcard is saved (localStorage `landed.postcards`) and, once the zone name card, a lore card and
 // a trophy toast are out of the way (and no boss is up), a small tilted card slides in, holds, and slides away. It never
-// pauses and never takes clicks. The Album (a "📮 POSTCARDS · 7/30" button on the title and Game Over cards) shows all 30
+// pauses and never takes clicks. The Album (a "📮 POSTCARDS · 7/30" button on the title and Game Over cards) shows them all
 // in journey order: found ones flip to a handwritten note on the back, missing ones are a blank "?".
 //
 // Every card is painted on a canvas from a small per-land recipe (RECIPES), seeded by the zone's place in the journey
@@ -56,6 +56,8 @@ const RECIPES = {
   'Planet Pebble': { sky: ['#4f9ee8', '#d8f4ff'], clouds: 3, layers: [{ k: 'pebble', y: 0.7, c: '#5aaa3a' }], motif: [['🌳', 0.5, 0.62, 44], ['🏠', 0.66, 0.68, 24]], stamp: ['🌍', '#3a9a5a'], title: ['#ffffff', '#5acc6a'] },
   'Ringworld': { sky: ['#4f9ee8', '#c8ecff'], layers: [{ k: 'ring', y: 0.4, c: '#5c9e3c' }, { k: 'hills', y: 0.8, a: 0.08, c: '#4a8a2a' }], stamp: ['💫', '#5a8ad8'], title: ['#ffffff', '#7ac8ff'] },
   'Alien World': { sky: ['#8aee2a', '#eaffa8'], planets: [[0.8, 0.46, 0.08, '#ffd0f0'], [0.6, 0.4, 0.045, '#c8fff0']], layers: [{ k: 'spikes', y: 0.68, a: 0.14, c: '#8a3ac8', glow: '#ff8aff' }, { k: 'hills', y: 0.8, a: 0.08, c: '#5a1a9a' }], motif: [['👽', 0.68, 0.82, 32]], stamp: ['👽', '#7a3ac8'], title: ['#ffffff', '#c86aff'] },
+  'Haunted Hollow': { sky: ['#1e1440', '#e88a5a'], stars: 30, sun: [0.78, 0.36, 26, '#fff6d0'], layers: [{ k: 'hills', y: 0.62, a: 0.12, c: '#4a3a6a' }, { k: 'trees', y: 0.72, a: 0.14, c: '#2a1e3a' }, { k: 'hills', y: 0.86, a: 0.05, c: '#1a1428' }], motif: [['👻', 0.3, 0.48, 34], ['👻', 0.62, 0.4, 24], ['🎃', 0.22, 0.86, 34], ['🎃', 0.72, 0.88, 26]], stamp: ['🎃', '#ff7a1a'], title: ['#ffe8a8', '#ff7a1a'] },
+  'Lost Temple': { sky: ['#3a8ac0', '#e8f4c8'], sun: [0.82, 0.42, 24, '#fff6d0'], clouds: 2, layers: [{ k: 'trees', y: 0.66, a: 0.14, c: '#3a8a3a' }, { k: 'mesa', y: 0.7, a: 0.16, c: '#9a9478' }, { k: 'trees', y: 0.84, a: 0.1, c: '#1f5a24' }], motif: [['🪨', 0.5, 0.86, 34], ['🐒', 0.24, 0.62, 26], ['🌿', 0.8, 0.8, 30]], stamp: ['🗿', '#5a8a4a'], title: ['#fff6c0', '#6acc4a'] },
 };
 const FALLBACK = { sky: ['#4f9ee8', '#d8f4ff'], clouds: 3, layers: [{ k: 'hills', y: 0.66, a: 0.12, c: '#7cc35a' }, { k: 'hills', y: 0.8, a: 0.08, c: '#4f9a3a' }], stamp: ['✈️', '#5a8ad8'], title: ['#ffffff', '#ffc23a'] };
 export const recipeFor = (name) => RECIPES[name] || FALLBACK;
