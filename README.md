@@ -171,6 +171,13 @@ Fly within 30 m of one without touching it for "+5 Close pass!" (once per craft)
 you're nudged off sideways or up (never down), lose 15% speed, and the crew apologises. New craft hold off during a
 boss fight, and they go once 1.4 km away.
 
+**Wind rivers** (`src/windrivers.js`, `RIVER`): every open-sky land has streams of fast air, up to 2 at once, each a
+winding 1 km course crossing your way 350 to 750 m ahead at about your height (always 55 m+ above the ground): a pale
+tube of flowing streaks with a brighter core and wisps spiralling down it (bright solar wind in space; none in the
+caves or on the reef). Fly in heading its way and it carries you along, up to 38 m/s extra at the core, eased in and
+out, nothing against the flow, at its rim or its ends, never touching the controls. Ride it 1.5 s for "+5 Riding the
+wind!" (once per river). Each lives 45 to 80 s, fades in and out, and none starts or pushes during a boss fight.
+
 **Twisters** (`src/tornadoes.js`, `TWISTER`): in the Dune Sea a big tornado roams the dunes: a 480 m funnel of sand
 that snakes and bends, streaky walls and a dark core turning at different speeds, a churning dust skirt at its foot,
 rocks, cactus bits and tumbleweeds whirling round it, only a faint dust haze overhead (no storm cloud) and a low rumble as you come near. It
