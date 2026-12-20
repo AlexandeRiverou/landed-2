@@ -5627,6 +5627,30 @@ try {
   });
   L.again = await fresh();
   L.recapReset = await plainEval(() => { const r = window.G.recap.run; return r.bosses === 0 && r.butter === 0 && r.metres < 200 && r.lands.size <= 1; });
+  // Stunt combos (style.js): chained tricks fill the STYLE bar and pay trick points × the multiplier when the window
+  // runs dry; a repeat adds half and no multiplier, a lone trick and a dropped combo pay nothing; low passes are spotted.
+  // A plain expression too: it rolls nothing.
+  L.style = await plainEval(() => {
+    const G = window.G, st = G.style, p = G.player, bar = document.getElementById('style-bar'), s0 = G.score, out = {};
+    st.resetRun();
+    st.trick('Barrel roll'); out.oneHidden = (st.render(), bar.classList.contains('hidden'));
+    st.trick('Barrel roll'); out.repeatMult = st.combo.mult;
+    st.trick('Loop'); st.trick('Low pass');
+    p.lastStunt = 'Immelmann'; p.events.push('stunt'); st.update(0.001); p.events.length = 0;
+    out.mult = st.combo.mult; out.pts = st.combo.pts; out.shown = !bar.classList.contains('hidden'); out.text = document.getElementById('style-mult').textContent;
+    st.combo.left = 0.0005; st.update(0.001);
+    out.paid = G.score - s0; out.best = st.best; out.gone = !st.combo && bar.classList.contains('hidden');
+    const s1 = G.score;
+    st.trick('Loop'); st.combo.left = 0.0005; st.update(0.001); out.lone = G.score - s1;
+    st.trick('Loop'); st.trick('Barrel roll'); st.drop(); out.dropped = G.score - s1 === 0 && !st.combo;
+    const g = Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z, p.pos.y), G.world.underwater ? -Infinity : G.world.seaLevel);
+    const fake = { pos: { x: p.pos.x, y: g + 5, z: p.pos.z }, speed: 44 };
+    st.lowArmed = true; st.lowPass(0.7, fake); st.lowPass(0.7, fake); out.low = st.combo?.tricks.join();
+    st.lowPass(2, fake); out.lowOnce = st.combo?.tricks.length === 1;
+    fake.pos.y = g + 30; st.lowPass(0.1, fake); out.rearmed = st.lowArmed;
+    G.score = s0; st.resetRun();
+    return out;
+  });
   await page.evaluate(() => { const p = window.G.player; p.lives = 1; p.invuln = 0; p.crash('water'); for (let i = 0; i < 90 && !window.G.gameOver; i++) window.G.step(1 / 30); });
   L.overByKey = await page.evaluate(() => window.G.gameOver);
   await page.keyboard.press('Space'); // a shot just as the card appears doesn't skip it...
@@ -9209,6 +9233,7 @@ try {
     [(({ recap: c }) => c.counting && c.tiles === 8 && c.done && c.kills === c.statKills && /^\d+\.\d km$/.test(c.km) && c.lands >= 1 && c.gameOver)(L), `recap: the Game Over card counts up 8 run stats and a tap skips to the final numbers (${JSON.stringify(L.recap)})`],
     [(({ recap: c }) => c.forcedBoss && c.boss && c.bossNum !== '0' && c.pb && c.stored === 5 && c.noPb && c.firstQuiet)(L), `recap: a beaten stat gets a BEST! badge and is saved; a first run sets bests quietly; a forced boss doesn't count (${JSON.stringify(L.recap)})`],
     [L.recapReset, 'recap: Fly again starts the run recap over'],
+    [(({ style: s }) => s.oneHidden && s.repeatMult === 1 && s.mult === 2.5 && s.pts === 85 && s.shown && s.text === '×2.5' && s.paid === 213 && s.best === 213 && s.gone && s.lone === 0 && s.dropped && s.low === 'Low pass' && s.lowOnce && s.rearmed)(L), `stunt combos: chained tricks show the STYLE bar and pay points × multiplier (a repeat half, no multiplier); a lone trick or a dropped combo pays nothing; a low pass counts once until you climb (${JSON.stringify(L.style)})`],
     [L.keyLocked, 'lives: Space / Enter in the first second of the Game Over card do not skip it'],
     [L.noContinueAtZone0, 'continue: a Game Over in zone 1, lap 1 shows no Continue button'],
     [(({ continueCard: c, zone4: z }) => z.zone === 4 && c.over && c.shown && c.label === `CONTINUE FROM ${z.name.toUpperCase()}` && !/Continued from/.test(c.lines))(L), 'continue: a Game Over in zone 5 shows "CONTINUE FROM <zone>"'],
