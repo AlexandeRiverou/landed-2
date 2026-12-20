@@ -44,9 +44,13 @@ const THEME_TEXT = {
   cloudKingdom: 'The Cloud Kingdom annexed the place. Trees are clouds now, and every floating island got a castle.',
 };
 
+// Skies and prop themes only the newest lands use (Haunted Hollow, Lost Temple): random world changes never pick them,
+// like ZONE_PALETTES.
+const ZONE_ONLY = new Set(['hollow', 'jungle', 'temple']);
+
 const MUTATIONS = [
   { id: 'tod', group: 'sky', apply(G) {
-    const name = pick(Object.keys(TOD).filter((k) => k !== G.sky.preset));
+    const name = pick(Object.keys(TOD).filter((k) => k !== G.sky.preset && !ZONE_ONLY.has(k)));
     G.sky.setPreset(name);
     return TOD_TEXT[name];
   } },
@@ -100,7 +104,7 @@ const MUTATIONS = [
     return 'Table mountains for everyone! Flat tops, sheer cliffs, zero tablecloths.';
   } },
   { id: 'theme', group: 'theme', rebuild: true, apply(G) {
-    G.world.propTheme = pick(Object.keys(THEMES).filter((k) => k !== G.world.propTheme));
+    G.world.propTheme = pick(Object.keys(THEMES).filter((k) => k !== G.world.propTheme && !ZONE_ONLY.has(k)));
     return THEME_TEXT[G.world.propTheme];
   } },
   { id: 'scale', group: 'scale', rebuild: true, apply(G) {

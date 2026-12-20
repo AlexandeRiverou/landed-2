@@ -577,6 +577,7 @@ export function makePlane(kind = 'pup') {
       mesh(Cyl(0.5, 0.5, 0.4, 8), accent, { x: sx, y: y - 0.7, z, rz: PI / 2 });
     }
   };
+  const spots = []; // where a boss decal sits: the top of each wing (setDecal)
   const prop = new THREE.Group();
   const blades = (r) => {
     prop.add(new THREE.Mesh(Box(0.3, r, 0.15), accent));
@@ -592,6 +593,7 @@ export function makePlane(kind = 'pup') {
       w.rotation.y = -sd * 0.62; // swept back
       mesh(Box(6.4, 0.3, 2.2), wing, { x: sd * 3 }, w);
       mesh(Box(0.9, 0.36, 2.25), accent, { x: sd * 6.1 }, w);
+      spots.push({ parent: w, x: sd * 3.2, y: 0.17, z: 0, ry: sd * 0.62, r: 0.85 }); // turned back square to the plane
       group.add(w);
     }
     mesh(Box(0.22, 2.4, 2.2), body, { y: 1.3, z: 4.2, rx: 0.45 }); // leaning back
@@ -607,6 +609,7 @@ export function makePlane(kind = 'pup') {
     mesh(Cone(0.6, 2.4, 8), accent, { z: 4.6, rx: PI / 2 });
     mesh(Box(12, 0.32, 2.2), wing, { y: -0.8, z: -1.2 });
     mesh(Box(12, 0.32, 2.2), wing, { y: 1.9, z: -1.5 });
+    for (const sx of [3.4, -3.4]) spots.push({ x: sx, y: 2.08, z: -1.5, r: 0.9 });
     for (const sx of [4.4, -4.4]) mesh(Box(0.22, 2.6, 0.22), accent, { x: sx, y: 0.55, z: -1.3 });
     mesh(Box(4, 0.25, 1.2), wing, { y: 0.3, z: 3.4 });
     mesh(Box(0.25, 1.8, 1.3), body, { y: 1.3, z: 3.6 });
@@ -619,6 +622,7 @@ export function makePlane(kind = 'pup') {
     mesh(Cyl(1.05, 0.8, 6, 10), body, { z: -1.4, rx: -PI / 2 });
     mesh(Cone(1.05, 1.6, 10), body, { z: -5.2, rx: -PI / 2 });
     mesh(Box(14.5, 0.35, 2.4), wing, { y: -0.1, z: -0.9 });
+    for (const sx of [5, -5]) spots.push({ x: sx, y: 0.1, z: -0.9, r: 0.95 });
     mesh(Box(1, 0.4, 2.45), accent, { x: 6.9, y: -0.1, z: -0.9 });
     mesh(Box(1, 0.4, 2.45), accent, { x: -6.9, y: -0.1, z: -0.9 });
     for (const sx of [3, -3]) {
@@ -635,6 +639,7 @@ export function makePlane(kind = 'pup') {
     mesh(Cyl(1.15, 0.55, 9, 10), body, { rx: -PI / 2 });
     mesh(Cone(1.15, 1.8, 10), body, { z: -5.4, rx: -PI / 2 });
     mesh(Box(13.5, 0.35, 2.4), wing, { y: -0.2, z: -0.9 });
+    for (const sx of [4, -4]) spots.push({ x: sx, y: 0.005, z: -0.9, r: 0.95 });
     mesh(Box(1, 0.4, 2.45), accent, { x: 6.4, y: -0.2, z: -0.9 });
     mesh(Box(1, 0.4, 2.45), accent, { x: -6.4, y: -0.2, z: -0.9 });
     mesh(Box(4.6, 0.25, 1.3), wing, { y: 0.2, z: 4 });
@@ -645,11 +650,50 @@ export function makePlane(kind = 'pup') {
     blades(5.4);
   }
   group.add(prop);
+  let decals = [];
   return {
     group, prop, kind,
     // A paint job: three colours, and for the top Hangar liveries a `glow` that lights the accent trim from within.
     setSkin(s) { body.color.set(s.body); wing.color.set(s.wing); accent.color.set(s.accent); accent.emissive.set(s.glow || '#000000'); accent.emissiveIntensity = 0.6; },
+    // A boss decal (hangar.js): a round badge with the boss's icon on top of each wing, where the chase camera sees it,
+    // or none. Paint jobs never cover it.
+    setDecal(icon) {
+      for (const d of decals) { d.removeFromParent(); d.geometry.dispose(); d.material.dispose(); }
+      decals = [];
+      if (!icon) return;
+      const map = decalTexture(icon);
+      for (const sp of spots) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(sp.r * 2, sp.r * 2),
+          new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        m.position.set(sp.x, sp.y, sp.z);
+        m.rotation.set(-PI / 2, sp.ry || 0, 0, 'YXZ'); // lie flat, face up, the icon's top toward the nose
+        m.userData.decal = icon;
+        (sp.parent || group).add(m);
+        decals.push(m);
+      }
+    },
   };
+}
+
+// One badge texture per icon, kept for good (a few dozen at most): a cream disc, a gold ring and the icon.
+const DECALS = new Map();
+function decalTexture(icon) {
+  if (DECALS.has(icon)) return DECALS.get(icon);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  c.beginPath(); c.arc(64, 64, 58, 0, PI * 2);
+  c.fillStyle = '#fff6dc'; c.fill();
+  c.lineWidth = 9; c.strokeStyle = '#d4a72c'; c.stroke();
+  c.beginPath(); c.arc(64, 64, 63, 0, PI * 2); c.lineWidth = 2; c.strokeStyle = '#1d1d22'; c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#1d1d22'; // only a font with no colour emoji uses it
+  c.font = `66px 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif`;
+  c.fillText(icon, 64, 70);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  DECALS.set(icon, tex);
+  return tex;
 }
 
 // ---------- enemies ----------

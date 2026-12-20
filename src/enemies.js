@@ -14,6 +14,7 @@ import { waterLine } from './world.js';
 import { MEGA, TINY } from './powerups.js';
 import { MOVES as BOSS_MOVES, Hazards, guardStep, animateBoss, endMoves, dropBoss, daze } from './bossmoves.js';
 import { SWARM } from './mutators.js';
+import { makeAce, flyAce } from './aces.js';
 
 export const TYPES = {
   drone: { hp: 2, radius: 5, dmg: 18, speed: 38, make: makeDrone, score: 50, minScore: 0, weight: 3, kamikaze: true, name: 'Angry Drone' },
@@ -47,15 +48,17 @@ export const TYPES = {
   emberBat: { hp: 1, radius: 4, dmg: 12, speed: 50, make: makeEmberBat, score: 35, minScore: 0, weight: 1.8, kamikaze: true, act: 'swoop', lands: ['Volcano Land'], name: 'Ember Bats', intro: 'Ember Bats! They circle ahead, then swoop. A bat that stops and flares is about to dive at you.' },
   magmaSpitter: { hp: 4, radius: 7, dmg: 15, speed: 0, make: makeMagmaSpitter, score: 110, minScore: 0, weight: 1.6, kamikaze: false, vent: true, act: 'ambush', max: 3, markerUp: 10, lands: ['Volcano Land'], name: 'Magma Spitter', intro: 'Magma Spitters hide in the lava. A bubbling ring means one is coming up to spit fire. Shoot it while it\'s up: under the lava it\'s safe.' },
   cometCharger: { hp: 4, radius: 6, dmg: 24, speed: 46, make: makeCometCharger, score: 130, minScore: 0, weight: 2, kamikaze: false, act: 'charge', max: 3, lands: ['Low Orbit', 'Meteor Belt', 'Gas Giant', 'The Moon', 'Planet Pebble', 'Ringworld'], name: 'Comet Charger', intro: 'A Comet Charger! When its thruster glows it\'s about to ram where you\'re going. Turn or climb when it lights up.' },
-  flyingSquirrel: { hp: 1, radius: 4, dmg: 12, speed: 52, make: makeFlyingSquirrel, score: 35, minScore: 0, weight: 1.8, kamikaze: true, act: 'swoop', trail: ['#c49a5a', '#8ac44a', '#e8c49a'], chirp: 1800, lands: ['Meadowlands', 'Autumn Woods', 'Giant\'s Garden', 'Ringworld'], name: 'Flying Squirrels', intro: 'Flying Squirrels! They glide in a ring ahead, then dive. A squirrel that puffs up is coming for you. You have no nuts. They don\'t believe you. One on your tail? Roll to shake it off.', tailShy: true },
+  flyingSquirrel: { hp: 1, radius: 4, dmg: 12, speed: 52, make: makeFlyingSquirrel, score: 35, minScore: 0, weight: 1.8, kamikaze: true, act: 'swoop', trail: ['#c49a5a', '#8ac44a', '#e8c49a'], chirp: 1800, lands: ['Meadowlands', 'Autumn Woods', 'Giant\'s Garden', 'Ringworld', 'Lost Temple'], name: 'Flying Squirrels', intro: 'Flying Squirrels! They glide in a ring ahead, then dive. A squirrel that puffs up is coming for you. You have no nuts. They don\'t believe you. One on your tail? Roll to shake it off.', tailShy: true },
   hailSprite: { hp: 1, radius: 4, dmg: 10, speed: 54, make: makeHailSprite, score: 30, minScore: 0, weight: 1.6, kamikaze: true, act: 'swoop', trail: ['#ffffff', '#cfefff', '#9ad8ff'], chirp: 2200, lands: ['Frozen Peaks', 'Hollow Peaks', 'Stratosphere'], name: 'Hail Sprites', intro: 'Hail Sprites! They spin ahead, then pelt down. One that sparkles is about to dive. Weather, but personal.' },
-  crystalBat: { hp: 2, radius: 4, dmg: 12, speed: 50, make: makeCrystalBat, score: 45, minScore: 0, weight: 1.8, kamikaze: true, act: 'swoop', trail: ['#c49aff', '#7a4ad8', '#e0fff8'], chirp: 1300, lands: ['Crystal Caverns', 'Alien World'], name: 'Crystal Bats', intro: 'Crystal Bats! Shiny, pointy, and tougher than they look. One that flashes is about to swoop.' },
+  crystalBat: { hp: 2, radius: 4, dmg: 12, speed: 50, make: makeCrystalBat, score: 45, minScore: 0, weight: 1.8, kamikaze: true, act: 'swoop', trail: ['#c49aff', '#7a4ad8', '#e0fff8'], chirp: 1300, lands: ['Crystal Caverns', 'Alien World', 'Haunted Hollow'], name: 'Crystal Bats', intro: 'Crystal Bats! Shiny, pointy, and tougher than they look. One that flashes is about to swoop.' },
   glitchBug: { hp: 1, radius: 4, dmg: 12, speed: 56, make: makeGlitchBug, score: 35, minScore: 0, weight: 1.8, kamikaze: true, act: 'swoop', trail: ['#ff3ad0', '#3af4ff', '#ffffff'], chirp: 900, lands: ['Metropolis', 'Neon Grid', 'Blockland'], name: 'Glitch Bugs', intro: 'Glitch Bugs! They flicker ahead, then zip at you. One that freezes mid air is about to dive. Have you tried turning it off and on again?' },
   sporePopper: { hp: 5, radius: 7, dmg: 15, speed: 0, make: makeSporePopper, score: 120, minScore: 0, weight: 1.6, kamikaze: false, vent: true, act: 'ambush', max: 3, markerUp: 10, trail: ['#5affb0', '#b06aff', '#f4ffd0'], orb: '#7aff9a', lands: ['Mushroom Forest', 'Alien World'], name: 'Spore Popper', intro: 'Spore Poppers hide under the moss. When the ground bubbles, one pops up to sneeze spores at you. Bless you. Now shoot it.' },
   sandNoodle: { hp: 5, radius: 7, dmg: 15, speed: 0, make: makeSandNoodle, score: 120, minScore: 0, weight: 1.6, kamikaze: false, vent: true, act: 'ambush', max: 3, markerUp: 12, trail: ['#e8c47a', '#c49a5a', '#8a6a3a'], orb: '#ffb03a', lands: ['Canyon Country', 'Dune Sea', 'Salt Mirror', 'Mars'], name: 'Sand Noodle', intro: 'A Sand Noodle! A ring of puffing sand means it\'s coming up to spit. Shoot it while it\'s up. It is not a real noodle. Do not eat it.' },
   gumdropPopper: { hp: 4, radius: 7, dmg: 15, speed: 0, make: makeGumdropPopper, score: 110, minScore: 0, weight: 1.6, kamikaze: false, vent: true, act: 'ambush', max: 3, markerUp: 10, trail: ['#ff4a8a', '#ffd23a', '#ffffff'], orb: '#ff6ad0', lands: ['Candy Kingdom'], name: 'Gumdrop Popper', intro: 'Gumdrop Poppers hide in the frosting. Bubbling sprinkles mean one is popping up to spit gumdrops. Shoot it while it\'s up. Do not lick.' },
   icicleLancer: { hp: 4, radius: 6, dmg: 26, speed: 50, make: makeIcicleLancer, score: 140, minScore: 0, weight: 1.8, kamikaze: false, act: 'charge', max: 3, trail: ['#e0fbff', '#9ad8ff', '#ffffff'], lands: ['Frozen Peaks', 'Hollow Peaks'], name: 'Icicle Lancer', intro: 'An Icicle Lancer! When it glows blue and hums, it charges where you\'re going. It is pointy on purpose.' },
   swordfish: { hp: 4, radius: 6, dmg: 24, speed: 52, make: makeSwordfish, score: 130, minScore: 0, weight: 2, kamikaze: false, act: 'charge', max: 3, trail: ['#bff8ff', '#7af0ff', '#ffffff'], lands: ['Tropical Archipelago', 'Sunken Reef'], name: 'Swordfish', intro: 'A Swordfish! When its gills glow, it charges. It has one idea and it\'s pointy.' },
+  // ace: only the Sour Kestrels (aces.js) fly these: three named aces in a V who come hunting every few lands.
+  ace: { hp: 5, radius: 6, dmg: 12, speed: 64, make: makeAce, score: 200, minScore: Infinity, weight: 0, kamikaze: false, quiet: true, name: 'Kestrel Ace' },
   dragonling: { hp: 5, radius: 6, dmg: 24, speed: 50, make: makeDragonling, score: 150, minScore: 0, weight: 1.8, kamikaze: false, act: 'charge', max: 2, trail: ['#ffd23a', '#ff6a1a', '#ff9ad0'], lands: ['Princess Kingdom', 'Cloud Kingdom', 'Sky Islands'], name: 'Dragonling', intro: 'A Dragonling! Tiny, pink and furious. When its mouth glows it charges. It thinks it\'s a big dragon. Do not tell it.' },
 };
 const SWARMS = { gull: 4, bee: 6, emberBat: 3, flyingSquirrel: 4, hailSprite: 4, crystalBat: 3, glitchBug: 4 };
@@ -1281,7 +1284,7 @@ export class Enemies {
 
   maybeSpawn(dt) {
     const G = this.G, p = G.player, F = this.frenzy;
-    if (this.calmTimer > 0 || p.dead || G.relax || G.rush?.on || this.planet() || G.objectives.current?.calm) return; // the planet fight (and a Boss Rush's bosses) bring their own company; Flight School none
+    if (this.calmTimer > 0 || p.dead || G.relax || G.rush?.on || this.planet() || G.objectives.current?.calm || G.aces?.squad) return; // the planet fight (and a Boss Rush's bosses) bring their own company; Flight School none
     if (F && F.phase !== 'wave') return; // the countdown, a wave's result: a breather
     if (F) this.sweep();
     const W = F && WAVES[F.wave - 1], easier = F?.easier || 0;
@@ -1391,7 +1394,8 @@ export class Enemies {
         if (Math.random() < 0.5) G.fx.emit(e.pos, 1, { color: '#555555', speed: 4, life: 1.2, size: 6 });
       } else if (e.guard) {
         if (guardStep(this, e)) { this.remove(i); continue; } // a boss's bodyguard holds its slot (or pops with its boss)
-      } else if (e.boss) this.bossBehave(e, toP, dist, dt);
+      } else if (e.steer) e.steer(e, dt); // an objective runs this one's move (escort.js raiders)
+      else if (e.boss) this.bossBehave(e, toP, dist, dt);
       else this.behave(e, toP, dist, dt);
       if (e.boom) { this.mineBlast(e); this.kill(i, false); continue; }
 
@@ -1701,6 +1705,7 @@ export class Enemies {
           if (e.stateT > 3.5) { e.state = 'idle'; e.stateT = 0; }
         }
         break;
+      case 'ace': flyAce(this, e, toP, dist, dt, steer); break; // the Sour Kestrels (aces.js)
       case 'rival':
         if (e.state !== 'extend') {
           steer(_w.copy(toP).normalize().multiplyScalar(d.speed), 1.6);
@@ -2353,7 +2358,7 @@ export class Enemies {
     this.streak = !p.dead && G.time - (this.streakAt ?? -Infinity) < STREAK_WINDOW ? (this.streak || 0) + 1 : 0;
     this.streakAt = G.time;
     const mult = STREAK_MULT[Math.min(this.streak, STREAK_MULT.length - 1)];
-    const pts = Math.round(e.def.score * (e.elite ? GARY.score : 1) * mult * (e.rammed ? MEGA.bonus : 1)); // Mega Ram: bonus
+    const pts = Math.round((e.score ?? e.def.score) * (e.elite ? GARY.score : 1) * mult * (e.rammed ? MEGA.bonus : 1)); // Mega Ram: bonus
     e.paid = true;
     G.score += pts;
     G.fx.popText(e.pos, `${e.rammed ? 'RAM! ' : ''}+${pts}${mult > 1 ? ` x${mult}` : ''}`);

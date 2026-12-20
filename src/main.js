@@ -22,6 +22,7 @@ import { Finds } from './finds.js';
 import { Hangar } from './hangar.js';
 import { Achievements } from './achievements.js';
 import { Recap } from './recap.js';
+import { StyleMeter } from './style.js';
 import { Postcards } from './postcards.js';
 import { Daily } from './daily.js';
 import { BossRush, fmtTime, RUSH_UNLOCK } from './bossrush.js';
@@ -35,6 +36,7 @@ import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
 import { Mutators } from './mutators.js';
+import { Aces } from './aces.js';
 import { Missiles } from './missiles.js';
 import { Engine } from './engine.js';
 import { Damage } from './damage.js';
@@ -83,9 +85,11 @@ G.campaign = new Campaign(G); // 📖 CAMPAIGN: chapters through washed-out land
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
+G.style = new StyleMeter(G); // stunt combos: chained tricks fill the style meter and pay a bonus
 G.recap = new Recap(G); // the Game Over card's run recap: eight stats that count up, with per-stat bests
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
 G.bossbook = new BossBook(G); // the Boss Book: a page per boss, locked until it's beaten in a normal flight
+G.hangar.wearDecal(); // the boss decal you picked, now that the bosses beaten are loaded
 G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Room's list, loaded just now)
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
@@ -94,6 +98,7 @@ G.damage = new Damage(G); // visible damage: smoke and sputters as the hull drop
 G.portals = new Portals(G); // secret portals, earned by play, to the Prism Vault bonus course
 G.missiles = new Missiles(G); // 🚀 Lock-on Missiles: a Hangar upgrade, hold F / Y to lock on, let go to fire
 G.engine = new Engine(G); // 🔑 Engine Cut-off: a Hangar upgrade, G / B cuts the engine to glide, again restarts it
+G.aces = new Aces(G); // 🛩️ the Sour Kestrels: three named enemy aces who hunt you every few lands, tougher each visit
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
 G.input = new Input(canvas);
@@ -286,7 +291,9 @@ function resetRun(zone, keepZone = false) {
   G.finds.resetRun();
   G.achievements.resetRun();
   G.recap.resetRun();
+  G.style.resetRun();
   G.objectives.resetRun();
+  G.aces.reset();
   G.enemies.clearAll();
   Object.assign(G.enemies, { spawnTimer: 6, calmTimer: 0, frenzy: null, hats: false }); // as on boot (hats: a mutation)
   if (!keepZone) G.zones.lap = 1;
@@ -500,6 +507,7 @@ function step(dt) {
   G.pullup.update(dt);
   G.terrain.update(p.pos, G.terrain.stale ? 4 : 2);
   G.enemies.update(dt);
+  G.aces.update(dt); // after the enemies: it counts the aces they shot down this frame
   G.objectives.update(dt);
   G.persuasion.update(dt);
   G.powerups.update(dt);
@@ -510,6 +518,7 @@ function step(dt) {
   G.mutators.update(dt);
   G.achievements.update(dt); // reads this frame's player events, so before they're cleared
   G.recap.update(dt); // so does the run recap
+  G.style.update(dt); // and the stunt combo meter
   G.postcards.update(dt); // after achievements: a dev-menu flight collects nothing
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.

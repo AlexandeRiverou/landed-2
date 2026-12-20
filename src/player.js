@@ -89,6 +89,7 @@ export class Player {
     this.G = G;
     this.model = makePlane();
     this.livery = null;       // the Hangar paint job you picked (hangar.js LIVERIES), or null for factory paint
+    this.decal = null;        // the boss decal on your wings (hangar.js decorate): an icon, or null
     G.scene.add(this.model.group);
     this.pos = new THREE.Vector3();
     this.prevPos = new THREE.Vector3();
@@ -138,6 +139,7 @@ export class Player {
   }
 
   setSkin(s) { this.skin = s; this.model.setSkin(s); }
+  setDecal(icon) { this.decal = icon || null; this.model.setDecal(this.decal); }
   // The paint a fresh run starts with: the Hangar livery you picked (hangar.js LIVERIES), else the plane's own
   // factory paint. The skin mutation and rainbow mode only change it for a while.
   homeSkin() { return this.livery || PLANE_KINDS[this.model.kind]?.skin || PLANE_SKINS[0]; }
@@ -157,6 +159,7 @@ export class Player {
       old.parent?.add(this.model.group);
       old.removeFromParent();
       old.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); // the old plane's own geometry and paint
+      this.model.setDecal(this.decal); // the boss decal moves to the new wings
     }
     if (!this.G.started) this.resetRun();
     else this.setSkin(this.homeSkin());
@@ -671,6 +674,8 @@ export class Player {
       slideDir: new THREE.Vector3(this.right.x, 0, this.right.z).normalize().multiplyScalar(M.slide || 0), slideT: 0,
     };
     this.dodging = !!M.dodge;
+    this.lastStunt = M.name;
+    this.events.push('stunt'); // style.js: a trick for the stunt combo
     // The first time, explain the move; after that, just name it.
     if (this.maneuversSeen.has(M.name)) G.ui.notify(`${M.name}!`, 'good', 1.5, 0);
     else { this.maneuversSeen.add(M.name); G.ui.notify(M.text, 'good', 3, 1); }

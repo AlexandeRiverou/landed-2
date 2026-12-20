@@ -5,6 +5,8 @@
 // and is remembered.
 // Paint Shop (top of the Hangar): liveries unlocked by your career-best rank (progression.js best.level), one per
 // rank. A livery paints whichever plane you fly, at once, and is remembered; Factory Paint keeps each plane's own.
+// Boss Decals (under the Paint Shop): every boss you beat in a normal flight (the Boss Book's list) earns its badge;
+// pick one and it sits on top of both wings of whichever plane you fly, over any livery, and is remembered.
 // Upgrades (under the planes): extras bought once with the same coins and kept for good, on every plane. The first
 // is Lock-on Missiles (missiles.js): you have no missiles until you buy them here. The second is Engine Cut-off
 // (engine.js): an engine you can switch off mid-flight to glide.
@@ -14,6 +16,7 @@ import { LORE } from './finds.js';
 import { PLANE_KINDS, PLANE_SKINS } from './models.js';
 
 const OWN_KEY = 'landed.hangar', PLANE_KEY = 'landed.plane', PAINT_KEY = 'landed.paint', PAY_KEY = 'landed.rushpay';
+const DECAL_KEY = 'landed.decal';
 const UPG_KEY = 'landed.upgrades', UPG_FREE_KEY = 'landed.upgrades-free'; // bought; of those, unlocked free in the developer menu
 
 // mods multiply BASE_STATS (player.js); `speed` multiplies BASE_SPEED (the speed mutation still stacks on top),
@@ -67,6 +70,7 @@ export class Hangar {
     this.selected = this.owned.has(sel) ? sel : 'pup';
     const paint = paintById(load(PAINT_KEY));
     this.livery = paint && this.unlocked(paint) ? paint.id : 'factory'; // a save from a wiped best run falls back
+    this.decal = load(DECAL_KEY) || null; // checked against the bosses beaten once they load (wearDecal)
     this.panels = {};
     this.buildButtons();
     this.buildHangar();
@@ -170,6 +174,29 @@ export class Hangar {
     p.setSkin(p.homeSkin());
   }
 
+  // Boss decals: the badges earned so far (bossbook.js badges), and the one on your wings.
+  get badges() { return this.G.bossbook?.badges?.() || []; }
+  get badgeTotal() { return this.G.bossbook?.total || 0; }
+
+  // Put an earned boss's badge on both wings (null or 'none' takes it off), at once, and remember it.
+  decorate(id) {
+    const b = id && id !== 'none' ? this.badges.find((x) => x.id === id) : null;
+    if (id && id !== 'none' && !b) return false;
+    this.decal = b ? b.id : null;
+    save(DECAL_KEY, this.decal || '');
+    this.G.player.setDecal(b?.icon);
+    this.toast(b ? `${b.icon} ${b.name} on both wings. Show-off.` : 'Wings wiped clean.');
+    this.refresh();
+    return true;
+  }
+
+  // Boot: wear the saved decal if its boss is still beaten (a wiped Trophy Room takes it off).
+  wearDecal() {
+    const b = this.badges.find((x) => x.id === this.decal);
+    if (!b) this.decal = null;
+    this.G.player.setDecal(b?.icon);
+  }
+
   // A promotion beat your career-best rank (progression.js levelUp): say so if it unlocks a livery.
   rankedUp(level) {
     const l = LIVERIES.find((x) => x.level === level);
@@ -258,13 +285,22 @@ export class Hangar {
     P.paintCaption.className = 'paint-caption';
     P.paintCaption.setAttribute('aria-live', 'polite');
     P.paint.append(P.paintHead, P.paintGrid, P.paintCaption);
+    P.decalBox = document.createElement('section');
+    P.decalBox.className = 'paint-shop decal-shop';
+    P.decalHead = document.createElement('h3');
+    P.decalGrid = document.createElement('div');
+    P.decalGrid.className = 'decal-grid';
+    P.decalCaption = document.createElement('p');
+    P.decalCaption.className = 'paint-caption';
+    P.decalCaption.setAttribute('aria-live', 'polite');
+    P.decalBox.append(P.decalHead, P.decalGrid, P.decalCaption);
     P.planes = document.createElement('div');
     P.planes.className = 'plane-list';
     P.upgHead = document.createElement('h3');
     P.upgHead.textContent = '🛠️ Upgrades · fit every plane';
     P.upgs = document.createElement('div');
     P.upgs.className = 'plane-list upgrade-list';
-    P.list.append(P.paint, P.planesHead, P.planes, P.upgHead, P.upgs);
+    P.list.append(P.paint, P.decalBox, P.planesHead, P.planes, P.upgHead, P.upgs);
   }
 
   buildLore() { this.panels.lore = this.panel('lore-book', '📜 Lore'); }
@@ -272,9 +308,10 @@ export class Hangar {
   fillHangar() {
     const P = this.panels.hangar, a = document.activeElement;
     // The rows are rebuilt: keep keyboard focus on the same tile or plane button (or the next one that can take it).
-    const had = P.el.contains(a) && (a.dataset.paint || a.closest('.plane-row')?.dataset.plane || a.closest('.upgrade-row')?.dataset.upgrade);
+    const had = P.el.contains(a) && (a.dataset.paint || a.dataset.decal || a.closest('.plane-row')?.dataset.plane || a.closest('.upgrade-row')?.dataset.upgrade);
     P.sub.textContent = `🪙 ${this.wallet} coin${this.wallet === 1 ? '' : 's'} to spend · hidden coins hide low, behind peaks and up high`;
     this.fillPaint();
+    this.fillDecals();
     P.planes.replaceChildren(...PLANES.map((p) => {
       const row = document.createElement('div');
       row.className = 'plane-row';
@@ -319,7 +356,7 @@ export class Hangar {
       row.append(info, b);
       return row;
     }));
-    if (had) (P.el.querySelector(`[data-paint="${had}"], .plane-row[data-plane="${had}"] button:not(:disabled), .upgrade-row[data-upgrade="${had}"] button:not(:disabled)`)
+    if (had) (P.el.querySelector(`[data-paint="${had}"], [data-decal="${had}"], .plane-row[data-plane="${had}"] button:not(:disabled), .upgrade-row[data-upgrade="${had}"] button:not(:disabled)`)
       || P.el.querySelector('.panel-list button:not(:disabled)'))?.focus({ preventScroll: true });
   }
 
@@ -357,6 +394,32 @@ export class Hangar {
       return b;
     }));
     say(paintById(this.livery) || LIVERIES[0]);
+  }
+
+  // Boss Decals: a small tile per badge earned (and No Decal first); nothing at all until the first boss falls.
+  fillDecals() {
+    const P = this.panels.hangar, list = this.badges;
+    P.decalHead.textContent = `🏅 Boss Decals · ${list.length}/${this.badgeTotal} earned`;
+    const say = (b) => { P.decalCaption.textContent = b ? `${b.name}: on both wings.` : 'No decal: clean wings.'; };
+    if (!list.length) {
+      P.decalGrid.replaceChildren();
+      P.decalCaption.textContent = 'Beat a boss to earn its badge for your wings.';
+      return;
+    }
+    P.decalGrid.replaceChildren(...[null, ...list].map((x) => {
+      const id = x ? x.id : 'none', on = (this.decal || 'none') === id;
+      const b = button('decal-tile', () => this.decorate(id));
+      b.dataset.decal = id;
+      b.classList.toggle('on', on);
+      b.classList.toggle('decal-none', !x);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', x ? `${x.name} decal${on ? ', on your wings' : ''}` : `No decal${on ? ', chosen' : ''}`);
+      b.textContent = x ? x.icon : 'NONE';
+      for (const ev of ['pointerenter', 'focus', 'pointerdown']) b.addEventListener(ev, () => say(x));
+      b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') say(list.find((y) => y.id === this.decal)); });
+      return b;
+    }));
+    say(list.find((y) => y.id === this.decal));
   }
 
   // The three colours a tile shows: Factory Paint previews the plane you fly in its own paint.

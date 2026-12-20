@@ -167,6 +167,14 @@ try {
       for (const k of [place, up]) window.__smokeAside(SP, k);
     }
     window.__smokeAside(SP, 'spawnGumball');
+    // The two newest lands' landmarks (hollowtemple.js: the Haunted Hollow's Lantern Tree, the Lost Temple's rolling
+    // stones) stay out of the checks the same way, until their own check sets __smokeHollow and __smokeTemple.
+    const HT = window.G.zones.hollowTemple;
+    for (const [up, place, flag] of [['updateTree', 'placeTree', '__smokeHollow'], ['updateTemple', 'placeTemple', '__smokeTemple']]) {
+      const f = HT[up];
+      HT[up] = function (dt) { if (window[flag]) return f.call(this, dt); };
+      for (const k of [place, up]) window.__smokeAside(HT, k);
+    }
   });
   // The first gift shows up within 25 s of a fresh flight (was 40 s), so new players meet power-ups early.
   const firstPowerupTimer = await page.evaluate(() => {
@@ -451,6 +459,7 @@ try {
     // Every objective type once, run for a bit, then completed normally (each triggers world mutations).
     // Stay in the first zone: space zones don't offer the ground objectives.
     const { OBJECTIVE_TYPES: types, BOSS_GAP } = window.OBJ_FOR_TEST;
+    const stockSpeed = G.player.baseSpeed; // before any win has sped the plane up (the boss loop starts from it)
     out.objectiveTypes = types.length;
     out.noHerd = !types.includes('herd') && types.includes('treasure');
     out.bannerMaxLines = 0;
@@ -1540,6 +1549,8 @@ try {
       const p = G.player, V = p.pos.constructor, u = e.mesh.userData, T = G.terrain, mv = () => e.mv || {};
       const r = { volleys: [], onGround: 0, frames: 0, walked: 0, lift: [9, -9], trail: 0, sideOn: 0, faceYou: 0 };
       const feet = () => window.HERMIT_FEET_FOR_TEST * e.mesh.scale.x, leg = u.crabLegs[1];
+      const made = [], fireOrb = G.enemies.fireOrb, ownFO = Object.hasOwn(G.enemies, 'fireOrb');
+      G.enemies.fireOrb = function (...a) { const o = fireOrb.apply(this, a); made.push(o); return o; };
       // 150 m from him, 40 m up, facing him (his Geyser Row only comes from in front of you).
       const park = () => {
         const d = new V(p.pos.x - e.pos.x, 0, p.pos.z - e.pos.z);
@@ -1557,9 +1568,12 @@ try {
       const clear = () => { G.enemies.shots.splice(0).forEach((x) => G.scene.remove(x.mesh)); G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x)); };
       const fly = (n, until = () => false) => {
         for (let i = 0; i < n; i++) {
-          const shots0 = new Set(G.enemies.shots), v0 = mv().volleys, at = e.pos.clone();
+          const v0 = mv().volleys, at = e.pos.clone();
+          made.length = 0;
           p.grace = 1; p.health = p.maxHealth; e.hp = e.maxHp; park(); step(1);
-          if (mv().volleys > v0) r.volleys.push(G.enemies.shots.filter((x) => !shots0.has(x) && x.src === e).length);
+          // A volley is the bubbles he fires, counted as they leave him: one that bursts on a bump of the seabed in
+          // the same frame still came out in the volley (`burst` counts those).
+          if (mv().volleys > v0) { const mine = made.filter((x) => x.src === e); r.volleys.push(mine.length); r.burst = (r.burst || 0) + mine.filter((x) => !G.enemies.shots.includes(x)).length; }
           r.frames++;
           if (Math.abs(e.pos.y - feet() - T.surfaceHeight(e.pos.x, e.pos.z, e.pos.y)) < 3) r.onGround++;
           r.walked += Math.hypot(e.pos.x - at.x, e.pos.z - at.z);
@@ -1636,6 +1650,7 @@ try {
       for (const c of u.parts.filter((x) => x.name === 'pincer')) { let n = 0; while (!c.broken && n < 60) { G.enemies.damagePart(e, c, 1, c.obj.getWorldPosition(new V())); n++; } r.clawHits = n; }
       r.bare = row('gap');
       r.volleys = r.volleys.slice(0, 4);
+      if (ownFO) G.enemies.fireOrb = fireOrb; else delete G.enemies.fireOrb;
       r.onGround = r.frames ? +(r.onGround / r.frames).toFixed(2) : 0;
       delete r.frames;
       return r;
@@ -1863,12 +1878,22 @@ try {
     // checks measure, or what the next boss's turn starts from. (The arches' own check comes later.)
     const SPa = G.zones.setPieces, ownUA = Object.hasOwn(SPa, 'updateArches'), ua0 = SPa.updateArches;
     SPa.updateArches = function (dt) { const p = G.player, d = p.dead; p.dead = true; try { return ua0.call(this, dt); } finally { p.dead = d; } }; // (it leaves a gone plane alone)
+    // The boss turns start from the stock plane speed and a sky with no stray islands: every objective round above
+    // reshapes the world (celebrate), and how many rounds there are (a new objective type adds one) mustn't decide
+    // whether a boss's checks pass. A faster plane changes every approach and timing; a sky island in the way eats
+    // orbs and blocks the lines the checks fly. Put back after the loop.
+    const bossSky = { islands: G.world.floatingIslands, speed: G.player.baseSpeed };
+    out.bossLoopFrom = { islands: bossSky.islands, speed: bossSky.speed, stock: stockSpeed };
+    G.world.floatingIslands = 0; G.player.baseSpeed = G.player.speed = stockSpeed; G.terrain.rebuildAll(); step(30);
     for (const kind of Object.keys(window.BOSSES_FOR_TEST)) {
       ownRolls(kind);
       // A Time Freeze or Slow-Mo grabbed from the last boss's drop would stop this one from attacking.
       G.powerups.active.clear();
       G.powerups.pickups.splice(0).forEach((k) => G.scene.remove(k.mesh));
       G.powerups.timer = 1e9;
+      // The loop's boss kills count as objectives and reach new lands, so an ace squadron (aces.js) would come due and
+      // join a later boss's turn (and its arrival stops regular spawns, moving that turn's rolls): none here.
+      G.aces?.reset();
       // The fort needs flat land: calm the mountains for its turn so the test never depends on the terrain roll.
       // (Flat land may sit below the sea, and forts can't swim, so drain the sea too.)
       // The carrier needs open sea: calm land under a deep sea for its turn (see seaUp).
@@ -1990,6 +2015,7 @@ try {
       G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x));
     }
     if (ownUA) SPa.updateArches = ua0; else delete SPa.updateArches;
+    G.world.floatingIslands = bossSky.islands; G.player.baseSpeed = bossSky.speed; G.terrain.rebuildAll(); step(30);
     ownRolls('after the boss loop');
     if (!out.carrier) out.carrier = { spawned: false };
     if (!out.serpent) out.serpent = { spawned: false };
@@ -2941,7 +2967,10 @@ try {
     }
     out.zoneBanner = [...document.querySelectorAll('#banner li')].map((l) => l.textContent);
     out.zones = [];
-    const zoneCount = (await import('./src/zones.js')).ZONES.length;
+    const { ZONES: ALL } = await import('./src/zones.js'), zoneCount = ALL.length;
+    // The Haunted Hollow and the Lost Temple (the last two) load in their own check below, so this loop takes the same
+    // rolls and ends in the same land (Alien World) as before they existed, and the checks after it fly the same world.
+    const LATE = ['Haunted Hollow', 'Lost Temple'];
     const { CURVE, AXIS_CURVE, CURVE_AXIS } = await import('./src/curve.js');
     const { PROPS } = await import('./src/models.js');
     const instances = (type, fn) => { // every placed (not blown-away) instance of a prop type in the loaded chunks
@@ -2955,6 +2984,7 @@ try {
     const COUNTRY = ['picnicTable', 'tractor', 'camperVan', 'skiLift', 'gasStation'];
     out.countrySeen = {};
     for (let i = 0; i < zoneCount; i++) {
+      if (LATE.includes(ALL[i].name)) continue;
       G.zones.enter(i);
       step(90);
       const z = G.zones.current, pp = G.player.pos;
@@ -5609,6 +5639,30 @@ try {
   });
   L.again = await fresh();
   L.recapReset = await plainEval(() => { const r = window.G.recap.run; return r.bosses === 0 && r.butter === 0 && r.metres < 200 && r.lands.size <= 1; });
+  // Stunt combos (style.js): chained tricks fill the STYLE bar and pay trick points × the multiplier when the window
+  // runs dry; a repeat adds half and no multiplier, a lone trick and a dropped combo pay nothing; low passes are spotted.
+  // A plain expression too: it rolls nothing.
+  L.style = await plainEval(() => {
+    const G = window.G, st = G.style, p = G.player, bar = document.getElementById('style-bar'), s0 = G.score, out = {};
+    st.resetRun();
+    st.trick('Barrel roll'); out.oneHidden = (st.render(), bar.classList.contains('hidden'));
+    st.trick('Barrel roll'); out.repeatMult = st.combo.mult;
+    st.trick('Loop'); st.trick('Low pass');
+    p.lastStunt = 'Immelmann'; p.events.push('stunt'); st.update(0.001); p.events.length = 0;
+    out.mult = st.combo.mult; out.pts = st.combo.pts; out.shown = !bar.classList.contains('hidden'); out.text = document.getElementById('style-mult').textContent;
+    st.combo.left = 0.0005; st.update(0.001);
+    out.paid = G.score - s0; out.best = st.best; out.gone = !st.combo && bar.classList.contains('hidden');
+    const s1 = G.score;
+    st.trick('Loop'); st.combo.left = 0.0005; st.update(0.001); out.lone = G.score - s1;
+    st.trick('Loop'); st.trick('Barrel roll'); st.drop(); out.dropped = G.score - s1 === 0 && !st.combo;
+    const g = Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z, p.pos.y), G.world.underwater ? -Infinity : G.world.seaLevel);
+    const fake = { pos: { x: p.pos.x, y: g + 5, z: p.pos.z }, speed: 44 };
+    st.lowArmed = true; st.lowPass(0.7, fake); st.lowPass(0.7, fake); out.low = st.combo?.tricks.join();
+    st.lowPass(2, fake); out.lowOnce = st.combo?.tricks.length === 1;
+    fake.pos.y = g + 30; st.lowPass(0.1, fake); out.rearmed = st.lowArmed;
+    G.score = s0; st.resetRun();
+    return out;
+  });
   await page.evaluate(() => { const p = window.G.player; p.lives = 1; p.invuln = 0; p.crash('water'); for (let i = 0; i < 90 && !window.G.gameOver; i++) window.G.step(1 / 30); });
   L.overByKey = await page.evaluate(() => window.G.gameOver);
   await page.keyboard.press('Space'); // a shot just as the card appears doesn't skip it...
@@ -5812,10 +5866,15 @@ try {
     const { TYPES } = await import('./src/enemies.js');
     const own = Object.keys(TYPES).filter((k) => TYPES[k].lands);
     out.perLand = {}; out.stray = [];
+    // The Haunted Hollow and the Lost Temple (the last two lands) are read without flying there, their picks rolled
+    // aside, so this check takes the same rolls and ends in the same world as before they existed.
+    const LATE = ['Haunted Hollow', 'Lost Temple'];
+    const late = { picks: (z) => { const i0 = G.zones.index, seen = new Set(); G.zones.index = ZONES.indexOf(z); try { for (let k = 0; k < 800; k++) seen.add(E.pickType()); } finally { G.zones.index = i0; } return seen; } };
+    window.__smokeAside(late, 'picks');
     for (const z of ZONES) {
       if (z.siege) continue;
-      into(z.name);
-      const seen = new Set(); for (let k = 0; k < 800; k++) seen.add(E.pickType());
+      const seen = LATE.includes(z.name) ? late.picks(z) : (into(z.name), new Set());
+      if (!LATE.includes(z.name)) for (let k = 0; k < 800; k++) seen.add(E.pickType());
       out.perLand[z.name] = own.filter((t) => seen.has(t));
       for (const t of out.perLand[z.name]) if (!TYPES[t].lands.includes(z.name)) out.stray.push(`${t}@${z.name}`);
     }
@@ -7553,6 +7612,119 @@ try {
     return out;
   });
 
+  // The two newest lands (hollowtemple.js). Haunted Hollow: the Lantern Tree stands on the ground ahead; through its
+  // hollow trunk is +30 once, the trunk is solid (one knock, pushed clear), buzzing a ghost is +10 and spins it, and its
+  // lanterns swing and ghosts circle. Lost Temple: a stone rolls out of the shrine, down the stairs, along the
+  // causeway and into the pit; through the shrine is +30 once; the temple and a stone are solid; a close clean pass is
+  // +15. Neither shows up in another land. A plain expression, so it takes no seed from the checks after it.
+  report.hollowTemple = await page.evaluate(`(${async () => {
+    const G = window.G, p = G.player, E = G.enemies, HT = G.zones.hollowTemple, out = {};
+    const { ZONES } = await import('./src/zones.js');
+    const { LANTERN, TEMPLE } = await import('./src/hollowtemple.js');
+    const step = (n) => { for (let k = 0; k < n; k++) G.step(1 / 30); };
+    const god = p.god, damage = p.damage, timer = E.spawnTimer, score = G.score, cool = G.objectives.cooldown;
+    let hits = [];
+    p.god = true; p.damage = function (n) { hits.push(n); };
+    E.spawnTimer = 1e9;
+    const clear = () => { E.list.slice().forEach((x) => E.removeEnemy(x)); E.shots.splice(0).forEach((s) => G.scene.remove(s.mesh)); };
+    const into = (name) => { G.zones.enter(ZONES.findIndex((z) => z.name === name)); G.objectives.cooldown = 1e9; clear(); };
+    const find = (k) => { for (let n = 0; n < 60 && !HT[k]; n++) { step(15); p.pos.addScaledVector(p.forward, 40); } return HT[k]; };
+    const V = p.pos.constructor, w = new V(), loc = new V();
+    const { CURVE, AXIS_CURVE, CURVE_AXIS } = await import('./src/curve.js');
+    out.rows = []; // the same per-zone readings as the "every zone loads" loop, which leaves these two lands to this check
+    const row = () => {
+      step(90);
+      const z = G.zones.current, pp = p.pos, ground = G.terrain.surfaceHeight(pp.x, pp.z), roof = G.terrain.ceilingHeight(pp.x, pp.z);
+      out.rows.push({
+        name: z.name, ground: Math.round(ground), asteroids: G.zones.asteroids.list.length,
+        roof: Number.isFinite(roof) ? Math.round(roof) : null, gap: Number.isFinite(roof) ? Math.round(roof - ground) : null,
+        planeUnderRoof: pp.y < roof, curve: +(CURVE.value * 1e4).toFixed(2),
+        axisCurve: +(AXIS_CURVE.value * 1e4).toFixed(2), axis: [CURVE_AXIS.value.x, CURVE_AXIS.value.y], sea: G.world.seaLevel,
+      });
+    };
+    window.__smokeHollow = true; window.__smokeTemple = true;
+    out.zones = ZONES.slice(-2).map((z) => `${z.name}:${z.setPiece}`).join();
+    into('Meadowlands'); step(30); out.meadow = !!(HT.tree || HT.temple);
+    // ---- Haunted Hollow
+    into('Haunted Hollow'); row();
+    const tr = find('tree');
+    out.tree = !!tr;
+    if (tr) {
+      const at = (x, y, z) => p.pos.copy(HT.world(tr, x, y, z, w));
+      out.treeSunk = +(G.terrain.surfaceHeight(tr.pos.x, tr.pos.z) - tr.pos.y).toFixed(2);
+      const sw0 = tr.lanterns[0].swing.rotation.z, a0 = tr.ghosts[0].a;
+      p.pos.set(tr.pos.x + 600, tr.pos.y + 300, tr.pos.z); step(30);
+      out.treeMoves = { swing: Math.abs(tr.lanterns[0].swing.rotation.z - sw0) > 1e-3, orbit: tr.ghosts[0].a - a0 > 0.1 };
+      const mid = (LANTERN.hole[0] + LANTERN.hole[1]) / 2;
+      let s0 = G.score; hits = []; tr.prevZ = null;
+      for (let z = 40; z >= -40; z -= 4) { at(0, mid, z); HT.updateTree(0); }
+      out.hollow = { score: G.score - s0, hits: hits.length, threaded: tr.threaded, x: Math.abs(HT.local(tr, loc).x) < 1 };
+      s0 = G.score; tr.prevZ = null;
+      for (let z = -40; z <= 40; z += 4) { at(0, mid, z); HT.updateTree(0); }
+      out.hollowAgain = G.score - s0;
+      hits = []; tr.bumpT = 0;
+      const R = HT.trunkR(60);
+      at(0, 60, R - 2); HT.updateTree(0);
+      HT.local(tr, loc);
+      out.trunk = { hits: hits.length, clear: Math.hypot(loc.x, loc.z) >= R + 2 };
+      const gh = tr.ghosts[0]; gh.boopT = 0; s0 = G.score; hits = [];
+      HT.ghostPos(tr, gh, loc); at(loc.x + 3, loc.y, loc.z); HT.updateTree(0);
+      out.boop = { score: G.score - s0, spin: gh.spinT > 0, hits: hits.length };
+    }
+    // ---- Lost Temple
+    into('Lost Temple'); row();
+    const tp = find('temple');
+    out.temple = !!tp && !HT.tree;
+    if (tp) {
+      const at = (x, y, z) => p.pos.copy(HT.world(tp, x, y, z, w));
+      out.templeSunk = +(G.terrain.surfaceHeight(tp.pos.x, tp.pos.z) - tp.pos.y).toFixed(2);
+      const top = HT.topY, b = tp.balls[0];
+      tp.balls.forEach((o) => { o.state = 'wait'; o.t = 99; o.mesh.visible = false; });
+      b.t = 0;
+      at(400, 300, -400); hits = [];
+      const roll = { started: false, glow: false, ys: [], zs: [], sank: false, back: false };
+      for (let k = 0; k < 30 * 40 && !roll.back; k++) {
+        HT.updateTemple(1 / 30);
+        if (b.state === 'roll') { roll.started = true; roll.ys.push(b.mesh.position.y); roll.zs.push(b.mesh.position.z); }
+        if (tp.glowT > 0) roll.glow = true;
+        if (b.state === 'sink') roll.sank = true;
+        if (roll.sank && b.state === 'wait') roll.back = true;
+      }
+      out.roll = {
+        started: roll.started, glow: roll.glow, sank: roll.sank, back: roll.back, hits: hits.length,
+        topY: +(roll.ys[0] - top).toFixed(1), drop: +(roll.ys[0] - Math.min(...roll.ys)).toFixed(1), far: +Math.max(...roll.zs).toFixed(1),
+        need: TEMPLE.half + TEMPLE.causeway - 10, outwards: roll.zs.every((z, k) => !k || z >= roll.zs[k - 1] - 1e-6),
+      };
+      let s0 = G.score; hits = []; tp.prevZ = null;
+      for (let z = 20; z >= -20; z -= 2) { at(0, top + TEMPLE.shrine.openH / 2, z); HT.updateTemple(0); }
+      out.shrine = { score: G.score - s0, hits: hits.length, threaded: tp.threaded };
+      s0 = G.score; tp.prevZ = null;
+      for (let z = -20; z <= 20; z += 2) { at(0, top + TEMPLE.shrine.openH / 2, z); HT.updateTemple(0); }
+      out.shrineAgain = G.score - s0;
+      hits = []; tp.bumpT = 0;
+      at(30, 6, TEMPLE.half - 3); HT.updateTemple(0);
+      HT.local(tp, loc);
+      out.wall = { hits: hits.length, clear: Math.abs(loc.z) >= TEMPLE.half || loc.y >= TEMPLE.tierH };
+      // A stone on the causeway: touching it knocks you clear; passing close and clean is a dodge.
+      b.state = 'roll'; b.s = 200; b.hit = false; b.dodged = false; b.mesh.visible = true;
+      HT.updateTemple(0);
+      const bp = b.mesh.position.clone();
+      hits = []; tp.bumpT = 0; s0 = G.score;
+      at(bp.x + TEMPLE.ball + 1, bp.y, bp.z); HT.updateTemple(0);
+      HT.local(tp, loc);
+      out.stone = { hits: hits.length, clear: loc.distanceTo(bp) >= TEMPLE.ball + 2.4, score: G.score - s0 };
+      b.hit = false; b.dodged = false; s0 = G.score; hits = [];
+      at(bp.x + TEMPLE.ball + 8, bp.y, bp.z); HT.updateTemple(0);
+      out.dodge = { score: G.score - s0, hits: hits.length, again: (HT.updateTemple(0), G.score - s0) };
+      b.state = 'wait'; b.t = 99; b.mesh.visible = false;
+    }
+    window.__smokeHollow = false; window.__smokeTemple = false;
+    p.damage = damage; p.god = god; E.spawnTimer = timer; G.score = score; G.objectives.cooldown = cool;
+    G.zones.enter(0);
+    return out;
+  }})()`);
+  report.zones.push(...(report.hollowTemple.rows || []));
+
   // Thermals: rising warm air over Canyon Country and Volcano Land (no other land). A column on dry ground lifts you
   // hard, eased in (strongest at the core, nothing outside it), "+10 Riding the thermal!" once per column after 1.2 s;
   // over the volcanoes a column never stands within 120 m of a fire geyser. Each lives a while: born small and weak,
@@ -7782,6 +7954,23 @@ try {
     shop.paint.phoenix = await coat();
     await hp.click('#hangar .paint-tile[data-paint="paper"]');
     shop.paint.paper = await coat();
+    // Boss Decals (hangar.js): a save with no boss beaten shows only the hint and refuses a pick; two bosses beaten give
+    // NONE plus their two badges; a pick puts the badge on both wings, is saved, and moves to another plane's wings.
+    shop.decal = await hp.evaluate(() => {
+      const G = window.G, H = G.hangar, q = (c) => [...document.querySelectorAll(`#hangar ${c}`)];
+      const empty = { tiles: q('.decal-tile').length, refused: !H.decorate('kingDrone'), caption: q('.decal-shop .paint-caption')[0].textContent };
+      G.achievements.state.set.bosses.push('kingDrone', 'gooseQueen');
+      H.refresh();
+      return { empty, tiles: q('.decal-tile').map((t) => t.dataset.decal).join(), head: q('.decal-shop h3')[0].textContent };
+    });
+    await hp.click('#hangar .decal-tile[data-decal="gooseQueen"]');
+    const wings = () => hp.evaluate(() => { const G = window.G, n = []; G.player.model.group.traverse((o) => { if (o.userData.decal) n.push(o.userData.decal); }); return { id: G.hangar.decal, icon: G.player.decal, kind: G.player.model.kind, onPlane: n.join(), on: document.querySelector('#hangar .decal-tile.on')?.dataset.decal, saved: localStorage.getItem('landed.decal') }; });
+    shop.decal.picked = await wings();
+    await hp.evaluate(() => window.G.hangar.fly('pup'));
+    shop.decal.swapped = await wings();
+    await hp.evaluate(() => window.G.hangar.fly('dart'));
+    await hp.click('#hangar .decal-tile[data-decal="none"]');
+    shop.decal.cleared = await wings();
     await hp.keyboard.press('Enter');
     shop.enterStarted = await hp.evaluate(() => window.G.started);
     await hp.keyboard.press('Escape');
@@ -8676,6 +8865,70 @@ try {
     return out;
   });
 
+  // Escort missions (escort.js): a big cargo blimp with a health bar flies its route; raiders circle it, and each dive
+  // is told first (a red glow and a red line to the blimp, ESCORT.tell s) and only one dives at a time; a dive that
+  // lands costs ESCORT.dmg hull. Far from you the blimp waits; at the drop-off it's done; at zero hull it fails.
+  report.escort = await page.evaluate(async () => {
+    const { ESCORT } = await import('./src/escort.js');
+    const G = window.G, p = G.player, E = G.enemies, O = G.objectives;
+    const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, cd: O.cooldown };
+    Object.assign(G, { paused: false, gameOver: false, relax: false });
+    Object.assign(p, { god: true, dead: false });
+    const out = {};
+    let o = null, off = new p.pos.constructor(0, 250, -60);
+    const stay = () => { if (o?.blimp) { p.pos.copy(o.blimp.position).add(off); p.prevPos.copy(p.pos); } };
+    const run = (n, f) => { for (let k = 0; k < n; k++) { if (f?.()) return k; stay(); G.step(1 / 30); } return n; };
+    const raiders = () => E.list.filter((e) => e.steer && !e.dead);
+    try {
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      E.clearAll(); E.spawnTimer = 999; O.cooldown = 1e9;
+      O.startType('escort');
+      o = O.current;
+      out.type = o?.type; out.inScene = G.scene.children.includes(o.blimp) && G.scene.children.includes(o.dock);
+      out.size = Math.round(new (p.pos.constructor)().setFromMatrixScale(o.blimp.matrixWorld).x * 46);
+      const x0 = o.blimp.position.clone();
+      run(3);
+      out.bar = document.getElementById('boss-name').textContent;
+      out.barShown = !document.getElementById('boss-bar').classList.contains('hidden');
+      out.spawned = run(300, () => raiders().length > 0) < 300;
+      let tellers = 0, maxTell = 0, line = false;
+      const hp0 = o.health();
+      out.toHit = run(900, () => {
+        const r = raiders(), t = r.filter((e) => e.mode === 'tell' || e.mode === 'dive').length;
+        maxTell = Math.max(maxTell, t);
+        if (r.some((e) => e.mode === 'tell')) { tellers++; line ||= r.some((e) => e.warn && G.scene.children.includes(e.warn.line)); }
+        return o.health() < hp0;
+      });
+      out.hit = hp0 - o.health(); out.told = +(tellers / 30).toFixed(2); out.line = line; out.oneAtATime = maxTell === 1;
+      out.moved = Math.round(Math.hypot(o.blimp.position.x - x0.x, o.blimp.position.z - x0.z));
+      // Far away it waits.
+      off = new p.pos.constructor(0, 50, -(ESCORT.wait + 300));
+      run(5);
+      const w0 = o.blimp.position.clone();
+      run(60);
+      out.waits = Math.hypot(o.blimp.position.x - w0.x, o.blimp.position.z - w0.z) < 0.01;
+      out.waitNote = /waiting/.test(document.getElementById('boss-name').textContent);
+      off = new p.pos.constructor(0, 250, -60);
+      // Zero hull: it fails, and the blimp, the bar and its raiders go.
+      const blimp = o.blimp;
+      o.hurtBy(1000); run(2);
+      out.failed = O.current !== o && !G.scene.children.includes(blimp) && raiders().length === 0 && document.getElementById('boss-bar').classList.contains('hidden');
+      // At the drop-off: done.
+      o = null; O.startType('escort'); o = O.current;
+      const done0 = O.completed;
+      o.blimp.position.set(o.dock.position.x + 2, o.blimp.position.y, o.dock.position.z);
+      run(3);
+      out.delivered = O.completed === done0 + 1;
+      out.reward = ESCORT.dmg === out.hit;
+    } finally {
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      E.clearAll(); E.spawnTimer = 6; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   // Engine Cut-off (engine.js): nothing happens on G without the Hangar upgrade. Fitted, a press of G cuts the engine:
   // the prop winds down, boost does nothing, the plane sinks while it glides, too slow it stalls and the nose drops,
   // a touchdown with it off is a dead-stick landing (+ENGINE.deadStick), and a second press restarts it after a cough.
@@ -8862,9 +9115,99 @@ try {
     return out;
   });
 
+  // Ace squadron (aces.js): every ACES.every new lands, ACES.delay s after the last one, the Sour Kestrels (three named
+  // aces in a V) arrive from behind; regular spawns hold while they're up; near you the V breaks into attack runs and
+  // they fire bursts, then regroup; each one down is announced, all three down pays the squadron bonus (score only,
+  // no coins); the next visit is tougher; after ACES.stay s the ones left fly home. No visit in Relax. (Last on this
+  // page: a new page.evaluate before others would shift their seeds.)
+  report.aces = await page.evaluate(async () => {
+    const { ACES, SQUAD, visitStats } = await import('./src/aces.js');
+    const G = window.G, p = G.player, E = G.enemies, A = G.aces, O = G.objectives;
+    const keep = { god: p.god, relax: G.relax, paused: G.paused, over: G.gameOver, dead: p.dead, cd: O.cooldown, notify: G.ui.notify, fireOrb: E.fireOrb };
+    Object.assign(G, { paused: false, gameOver: false, relax: false });
+    Object.assign(p, { god: true, dead: false, lives: 99 });
+    const out = {}, toasts = [];
+    const home = p.pos.clone();
+    home.y = Math.max(G.terrain.surfaceHeight(home.x, home.z), 0) + 160;
+    const stay = () => { p.pos.copy(home); p.prevPos.copy(home); p.landed = null; };
+    const run = (n, f) => { for (let k = 0; k < n; k++) { if (f?.()) return k; stay(); G.step(1 / 30); } return n; };
+    const aces = () => E.list.filter((e) => e.type === 'ace' && !e.dead);
+    let aceShots = 0;
+    G.ui.notify = function (text, ...rest) { toasts.push(text); return keep.notify.call(this, text, ...rest); };
+    E.fireOrb = function (from, dir, speed, dmg, color, size) { if (aces().some((a) => a.pos === from)) aceShots++; return keep.fireOrb.call(this, from, dir, speed, dmg, color, size); };
+    try {
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      O.cooldown = 1e9;
+      E.clearAll(); E.spawnTimer = 6; E.calmTimer = 0; E.frenzy = null;
+      A.reset();
+      stay(); G.step(1 / 30);
+      out.ready = A.ready();
+      out.gates = { started: G.started, campaign: !!G.campaign?.on, rush: !!G.rush?.on, vault: !!G.portals?.vault, planet: !!E.planet(), calm: !!O.current?.calm, boss: E.list.some((e) => e.boss) };
+      G.relax = true; out.relaxBlocks = !A.ready(); G.relax = false;
+      out.hook = G.zones.onObjectiveComplete.toString().includes('aces');
+      A.landed(); A.landed(); out.notYet = !A.due;
+      A.landed(); out.due = A.due && A.wait === ACES.delay;
+      out.early = run(Math.round(ACES.delay * 30) - 20, () => !!A.squad) < Math.round(ACES.delay * 30) - 20;
+      out.arrived = run(80, () => !!A.squad) < 80 && !out.early;
+      const sq = A.squad, s1 = visitStats(1);
+      if (!sq) return out;
+      const m = aces();
+      out.names = m.map((e) => e.name).join();
+      out.allNames = out.names === SQUAD.pilots.map((x) => x.name).join();
+      out.hp = m.map((e) => e.maxHp).join();
+      out.behind = m.every((e) => p.forward.dot(e.pos.clone().sub(home)) < 0);
+      out.bar = document.getElementById('boss-name').textContent;
+      out.arriveToast = toasts.some((t) => t.includes('Sour Kestrels') && t.includes('Captain Vinegar'));
+      // Regulars hold off while the squad is up.
+      E.list.filter((e) => e.type !== 'ace' && !e.boss).forEach((e) => E.removeEnemy(e));
+      out.breakFrames = run(900, () => sq.phase === 'attack');
+      out.regulars = E.list.filter((e) => e.type !== 'ace').length;
+      out.fired = run(450, () => aceShots >= 2) < 450;
+      out.regroup = run(450, () => sq.phase === 'regroup') < 450;
+      out.reform = run(300, () => sq.phase === 'form') < 300;
+      // Shoot them down one by one (no kill streak, so each pays its own score).
+      const score0 = G.score;
+      const down = (e) => { E.streakAt = -Infinity; e.hp = 0; run(1); };
+      down(m[0]);
+      out.downToast = toasts.some((t) => t.startsWith('Captain Vinegar is down!'));
+      out.angry = sq.angry;
+      out.newLead = aces()[0] === m[1];
+      down(m[1]);
+      out.lastToast = toasts.some((t) => t.includes('One Kestrel left: Huffle'));
+      const coins0 = G.hangar.coins, wallet0 = G.hangar.wallet;
+      down(m[2]);
+      out.gain = G.score - score0;
+      out.expect = s1.score * 3 + s1.bonus;
+      out.allToast = toasts.some((t) => t.startsWith('Squadron down!'));
+      out.over = !A.squad && A.last === sq && sq.won && A.downed === 1;
+      out.noCoins = G.hangar.coins === coins0 && G.hangar.wallet === wallet0;
+      out.barGone = document.getElementById('boss-bar').classList.contains('hidden');
+      // Visit 2: tougher. Its time up, the ones left fly home with no bonus.
+      const sq2 = A.start(), s2 = visitStats(2);
+      out.visit2 = sq2.visit === 2 && aces().every((e) => e.maxHp === s2.hp) && s2.hp > s1.hp && s2.speed > s1.speed && s2.fire < s1.fire && s2.bonus > s1.bonus;
+      out.later = [3, 5, 9, 30].map((v) => visitStats(v)).every((x) => x.hp <= ACES.hpMax && x.speed <= ACES.speedMax && x.fire >= ACES.fireMin && x.burst <= ACES.burstMax);
+      sq2.t = ACES.stay - 0.02; run(2);
+      out.fleeing = sq2.fleeing && sq2.phase === 'home' && toasts.some((t) => t.includes('flying home'));
+      const score1 = G.score;
+      out.homeFrames = run(1200, () => !A.squad);
+      out.wentHome = !A.squad && A.last === sq2 && !sq2.won && aces().length === 0 && A.downed === 1 && G.score === score1;
+      out.dev = !!document.querySelector('[data-aces]');
+    } finally {
+      G.ui.notify = keep.notify; E.fireOrb = keep.fireOrb;
+      A.reset();
+      E.clearAll(); E.spawnTimer = 6; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ aces: a }) => a && a.ready && a.relaxBlocks && a.hook && a.notYet && a.due && !a.early && a.arrived && a.allNames && a.hp === '5,5,5' && a.behind && a.bar.includes('Sour Kestrels') && a.arriveToast
+      && a.breakFrames < 900 && a.regulars === 0 && a.fired && a.regroup && a.reform && a.downToast && a.angry && a.newLead && a.lastToast && a.gain === a.expect && a.allToast && a.over && a.noCoins && a.barGone
+      && a.visit2 && a.later && a.fleeing && a.wentHome && a.dev)(report), `ace squadron: every 3 new lands, 10 s later, the Sour Kestrels (Captain Vinegar, Lieutenant Gripe, Lieutenant Huffle) arrive from behind with a bar, regulars hold off, the V breaks into attack runs that fire bursts, then regroups; each one down is called out, all three pay the squadron bonus (no coins); visit 2 is tougher; time up, the rest fly home (${JSON.stringify(report.aces)})`],
     [(({ islands: i }) => i.count >= 10 && i.kinds.split(',').length >= 4 && i.deck && i.roof && i.under && i.beside && i.inRock && i.canLand && i.crashed && i.at && i.dug === 0)(report), `sky islands: several shapes, and solid: the deck is ground you can land on, the underside a roof, flying into one crashes you and digs no crater below (${JSON.stringify(report.islands)})`],
     [(({ pad: p }) => p.idle.pitch === 0 && !p.idle.shoot && p.dead.pitch === 0 && p.dead.roll === 0 && p.climb.pitch > 0.95 && p.bank.roll > 0.95
       && p.fire.shoot && p.fire.boost && p.fire.yaw === 1 && p.stunt.length === 1 && p.stunt[0] === 'up' && p.cleared && p.pressed.join() === 'A,Start'
@@ -8877,6 +9220,8 @@ try {
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
       && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
+    [(({ escort: x }) => x && x.type === 'escort' && x.inScene && x.size >= 40 && x.barShown && x.bar.includes('Cargo Blimp') && x.spawned && x.line && x.told >= 1.2 && x.oneAtATime
+      && x.reward && x.moved > 20 && x.waits && x.waitNote && x.failed && x.delivered)(report), `escort missions: a big cargo blimp with a health bar flies its route; raiders telegraph each dive (red glow and line, one at a time) and a hit costs the blimp hull; far from you it waits; zero hull fails, the drop-off ring completes it (${JSON.stringify(report.escort)})`],
     [(({ engine: e }) => e && e.hidden && !e.offWithout && e.shown && e.off && e.touchCut && e.noBoost && e.spin < 0.3 && e.sank > 3 && e.stalled && e.noseDrops && e.deadStick === 150 && e.coughing && e.restarted && e.spinBack && e.pauseIgnored)(report), `engine cut-off: nothing without the Hangar upgrade; fitted, G cuts the engine (prop winds down, no boost, the plane sinks while it glides, too slow it stalls and the nose drops), a landing with it off pays the dead-stick bonus, and G again restarts it after a cough (${JSON.stringify(report.engine)})`],
     [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.touchGray && m.reloading && m.bossDmg === 24)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and it carries a flat 24 damage, boss or not (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],
@@ -9135,6 +9480,7 @@ try {
     [(({ recap: c }) => c.counting && c.tiles === 8 && c.done && c.kills === c.statKills && /^\d+\.\d km$/.test(c.km) && c.lands >= 1 && c.gameOver)(L), `recap: the Game Over card counts up 8 run stats and a tap skips to the final numbers (${JSON.stringify(L.recap)})`],
     [(({ recap: c }) => c.forcedBoss && c.boss && c.bossNum !== '0' && c.pb && c.stored === 5 && c.noPb && c.firstQuiet)(L), `recap: a beaten stat gets a BEST! badge and is saved; a first run sets bests quietly; a forced boss doesn't count (${JSON.stringify(L.recap)})`],
     [L.recapReset, 'recap: Fly again starts the run recap over'],
+    [(({ style: s }) => s.oneHidden && s.repeatMult === 1 && s.mult === 2.5 && s.pts === 85 && s.shown && s.text === '×2.5' && s.paid === 213 && s.best === 213 && s.gone && s.lone === 0 && s.dropped && s.low === 'Low pass' && s.lowOnce && s.rearmed)(L), `stunt combos: chained tricks show the STYLE bar and pay points × multiplier (a repeat half, no multiplier); a lone trick or a dropped combo pays nothing; a low pass counts once until you climb (${JSON.stringify(L.style)})`],
     [L.keyLocked, 'lives: Space / Enter in the first second of the Game Over card do not skip it'],
     [L.noContinueAtZone0, 'continue: a Game Over in zone 1, lap 1 shows no Continue button'],
     [(({ continueCard: c, zone4: z }) => z.zone === 4 && c.over && c.shown && c.label === `CONTINUE FROM ${z.name.toUpperCase()}` && !/Continued from/.test(c.lines))(L), 'continue: a Game Over in zone 5 shows "CONTINUE FROM <zone>"'],
@@ -9244,7 +9590,7 @@ try {
     [(({ landEnemies: { spitter: s, consts: k } }) => s.shieldUnder === 0 && s.shieldUp === 1 && s.states.join() === 'under,rise,up,sink,under' && s.fired >= k.shots && s.firedIn === 'up')(report), `land enemies: a Magma Spitter is out of reach under the lava, rises, spits a fan of fireballs and sinks again (${JSON.stringify(report.landEnemies?.spitter)})`],
     [(({ landEnemies: { bats: b } }) => b.states.includes('flare') && b.states.includes('swoop') && b.popped >= 1 && b.hits.length >= 1 && b.hits.every((n) => n === 12))(report), `land enemies: an Ember Bat flares, swoops into you for 12 hull and pops (${JSON.stringify(report.landEnemies?.bats)})`],
     [(({ landEnemies: { squirrels: q } }) => q.behind.flares.length === 0 && q.behind.bumps === 0 && q.dive.state === 'peel' && q.dive.harmless && q.dive.backIn != null && q.dive.backIn <= 5 && q.dive.nose > 0.3 && q.dive.hits === 0 && q.roll.state === 'peel' && q.roll.told && q.front.states.includes('flare') && q.front.hits.length >= 1 && q.front.hits.every((n) => n === 12))(report), `land enemies: a Flying Squirrel behind you never dives or bumps you, peels off harmlessly when it ends up on your tail or you roll, comes back round in front, and still hits from the front (${JSON.stringify(report.landEnemies?.squirrels)})`],
-    [(({ landEnemies: { perLand: q, stray } }) => Object.keys(q).length === 29 && Object.values(q).every((t) => t.length >= 1) && stray.length === 0 && q['Frozen Peaks'].length >= 2 && q['Alien World'].length >= 2)(report), `land enemies: every land (but Grumbleglobe, which has its Grumblings) spawns at least one enemy of its own, none outside its lands (${JSON.stringify(report.landEnemies && { perLand: report.landEnemies.perLand, stray: report.landEnemies.stray })})`],
+    [(({ landEnemies: { perLand: q, stray } }) => Object.keys(q).length === 31 && Object.values(q).every((t) => t.length >= 1) && stray.length === 0 && q['Frozen Peaks'].length >= 2 && q['Alien World'].length >= 2)(report), `land enemies: every land (but Grumbleglobe, which has its Grumblings) spawns at least one enemy of its own, none outside its lands (${JSON.stringify(report.landEnemies && { perLand: report.landEnemies.perLand, stray: report.landEnemies.stray })})`],
     [(({ landEnemies: { moves: m } }) => Object.keys(m).length === 10 && Object.values(m).every((v) => (v.act === 'swoop' && v.states.includes('flare')) || (v.act === 'ambush' && v.states.includes('rise') && v.states.includes('up') && v.shieldUp === 1) || (v.act === 'charge' && v.states.includes('wind') && v.states.includes('dash'))))(report), `land enemies: each new land enemy goes through its move in its own land (${JSON.stringify(report.landEnemies?.moves)})`],
     [(({ setPieces: q }) => q.meadow === 0 && q.count >= 3 && q.dry && q.belt === 0)(report), `set pieces: Volcano Land keeps 3+ fire geysers on dry rock, other lands none (${JSON.stringify(report.setPieces && { meadow: report.setPieces.meadow, count: report.setPieces.count, dry: report.setPieces.dry, belt: report.setPieces.belt })})`],
     [(({ thermals: { tw: q } = {} }) => q && q.canyon === 0 && q.dune === 1 && q.roam > 15 && q.whirl && q.caught && q.falling && q.tossed === 1 && q.tossScore === 15 && q.crashed && q.killScore >= 15 + 120 && q.held && q.thrown === 1 && q.throwV > 100 && q.flung > 30 && q.clear && q.rose > 10 && q.spun > 1.5 && q.youScore === 20 && q.level < 0.3 && q.again === q.thrown + 1 && q.onceScore === 20 && q.gone)(report), `twisters: the Dune Sea has a roaming tornado (Canyon Country none) that roams and whirls; an enemy it catches is flung out falling (+15) and crashes for your kill; you, flown in, are carried up, spun and thrown well clear (out of the funnel, the throw alone carrying you 30 m+ outward within a second; +20 once per twister, wings level again after), and it catches you again after its cooldown; dying down, it goes (${JSON.stringify(report.thermals?.tw)})`],
@@ -9270,6 +9616,8 @@ try {
     [(({ setPieces: q }) => q.bowl && !q.beltBowl && !q.bowlWait && Math.abs(q.bwSite?.off - 600) < 1 && Math.abs(q.bwSite.dy + 70) < 1 && q.bwSite.faces > 0.999 && q.bwSite.ground >= q.bwSite.need && q.bwSite.you > q.bwSite.rock + 100 && q.bwSite.moonGap > q.bwSite.rock + 40 && q.bwBreak?.cheers === 1 && q.bwBreak.launches === 3 && q.bwBreak.wave && q.bwBreak.frac === 0.4 && q.bwBreak.moons === 2 && Math.abs(q.bwBreak.fill - q.bwBreak.full * 0.4) < 0.01 && q.bwBreak.flying === 0 && q.bwAfter?.same && !q.bwAfter.globe && q.bwBuzz?.score === q.bwBuzz.need && q.bwBuzz.n === 1 && q.bwBuzz.hits === 0 && q.bwBuzz.again === 0 && q.bwBuzz.n2 === 2 && q.bwBuzz.high === 2 && q.bwBuzz.cheer && q.bwBuzz.lift < 0.05 && q.bwUnder?.score === q.bwUnder.need && q.bwUnder.n === 1 && q.bwUnder.hits === 0 && q.bwUnder.again === 0 && q.bwUnder.n2 === 2 && q.bwUnder.hits2 === 0 && ['bwRock', 'bwFront', 'bwBack', 'bwLeg', 'bwTower', 'bwBlimp', 'bwTrophy'].every((k) => q[k]?.hits === 1 && q[k].off) && q.bwMove?.blimp > q.bwMove.speed * 0.8 && q.bwMove.blimp < q.bwMove.speed * 1.2 && Math.abs(q.bwMove.loop - 62) < 0.01 && q.bwMove.trophy > 0.2 && q.bwParts?.fans > 400 && q.bwParts.sections === 12 && q.bwParts.towers === 4 && q.bwParts.mortars === 8 && q.bwParts.dots === 3)(report), `set pieces: Grumbleglobe has the Grumble Bowl (the Meteor Belt doesn't); it waits for the planet, then sits 600 m off its side, 70 m under its middle, its open end facing it, clear of its moons; a gadget breaking sets the crowd cheering (a wave, three fireworks) and its scoreboard follows the planet's bar and moons; it stays once the planet's gone; buzzing the crowd low is +20 once (a cheer again, none from high up; the fans right under you don't jump up through you), under the scoreboard +30 once, no knock; the rock, the stands, a board leg, a tower, the blimp and the trophy are solid: one knock and you're pushed clear; its blimp goes round and its trophy turns (${JSON.stringify(report.setPieces && { bowl: report.setPieces.bowl, belt: report.setPieces.beltBowl, wait: report.setPieces.bowlWait, site: report.setPieces.bwSite, brk: report.setPieces.bwBreak, after: report.setPieces.bwAfter, buzz: report.setPieces.bwBuzz, under: report.setPieces.bwUnder, rock: report.setPieces.bwRock, front: report.setPieces.bwFront, back: report.setPieces.bwBack, leg: report.setPieces.bwLeg, tower: report.setPieces.bwTower, blimp: report.setPieces.bwBlimp, trophy: report.setPieces.bwTrophy, move: report.setPieces.bwMove, parts: report.setPieces.bwParts })})`],
     [(({ setPieces: q }) => q.carousel && !q.beltCarousel && q.carLater?.none && q.carLater.wait && q.carSite?.you >= 400 && q.carSite.gap <= 0 && q.carSite.sunk <= 0 && q.carSite.sea > 2 && q.carSite.props === 0 && q.carLane > 3.4 && q.carUnder?.score === q.carUnder.need && q.carUnder.n === 1 && q.carUnder.hits === 0 && q.carUnder.toot && q.carUnder.again === 0 && q.carUnder.n2 === 2 && q.carUnder.hits2 === 0 && q.carUnder.back === 2 && q.carRing?.score === q.carRing.need && q.carRing.n === 1 && q.carRing.off && q.carRing.hits === 0 && q.carRing.gone === 1 && q.carRing.back && q.carRing.again === 0 && q.carRing.n2 === 2 && q.carRing.hits2 === 0 && ['carPlinth', 'carCore', 'carTop', 'carLamp', 'carPost'].every((k) => q[k]?.hits === 1 && q[k].off) && ['carCanopy', 'carPole', 'carRider'].every((k) => q[k]?.hits === 0 && q[k].boing === 1 && q[k].off) && Math.abs(q.carMove?.turn - q.carMove.need) < 0.02 && q.carMove.bob > 5 && q.carMove.notes > 0 && q.carParts?.riders === 26 && q.carParts.lamps === 10 && q.carParts.pipes === 9)(report), `set pieces: Planet Pebble has the Pebble Carousel (the Meteor Belt doesn't); not the moment you arrive, then out ahead on dry ground, its plinth on the meadow all round with nothing standing under it; under its canopy, in one side and out the other, is +30 once (a toot again, nothing for in and back out), through the brass ring +20 once (gone a while, then back); the plinth, column, canopy top, a lamp post and the ring's post are solid: one knock and you're pushed clear; under the canopy a pole, a rider or the ceiling is a soft boing, no knock; it turns, its riders bob and its organ plays (${JSON.stringify(report.setPieces && { carousel: report.setPieces.carousel, belt: report.setPieces.beltCarousel, later: report.setPieces.carLater, site: report.setPieces.carSite, lane: report.setPieces.carLane, under: report.setPieces.carUnder, ring: report.setPieces.carRing, plinth: report.setPieces.carPlinth, core: report.setPieces.carCore, canopy: report.setPieces.carCanopy, top: report.setPieces.carTop, pole: report.setPieces.carPole, rider: report.setPieces.carRider, lamp: report.setPieces.carLamp, post: report.setPieces.carPost, move: report.setPieces.carMove, parts: report.setPieces.carParts })})`],
     [(({ setPieces: q }) => q.spinkeeper && !q.beltSpinkeeper && q.spkLater?.none && q.spkLater.wait && q.spkSite?.you >= 400 && q.spkSite.gap <= 0 && q.spkSite.sunk <= 0 && q.spkSite.sea > 2 && q.spkSite.props === 0 && q.spkSpot?.score === q.spkSpot.need && q.spkSpot.n === 1 && q.spkSpot.hits === 0 && q.spkSpot.threads === 0 && q.spkSpot.again === 0 && q.spkSpot.n2 === 2 && q.spkSpot.side === 2 && q.spkThread?.score === q.spkThread.need && q.spkThread.n === 1 && q.spkThread.hits === 0 && q.spkThread.spots === 2 && q.spkThread.again === 0 && ['spkPedestal', 'spkYoke', 'spkRing', 'spkInner', 'spkPin', 'spkLamp'].every((k) => q[k]?.hits === 1 && q[k].off) && ['spkPlanet', 'spkSoft'].every((k) => q[k]?.hits === 0 && q[k].boing === 1 && q[k].off) && q.spkWaits?.inside === 'hold' && q.spkWaits.later === 'up' && ['spin', 'ease', 'hold', 'up'].every((k) => q.spkMove?.phases.includes(k)) && q.spkMove.lined?.face < 0.02 && q.spkMove.lined.rings.every((v) => v < 0.02) && q.spkMove.aligned >= 1 && q.spkMove.gears > 1 && q.spkMove.ticks > 0 && q.spkParts?.planets === 6 && q.spkParts.gears === 6 && q.spkParts.lamps === 8 && q.spkParts.rings === 3)(report), `set pieces: Ringworld has the Spinkeeper (the Meteor Belt doesn't); not the moment you arrive, then out ahead on dry ground, its pedestal on the meadow all round with nothing standing under it; lined up, through its open middle is +40 once (no more for again, nothing through a gap off the middle), and through the middle while it tumbles, touching nothing, +25 once; the pedestal, yoke, a ring, a pin and a lamp post are solid: one knock and you're pushed clear; a little planet and a ring just spinning up are a soft boing; it waits to spin up while you're inside it; let go, it tumbles, lines up facing you, holds and spins up again, its gears turning and ticking (${JSON.stringify(report.setPieces && { spinkeeper: report.setPieces.spinkeeper, belt: report.setPieces.beltSpinkeeper, later: report.setPieces.spkLater, site: report.setPieces.spkSite, spot: report.setPieces.spkSpot, thread: report.setPieces.spkThread, pedestal: report.setPieces.spkPedestal, yoke: report.setPieces.spkYoke, ring: report.setPieces.spkRing, inner: report.setPieces.spkInner, pin: report.setPieces.spkPin, lamp: report.setPieces.spkLamp, planet: report.setPieces.spkPlanet, soft: report.setPieces.spkSoft, waits: report.setPieces.spkWaits, move: report.setPieces.spkMove, parts: report.setPieces.spkParts })})`],
+    [(({ hollowTemple: q }) => q.zones === 'Haunted Hollow:lanternTree,Lost Temple:temple' && !q.meadow && q.tree && q.treeSunk >= 0 && q.treeMoves?.swing && q.treeMoves.orbit && q.hollow?.threaded && q.hollow.score === 30 && q.hollow.hits === 0 && q.hollowAgain === 0 && q.trunk?.hits === 1 && q.trunk.clear && q.boop?.score === 10 && q.boop.spin && q.boop.hits === 0)(report), `Haunted Hollow: the Lantern Tree stands on the ground ahead, its lanterns swing and ghosts circle; through the hollow +30 once, the trunk knocks you clear, buzzing a ghost +10 and a spin (${JSON.stringify(report.hollowTemple && { zones: report.hollowTemple.zones, meadow: report.hollowTemple.meadow, sunk: report.hollowTemple.treeSunk, moves: report.hollowTemple.treeMoves, hollow: report.hollowTemple.hollow, again: report.hollowTemple.hollowAgain, trunk: report.hollowTemple.trunk, boop: report.hollowTemple.boop })})`],
+    [(({ hollowTemple: q }) => q.temple && q.templeSunk >= 0 && q.roll?.started && q.roll.glow && q.roll.sank && q.roll.back && q.roll.hits === 0 && Math.abs(q.roll.topY - 7) < 0.5 && q.roll.drop > 25 && q.roll.far >= q.roll.need && q.roll.outwards && q.shrine?.threaded && q.shrine.score === 30 && q.shrine.hits === 0 && q.shrineAgain === 0 && q.wall?.hits === 1 && q.wall.clear && q.stone?.hits === 1 && q.stone.clear && q.stone.score === 0 && q.dodge?.score === 15 && q.dodge.hits === 0 && q.dodge.again === 15)(report), `Lost Temple: a stone rolls out of the shrine (its eyes light up), down the stairs, along the causeway and into the pit; through the shrine +30 once; the temple and the stones knock you clear; a close clean pass +15 once (${JSON.stringify(report.hollowTemple && { temple: report.hollowTemple.temple, sunk: report.hollowTemple.templeSunk, roll: report.hollowTemple.roll, shrine: report.hollowTemple.shrine, again: report.hollowTemple.shrineAgain, wall: report.hollowTemple.wall, stone: report.hollowTemple.stone, dodge: report.hollowTemple.dodge })})`],
     [(({ setPieces: q }) => q.gumball && !q.trestleGumball && !q.beltGumball && q.gumballGrounded && q.gumRoll?.out && q.gumRoll.moved > 1 && Math.abs(q.gumRoll.onGround) < 0.5 && q.gumShot?.popped && q.gumShot.score >= 10 && q.gumShot.score < 20 && q.gumRam?.popped && q.gumRam.score === 0 && q.gumRam.hits === 0 && q.gumBase?.hits === 1 && q.gumBase.off)(report), `set pieces: the Candy Kingdom has its gumball machine (no other land does), sunk into the ground; its crank turns out a gumball that rolls away along the ground; shooting one pops it for +10, flying into one is a harmless splat; the machine is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { gumball: report.setPieces.gumball, trestle: report.setPieces.trestleGumball, belt: report.setPieces.beltGumball, grounded: report.setPieces.gumballGrounded, roll: report.setPieces.gumRoll, shot: report.setPieces.gumShot, ram: report.setPieces.gumRam, base: report.setPieces.gumBase })})`],
     [(({ setPieces: q }) => q.trestle && !q.millTrestle && !q.beltTrestle && q.trestleGrounded && q.under?.under && q.under.room > 2.5 && q.under.score >= 25 && q.under.score < 50 && q.under.hits === 0 && q.race?.raced && q.race.score >= 25 && q.race.score < 50 && q.race.hits === 0 && q.deck?.hits === 1 && q.deck.off)(report), `set pieces: Canyon Country has its railway trestle over a gorge (no other land does), its legs in the ground; flying under the deck between two legs is +25 once with no bump, so is racing close past the engine; the deck is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { trestle: report.setPieces.trestle, mill: report.setPieces.millTrestle, belt: report.setPieces.beltTrestle, grounded: report.setPieces.trestleGrounded, under: report.setPieces.under, race: report.setPieces.race, deck: report.setPieces.deck })})`],
     [(({ setPieces: q }) => q.mill && !q.shroomMill && !q.beltMill && q.millGrounded && q.sails?.threaded && q.sails.score >= 25 && q.sails.score < 50 && q.sails.hits === 0 && q.sail?.hits === 1 && q.sail.off)(report), `set pieces: the Autumn Woods has its great windmill (no other land does), sunk into the ground; slipping between its turning sails is +25 once with no bump, a sail is solid: one knock and you're shoved clear (${JSON.stringify(report.setPieces && { mill: report.setPieces.mill, shroom: report.setPieces.shroomMill, belt: report.setPieces.beltMill, grounded: report.setPieces.millGrounded, sails: report.setPieces.sails, sail: report.setPieces.sail })})`],
@@ -9290,6 +9638,10 @@ try {
     [Object.values(shop.paint.five).filter((t) => !t.off).length === 5 && shop.paint.five.storm && !shop.paint.five.storm.off && shop.paint.five.sorbet.off === false && shop.paint.five.cola.off && shop.paint.storm.name === 'Storm Chaser' && !shop.paint.storm.glow && shop.paint.storm.tiles.storm.on && !shop.paint.storm.tiles.factory.on && shop.paint.storm.head.includes('5/13') && shop.paint.storm.caption.startsWith('Storm Chaser'), `paint shop: a career best of Level 5 unlocks five liveries; Storm Chaser paints the plane at once, no glow (${JSON.stringify(shop.paint.storm)})`],
     [shop.paint.phoenix.name === 'Phoenix' && shop.paint.phoenix.glow && shop.paint.paper.name === 'Paper Plane' && !shop.paint.paper.glow, `paint shop: Phoenix's trim glows, and Paper Plane after it leaves no glow (${JSON.stringify({ phoenix: shop.paint.phoenix, paper: shop.paint.paper })})`],
     [shop.reloaded.livery === 'paper' && shop.reloaded.skin === 'Paper Plane' && shop.flight.skin === 'Paper Plane' && shop.newPaint, `paint shop: the livery survives a reload and a fresh run, and a career-best promotion announces new paint (${JSON.stringify({ livery: shop.reloaded.livery, skin: shop.reloaded.skin, flight: shop.flight.skin, newPaint: shop.newPaint })})`],
+    [shop.decal.empty.tiles === 0 && shop.decal.empty.refused && shop.decal.empty.caption.startsWith('Beat a boss') && shop.decal.tiles === 'none,kingDrone,gooseQueen' && shop.decal.head.includes('2/')
+      && shop.decal.picked.id === 'gooseQueen' && shop.decal.picked.on === 'gooseQueen' && shop.decal.picked.saved === 'gooseQueen' && shop.decal.picked.onPlane === '🪿,🪿'
+      && shop.decal.swapped.kind === 'pup' && shop.decal.swapped.onPlane === '🪿,🪿' && shop.decal.cleared.onPlane === '' && !shop.decal.cleared.icon && shop.decal.cleared.on === 'none',
+      `boss decals: earned badges only, a pick puts it on both wings, it moves to another plane, and NONE clears it (${JSON.stringify(shop.decal)})`],
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
     [shop.lore.open && shop.lore.n === 30 && shop.lore.sub.startsWith('1/30') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 29 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 30 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
     [shop.flight.started && shop.flight.kind === 'dart' && shop.flight.inScene && shop.flight.finite && !shop.flight.dead, `hangar: the picked plane takes off and flies (${JSON.stringify(shop.flight)})`],
@@ -9325,11 +9677,11 @@ try {
     [ach.play.ids === 'wheels_up,butter,dairy,loop,crown,coin' && ach.play.butter === 10 && ach.play.bosses === 'kingDrone' && ach.play.powerups === 1 && ach.play.toast.includes('ACHIEVEMENT UNLOCKED') && ach.play.toast.includes('Butter!') && ach.play.queued === 3 && ach.play.steam === 'ACH_BUTTER,ACH_DAIRY_FARMER,ACH_WHEELS_UP,ACH_CROWN_SNATCHER', `achievements: a butter landing, the 10th, a beaten boss and a power-up unlock theirs once each, toast in turn and call Steam (${JSON.stringify(ach.play)})`],
     [ach.room.open && ach.room.tiles === 25 && ach.room.shelves === 4 && ach.room.won === 6 && ach.room.fresh === 'wheels_up,butter,dairy,crown,coin' && ach.room.ring === '6/25' && ach.room.secret.includes('Secret') && !ach.room.secret.includes('HMS') && ach.room.bar === `1/14`, `trophy room: 25 trophies on 4 shelves, the 6 won lit with NEW on the unseen ones, the secret still hidden, progress bars count (${JSON.stringify(ach.room)})`],
     [!ach.enterStarted && ach.openAfterEnter && ach.closed && !ach.newAfter && ach.titleAfter[2] === '🏆 TROPHIES · 6/25', `trophy room: Enter doesn't take off, Escape closes it, and once seen the NEW badge goes (${JSON.stringify({ enter: ach.enterStarted, closed: ach.closed, isNew: ach.newAfter, title: ach.titleAfter })})`],
-    [pc.boot.count === 2 && pc.boot.total === 30 && pc.boot.got === 'Meadowlands,Dune Sea' && pc.boot.at === 0 && !pc.boot.toast && pc.title.text === '📮 POSTCARDS · 2/30' && pc.title.isNew && pc.title.over === 1, `postcards: lands from the old trophy save are in the Album quietly at boot (an unknown one dropped), and the title and Game Over cards get a POSTCARDS 2/30 button (${JSON.stringify({ boot: pc.boot, title: pc.title })})`],
-    [(({ home: h, early: e, arrived: a }) => h.count === 2 && !h.show && !h.pending && e.count === 2 && e.card && a.count === 3 && a.has && a.show && a.kicker.includes('NEW POSTCARD') && a.kicker.includes('3/30 lands found') && a.img)(pc.fly), `postcards: no card in a land you have; a new land's card waits for its name card, then slides in with 3/30 (${JSON.stringify(pc.fly)})`],
+    [pc.boot.count === 2 && pc.boot.total === 32 && pc.boot.got === 'Meadowlands,Dune Sea' && pc.boot.at === 0 && !pc.boot.toast && pc.title.text === '📮 POSTCARDS · 2/32' && pc.title.isNew && pc.title.over === 1, `postcards: lands from the old trophy save are in the Album quietly at boot (an unknown one dropped), and the title and Game Over cards get a POSTCARDS 2/32 button (${JSON.stringify({ boot: pc.boot, title: pc.title })})`],
+    [(({ home: h, early: e, arrived: a }) => h.count === 2 && !h.show && !h.pending && e.count === 2 && e.card && a.count === 3 && a.has && a.show && a.kicker.includes('NEW POSTCARD') && a.kicker.includes('3/32 lands found') && a.img)(pc.fly), `postcards: no card in a land you have; a new land's card waits for its name card, then slides in with 3/32 (${JSON.stringify(pc.fly)})`],
     [pc.fly.trophyWaits && pc.fly.gone && pc.fly.dev.count === 3 && pc.fly.dev.has && !pc.fly.dev.show && pc.fly.preview.show && pc.fly.preview.count === 3 && !pc.fly.preview.has && pc.fly.preview.kicker.includes('PREVIEW'), `postcards: a trophy toast waits for the card, which leaves on its own; flying back into a land you have gives no new card, and the dev preview saves nothing (${JSON.stringify(pc.fly)})`],
-    [pc.over === '📮 POSTCARDS · 3/30' && pc.album.open && pc.album.tiles === 30 && pc.album.got === '0,2,3' && pc.album.fresh === '0,2,3' && pc.album.painted && pc.album.flipped && pc.album.back.includes('Where it all began') && pc.album.back.includes('Found on an earlier trip') && pc.album.missing === '?Zone 2' && pc.album.sub.startsWith('3/30 lands found') && pc.closed && !pc.titleAfter, `postcards: the Album shows 30 cards in journey order, flips a found one to its note, hides missing names, closes on Escape and clears NEW (${JSON.stringify({ over: pc.over, album: pc.album, closed: pc.closed })})`],
-    [pc.art.ok && pc.art.distinct === 30 && pc.reloaded.count === 3 && pc.reloaded.got === 'Meadowlands,Dune Sea,Canyon Country' && pc.reloaded.dated, `postcards: all 30 cards paint and differ, and the Album survives a reload (${JSON.stringify({ art: pc.art, reloaded: pc.reloaded })})`],
+    [pc.over === '📮 POSTCARDS · 3/32' && pc.album.open && pc.album.tiles === 32 && pc.album.got === '0,2,3' && pc.album.fresh === '0,2,3' && pc.album.painted && pc.album.flipped && pc.album.back.includes('Where it all began') && pc.album.back.includes('Found on an earlier trip') && pc.album.missing === '?Zone 2' && pc.album.sub.startsWith('3/32 lands found') && pc.closed && !pc.titleAfter, `postcards: the Album shows 32 cards in journey order, flips a found one to its note, hides missing names, closes on Escape and clears NEW (${JSON.stringify({ over: pc.over, album: pc.album, closed: pc.closed })})`],
+    [pc.art.ok && pc.art.distinct === 32 && pc.reloaded.count === 3 && pc.reloaded.got === 'Meadowlands,Dune Sea,Canyon Country' && pc.reloaded.dated, `postcards: all 32 cards paint and differ, and the Album survives a reload (${JSON.stringify({ art: pc.art, reloaded: pc.reloaded })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 5 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
