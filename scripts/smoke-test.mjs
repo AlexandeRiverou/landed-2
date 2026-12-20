@@ -8374,6 +8374,11 @@ try {
       let k = 0; while (o.current && k < 900) { for (const e of G.enemies.list) if (e.boss) e.hp = 0; G.step(1 / 30); k++; }
       out.done = C.phase; out.wonAtClear = C.won; // won the moment the boss falls (a crash after it can't undo that)
       steps(3); out.ring = C.paint.ringT > 0;
+      // Once the CHAPTER CLEAR banner is done, the chapter's story page shows on the lore card (campaign.js `page`).
+      const lc = document.getElementById('lore-card');
+      out.pageEarly = lc.classList.contains('show');
+      steps(1.5);
+      out.page = { shown: lc.classList.contains('show'), count: lc.querySelector('.lore-count').textContent, title: lc.querySelector('b').textContent };
       for (let j = 0; j < 30 * 8 && !G.gameOver; j++) G.step(1 / 30);
       out.over = G.gameOver; out.won = C.won;
       return out;
@@ -8384,6 +8389,15 @@ try {
         cont: document.getElementById('go-continue').classList.contains('hidden'), saved: JSON.parse(localStorage.getItem('landed-campaign') || 'null'), button: txt('campaign') };
     });
     camp.won = await card();
+    // The Lore shelf keeps a story page for every chapter cleared: chapter 1's in full, the other seven still ???.
+    camp.shelf = await cp.evaluate(() => {
+      const G = window.G; G.hangar.open('lore');
+      const r = [...document.querySelectorAll('#lore-book .page-row')];
+      const out = { n: r.length, head: document.querySelector('#lore-book .page-head')?.textContent, first: r[0]?.textContent, locked: r.filter((x) => x.classList.contains('locked')).length,
+        notes: document.querySelectorAll('#lore-book .lore-row').length };
+      G.hangar.close(); document.getElementById('lore-card').classList.remove('show');
+      return out;
+    });
     await cp.click('#again');
     camp.next = await cp.evaluate(async () => {
       const G = window.G, C = G.campaign, o = G.objectives, { WASH } = await import('./src/paint.js');
@@ -9742,6 +9756,7 @@ try {
     [(({ flight: f }) => f.start.on && f.start.land === 'Autumn Woods' && f.start.wash > 0.5 && f.start.phase === 'paint' && f.start.panel && f.high === 0 && f.mid > 15000 && f.cov > 0.9 && f.under === 0)(camp), `campaign: chapter 1 flies in a washed-out Autumn Woods and the plane paints a wide circle ahead of it at a normal flying height, not from way up (${JSON.stringify(camp.flight)})`],
     [(({ flight: f }) => f.gated && /^📖 Ch 1 · 🎨 \d+% · 🎯 1\/4 at 25%$/.test(f.badge0) && f.first && f.first !== 'boss' && f.splash > 5000 && f.banner.includes('🎨 Paint splash') && f.sameZone && ['obj0', 'obj1', 'obj2'].every((k) => f[k] && f[k] !== 'boss') && f.before4 === 'paint' && f.wake === 'wake' && f.past && /^📖 Ch 1 · 💀 /.test(f.badge))(camp), `campaign: painting opens the objectives (none before 25%, one per 25%); the 4th one done wakes the boss; they splash paint, stay in the chapter's land and bring no random boss; the brush keeps painting past a full meter (${JSON.stringify(camp.flight)})`],
     [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.wonAtClear && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
+    [(({ flight: f, shelf: sh }) => !f.pageEarly && f.page.shown && f.page.count === '📖 Story page 1/8 · chapter 1 clear' && f.page.title === 'Red Ink' && sh.n === 8 && sh.locked === 7 && sh.first.includes('Red Ink') && sh.head.includes('1/8') && sh.notes === 30)(camp), `campaign: a chapter clear ends with its story page on the lore card once the banner is done, and the Lore shelf keeps it (8 story pages, chapter 1's read, the hidden notes unchanged) (${JSON.stringify({ page: camp.flight.page, early: camp.flight.pageEarly, shelf: camp.shelf })})`],
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],

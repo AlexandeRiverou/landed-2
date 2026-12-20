@@ -442,6 +442,24 @@ export class Hangar {
       row.append(t, p);
       return row;
     }));
+    // The story pages: one for each campaign chapter cleared (campaign.js `page`), after the notes found out there.
+    const C = this.G.campaign;
+    if (!C?.chapters) return;
+    const have = C.chapters.filter((c) => C.hasPage(c)).length;
+    const head = document.createElement('div');
+    head.className = 'page-head';
+    head.textContent = `📖 Story pages · ${have}/${C.chapters.length} · one for each campaign chapter cleared`;
+    P.list.append(head, ...C.chapters.map((c, i) => {
+      const row = document.createElement('div');
+      row.className = 'page-row';
+      row.dataset.page = c.id;
+      const t = document.createElement('b');
+      const p = document.createElement('p');
+      if (C.hasPage(c)) { t.textContent = `Ch ${i + 1}. ${c.page.title}`; p.textContent = c.page.text; }
+      else { row.classList.add('locked'); t.textContent = `Ch ${i + 1}. ???`; p.textContent = `Clear chapter ${i + 1} to keep this page.`; }
+      row.append(t, p);
+      return row;
+    }));
   }
 
   toast(text) { this.G.ui?.notify?.(text, 'good', 3); }

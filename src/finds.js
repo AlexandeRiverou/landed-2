@@ -431,8 +431,9 @@ export class Finds {
     this.cardTimer = null;
   }
 
-  showNote(note) {
-    this.cardCount.textContent = `📜 Lore ${this.lore.size}/${LORE.length}`;
+  // A note found out there, or (with `count`) a campaign chapter's story page (campaign.js givePage).
+  showNote(note, count = `📜 Lore ${this.lore.size}/${LORE.length}`) {
+    this.cardCount.textContent = count;
     this.cardTitle.textContent = note.title;
     this.cardText.textContent = note.text;
     this.card.classList.add('show');
