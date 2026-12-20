@@ -2966,6 +2966,8 @@ try {
       r.open = !!g && g.index === zone0 + 1 && G.zones.index === zone0;
       if (g) {
         r.ahead = Math.round(p.pos.distanceTo(g.pos));
+        const side = g.pos.clone().sub(p.pos).setY(0).normalize();
+        face(new p.pos.constructor(-side.z, 0, side.x)); // fly on beside it, not into it
         fly(150); // 5 s: past the usual 3-4 s gap between objectives
         r.scale = +g.mesh.scale.x.toFixed(2);
         r.picture = !!g.mesh.userData.view.material.map?.image;
