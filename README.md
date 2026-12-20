@@ -161,6 +161,16 @@ thermal!", once per column. Each one lives a while: it's born as a small, faint 
 over about 9 s (its lift growing with it), wanders across the ground, then thins out and fades over about 9 s, and
 another is born ahead. They never stand within 120 m of a fire geyser, and the air goes still during a boss fight.
 
+**Sky traffic** (`src/traffic.js`, `TRAFFIC`): every land has friendly craft drifting through it, up to 4 at once near
+your height, appearing 450 to 900 m ahead every 5 to 12 s: airliners crossing your path (spinning fans, blinking nav
+lights, shimmering contrails), hot-air balloons drifting with the land's wind (striped envelopes that breathe, burners
+that flicker and roar), and airships cruising their own way (turning propellers, lit gondola, waving banner). The
+Crystal Caverns get glowing lantern balloons kept between floor and roof, the Sunken Reef little yellow submarines
+trailing bubbles, and space shuttles with engine flames and silver airships. They aren't enemies: bullets pass through.
+Fly within 30 m of one without touching it for "+5 Close pass!" (once per craft). Bump one and it's mild: no damage,
+you're nudged off sideways or up (never down), lose 15% speed, and the crew apologises. New craft hold off during a
+boss fight, and they go once 1.4 km away.
+
 **Twisters** (`src/tornadoes.js`, `TWISTER`): in the Dune Sea a big tornado roams the dunes: a 480 m funnel of sand
 that snakes and bends, streaky walls and a dark core turning at different speeds, a churning dust skirt at its foot,
 rocks, cactus bits and tumbleweeds whirling round it, only a faint dust haze overhead (no storm cloud) and a low rumble as you come near. It
