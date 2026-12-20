@@ -309,7 +309,7 @@ hull; a **lore note** (a little paper plane) pays +150 and opens a short card, "
 away). The last of the 12 notes only turns up once you've read the other 11. Notes read and coins found are remembered
 between visits and shown on the title card.
 
-**Secret portals** (`src/portals.js`): earned by real play, one a flight. Beat a boss, or finish three objectives in one
+**Secret portals** (`src/portals.js`): earned by real play, up to three a flight. Beat a boss, or finish three objectives in one
 flight (never in Boss Rush or Flight School, and never from the developer menu's Complete), and a few seconds later a
 glowing violet ring opens somewhere hidden ahead for 90 s; it hums as you close in. Fly through it to the **Prism
 Vault**: 22 rainbow crystal prisms weaving between crystal spires over a glowing floor, while the world outside holds
@@ -318,6 +318,12 @@ clock; the HUD's marker and arrow point at the next prism, and the world's objec
 score each and never hangar coins. A **clean clear** (every prism, no bump) adds +400 and exactly **three hangar
 coins**, shown big in gold before you leave; touching the floor or a spire, running out of time or straying off the
 course sends you back with the prisms' score only. Either way you come out at the ring, heading the same way.
+
+Once a portal is used or missed, another boss or five more objectives earn the next, up to three a flight, and each
+opens a harder trial with its own ring colour: the **Prism Run** above (violet, 3 coins), the **Needle Run** (pink: 18
+smaller prisms on a quicker, narrower line with spires closer in, 30 s, 3 coins) and the **Corkscrew** (gold: 20
+prisms on a spiral, side to side and up and down, 30 s, 4 coins). Coins still come only from clean clears, so a flight
+pays at most 10. The developer menu can jump straight into any trial.
 
 **Hangar and Lore shelf** (`src/hangar.js`): two buttons on the title card (and the Game Over card). The **Hangar**
 spends hidden coins on planes, each a sidegrade with its own low-poly shape and factory paint: Sky Pup (free,
