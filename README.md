@@ -747,6 +747,11 @@ pays 1.5× a regular boss and a spare plane, and its par is 100 s.
   green drop-off ring. Up to 7 raiders (evil pigeons and drones, 3 at a time) circle it; one at a time, a raider stops,
   glows red and draws a red line to the blimp for 1.4 s, then dives (14 hull if it lands). The blimp waits while you're
   more than 650 m away. Zero hull fails it. Not offered in Crystal Caverns or Sunken Reef. Tuning: `ESCORT`.
+- *Skydiver drops* (`src/skydive.js`): a ringed landing zone with a windsock, flags and a cheering crowd, and a green
+  drop window above it (110 m wide, 45 to 260 m up). Press FIRE inside the window to drop a skydiver: they keep half
+  the plane's speed, free-fall 1.2 s, pop a striped canopy and drift on the wind (0.8 to 1.6 m/s). Bullseye 3 points,
+  red ring 2, white ring 1 (+25 / +12 / +5 score); 3 points with 3 jumpers, up to 3 spares. Not offered in the caves,
+  the reef or the zones with no ground. Tuning: `SKYDIVE`.
 - *Fights:* the pigeon hunt, pest control (shoot down any 5 enemies), and Hold The Line: survive 5 waves
   ("🛡 WAVE 2/5 · 14 s · 6 left"), about 2.5 minutes in all. Each wave opens with a big centred countdown (PREPARE FOR
   WAVE n, a joke, then 3, 2, 1, GO!) and nothing spawns until it ends. The clocks run 14, 20, 24, 28 and 32 s, the

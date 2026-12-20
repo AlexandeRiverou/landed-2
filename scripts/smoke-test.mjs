@@ -9346,6 +9346,86 @@ try {
     return out;
   });
 
+  // Skydiver drops (skydive.js): a press of FIRE in the drop window over the target sends one jumper out (none
+  // outside it, too low or too high; holding FIRE drops only one); they carry the plane's speed, free-fall, open a
+  // canopy that grows and swings, sink at 9 m/s and score by ring (bullseye 3 / +25, red 2 / +12, off 0 / nothing).
+  // Short of the goal after three, a spare volunteers; the goal reached completes it. (Last on this page.)
+  report.skydive = await page.evaluate(async () => {
+    const { SKYDIVE: S } = await import('./src/skydive.js');
+    const G = window.G, p = G.player, E = G.enemies, O = G.objectives, out = {};
+    const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
+    const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.persuasion.neglect = 0; G.step(1 / 30); } };
+    const settle = () => { O.cooldown = 1e9; for (let i = 0; i < 600 && G.terrain.stale; i++) step(1); };
+    try {
+      Object.assign(G, { paused: false, gameOver: false, relax: false });
+      Object.assign(p, { god: true, dead: false, lives: 99, landed: null, maneuver: null });
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      E.clearAll(); E.spawnTimer = 1e9;
+      G.zones.enter(0); E.clearAll(); settle();
+      out.allowed = G.zones.allowsObjective('skydive');
+      O.startType('skydive');
+      const o = O.current, sd = o.skydive, z = sd.zone;
+      out.type = o.type; out.inScene = !!z.parent; out.reward = o.reward; out.goal = sd.goal; out.left = sd.left;
+      sd.goal = 6; sd.wind.set(0, 0, 0);
+      // The plane held level over a spot, flying along +x.
+      const park = (dx, h) => { p.pos.set(z.position.x + dx, z.position.y + h, z.position.z); p.prevPos.copy(p.pos); p.quat.setFromAxisAngle(p.up.set(0, 1, 0), -Math.PI / 2); p.updateAxes(); };
+      const away = () => park(-400, 200);
+      const press = (dx, h) => { G.input.keys.add('Space'); step(2, () => park(dx, h)); G.input.keys.delete('Space'); step(1, () => park(dx, h)); };
+      // Outside the drop window, too low, too high: nobody jumps.
+      press(300, 120); out.outside = sd.jumpers.length;
+      press(0, 20); out.low = sd.jumpers.length;
+      press(0, 400); out.high = sd.jumpers.length;
+      // In the window: one jumper per press, even with FIRE held down.
+      G.input.keys.add('Space'); step(30, () => park(-20, 100)); G.input.keys.delete('Space');
+      out.held = sd.jumpers.length; out.leftAfter = sd.left;
+      const J = sd.jumpers[0];
+      out.carried = !!J && J.v.x > 5;
+      step(20, away);
+      out.free = J.state === 'free';
+      step(25, away);
+      out.open = J.state === 'open' && J.g.userData.canopy.visible;
+      step(30, away);
+      out.canopy = +J.g.userData.canopy.scale.x.toFixed(2); out.sink = +J.v.y.toFixed(1);
+      const sw0 = J.g.rotation.z; step(10, away); out.swings = J.g.rotation.z !== sw0;
+      // Dropped over the bullseye: 3 points, +25.
+      const drop = (j, dx, h) => {
+        Object.assign(j, { state: 'open', opened: 1, t: 0 }); j.g.userData.canopy.visible = true;
+        j.g.position.set(z.position.x + dx, z.position.y + h, z.position.z); j.v.set(0, -9, 0);
+      };
+      const land = (dx) => {
+        const j = sd.jumpers[sd.jumpers.length - 1], pts = sd.points, s0 = G.score;
+        drop(j, dx, 25); step(150, away);
+        return [sd.points - pts, G.score - s0];
+      };
+      [out.bull, out.bullScore] = land(0);
+      press(-20, 100); [out.red, out.redScore] = land(S.R * 0.35);
+      press(-20, 100); [out.miss, out.missScore] = land(S.R * 2.5);
+      // Three jumpers, 5 of 6 points: a spare volunteers.
+      out.spare = O.current === o && sd.left === 1 && sd.spares === S.spares - 1;
+      press(-20, 100); [out.last] = land(S.R * 0.1);
+      out.done = O.current !== o; out.disposed = !z.parent;
+      // A real drop, no wind: released 25 m short of the centre at 70 m, it lands within 2 R of it.
+      settle(); O.startType('skydive');
+      const o2 = O.current, s2 = o2.skydive;
+      s2.wind.set(0, 0, 0);
+      const park2 = () => { p.pos.set(s2.zone.position.x - 25, s2.zone.position.y + 70, s2.zone.position.z); p.prevPos.copy(p.pos); p.quat.setFromAxisAngle(p.up.set(0, 1, 0), -Math.PI / 2); p.updateAxes(); };
+      G.input.keys.add('Space'); step(2, park2); G.input.keys.delete('Space');
+      const j3 = s2.jumpers[0];
+      out.real = !!j3;
+      if (j3) {
+        step(400, () => { p.pos.set(s2.zone.position.x - 400, s2.zone.position.y + 200, s2.zone.position.z); p.prevPos.copy(p.pos); });
+        out.realLand = +Math.hypot(j3.g.position.x - s2.zone.position.x, j3.g.position.z - s2.zone.position.z).toFixed(1);
+        out.realLanded = j3.state === 'landed' || !s2.jumpers.includes(j3);
+      }
+      o2.dispose(G); O.current = null;
+    } catch (e) { out.error = String(e && e.stack || e); } finally {
+      E.spawnTimer = keep.timer; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
@@ -9365,6 +9445,10 @@ try {
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
       && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
+    [(({ skydive: k }) => k && !k.error && k.allowed && k.type === 'skydive' && k.inScene && k.reward <= 200 && k.goal === 3 && k.left === 3 && k.outside === 0 && k.low === 0 && k.high === 0
+      && k.held === 1 && k.leftAfter === 2 && k.carried && k.free && k.open && k.canopy >= 0.95 && k.sink <= -8 && k.swings
+      && k.bull === 3 && k.bullScore >= 25 && k.bullScore < 40 && k.red === 2 && k.redScore >= 12 && k.redScore < 25 && k.miss === 0 && k.missScore < 5 && k.spare && k.last === 3 && k.done && k.disposed
+      && k.real && k.realLanded && k.realLand < 60)(report), `skydiver drops: FIRE in the drop window sends one jumper (none outside it, too low or too high, one per press); they free-fall, open a swinging canopy, sink and score by ring (bullseye 3, red 2, off 0, modest score); a spare volunteers when short; the goal completes it; a real drop lands near the target (${JSON.stringify(report.skydive)})`],
     [(({ escort: x }) => x && x.type === 'escort' && x.inScene && x.size >= 40 && x.barShown && x.bar.includes('Cargo Blimp') && x.spawned && x.line && x.told >= 1.2 && x.oneAtATime
       && x.reward && x.moved > 20 && x.waits && x.waitNote && x.failed && x.delivered)(report), `escort missions: a big cargo blimp with a health bar flies its route; raiders telegraph each dive (red glow and line, one at a time) and a hit costs the blimp hull; far from you it waits; zero hull fails, the drop-off ring completes it (${JSON.stringify(report.escort)})`],
     [(({ engine: e }) => e && e.hidden && !e.offWithout && e.shown && e.off && e.touchCut && e.noBoost && e.spin < 0.3 && e.sank > 3 && e.stalled && e.noseDrops && e.deadStick === 150 && e.coughing && e.restarted && e.spinBack && e.pauseIgnored)(report), `engine cut-off: nothing without the Hangar upgrade; fitted, G cuts the engine (prop winds down, no boost, the plane sinks while it glides, too slow it stalls and the nose drops), a landing with it off pays the dead-stick bonus, and G again restarts it after a cough (${JSON.stringify(report.engine)})`],

@@ -9,6 +9,7 @@ import * as C from './challenges.js';
 import * as Q from './quests.js';
 import { mkLanding } from './runway.js';
 import { mkEscort } from './escort.js';
+import { mkSkydive } from './skydive.js';
 import { waterLine, heightAt } from './world.js';
 import { MAX_LIVES, TUCK } from './player.js';
 import { mkSiege } from './planetboss.js';
@@ -771,7 +772,7 @@ function mkBoss(G, level, kind, spot, { mod = null, duo = false } = {}) {
 // Par times (s): finish under par for the speed bonus. An objective's own `par` wins; else timed objectives get 60% of
 // their clock and the rest (regular bosses too) 25 s.
 // Hold The Line runs on its own wave clocks (and waits for you), so it has no par (Infinity: no par line, no bonus).
-const PAR = { survive: Infinity, escort: Infinity, hoop: 12, tiny: 14, shrink: 14, moving: 15, altitude: 12, searchlight: 18, chain: 25, loop: 10, roll: 8, bullseye: 8, tour: 30, photo: 30, delivery: 40, bomb: 40, stars: 50 };
+const PAR = { survive: Infinity, escort: Infinity, hoop: 12, tiny: 14, shrink: 14, moving: 15, altitude: 12, searchlight: 18, chain: 25, loop: 10, roll: 8, bullseye: 8, tour: 30, photo: 30, delivery: 40, bomb: 40, stars: 50, skydive: 45 };
 const parFor = (obj, type) => PAR[type] ?? (obj.timeLimit ? Math.round(0.6 * obj.timeLimit) : 25);
 const FREE_HINTS = 3; // the first objectives of a run charge no hint fee
 
@@ -787,6 +788,7 @@ const TYPES = [
   ['delivery', 1.2, Q.mkDelivery], ['roll', 1.1, Q.mkRoll], ['race', 1.2, Q.mkRace], ['constellation', 1.1, Q.mkConstellation],
   ['searchlight', 1.1, Q.mkSearchlight], ['bomb', 1.2, Q.mkBomb], ['treasure', 1.1, Q.mkTreasure], ['melody', 1.2, Q.mkMelody],
   ['meteors', 1.1, Q.mkMeteors], ['photo', 1.2, Q.mkPhoto], ['landing', 1.2, mkLanding], ['escort', 1.2, mkEscort],
+  ['skydive', 1.1, mkSkydive],
 ];
 export const OBJECTIVE_TYPES = TYPES.map((t) => t[0]);
 

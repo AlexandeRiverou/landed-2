@@ -517,6 +517,7 @@ function step(dt) {
   const p = G.player;
   const scoreBefore = G.score;
   if (G.portals.active) input.shoot = input.missile = false; // nothing to shoot in the Prism Vault
+  G.fireHeld = input.shoot; // skydive.js: a press of FIRE sends a jumper out
   G.engine.update(dt, input); // before the plane: it flies on what this says
   p.update(dt, input);
   G.damage.update(dt); // after the plane: it shakes the model on a sputter
