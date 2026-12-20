@@ -105,6 +105,12 @@ export class BossBook {
   get count() { return this.beaten.length + (this.globe ? 1 : 0); }
   get total() { return Object.keys(BOSSES).length + 1; } // + Grumbleglobe
   has(kind) { return kind === 'grumbleglobe' ? this.globe : this.beaten.includes(kind); }
+  // The boss decals you've earned for the Hangar (hangar.js decorate): one badge per boss beaten, Grumbleglobe last.
+  badges() {
+    const out = this.beaten.map((k) => ({ id: k, name: BOSSES[k].short || BOSSES[k].name, icon: BOOK[k]?.[0] || '🏅' }));
+    if (this.globe) out.push({ id: 'grumbleglobe', name: 'Grumbleglobe', icon: GLOBE_PAGE.icon });
+    return out;
+  }
   isOpen() { return !this.el.classList.contains('hidden'); }
 
   // A boss was beaten for the first time in a normal flight (achievements.js objective).
@@ -112,7 +118,7 @@ export class BossBook {
     const def = kind === 'grumbleglobe' ? { short: 'Grumbleglobe' } : BOSSES[kind];
     if (!def) return;
     const n = this.beaten.length;
-    this.G.ui?.notify?.(`📖 New page in the Boss Book: ${def.short}! ${this.count}/${this.total}${n === RUSH_UNLOCK.sprint ? ' · 💀 Boss Rush unlocked!' : n === RUSH_UNLOCK.marathon ? ' · 💀 Boss Rush Marathon unlocked!' : ''}`, 'good', 4.5, 2);
+    this.G.ui?.notify?.(`📖 New page in the Boss Book: ${def.short}! ${this.count}/${this.total} · 🏅 New Hangar decal${n === RUSH_UNLOCK.sprint ? ' · 💀 Boss Rush unlocked!' : n === RUSH_UNLOCK.marathon ? ' · 💀 Boss Rush Marathon unlocked!' : ''}`, 'good', 4.5, 2);
     this.refresh();
     this.G.rush?.refresh();
   }

@@ -7700,6 +7700,23 @@ try {
     shop.paint.phoenix = await coat();
     await hp.click('#hangar .paint-tile[data-paint="paper"]');
     shop.paint.paper = await coat();
+    // Boss Decals (hangar.js): a save with no boss beaten shows only the hint and refuses a pick; two bosses beaten give
+    // NONE plus their two badges; a pick puts the badge on both wings, is saved, and moves to another plane's wings.
+    shop.decal = await hp.evaluate(() => {
+      const G = window.G, H = G.hangar, q = (c) => [...document.querySelectorAll(`#hangar ${c}`)];
+      const empty = { tiles: q('.decal-tile').length, refused: !H.decorate('kingDrone'), caption: q('.decal-shop .paint-caption')[0].textContent };
+      G.achievements.state.set.bosses.push('kingDrone', 'gooseQueen');
+      H.refresh();
+      return { empty, tiles: q('.decal-tile').map((t) => t.dataset.decal).join(), head: q('.decal-shop h3')[0].textContent };
+    });
+    await hp.click('#hangar .decal-tile[data-decal="gooseQueen"]');
+    const wings = () => hp.evaluate(() => { const G = window.G, n = []; G.player.model.group.traverse((o) => { if (o.userData.decal) n.push(o.userData.decal); }); return { id: G.hangar.decal, icon: G.player.decal, kind: G.player.model.kind, onPlane: n.join(), on: document.querySelector('#hangar .decal-tile.on')?.dataset.decal, saved: localStorage.getItem('landed.decal') }; });
+    shop.decal.picked = await wings();
+    await hp.evaluate(() => window.G.hangar.fly('pup'));
+    shop.decal.swapped = await wings();
+    await hp.evaluate(() => window.G.hangar.fly('dart'));
+    await hp.click('#hangar .decal-tile[data-decal="none"]');
+    shop.decal.cleared = await wings();
     await hp.keyboard.press('Enter');
     shop.enterStarted = await hp.evaluate(() => window.G.started);
     await hp.keyboard.press('Escape');
@@ -9363,6 +9380,10 @@ try {
     [Object.values(shop.paint.five).filter((t) => !t.off).length === 5 && shop.paint.five.storm && !shop.paint.five.storm.off && shop.paint.five.sorbet.off === false && shop.paint.five.cola.off && shop.paint.storm.name === 'Storm Chaser' && !shop.paint.storm.glow && shop.paint.storm.tiles.storm.on && !shop.paint.storm.tiles.factory.on && shop.paint.storm.head.includes('5/13') && shop.paint.storm.caption.startsWith('Storm Chaser'), `paint shop: a career best of Level 5 unlocks five liveries; Storm Chaser paints the plane at once, no glow (${JSON.stringify(shop.paint.storm)})`],
     [shop.paint.phoenix.name === 'Phoenix' && shop.paint.phoenix.glow && shop.paint.paper.name === 'Paper Plane' && !shop.paint.paper.glow, `paint shop: Phoenix's trim glows, and Paper Plane after it leaves no glow (${JSON.stringify({ phoenix: shop.paint.phoenix, paper: shop.paint.paper })})`],
     [shop.reloaded.livery === 'paper' && shop.reloaded.skin === 'Paper Plane' && shop.flight.skin === 'Paper Plane' && shop.newPaint, `paint shop: the livery survives a reload and a fresh run, and a career-best promotion announces new paint (${JSON.stringify({ livery: shop.reloaded.livery, skin: shop.reloaded.skin, flight: shop.flight.skin, newPaint: shop.newPaint })})`],
+    [shop.decal.empty.tiles === 0 && shop.decal.empty.refused && shop.decal.empty.caption.startsWith('Beat a boss') && shop.decal.tiles === 'none,kingDrone,gooseQueen' && shop.decal.head.includes('2/')
+      && shop.decal.picked.id === 'gooseQueen' && shop.decal.picked.on === 'gooseQueen' && shop.decal.picked.saved === 'gooseQueen' && shop.decal.picked.onPlane === '🪿,🪿'
+      && shop.decal.swapped.kind === 'pup' && shop.decal.swapped.onPlane === '🪿,🪿' && shop.decal.cleared.onPlane === '' && !shop.decal.cleared.icon && shop.decal.cleared.on === 'none',
+      `boss decals: earned badges only, a pick puts it on both wings, it moves to another plane, and NONE clears it (${JSON.stringify(shop.decal)})`],
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
     [shop.lore.open && shop.lore.n === 30 && shop.lore.sub.startsWith('1/30') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 29 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 30 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
     [shop.flight.started && shop.flight.kind === 'dart' && shop.flight.inScene && shop.flight.finite && !shop.flight.dead, `hangar: the picked plane takes off and flies (${JSON.stringify(shop.flight)})`],

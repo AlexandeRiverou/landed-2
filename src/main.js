@@ -87,6 +87,7 @@ G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins)
 G.recap = new Recap(G); // the Game Over card's run recap: eight stats that count up, with per-stat bests
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
 G.bossbook = new BossBook(G); // the Boss Book: a page per boss, locked until it's beaten in a normal flight
+G.hangar.wearDecal(); // the boss decal you picked, now that the bosses beaten are loaded
 G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Room's list, loaded just now)
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
