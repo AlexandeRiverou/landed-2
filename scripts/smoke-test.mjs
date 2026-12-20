@@ -5842,10 +5842,15 @@ try {
     const { TYPES } = await import('./src/enemies.js');
     const own = Object.keys(TYPES).filter((k) => TYPES[k].lands);
     out.perLand = {}; out.stray = [];
+    // The Haunted Hollow and the Lost Temple (the last two lands) are read without flying there, their picks rolled
+    // aside, so this check takes the same rolls and ends in the same world as before they existed.
+    const LATE = ['Haunted Hollow', 'Lost Temple'];
+    const late = { picks: (z) => { const i0 = G.zones.index, seen = new Set(); G.zones.index = ZONES.indexOf(z); try { for (let k = 0; k < 800; k++) seen.add(E.pickType()); } finally { G.zones.index = i0; } return seen; } };
+    window.__smokeAside(late, 'picks');
     for (const z of ZONES) {
       if (z.siege) continue;
-      into(z.name);
-      const seen = new Set(); for (let k = 0; k < 800; k++) seen.add(E.pickType());
+      const seen = LATE.includes(z.name) ? late.picks(z) : (into(z.name), new Set());
+      if (!LATE.includes(z.name)) for (let k = 0; k < 800; k++) seen.add(E.pickType());
       out.perLand[z.name] = own.filter((t) => seen.has(t));
       for (const t of out.perLand[z.name]) if (!TYPES[t].lands.includes(z.name)) out.stray.push(`${t}@${z.name}`);
     }
