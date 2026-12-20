@@ -9326,12 +9326,14 @@ try {
       const hp = p.health, lives = p.lives, v0 = p.speed, s1 = G.score, b0 = TR.bumps;
       at(D.r * 0.5); G.step(1 / 30);
       out.bumped = TR.bumps - b0;
+      out.bumpScore = G.score - s1; // the bump itself scores nothing
       out.shoveUp = TR.shove.y >= 0 && TR.shove.length() > 10;
       out.slower = p.speed < v0;
       const g0 = TR.gap(c, p.pos);
       step(10);
       out.clearing = +(TR.gap(c, p.pos) - g0).toFixed(1);
-      out.harmless = p.health === hp && p.lives === lives && G.score === s1;
+      out.harmless = p.health >= hp && p.lives === lives && out.bumpScore === 0; // no damage (the hull may still be regenerating)
+      out.hp = [+hp.toFixed(1), +p.health.toFixed(1)];
       // Left far behind, they go.
       p.pos.x += 3000; p.prevPos.copy(p.pos); step(2);
       out.gone = !TR.craft.includes(c);
