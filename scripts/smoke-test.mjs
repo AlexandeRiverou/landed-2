@@ -2967,7 +2967,10 @@ try {
     }
     out.zoneBanner = [...document.querySelectorAll('#banner li')].map((l) => l.textContent);
     out.zones = [];
-    const zoneCount = (await import('./src/zones.js')).ZONES.length;
+    const { ZONES: ALL } = await import('./src/zones.js'), zoneCount = ALL.length;
+    // The Haunted Hollow and the Lost Temple (the last two) load in their own check below, so this loop takes the same
+    // rolls and ends in the same land (Alien World) as before they existed, and the checks after it fly the same world.
+    const LATE = ['Haunted Hollow', 'Lost Temple'];
     const { CURVE, AXIS_CURVE, CURVE_AXIS } = await import('./src/curve.js');
     const { PROPS } = await import('./src/models.js');
     const instances = (type, fn) => { // every placed (not blown-away) instance of a prop type in the loaded chunks
@@ -2981,6 +2984,7 @@ try {
     const COUNTRY = ['picnicTable', 'tractor', 'camperVan', 'skiLift', 'gasStation'];
     out.countrySeen = {};
     for (let i = 0; i < zoneCount; i++) {
+      if (LATE.includes(ALL[i].name)) continue;
       G.zones.enter(i);
       step(90);
       const z = G.zones.current, pp = G.player.pos;
@@ -7497,11 +7501,23 @@ try {
     const into = (name) => { G.zones.enter(ZONES.findIndex((z) => z.name === name)); G.objectives.cooldown = 1e9; clear(); };
     const find = (k) => { for (let n = 0; n < 60 && !HT[k]; n++) { step(15); p.pos.addScaledVector(p.forward, 40); } return HT[k]; };
     const V = p.pos.constructor, w = new V(), loc = new V();
+    const { CURVE, AXIS_CURVE, CURVE_AXIS } = await import('./src/curve.js');
+    out.rows = []; // the same per-zone readings as the "every zone loads" loop, which leaves these two lands to this check
+    const row = () => {
+      step(90);
+      const z = G.zones.current, pp = p.pos, ground = G.terrain.surfaceHeight(pp.x, pp.z), roof = G.terrain.ceilingHeight(pp.x, pp.z);
+      out.rows.push({
+        name: z.name, ground: Math.round(ground), asteroids: G.zones.asteroids.list.length,
+        roof: Number.isFinite(roof) ? Math.round(roof) : null, gap: Number.isFinite(roof) ? Math.round(roof - ground) : null,
+        planeUnderRoof: pp.y < roof, curve: +(CURVE.value * 1e4).toFixed(2),
+        axisCurve: +(AXIS_CURVE.value * 1e4).toFixed(2), axis: [CURVE_AXIS.value.x, CURVE_AXIS.value.y], sea: G.world.seaLevel,
+      });
+    };
     window.__smokeHollow = true; window.__smokeTemple = true;
     out.zones = ZONES.slice(-2).map((z) => `${z.name}:${z.setPiece}`).join();
     into('Meadowlands'); step(30); out.meadow = !!(HT.tree || HT.temple);
     // ---- Haunted Hollow
-    into('Haunted Hollow');
+    into('Haunted Hollow'); row();
     const tr = find('tree');
     out.tree = !!tr;
     if (tr) {
@@ -7527,8 +7543,7 @@ try {
       out.boop = { score: G.score - s0, spin: gh.spinT > 0, hits: hits.length };
     }
     // ---- Lost Temple
-    into('Lost Temple');
-    out.templeInHollow = false;
+    into('Lost Temple'); row();
     const tp = find('temple');
     out.temple = !!tp && !HT.tree;
     if (tp) {
@@ -7579,6 +7594,7 @@ try {
     G.zones.enter(0);
     return out;
   }})()`);
+  report.zones.push(...(report.hollowTemple.rows || []));
 
   // Thermals: rising warm air over Canyon Country and Volcano Land (no other land). A column on dry ground lifts you
   // hard, eased in (strongest at the core, nothing outside it), "+10 Riding the thermal!" once per column after 1.2 s;
