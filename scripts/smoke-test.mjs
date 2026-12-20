@@ -7815,6 +7815,44 @@ try {
     await ctx.close();
   }
 
+  // Back to the main menu: Escape pauses, 🏠 MAIN MENU on the pause card goes back to the title card with nothing
+  // running; TAKE OFF starts a fresh run; on Game Over the same button goes back to the title too. On a touchscreen the
+  // ⏸ button pauses. A short-lived context of its own.
+  const home = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const mp = await guard(await ctx.newPage());
+    await mp.goto(origin + '/');
+    await mp.waitForFunction(() => window.G && window.G.step, null, { timeout: 30000 });
+    await mp.evaluate(() => { window.G.finds.off = true; });
+    const look = () => mp.evaluate(() => {
+      const G = window.G, vis = (id) => !document.getElementById(id).classList.contains('hidden');
+      return { started: G.started, paused: G.paused, over: G.gameOver, title: vis('title'), pause: vis('pause'), gameover: vis('gameover'), score: G.score, lives: G.player.lives };
+    });
+    await mp.click('#start');
+    await mp.evaluate(() => { const G = window.G; for (let i = 0; i < 60; i++) G.step(1 / 60); G.score = 1234; });
+    await mp.keyboard.press('Escape');
+    home.paused = await look();
+    home.btnShown = await mp.isVisible('#pause-menu');
+    await mp.click('#pause-menu');
+    home.title = await look();
+    await mp.click('#start');
+    home.flying = await look();
+    await mp.evaluate(() => { const G = window.G; G.score = 50; G.player.lives = 1; G.player.crash('ground'); });
+    await mp.waitForFunction(() => { const G = window.G; for (let i = 0; i < 30 && !G.gameOver; i++) G.step(1 / 30); return G.gameOver; }, null, { timeout: 20000 }).catch(() => {});
+    home.over = await look();
+    home.overBtn = await mp.isVisible('#go-menu');
+    if (home.overBtn) await mp.click('#go-menu');
+    home.overTitle = await look();
+    // Touch: the ⏸ button shows once the screen is touched and opens the pause card.
+    await mp.click('#start');
+    await mp.evaluate(() => document.body.classList.add('touch'));
+    home.touchShown = await mp.isVisible('#t-pause');
+    await mp.click('#t-pause');
+    home.touchPaused = await look();
+    await ctx.close();
+  }
+
   // Hangar and Lore shelf (hangar.js): a fresh context with 5 hidden coins and one note read. The title card's
   // buttons show both; Dart (3 coins) is bought and flown at once, Twin Hornet (12) is out of reach; Enter in a panel
   // doesn't take off and Escape closes it; the plane and wallet survive a reload; the Lore shelf shows the read note,
@@ -9529,6 +9567,11 @@ try {
     [browserDesktop.count === 2 && browserDesktop.shown === 0, 'desktop: in a browser (no bridge) the Quit and Fullscreen buttons stay hidden'],
     [desk.titleShown && desk.titleCalls === 'fs,quit' && desk.blurred, 'desktop: with the bridge, the title card shows Fullscreen and Quit, and they call it'],
     [desk.pauseShown && desk.pauseCalls === 'fs,quit,quit', 'desktop: with the bridge, the pause card has Quit too'],
+    [home.paused.paused && home.paused.pause && home.btnShown, 'main menu: Escape pauses and the pause card shows MAIN MENU'],
+    [!home.title.started && home.title.title && !home.title.pause && home.title.score === 0, 'main menu: MAIN MENU on the pause card goes back to the title card, the run gone'],
+    [home.flying.started && !home.flying.paused && !home.flying.title, 'main menu: TAKE OFF from the title card flies again'],
+    [home.over.over && home.overBtn && !home.overTitle.started && home.overTitle.title && !home.overTitle.gameover && !home.overTitle.over, 'main menu: Game Over has MAIN MENU too, and it goes back to the title card'],
+    [home.touchShown && home.touchPaused.paused && home.touchPaused.pause, 'main menu: on a touchscreen the ⏸ button opens the pause card'],
     [shop.title[0] === '🛩️ HANGAR · 🪙 5' && shop.title[1] === '📜 LORE · 1/30' && shop.overButtons === 6, `hangar: the title card shows HANGAR with the coin wallet and LORE with notes read, and Game Over has both (and TROPHIES, POSTCARDS and BOSS BOOK) (${JSON.stringify({ title: shop.title, over: shop.overButtons })})`],
     [shop.before.open && shop.before.rows.pup.text === 'FLYING' && shop.before.rows.dart.text === 'BUY' && !shop.before.rows.dart.off && shop.before.rows.hornet.text === 'NEED 7 MORE' && shop.before.rows.hornet.off, `hangar: Sky Pup flying, Dart (3) for sale, Twin Hornet (12) out of reach with 5 coins (${JSON.stringify(shop.before)})`],
     [shop.after.wallet === 2 && shop.after.kind === 'dart' && Math.abs(shop.after.speed - 44 * 1.08) < 0.01 && shop.after.hull === 90 && Math.abs(shop.after.regen - 1.15) < 1e-9 && shop.after.rows.dart.text === 'FLYING' && shop.after.rows.pup.text === 'FLY THIS' && shop.after.sub.startsWith('🪙 2 coins'), `hangar: buying the Dart takes 3 coins and flies it at once (+8% speed, 90 hull, boost refills 15% faster) (${JSON.stringify(shop.after)})`],

@@ -242,10 +242,12 @@ html, body {
 #style-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5fa2, #ffd54a); }
 #style-mult { min-width: 30px; text-align: right; color: #ff5fa2; font-size: 12px; }
 #t-missile.hidden, #t-engine.hidden { display: none; }
+/* Touch ⏸ (no Escape key on a touchscreen): a small button above the rest, opens the pause card. */
+#t-pause { width: 48px; height: 48px; font-size: 20px; align-self: flex-end; margin-bottom: 6px; }
 /* Touch 🔑 (Engine Cut-off, engine.js): a smaller button under the rest; dark while the engine is cut. */
 #t-engine { width: 60px; height: 60px; font-size: 24px; align-self: center; }
 #t-engine.cut { background: rgba(40, 40, 60, 0.7); box-shadow: 0 0 0 3px #ffd23a; }
-@media (max-height: 420px) { .tbtn { width: 70px; height: 70px; } #t-engine { width: 52px; height: 52px; } #touch-controls { gap: 10px; } }
+@media (max-height: 420px) { .tbtn { width: 70px; height: 70px; } #t-engine { width: 52px; height: 52px; } #t-pause { width: 42px; height: 42px; margin-bottom: 0; } #touch-controls { gap: 10px; } }
 /* Touch 🚀 while reloading: grayed out, a circle fills round the edge (--reload, set by missiles.js). */
 #t-missile { position: relative; font-size: 30px; }
 #t-missile.reloading { background: rgba(120, 120, 130, 0.55); color: rgba(255, 255, 255, 0.45); }
@@ -809,6 +811,9 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
    PNG except what photomode.js bakes in itself (the look and the vignette). */
 .photo-btn { margin-top: 12px; font-size: 16px; padding: 7px 20px; border-radius: 12px; background: linear-gradient(135deg, #ffffff, #dff3ff); box-shadow: 0 4px 0 var(--ink); }
 .photo-btn:hover { background: linear-gradient(135deg, #ffffff, #c8eaff); }
+/* 🏠 MAIN MENU on the pause and Game Over cards: a quiet button under the rest, back to the title card. */
+.home-btn { margin-top: 12px; font-size: 14px; padding: 6px 16px; border-radius: 12px; background: #fff; box-shadow: 0 3px 0 var(--ink); }
+.home-btn:hover { background: #f4f0ff; }
 body.photo #ui, body.photo #trophy-toast, body.photo #postcard-toast, body.photo #pullup-glow, body.photo #dev-hint, body.photo #pause { display: none !important; }
 #photo { position: fixed; inset: 0; z-index: 15; touch-action: none; cursor: grab; user-select: none; color: #fff; }
 #photo:active { cursor: grabbing; }
