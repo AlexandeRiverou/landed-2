@@ -220,10 +220,10 @@ one (Grumbleglobe has its Grumblings). Each uses one of three shared moves (TYPE
   holds a spot off to one side ahead of you; when its thruster and eye swell (1.1 s, a rising hum) it locks on to
   where you'll be and charges at 150 m/s (24 hull). Turn or climb when it lights up. Also in Planet Pebble and Ringworld.
 - **Swoopers** (in threes or fours; one at a time puffs up, then dives into you): **Flying Squirrels** (Meadowlands,
-  Autumn Woods, Giant's Garden, Ringworld; 12 hull; tail-shy: they only dive from in front, a dive commits 35 m out so
+  Autumn Woods, Giant's Garden, Ringworld, Lost Temple; 12 hull; tail-shy: they only dive from in front, a dive commits 35 m out so
   a hard turn or roll makes it overshoot, and one on your tail for 2 s, or any stunt, makes it tumble off and come back
   round in front, harmless on the way), **Hail Sprites** (Frozen Peaks, Hollow Peaks, Stratosphere;
-  10 hull), **Crystal Bats** (Crystal Caverns, Alien World; 2 hits each, 12 hull), **Glitch Bugs** (Metropolis, Neon
+  10 hull), **Crystal Bats** (Crystal Caverns, Alien World, Haunted Hollow; 2 hits each, 12 hull), **Glitch Bugs** (Metropolis, Neon
   Grid, Blockland; 12 hull).
 - **Ambushers** (hide under the ground, a glowing ring gives them away, pop up and spit a 3-shot fan; safe from
   bullets while under): **Spore Popper** (Mushroom Forest, Alien World), **Sand Noodle** (Canyon Country, Dune Sea,
@@ -271,7 +271,14 @@ colours, props, sky, weather and music mood. There are 30, in order:
   every vertex down by its squared distance from the camera; gameplay stays flat).
 - **Ringworld:** you live on the inside of a ring. The ground curves **up** on both sides across one axis and stays
   flat along it, and the far side of the ring arches overhead.
-- Alien World. Then it loops for lap 2.
+- Alien World.
+- **Haunted Hollow:** back down to Earth at twilight. Crooked trees, fireflies and the **Lantern Tree**: a huge friendly
+  tree whose hollow trunk you can fly through (+30), glowing pumpkin lanterns swinging from its branches and a band of
+  friendly ghosts circling its crown (buzz one for +10 "Boo!", up to 3). The trunk is solid. (`src/hollowtemple.js`)
+- **Lost Temple:** jungle ruins and the **Temple of Rolling Stones**: a stepped temple wrapped in swaying vines. Its
+  shrine's stone face lights up and rolls great stone balls down the stairs and along a long causeway towards you, into
+  a pit. Fly through the shrine for +30, slip past a rolling stone close but clean for +15. Temple and stones are solid.
+  Then it loops for lap 2.
 
 The current zone and how many objectives until the next show under your rank. Random world changes still happen inside
 a zone, but can't break its identity. To add or change a zone, see [`docs/zones.md`](docs/zones.md).
@@ -361,7 +368,7 @@ best run counts daily flights too. `Daily.record()` is where a Steam leaderboard
 Bosses, Explorer), each Bronze, Silver, Gold or Platinum: a first objective, a butter landing (and 10 of them), a loop,
 all three stunts, 10 par times, 5 objectives in a row without hints, 5 s inside a hollow mountain (anywhere in a Hollow Peaks tunnel, mouth to mouth; a second out doesn't start the count over), a first kill, 100 kills, a x3 streak, every
 power-up, a meteor shot down, a first boss, 10 different bosses, every boss (Grumbleglobe too), Grumbleglobe, the carrier deck (a secret until won), 10 lands in
-one flight, all 30 lands, a hidden coin, every lore note, a bought plane, every plane and 10,000 points in one flight. A gold toast
+one flight, all 32 lands, a hidden coin, every lore note, a bought plane, every plane and 10,000 points in one flight. A gold toast
 slides in at the top when one unlocks. The **🏆 TROPHIES** button (title and Game Over cards) opens the Trophy Room:
 a progress ring, tier counts, and every trophy on a wooden shelf with its medal, progress bar or the day it was won;
 new ones wear a NEW ribbon until you've seen them. Coins, notes and planes found before achievements existed count; hop landings (no points) don't count, and trophies
@@ -372,7 +379,7 @@ Saved in `localStorage` (`landed.achievements`). Each has a Steamworks API name,
 **Zone postcards** (`src/postcards.js`): every land has its own painted "Greetings from" postcard (canvas art from a
 small per-land recipe in `RECIPES`: sky, silhouettes, a motif, a stamp and a postmark; the same every time). The first
 time you fly in a land you've never had, 1.5 s after its name card has gone, the card is yours and a small tilted copy
-slides in (bottom-right; top-centre on touch) with "7/30 lands found", holds 5 s and slides away. It never pauses or
+slides in (bottom-right; top-centre on touch) with "7/32 lands found", holds 5 s and slides away. It never pauses or
 takes clicks, and it waits while a lore card, a trophy toast or a boss is up (trophy toasts wait for it too). The
 **📮 POSTCARDS** button (title and Game Over cards) opens the Album: all 30 in journey order, found ones flip to a note on
 the back with the day found, missing ones are a blank "?". Lands visited before postcards existed (the Globetrotter
@@ -872,7 +879,7 @@ finger out of its corner, and nothing happens. The menu pauses the game, silence
 Close it with `Esc`, the ✕ button, or the same 3 s hold. It's a testing aid, so it's deliberately left off the title
 card.
 
-- **Zones:** jump straight to any of the 30 zones (the next zone change is a full zone's worth of objectives away).
+- **Zones:** jump straight to any of the 32 zones (the next zone change is a full zone's worth of objectives away).
 - **Bosses:** start any of the 20, with an optional modifier and the Twins checkbox. Fort Grumpington needs flat land
   (where there is none, King Drone comes instead and you get a notice). HMS Overkill always comes: the menu finds open
   sea round you (up to 6 km out) and puts you 600 m off it, or, in a zone with none, flies you to the Tropical

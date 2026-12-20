@@ -102,6 +102,11 @@ export const THEMES = {
   crystal: { tumbleweed: 'crystal', iceberg: 'crystal', rock: 'crystal', rockB: 'crystal', pine: 'crystal', snowPine: 'crystal', deadTree: 'crystal', cactus: 'crystal' },
   gnome: { scarecrow: 'gnome', snowman: 'gnome', flowers: 'gnome', bush: 'gnome', rock: 'gnome', cactus: 'gnome', rockB: 'gnome' },
   spooky: { appleTree: 'deadTree', flowers: 'rock', scarecrow: 'deadTree', roundTree: 'deadTree', pine: 'deadTree', birch: 'deadTree', palm: 'deadTree', snowPine: 'deadTree', bush: 'rock', house: 'castleTower' },
+  temple: {
+    house: 'ruins', barn: 'ruins', windmill: 'moai', castleTower: 'ruins', gasStation: 'ruins', igloo: 'ruins', radioTower: 'totemPole', lighthouse: 'totemPole',
+    scarecrow: 'totemPole', snowman: 'totemPole', pine: 'palm', snowPine: 'palm', birch: 'palm', cactus: 'palm', deadTree: 'roundTree',
+    haybale: 'rockB', tractor: null, camperVan: null, picnicTable: 'rock', skiLift: 'palm', sheep: null, cow: null, ferrisWheel: 'ruins',
+  },
   tropical: { appleTree: 'palm', snowman: 'parasol', igloo: 'sandcastle', skiLift: 'palm', pine: 'palm', roundTree: 'palm', birch: 'palm', snowPine: 'palm', cactus: 'palm', deadTree: 'palm' },
   construction: { haybale: 'trafficCone', tumbleweed: 'trafficCone', rock: 'trafficCone', bush: 'trafficCone', cactus: 'trafficCone', rockB: 'trafficCone', gnome: 'trafficCone' },
   lunar: { roundTree: 'rock', pine: 'rockB', birch: 'rock', bush: 'rockB', palm: 'rock', snowPine: 'rockB', cactus: 'rock', deadTree: 'rockB', appleTree: 'rock', flowers: null, haybale: 'rockB', sheep: null, cow: null, scarecrow: null, house: 'crystal', gnome: null, picnicTable: null, tractor: null, camperVan: 'rockB', skiLift: null, gasStation: 'ruins' },
