@@ -112,6 +112,8 @@ try {
   // Every page records page and console errors, and gets no network beyond the local server.
   const guard = async (page) => {
     await seedRandom(page);
+    // Sky traffic (traffic.js) roams every land: off while other systems are measured; its own check turns it on.
+    await page.addInitScript(() => { window.__smokeNoTraffic = true; });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
@@ -9284,9 +9286,84 @@ try {
     return out;
   });
 
+  // Sky traffic (traffic.js): every land has friendly craft, each land its own look (the open sky: airliners, balloons,
+  // airships; the caves: lantern balloons between floor and roof; the reef: submarines; space: shuttles and airships).
+  // They move and keep animating; flying close past one pays +5 once; a bump does no damage, nudges you off (never
+  // down) and slows you a little; far behind, they go. (Last on this page: a new page.evaluate shifts later seeds.)
+  report.traffic = await page.evaluate(async () => {
+    const { TRAFFIC } = await import('./src/traffic.js');
+    const { ZONES } = await import('./src/zones.js');
+    const G = window.G, p = G.player, E = G.enemies, O = G.objectives, TR = G.zones.traffic, out = {};
+    const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
+    const zi = (n) => ZONES.findIndex((z) => z.name === n);
+    const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.step(1 / 30); } };
+    out.offInTests = TR.off;
+    try {
+      Object.assign(G, { paused: false, gameOver: false, relax: false });
+      Object.assign(p, { god: true, dead: false, lives: 99, landed: null, maneuver: null });
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      O.cooldown = 1e9; E.clearAll(); E.spawnTimer = 1e9;
+      TR.off = false;
+      const visit = (name) => {
+        G.zones.enter(zi(name)); E.clearAll();
+        for (let k = 0; k < 60 && TR.craft.length < 2; k++) step(15);
+        return [...new Set(TR.craft.map((c) => c.kind))].sort().join();
+      };
+      out.cave = visit('Crystal Caverns');
+      out.caveFits = TR.craft.every((c) => c.y >= G.terrain.surfaceHeight(c.x, c.z) && c.y + 28 <= G.terrain.ceilingHeight(c.x, c.z));
+      out.reef = visit('Sunken Reef');
+      out.space = visit('Low Orbit');
+      out.meadow = visit('Meadowlands');
+      out.count = TR.craft.length;
+      const c = TR.craft.find((x) => x.kind !== 'balloon') || TR.craft[0];
+      if (!c) return out;
+      // They move, and keep moving parts.
+      const x0 = c.x, z0 = c.z, y0 = c.y, r0 = c.group.userData.body.rotation.z;
+      step(30);
+      out.moved = +Math.hypot(c.x - x0, c.z - z0).toFixed(1);
+      out.animated = c.group.userData.body.rotation.z !== r0;
+      // A close pass: hold the craft still, park the plane just off its side, then well clear: +5, once.
+      c.speed = 0;
+      const D = TRAFFIC[c.kind], side = p.pos.clone();
+      const at = (d) => {
+        side.set(c.dir.z, 0, -c.dir.x).normalize(); // beside it (a balloon: any side)
+        p.pos.set(c.x + side.x * d, c.kind === 'balloon' ? c.y + 10 : c.y, c.z + side.z * d); p.prevPos.copy(p.pos); TR.shove.set(0, 0, 0);
+      };
+      const s0 = G.score;
+      step(5, () => at(D.r + TRAFFIC.plane + 15));
+      step(5, () => at(D.r + TRAFFIC.plane + TRAFFIC.pass + 40));
+      out.pass = G.score - s0;
+      step(5, () => at(D.r + TRAFFIC.plane + 15));
+      step(5, () => at(D.r + TRAFFIC.plane + TRAFFIC.pass + 40));
+      out.passOnce = G.score - s0;
+      // A bump: no damage, no lives lost, no score; slower, nudged off sideways or up, never down.
+      const hp = p.health, lives = p.lives, v0 = p.speed, s1 = G.score, b0 = TR.bumps;
+      at(D.r * 0.5); G.step(1 / 30);
+      out.bumped = TR.bumps - b0;
+      out.bumpScore = G.score - s1; // the bump itself scores nothing
+      out.shoveUp = TR.shove.y >= 0 && TR.shove.length() > 10;
+      out.slower = p.speed < v0;
+      const g0 = TR.gap(c, p.pos);
+      step(10);
+      out.clearing = +(TR.gap(c, p.pos) - g0).toFixed(1);
+      out.harmless = p.health >= hp && p.lives === lives && out.bumpScore === 0; // no damage (the hull may still be regenerating)
+      out.hp = [+hp.toFixed(1), +p.health.toFixed(1)];
+      // Left far behind, they go.
+      p.pos.x += 3000; p.prevPos.copy(p.pos); step(2);
+      out.gone = !TR.craft.includes(c);
+    } finally {
+      TR.off = true; G.step(1 / 30);
+      E.spawnTimer = keep.timer; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ traffic: q }) => q && q.offInTests === true && q.cave === 'balloon' && q.caveFits && q.reef === 'airship' && /^(airship|liner)(,(airship|liner))?$/.test(q.space) && q.meadow && q.count >= 2 && q.moved > 5 && q.animated && q.pass === 5 && q.passOnce === 5 && q.bumped === 1 && q.shoveUp && q.slower && q.clearing > 3 && q.harmless && q.gone)(report), `sky traffic: every land has friendly craft in its own look (lantern balloons inside the caves, submarines on the reef, shuttles and airships in space); they move and animate; a close pass pays +5 once; a bump does no harm, slows you and nudges you off (never down); far behind, they go (${JSON.stringify(report.traffic)})`],
     [(({ aces: a }) => a && a.ready && a.relaxBlocks && a.hook && a.notYet && a.due && !a.early && a.arrived && a.allNames && a.hp === '5,5,5' && a.behind && a.bar.includes('Sour Kestrels') && a.arriveToast
       && a.breakFrames < 900 && a.regulars === 0 && a.fired && a.regroup && a.reform && a.downToast && a.angry && a.newLead && a.lastToast && a.gain === a.expect && a.allToast && a.over && a.noCoins && a.barGone
       && a.visit2 && a.later && a.fleeing && a.wentHome && a.dev)(report), `ace squadron: every 3 new lands, 10 s later, the Sour Kestrels (Captain Vinegar, Lieutenant Gripe, Lieutenant Huffle) arrive from behind with a bar, regulars hold off, the V breaks into attack runs that fire bursts, then regroups; each one down is called out, all three pay the squadron bonus (no coins); visit 2 is tougher; time up, the rest fly home (${JSON.stringify(report.aces)})`],
