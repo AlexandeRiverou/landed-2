@@ -33,12 +33,12 @@ export const LANTERN = {
 export const TEMPLE = {
   near: 650, far: 950,
   drop: 1700,
-  foot: 62, slope: 18,
+  foot: 62, slope: 26,    // (the first tier is sunk deeper than this, so it never floats)
   tiers: 5, half: 60, step: 9, tierH: 12, // the stepped pyramid: base half-width, inset per tier, tier height
   stairW: 9,              // half the front stairway's width
   shrine: { open: 8, openH: 20, pillar: 6, depth: 9, lintel: 6 }, // the shrine on top: half the opening's width etc.
   causeway: 250,          // how far the stones roll out in front, towards you
-  roadSlope: 26,          // how far the causeway's ground may rise or fall from the temple's foot
+  roadSlope: 45,          // how far the causeway's ground may rise or fall from the temple's foot
   ball: 7, balls: 2,      // stone radius, stones in play
   every: [3, 5],          // s between a stone dropping into the pit and the next rolling out
   speed: { stairs: 20, road: 24 }, // m/s
@@ -371,9 +371,9 @@ export class HollowTemple {
     });
     const G = this.G, g = new THREE.Group(), geos = [];
     const mesh = (geo, mat, parent = g) => { geos.push(geo); const o = new THREE.Mesh(geo, mat); parent.add(o); return o; };
-    // The stepped pyramid (the first tier sunk 12 m so it never floats), with a mossy lip on every tier.
+    // The stepped pyramid (the first tier sunk 30 m so it never floats), with a mossy lip on every tier.
     for (let i = 0; i < T.tiers; i++) {
-      const h = this.tierHalf(i), sunk = i === 0 ? 12 : 0;
+      const h = this.tierHalf(i), sunk = i === 0 ? 30 : 0;
       mesh(new THREE.BoxGeometry(h * 2, T.tierH + sunk, h * 2), i % 2 ? M.dark : M.stone).position.y = i * T.tierH + (T.tierH - sunk) / 2;
       mesh(new THREE.BoxGeometry(h * 2 + 1, 1.2, h * 2 + 1), M.moss).position.y = (i + 1) * T.tierH - 0.4;
     }
