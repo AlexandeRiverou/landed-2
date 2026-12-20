@@ -581,6 +581,14 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .paint-tile .paint-plane { width: 60px; height: 52px; flex: none; }
 .paint-tile.on { background: #e6ffe9; box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 3px var(--accent), 0 0 0 5px var(--ink), 0 3px 0 var(--ink); }
 .paint-tile.on span { color: #1a8a3a; }
+/* Boss Decals (hangar.js fillDecals): small badge tiles, one per boss beaten. */
+.decal-shop { margin-top: 2px; }
+.decal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+.decal-tile { margin: 0; padding: 0; min-height: 46px; font-size: 24px; line-height: 1; border-radius: 50%; aspect-ratio: 1; background: #fff6dc; box-shadow: inset 0 0 0 3px #d4a72c, 0 3px 0 var(--ink); }
+.decal-tile:hover { background: #fff3c4; }
+.decal-tile:focus-visible { outline: 3px solid #3a6ad8; outline-offset: 2px; }
+.decal-tile.decal-none { font-size: 11px; font-weight: 800; background: #ffffff; box-shadow: 0 3px 0 var(--ink); }
+.decal-tile.on { background: #e6ffe9; box-shadow: inset 0 0 0 3px #1a8a3a, 0 0 0 3px var(--ink), 0 3px 0 var(--ink); }
 .paint-tile.locked, .paint-tile.locked:active { cursor: default; opacity: 1; background: #ece8f4; transform: none; box-shadow: 0 3px 0 var(--ink); }
 .paint-tile.locked b, .paint-tile.locked span { color: #6a6478; }
 /* Glowing liveries: the trim lights up on the tile as it does on the plane, with a slow shine across the tile. */
