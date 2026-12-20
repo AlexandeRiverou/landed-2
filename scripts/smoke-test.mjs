@@ -9246,7 +9246,7 @@ try {
       out.ready = A.ready();
       out.gates = { started: G.started, campaign: !!G.campaign?.on, rush: !!G.rush?.on, vault: !!G.portals?.vault, planet: !!E.planet(), calm: !!O.current?.calm, boss: E.list.some((e) => e.boss) };
       G.relax = true; out.relaxBlocks = !A.ready(); G.relax = false;
-      out.hook = G.zones.onObjectiveComplete.toString().includes('aces');
+      out.hook = G.zones.advance.toString().includes('aces'); // on into a new land (through the next-land portal)
       A.landed(); A.landed(); out.notYet = !A.due;
       A.landed(); out.due = A.due && A.wait === ACES.delay;
       out.early = run(Math.round(ACES.delay * 30) - 20, () => !!A.squad) < Math.round(ACES.delay * 30) - 20;
@@ -9577,7 +9577,7 @@ try {
     [firstPowerupTimer > 0 && firstPowerupTimer <= 25, `the first power-up comes within 25 s of take-off (timer at boot: ${firstPowerupTimer})`],
     [report.bulletCrater > 1 && report.orbCrater > 1, 'bullets and orbs that hit the ground leave craters'],
     [report.pit.depth >= 30 && report.pit.mesh >= 25 && report.pit.cellMax <= 100, 'a 20-bullet burst digs a 30 m+ pit that shows on the mesh within 0.2 s, and crater lists stay short'],
-    [((r) => r.open && r.ahead > 150 && r.scale > 0.9 && r.picture && /portal to .* is open/.test(r.label) && r.stayed && r.follow.d3 < r.follow.d0 - 30 && r.follow.d3 < 130 && r.follow.behind && r.follow.following && r.follow.clear > 16 && r.stillHere && r.through)(report.nextPortal), `next-land portal: finishing a land opens a portal ahead showing the next land, you can stay, it follows you when you fly past, and flying through it takes you on (${JSON.stringify(report.nextPortal)})`],
+    [((r) => r.open && r.ahead > 150 && r.scale > 0.9 && r.picture && /portal to .* is open/.test(r.label) && r.stayed && r.follow.d3 < r.follow.d0 - 30 && r.follow.d3 < 125 && r.follow.behind && r.follow.following && r.follow.clear > 16 && r.stillHere && r.through)(report.nextPortal), `next-land portal: finishing a land opens a portal ahead showing the next land, you can stay, it follows you when you fly past, and flying through it takes you on (${JSON.stringify(report.nextPortal)})`],
     [report.zoneAdvanced, 'completing objectives advances to the next zone (through the portal)'],
     [(({ zoneShift: z }) => z.pending && z.at1.far < 0.6 && z.at1.rebuilt && (z.gap0 < 0.05 || z.gap2 > z.gap0 * 0.25) && z.far15 > 0.9 && z.gap15 < 0.02 && !z.stale15)(report), `a new zone eases in: fog bank before the land swaps, slow sky blend, clear again after 15 s (${JSON.stringify(report.zoneShift)})`],
     [report.zones.length >= 30, 'every zone loads (30+)'],

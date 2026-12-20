@@ -15,6 +15,7 @@ export const NEXT_PORTAL = {
   ahead: 230,     // m ahead of you where it opens
   grow: 1.6,      // s it takes to paint itself open
   trail: 95,      // m behind you where it waits once it follows
+  fightTrail: 260, // m behind you while a boss or the aces are up: it keeps out of the fight
   far: 420,       // m: this far away (anywhere) and it comes after you
   behind: -0.25,  // it follows while it's behind you: (portal - you) · forward < behind × distance
   near: 70,       // m: closer than this it never moves, so you can line up
@@ -48,7 +49,7 @@ export class NextPortal {
     mesh.lookAt(_w.copy(pos).add(normal));
     mesh.scale.setScalar(0.01);
     G.scene.add(mesh);
-    this.gate = { index, name, mesh, pos: mesh.position, normal: normal.clone(), t: 0, following: false, told: false, hum: 0 };
+    this.gate = { index, name, mesh, pos: mesh.position, normal: normal.clone(), t: 0, following: false, told: false, hum: 0, sealed: false, toldSealed: false };
     G.audio.sparkle();
     return this.gate;
   }
@@ -88,11 +89,17 @@ export class NextPortal {
     g.t += dt;
     this.animate(g, dt);
     if (p.dead) return;
+    // In a fight (a boss, a world boss, the Sour Kestrels) it's sealed: flying through doesn't whisk you out of it.
+    const O = G.objectives, fight = !!(O.current?.boss || O.current?.siege || G.aces?.squad || G.enemies.list.some((e) => e.boss));
+    if (fight !== g.sealed) { g.sealed = fight; g.mesh.userData.swirl.material.color.set(fight ? '#888888' : '#ffffff'); }
     // Through it: the plane crossed the window's plane this frame, inside the ring (and didn't just jump there).
     const now = _v.copy(p.pos).sub(g.pos).dot(g.normal), was = _w.copy(p.prevPos).sub(g.pos).dot(g.normal);
     if ((Math.sign(now) !== Math.sign(was) || now === 0) && p.pos.distanceTo(p.prevPos) < NEXT_PORTAL.teleport) {
       _v.copy(p.pos).sub(g.pos);
-      if (_v.addScaledVector(g.normal, -now).length() < NEXT_PORTAL.R - 1) { this.pass(); return; }
+      if (_v.addScaledVector(g.normal, -now).length() < NEXT_PORTAL.R - 1) {
+        if (!fight) { this.pass(); return; }
+        if (!g.toldSealed) { g.toldSealed = true; G.ui.notify('🎨 The portal waits until the fight is over.', 'info', 3, 1); }
+      }
     }
     // Follow: once it's behind you (you flew past it or turned away) or far off, it trails along behind.
     const to = _v.copy(g.pos).sub(p.pos), d = to.length();
@@ -106,12 +113,12 @@ export class NextPortal {
       const flat = _w.copy(p.forward).setY(0);
       if (flat.lengthSq() < 1e-6) flat.set(0, 0, -1);
       flat.normalize();
-      const target = _t.copy(p.pos).addScaledVector(flat, -NEXT_PORTAL.trail);
+      const target = _t.copy(p.pos).addScaledVector(flat, -(fight ? NEXT_PORTAL.fightTrail : NEXT_PORTAL.trail));
       target.y = p.pos.y + 6;
       this.lift(target);
       const step = target.sub(g.pos), gap = step.length();
       const cap = ((p.speed || 0) + NEXT_PORTAL.catchUp) * dt;
-      const move = Math.min(gap * (1 - Math.exp(-dt * 1.5)) + (d > NEXT_PORTAL.far ? cap * 0.5 : 0), cap);
+      const move = Math.min(((p.speed || 0) + gap) * dt, cap, gap); // keeps pace, closing the gap up to catchUp m/s
       if (gap > 1e-3) g.pos.addScaledVector(step, move / gap);
       // Face the plane, upright, so the picture is the first thing you see when you turn round.
       const face = _w.copy(p.pos).sub(g.pos).setY(0);
