@@ -47,6 +47,11 @@ export class Progress {
       next: document.getElementById('xp-next'),
       best: document.getElementById('best'),
     };
+    this.showBest();
+  }
+
+  // The title card's best-run line (boot, and back to the main menu).
+  showBest() {
     if (this.best.score > 0) {
       this.el.best.textContent = `Your best: ${this.best.score} points · Level ${this.best.level} (${rankFor(this.best.level)})`;
     }

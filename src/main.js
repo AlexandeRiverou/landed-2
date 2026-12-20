@@ -400,11 +400,39 @@ function setPaused(v) {
   G.audio.music?.duck(v);
 }
 
+// 🏠 MAIN MENU (pause card, Game Over card): back to the title card. A run left mid-flight ends where it stands: what
+// it banked (best run, coins, finds) is saved, and nothing is recorded as a Daily Flight, rush or chapter try. The next
+// take-off from the title card starts fresh, as on boot.
+function toTitle() {
+  if (!G.started || G.photo.active) return;
+  if (!G.gameOver) G.progress.save();
+  G.relax = false; // straight off, no "back to the action" toast
+  document.body.classList.remove('relax');
+  $('relax-btn').querySelector('.ico').textContent = '☁️';
+  $('relax-btn').querySelector('.lbl').textContent = 'Relax Mode';
+  G.daily.end(); G.rush.end(); G.campaign.end();
+  resetRun(0);
+  G.started = false;
+  G.paused = true;
+  $('pause').classList.add('hidden');
+  $('relax-btn').classList.add('hidden');
+  G.audio.setEngine(0, false);
+  G.audio.music?.duck(false);
+  G.progress.showBest();
+  G.zones.showFurthest();
+  G.hangar.refresh(); G.achievements.refresh(); G.bossbook.refresh(); G.rush.refresh(); G.campaign.refresh(); G.postcards.refresh(); G.daily.refresh();
+  $('title').classList.remove('hidden');
+  $('start').focus();
+}
+
 // Photo mode (V, 📷 on the pause card, Y on a paused pad): a frozen world, a free camera, no HUD, one-key snapshots.
 G.photo = new PhotoMode(G, setPaused);
 $('photo-btn').addEventListener('click', (e) => { e.currentTarget.blur(); G.photo.enter(); });
 $('start').addEventListener('click', start);
 $('resume').addEventListener('click', () => setPaused(false));
+$('pause-menu').addEventListener('click', toTitle);
+$('go-menu').addEventListener('click', toTitle);
+$('t-pause').addEventListener('click', () => setPaused(true));
 $('again').addEventListener('click', () => flyAgain());
 // The run recap's count-up: a tap on the tiles or any key on the Game Over card skips to the final numbers.
 $('go-recap').addEventListener('pointerdown', () => G.recap.finish());

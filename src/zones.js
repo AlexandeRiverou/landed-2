@@ -211,8 +211,12 @@ export class Zones {
     this.el = { label: document.getElementById('zone'), card: document.getElementById('zone-card') };
     this.cardTimer = 0;
     this.siegeDone = false; // this visit's siege (a zone's world boss) has started
-    // The title card's "furthest zone" line (Progress remembers it between visits). A zone the list no longer has: no line.
-    const f = G.progress.furthest, far = f && ZONES[f.index];
+    this.showFurthest();
+  }
+
+  // The title card's "furthest zone" line (Progress remembers it between visits). A zone the list no longer has: no line.
+  showFurthest() {
+    const f = this.G.progress.furthest, far = f && ZONES[f.index];
     if (far) document.getElementById('furthest').textContent = `🗺 Furthest: ${far.name} (zone ${f.index + 1} of ${ZONES.length}${f.lap > 1 ? `, lap ${f.lap}` : ''})`;
   }
 
