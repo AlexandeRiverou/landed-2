@@ -75,6 +75,20 @@ const BOUNCE = { dmg: 12, invuln: 1.0, cd: 0.5, out: 6, minOut: 0.5, moonPad: 4 
 const EYE = { shield: 45, every: 9, open: 5, openMad: 6, twitch: 1, facing: 0.7, held: 6, glareR: 6, glareWarn: 1.2, glareBeam: 0.4, glareDmg: 20, glareAhead: 1, glareOver: 30, camGap: 50, tip: 40, sight: [2, 4], beamOpacity: 0.7, lidOpen: -1.9, dodge: 25, bulge: 20 };
 const HORIZON = 0.15; // the eye only glares at you above its horizon (normal · dir)
 const ROCKS = { n: 2, every: 12, max: 2 };
+// The campaign's final fight (campaign.js finale: chapter 8, story or hard mode): the same planet, tougher but fair.
+// Its gadgets take lap-2 hp, its moons fly lap 2 (faster, a pair of shots per wind-up), Grumblings get the lap-2 cap,
+// Grudge Rocks come from phase `rocksFrom` (not 3, `rockIn` s after the shield drops), and from phase 2 it throws Sulk
+// Rings (RING). Nothing new hits hard: every new attack is telegraphed and can be flown round.
+const FINALE = { rocksFrom: 2, rockIn: 5 };
+// Sulk Rings (finale only, phase 2+): a purple ring glows round the planet's middle for `warn` s (a rumble), then rolls
+// out from it as a wave at `speed` m/s (enemy time) to `max` m. It lies in the plane through the planet's centre and
+// you (tilted toward you, level sideways), with a `gap`° hole `off`° to one side of you, drawn as a hole: climb or dive
+// out of its plane, or slide through the hole. Its tube is `tube` × its radius thick (it thickens as it spreads, and the
+// hit matches what you see, + `pad` m for the plane). A touch costs `dmg` (once per ring; a barrel roll goes through).
+// A ring that rolls past you without touching, within `near` m of its plane or through the hole, pays EYE.dodge. One at
+// a time, every every[phase - 1] s (`first` s after the shield drops), only with you within `range` m, never while the
+// eye twitches or stares (your turn) or the cheeks puff (its other move).
+const RING = { warn: 1.4, speed: 75, max: 560, gap: 60, off: [40, 60], tube: 0.025, pad: 4, dmg: 7, near: 30, every: [0, 11, 8], first: 3, range: 520, color: '#c070ff', opacity: 0.75 };
 const RUBBLE = { n: 8, size: [12, 14], speed: 15, safe: 3 };
 // The finale: `freeze` s shuddering with an "x" for an eye, then over `shrink` s it shrinks to `to` × (ease-in) while
 // spinning up to `spin` rad/s with a long raspberry (at most `puffs` particles a frame), then it bursts.
@@ -92,6 +106,7 @@ const TEXT = {
   phase3: 'MELTDOWN! It\'s cracking. And getting desperate.',
   grumblings: 'Grumblings! Tiny opinions with teeth.',
   noOpinions: 'Grumbleglobe has run out of opinions. Temporarily.',
+  ring: 'Sulk Ring! Climb, dive or fly through its gap.',
   bounce: ['The planet flicked you off. Rude.', 'Grumbleglobe: "Personal space!"', 'Boing. That was your dignity.'],
   glareBack: 'Grumbleglobe is glaring at your back. Swerve!',
   firstEye: 'Right in the eye! It\'s really upset now.',
@@ -279,7 +294,7 @@ function buildPlanet() {
 // ---------- the boss ----------
 
 export class Globe {
-  constructor(G) {
+  constructor(G, finale = false) {
     this.G = G;
     const p = G.player, f = _a.set(p.forward.x, 0, p.forward.z);
     if (f.lengthSq() < 1e-4) f.set(0, 0, -1);
@@ -294,7 +309,8 @@ export class Globe {
     this.face = buildFace(body);
     this.xEye = this.face.x;
     this.cracks = buildCracks(body);
-    this.lap2 = G.zones.lap > 1;
+    this.finale = finale; // the campaign's last fight (FINALE)
+    this.lap2 = G.zones.lap > 1 || finale;
     // Every gadget (and the crown) is a boss part: hit shape, surface normal (local), and its own state.
     const hpK = this.lap2 ? GLOBE.lapHp : 1;
     const part = (obj, kind, s, n) => {
@@ -354,6 +370,12 @@ export class Globe {
     this.moonsDown = 0;
     this.rocks = [];
     this.rockT = 0;
+    // Sulk Rings (finale): one mesh, a torus of radius 1 with RING.gap° left open, scaled to the wave's radius.
+    this.ringMesh = add(group, new THREE.TorusGeometry(1, RING.tube, 6, 96, TAU - RING.gap * DEG), basic(RING.color, RING.opacity, true));
+    this.ringMesh.visible = false;
+    this.ring = null; // { state: 'warn' | 'roll', t, r, u, v, n, gapAt, hit, passed }
+    this.ringT = 0;
+    this.rings = 0;   // rings thrown this fight
     this.tauntT = 6;
     this.tinkAt = -1;
     this.tips = {};
@@ -426,6 +448,7 @@ export class Globe {
     this.spitStep(dt, dist);
     this.sulk();
     this.pores(dt, dist);
+    if (this.finale) this.ringStep(dt, dist);
     if (p.dead) return false;
     this.spawns(dt);
     if (!this.far && (this.tauntT -= dt) <= 0) { this.tauntT = rand(12, 18); G.ui.notify(pick(this.phase > 2 ? TEXT.begging : TEXT.taunts), 'warn', 3.5, 0); }
@@ -807,7 +830,11 @@ export class Globe {
   enter(phase) {
     const G = this.G;
     this.phase = phase;
-    if (phase === 2) { G.ui.notify(TEXT.phase2, 'bad', 4, 1); return; }
+    if (phase === 2) {
+      if (this.finale) { this.ringT = RING.first; this.rockT = FINALE.rockIn; }
+      G.ui.notify(TEXT.phase2, 'bad', 4, 1);
+      return;
+    }
     G.audio.zap();
     G.shake(0.8, 0.4);
     G.ui.notify(TEXT.phase3, 'bad', 4, 2);
@@ -887,12 +914,86 @@ export class Globe {
     G.audio.tone(1320, 0.18, { type: 'triangle', vol: 0.05, delay: 0.09 });
   }
 
+  // Sulk Rings (finale, phase 2+): wait, glow round the middle (warn), roll out (roll), gone.
+  ringStep(dt, dist) {
+    const G = this.G, p = G.player, x = this.ring, m = this.ringMesh;
+    if (!x) {
+      if (this.phase < 2 || (this.ringT -= dt) > 0) return;
+      if (p.dead || this.far || dist > RING.range || this.eye.state === 'twitch' || this.eye.state === 'open' || this.spit.wind > 0) return;
+      this.throwRing();
+      return;
+    }
+    x.t += dt;
+    if (x.state === 'warn') {
+      const k = Math.min(1, x.t / RING.warn);
+      m.scale.setScalar(R + 8 + 4 * Math.sin(x.t * 18));
+      m.material.opacity = RING.opacity * (0.3 + 0.7 * k);
+      if (x.t >= RING.warn) {
+        Object.assign(x, { state: 'roll', r: R + 8 });
+        G.audio.noise(0.5, { vol: 0.1, freq: 260 });
+        G.shake(0.4, 0.3);
+      }
+      return;
+    }
+    const r0 = x.r;
+    x.r += RING.speed * dt;
+    m.scale.setScalar(x.r);
+    m.material.opacity = RING.opacity * clamp((RING.max - x.r) / 120, 0, 1);
+    if (x.r >= RING.max) return this.clearRing();
+    if (p.dead || x.passed) return;
+    // Where you are against the wave: off its plane (dn), out from the centre in it (rad), round it from the hole (off).
+    const rel = _a.subVectors(p.pos, this.C), dn = rel.dot(x.n);
+    _c.copy(rel).addScaledVector(x.n, -dn);
+    const rad = _c.length(), th = RING.tube * x.r + RING.pad * p.sizeScale;
+    if (rad > x.r + th || rad < r0 - th) return; // not where the wave is this frame
+    let off = Math.atan2(_c.dot(x.v), _c.dot(x.u)) - x.gapAt;
+    off = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+    const inGap = off < (RING.gap * DEG) / 2 - th / Math.max(rad, 1);
+    if (!inGap && Math.abs(dn) < th) {
+      x.passed = true;
+      x.hit = true;
+      if (p.dodging) { this.dodged(); return; } // rolled right through it
+      p.damage(RING.dmg);
+      G.fx.emit(p.pos, 12, { colors: [RING.color, '#ffffff'], speed: 24, life: 0.5, size: 5 });
+      return;
+    }
+    if (rad <= x.r) { x.passed = true; if (inGap || Math.abs(dn) < th + RING.near) this.dodged(); }
+  }
+
+  // A Sulk Ring: its plane holds the planet's centre and you (u: out toward you; v: level sideways), its hole RING.off°
+  // to one side of you.
+  throwRing() {
+    const G = this.G, p = G.player;
+    const u = new THREE.Vector3().subVectors(p.pos, this.C).normalize();
+    const v = new THREE.Vector3().crossVectors(Y, u);
+    if (v.lengthSq() < 1e-4) v.set(1, 0, 0);
+    v.normalize();
+    const n = new THREE.Vector3().crossVectors(u, v);
+    const gapAt = rand(RING.off[0], RING.off[1]) * DEG * (Math.random() < 0.5 ? -1 : 1);
+    // The torus's arc starts at its local +X and runs RING.gap° short of a full turn: start it just past the hole.
+    const s = gapAt + (RING.gap * DEG) / 2, a0 = _a.copy(u).multiplyScalar(Math.cos(s)).addScaledVector(v, Math.sin(s));
+    const b0 = _b.copy(u).multiplyScalar(-Math.sin(s)).addScaledVector(v, Math.cos(s));
+    this.ringMesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a0, b0, n));
+    this.ringMesh.scale.setScalar(R + 8);
+    this.ringMesh.visible = true;
+    this.ring = { state: 'warn', t: 0, r: R + 8, u, v, n, gapAt, hit: false, passed: false };
+    this.ringT = RING.every[this.phase - 1];
+    if (!this.rings++) G.ui.notify(TEXT.ring, 'bad', 3, 1);
+    G.audio.tone(90, RING.warn, { type: 'sawtooth', vol: 0.05, slide: 60 });
+    this.e.attacks++;
+  }
+
+  clearRing() {
+    this.ring = null;
+    this.ringMesh.visible = false;
+  }
+
   // The surface point under you (plus `up` m).
   surfaceToward(at, up = 0) { return _a.subVectors(at, this.C).setLength(R + up).add(this.C).clone(); }
 
   // Phase 3: Grudge Rocks, ROCKS.n every ROCKS.every s, at most ROCKS.max of them about.
   spawns(dt) {
-    if (this.phase < 3 || (this.rockT -= dt) > 0) return;
+    if (this.phase < (this.finale ? FINALE.rocksFrom : 3) || (this.rockT -= dt) > 0) return;
     this.rockT = ROCKS.every;
     this.rocks = this.rocks.filter((r) => !r.dead);
     const at = this.surfaceToward(this.G.player.pos, 20);
@@ -969,6 +1070,7 @@ export class Globe {
     G.enemies.hazards.clear(this.e);
     for (const v of this.of('pore')) this.quiet(v);
     this.spit.wind = 0;
+    this.clearRing();
     this.glare.visible = this.glareTip.visible = this.sightTip.visible = false;
     this.beamT = 0;
     this.sight = null;
@@ -1086,6 +1188,7 @@ export class Globe {
     for (const v of this.of('pore')) this.quiet(v);
     for (const m of this.of('moon')) { m.wind = 0; m.shots = 0; m.tip.material.opacity = 0.0001; }
     this.spit.wind = 0;
+    this.clearRing();
     this.glare.visible = this.glareTip.visible = this.sightTip.visible = false;
     this.beamT = 0;
     this.sight = null;
@@ -1095,7 +1198,8 @@ export class Globe {
 
 // The objective (objectives.js startSiege): beat the planet. Its own maker, never the regular boss deck.
 export function mkSiege(G, level) {
-  const globe = new Globe(G), e = globe.e;
+  const finale = !!(G.campaign?.on && G.campaign.finale); // the story's last fight: tougher (FINALE)
+  const globe = new Globe(G, finale), e = globe.e;
   G.ui.bossBar(globe.bar());
   G.ui.notify(TEXT.arrive, 'bad', 5);
   G.audio.zap();
@@ -1107,7 +1211,7 @@ export function mkSiege(G, level) {
     desc: 'The whole planet is the boss. Pop its 3 moons to drop the shield, then hit its eye when it opens. Bare rock does nothing.',
     caps: new Set(['easier']),
     signText: ['THE PLANET', 'IS THE BOSS →'],
-    hints: ['Moons first: their cyan tethers hold the shield.', 'Cheeks puffing? It\'s about to spit. Slide sideways.', 'Eye open means your turn. Eye shut means its turn.', 'Barrel roll through the glare for a bonus.', 'Shoot the glowing pores to stop the Grumblings.'],
+    hints: ['Moons first: their cyan tethers hold the shield.', 'Cheeks puffing? It\'s about to spit. Slide sideways.', 'Eye open means your turn. Eye shut means its turn.', 'Barrel roll through the glare for a bonus.', 'Shoot the glowing pores to stop the Grumblings.', ...(finale ? ['A purple ring round its middle? A Sulk Ring: climb, dive or fly through its gap.'] : [])],
     target() { return globe.target(); },
     onUpdate(dt, G) {
       const b = globe.bar();

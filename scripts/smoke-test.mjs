@@ -8425,6 +8425,27 @@ try {
       steps(3); out.early = !o.current; // the intro first
       let t = 0; while (!o.current?.siege && t < 20) { steps(0.5); t += 0.5; }
       out.siege = !!o.current?.siege; out.phase = C.phase;
+      // The story's last fight is tougher but fair (planetboss.js FINALE / RING): lap-2 gadgets, and from phase 2 Sulk
+      // Rings that glow first, then roll out: in their plane they cost hull, through their hole they pay a dodge.
+      const g = o.current?.globe;
+      if (g) {
+        const h0 = p.health, god = p.god;
+        out.fin = { finale: g.finale, lap2: g.lap2, moonHp: g.parts.find((x) => x.kind === 'moon').hp, hint: o.current.hints.some((h) => h.includes('Sulk Ring')) };
+        g.enter(2); g.far = false; p.god = false;
+        const roll = (atGap) => {
+          g.clearRing(); g.ringT = 0; g.eye.state = 'shut'; g.spit.wind = 0; p.invuln = 0; p.dodging = false; p.health = p.maxHealth;
+          g.ringStep(0.01, 300);
+          const x = g.ring; if (!x) return null;
+          const warn = x.state === 'warn' && g.ringMesh.visible;
+          x.state = 'roll'; x.r = 300;
+          const a = atGap ? x.gapAt : 0, hp = p.health, sc = G.score;
+          p.pos.copy(g.C).addScaledVector(x.u, 302 * Math.cos(a)).addScaledVector(x.v, 302 * Math.sin(a));
+          g.ringStep(0.1, 300);
+          return { warn, hurt: hp - p.health, passed: x.passed, paid: G.score - sc };
+        };
+        out.fin.hit = roll(false); out.fin.gap = roll(true);
+        g.clearRing(); p.god = god; p.health = h0;
+      }
       o.complete(false); // the planet beaten
       out.done = C.phase; out.won = C.won;
       steps(6.5);
@@ -9729,7 +9750,7 @@ try {
     [(({ par: q }) => q.obj === 100 && /^⏱ Par 100 s · \d+ s left for \+60$/.test(q.card) && q.flatten === false && /Pop its 3 moons/.test(q.desc) && q.hints === 5)(GLOBE), `Grumbleglobe: its own par, 100 s, on the card; no "flatten" persuasion in space (${JSON.stringify(GLOBE.par)})`],
     [(({ par: { hp: h } }) => h.moon === 10 && h.pore === 3 && h.eye === 18)(GLOBE), `Grumbleglobe: gadget hp moon 10, pore 3, eye 18 (${JSON.stringify(GLOBE.par.hp)})`],
     [(({ eyeKill: k }) => k && k.hpBefore > 20 && k.broke && k.dying && k.dead && k.allGone)(GLOBE), `Grumbleglobe: breaking the eye ends the fight, whatever is left of the bar (${JSON.stringify(GLOBE.eyeKill)})`],
-    [(({ fresh: f }) => f && f.other && f.intact && f.moonHp === 14 && f.eyeHp === 25.2 && f.hp === 100 && f.w >= 0.149 && f.w <= 0.151 && f.burst && f.easier.cap[0] === 8 && f.easier.cap[1] === 6 && f.easier.eyeHp === 17.64 && f.shieldPores.pores === 0 && f.shieldPores.moons === 0 && f.shieldPores.shieldDown && f.shieldPores.phase === 2)(GLOBE), `Grumbleglobe: a fresh run continued from its zone gets a fresh planet; lap 2 gadgets have 1.4× hp, its moons orbit 1.25× faster with two-shot bursts, 8 Grumblings at once (6 after "easier"); with every pore plugged first the last moon still drops the shield into phase 2 (${JSON.stringify(GLOBE.fresh)})`],
+    [(({ fresh: f }) => f && f.other && f.intact && Math.round(f.moonHp) === 14 && f.eyeHp === 25.2 && f.hp === 100 && f.w >= 0.149 && f.w <= 0.151 && f.burst && f.easier.cap[0] === 8 && f.easier.cap[1] === 6 && f.easier.eyeHp === 17.64 && f.shieldPores.pores === 0 && f.shieldPores.moons === 0 && f.shieldPores.shieldDown && f.shieldPores.phase === 2)(GLOBE), `Grumbleglobe: a fresh run continued from its zone gets a fresh planet; lap 2 gadgets have 1.4× hp, its moons orbit 1.25× faster with two-shot bursts, 8 Grumblings at once (6 after "easier"); with every pore plugged first the last moon still drops the shield into phase 2 (${JSON.stringify(GLOBE.fresh)})`],
     [(({ disposed: q }) => q && q.before > 0 && q.after === 0 && !q.inList)(GLOBE), `Grumbleglobe: calling the fight off takes its Grumblings with it (${JSON.stringify(GLOBE.disposed)})`],
     [(({ landEnemies: q }) => q.meadow.length === 0 && q.volcano.includes('emberBat') && q.volcano.includes('magmaSpitter') && !q.volcano.includes('cometCharger') && q.belt.length === 1 && q.belt[0] === 'cometCharger' && q.moon.includes('cometCharger'))(report), `land enemies: Ember Bats and Magma Spitters only in Volcano Land, Comet Chargers only in space lands (${JSON.stringify(report.landEnemies && { meadow: report.landEnemies.meadow, volcano: report.landEnemies.volcano, belt: report.landEnemies.belt, moon: report.landEnemies.moon })})`],
     [(({ landEnemies: { spitter: s, consts: k } }) => s.shieldUnder === 0 && s.shieldUp === 1 && s.states.join() === 'under,rise,up,sink,under' && s.fired >= k.shots && s.firedIn === 'up')(report), `land enemies: a Magma Spitter is out of reach under the lava, rises, spits a fan of fireballs and sinks again (${JSON.stringify(report.landEnemies?.spitter)})`],
@@ -9822,6 +9843,7 @@ try {
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],
+    [(({ finale: { fin: f } }) => f && f.finale && f.lap2 && Math.round(f.moonHp) === 14 && f.hint && f.hit?.warn && f.hit.hurt > 0 && f.hit.hurt <= 12 && f.hit.passed && f.gap?.warn && f.gap.hurt === 0 && f.gap.passed && f.gap.paid >= 25)(camp), `campaign: chapter 8's Grumbleglobe is tougher (lap-2 gadgets) and throws Sulk Rings that glow first, cost a little hull in their plane and pay a dodge through their hole (${JSON.stringify(camp.finale?.fin)})`],
     [(({ finale: f, end: c }) => f.credits === 'credits' && f.finished && f.paint && f.home === 'Meadowlands' && f.badge === '🌈 The End' && ['HOME AGAIN', 'STARRING'].includes(f.card) && f.free && f.calm && f.over && c.h1 === 'The End' && c.lines.includes('Story complete!') && c.saved?.finished === true)(camp), `campaign: the ending flies home to the Meadowlands with no enemies and no planes lost, shows the credits, ends on THE END and unlocks the Rainbow Restorer paint (${JSON.stringify({ finale: camp.finale, end: camp.end })})`],
     [(({ hard: h }) => !h.error && h.shown && h.pick && h.first && h.second && h.total.includes('🥇 0 / 8 gold') && h.on && h.lead === 0.9 && h.boss === 3 && h.badge.startsWith('🔥 📖 Ch 1') && h.hp === 6 && h.h1 === 'Gold Rank!' && h.again === 'NEXT CHAPTER' && h.saved?.woods === 3 && h.next && h.chip === '🥇 GOLD' && h.normal === 1 && h.off)(camp), `campaign: after the ending, 🔥 HARD MODE on the chapter map flies chapter 1 against smarter, tougher enemies and a stronger boss; three stars on hard is gold rank and opens chapter 2 on hard (${JSON.stringify(camp.hard)})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
