@@ -2952,6 +2952,37 @@ try {
     G.objectives.completed = 1;
     G.objectives.next();
     G.objectives.complete(false);
+    // Finishing a land opens a portal to the next one (nextportal.js) instead of switching at once. Fly past it and it
+    // tags along behind you; turn round and fly through it, and you're on into the next land.
+    {
+      const NP = G.nextPortal, g = NP.gate, p = G.player, r = {};
+      const fly = (n) => { for (let k = 0; k < n; k++) { p.grace = 5; p.invuln = 99; G.step(1 / 30); } };
+      const face = (dir) => { p.quat.setFromAxisAngle(new p.pos.constructor(0, 1, 0), Math.atan2(-dir.x, -dir.z)); p.updateAxes(); };
+      r.open = !!g && g.index === zone0 + 1 && G.zones.index === zone0;
+      if (g) {
+        r.ahead = Math.round(p.pos.distanceTo(g.pos));
+        fly(60);
+        r.scale = +g.mesh.scale.x.toFixed(2);
+        r.picture = !!g.mesh.userData.view.material.map?.image;
+        r.label = document.getElementById('zone').textContent;
+        r.stayed = G.zones.index === zone0 && NP.gate === g;
+        // Fly past it: 160 m beyond it, heading on away from it.
+        const away = p.pos.clone().sub(g.pos).setY(0).normalize().negate();
+        face(away);
+        p.pos.copy(g.pos).addScaledVector(away, 160); p.prevPos.copy(p.pos);
+        const d0 = p.pos.distanceTo(g.pos);
+        fly(90);
+        const back = g.pos.clone().sub(p.pos);
+        r.follow = { d0: Math.round(d0), d3: Math.round(back.length()), behind: back.dot(p.forward) < 0, following: g.following, clear: Math.round(g.pos.y - G.terrain.surfaceHeight(g.pos.x, g.pos.z, g.pos.y)) };
+        r.stillHere = G.zones.index === zone0 && NP.gate === g;
+        // Turn round and fly in through its middle.
+        p.pos.copy(g.pos).addScaledVector(g.normal, 1); p.prevPos.copy(p.pos);
+        face(g.normal.clone().negate());
+        for (let k = 0; k < 10 && G.zones.index === zone0; k++) fly(1);
+        r.through = G.zones.index === zone0 + 1 && !NP.gate;
+      }
+      out.nextPortal = r;
+    }
     out.zoneAdvanced = G.zones.index === zone0 + 1;
     // Smooth arrival: a fog bank rolls in before the land swaps (rebuild waits, counted as stale), then lifts; the sky
     // colours blend slowly (still on their way after 2 s, settled after 15 s).
@@ -5713,6 +5744,7 @@ try {
     G.zones.sinceZone = 0;
     G.zones.enter(0);
     for (let k = 0; k < 3; k++) G.zones.onObjectiveComplete();
+    G.nextPortal.pass(); // through the portal to the next land
     const saved = localStorage.getItem('landed-furthest');
     G.devmenu.enterZone(9);
     return { zone: G.zones.index, saved, afterJump: localStorage.getItem('landed-furthest') };
@@ -9410,7 +9442,7 @@ try {
     [((g) => g && g.aimErr < 0.01 && g.burst === 3 && g.bump.includes(10) && !g.bump.includes(22) && g.bumpPlain.includes(22))(report.garyCut), `Gary Prime's cut aims 140 m ahead and 25 m up, fires 3, and a bump mid-cut costs 10 (22 otherwise) (${JSON.stringify(report.garyCut)})`],
     [(({ par: { survive: s } }) => s.par === Infinity && s.card === '' && !/Speed bonus/.test(s.done))(report.guide), `par: Hold The Line shows no par and never pays a speed bonus (${JSON.stringify(report.guide.par.survive)})`],
     [(({ four: f }) => f.lines.length === 4 && /^\+3 more world changes/.test(f.lines[3]) && f.lines[2] === 'The trees are blue now.' && f.showAt3s && !f.showAt36s)(report.guide) && report.bannerMaxLines >= 2 && report.bannerMaxLines <= 4, 'banner: at most 4 lines (4 world changes show one and "+3 more"), gone within 3.6 s'],
-    [report.zoneBanner.length === 2 && /^New zone: /.test(report.zoneBanner[1]), `banner: a zone change shows the points and "New zone" only (${JSON.stringify(report.zoneBanner)})`],
+    [report.zoneBanner.length === 2 && /^Portal open: next stop /.test(report.zoneBanner[1]), `banner: finishing a land shows the points and "Portal open" only (${JSON.stringify(report.zoneBanner)})`],
     [report.guide.loopTasticHoops === 0 && report.guide.loopTasticLoops > 0 && report.guide.loopTasticLoops < 30, 'banner: "LOOP-TASTIC!" is only for the loop objective (200 hoops never), and not every time'],
     [(({ spare: s }) => s.from2.lives === 3 && s.from2.detail.includes('Spare plane +1 ❤️') && s.from5.lives === 5 && s.from5.detail.includes('Hangar full (5 planes)') && s.big.lives === 1e6 && s.forced.lives === 2 && s.from2.par === 25 && s.hearts4 === '❤️❤️❤️❤️')(report.guide), 'spare plane: beating a boss adds a life up to 5 (never removes any, not when forced); 4 lives show 4 hearts'],
     [((g) => g.count === 6 && g.balloons === 0 && g.facing.every((d) => d > 0.99) && g.afterRam === '🎯 0 / 6 hit' && g.afterShot === '🎯 1 / 6 hit' && g.hidden && g.quips === 1 && g.clanks === 1)(report.shootOrFly.gallery), `shooting gallery: 6 bullseye targets (no balloons) face the plane as it circles; a bullet counts with a clank, ramming doesn't and quips once (${JSON.stringify(report.shootOrFly.gallery)})`],
@@ -9545,7 +9577,8 @@ try {
     [firstPowerupTimer > 0 && firstPowerupTimer <= 25, `the first power-up comes within 25 s of take-off (timer at boot: ${firstPowerupTimer})`],
     [report.bulletCrater > 1 && report.orbCrater > 1, 'bullets and orbs that hit the ground leave craters'],
     [report.pit.depth >= 30 && report.pit.mesh >= 25 && report.pit.cellMax <= 100, 'a 20-bullet burst digs a 30 m+ pit that shows on the mesh within 0.2 s, and crater lists stay short'],
-    [report.zoneAdvanced, 'completing objectives advances to the next zone'],
+    [((r) => r.open && r.ahead > 150 && r.scale > 0.9 && r.picture && /portal to .* is open/.test(r.label) && r.stayed && r.follow.d3 < r.follow.d0 - 30 && r.follow.d3 < 130 && r.follow.behind && r.follow.following && r.follow.clear > 16 && r.stillHere && r.through)(report.nextPortal), `next-land portal: finishing a land opens a portal ahead showing the next land, you can stay, it follows you when you fly past, and flying through it takes you on (${JSON.stringify(report.nextPortal)})`],
+    [report.zoneAdvanced, 'completing objectives advances to the next zone (through the portal)'],
     [(({ zoneShift: z }) => z.pending && z.at1.far < 0.6 && z.at1.rebuilt && (z.gap0 < 0.05 || z.gap2 > z.gap0 * 0.25) && z.far15 > 0.9 && z.gap15 < 0.02 && !z.stale15)(report), `a new zone eases in: fog bank before the land swaps, slow sky blend, clear again after 15 s (${JSON.stringify(report.zoneShift)})`],
     [report.zones.length >= 30, 'every zone loads (30+)'],
     // ---- Cloud Kingdom (see the zones loop)

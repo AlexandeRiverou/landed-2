@@ -41,6 +41,7 @@ import { Missiles } from './missiles.js';
 import { Engine } from './engine.js';
 import { Damage } from './damage.js';
 import { Portals } from './portals.js';
+import { NextPortal } from './nextportal.js';
 
 installCurvature(); // before anything compiles a shader
 
@@ -101,6 +102,7 @@ G.engine = new Engine(G); // 🔑 Engine Cut-off: a Hangar upgrade, G / B cuts t
 G.aces = new Aces(G); // 🛩️ the Sour Kestrels: three named enemy aces who hunt you every few lands, tougher each visit
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
+G.nextPortal = new NextPortal(G); // finishing a land opens a portal to the next one; it tags along if you fly past
 G.input = new Input(canvas);
 G.input.invert = settings.invert;
 G.audio.muted = settings.muted; // music waits for start(): it only exists once the audio is up
@@ -542,6 +544,7 @@ function step(dt) {
   G.finds.update(dt);
   G.portals.update(dt);
   G.zones.update(dt);
+  G.nextPortal.update(dt);
   G.secrets.update(dt);
   G.mutators.update(dt);
   G.achievements.update(dt); // reads this frame's player events, so before they're cleared
