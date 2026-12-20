@@ -2966,19 +2966,22 @@ try {
       r.open = !!g && g.index === zone0 + 1 && G.zones.index === zone0;
       if (g) {
         r.ahead = Math.round(p.pos.distanceTo(g.pos));
-        fly(60);
+        fly(150); // 5 s: past the usual 3-4 s gap between objectives
         r.scale = +g.mesh.scale.x.toFixed(2);
         r.picture = !!g.mesh.userData.view.material.map?.image;
         r.label = document.getElementById('zone').textContent;
         r.stayed = G.zones.index === zone0 && NP.gate === g;
-        // Fly past it: 160 m beyond it, heading on away from it.
+        r.paused = !G.objectives.current; // it's the objective now: nothing new starts
+        r.card = document.getElementById('obj-title')?.textContent ?? G.ui.el.objTitle.textContent;
+        // Fly away: 500 m beyond it, heading on away from it. It follows, but keeps a good way back, facing you.
         const away = p.pos.clone().sub(g.pos).setY(0).normalize().negate();
         face(away);
-        p.pos.copy(g.pos).addScaledVector(away, 160); p.prevPos.copy(p.pos);
+        p.pos.copy(g.pos).addScaledVector(away, 500); p.prevPos.copy(p.pos);
         const d0 = p.pos.distanceTo(g.pos);
         fly(90);
         const back = g.pos.clone().sub(p.pos);
-        r.follow = { d0: Math.round(d0), d3: Math.round(back.length()), behind: back.dot(p.forward) < 0, following: g.following, clear: Math.round(g.pos.y - G.terrain.surfaceHeight(g.pos.x, g.pos.z, g.pos.y)) };
+        const toPlane = back.clone().negate().setY(0).normalize();
+        r.follow = { d0: Math.round(d0), d3: Math.round(back.length()), behind: back.dot(p.forward) < 0, following: g.following, clear: Math.round(g.pos.y - G.terrain.surfaceHeight(g.pos.x, g.pos.z, g.pos.y)), facing: +g.normal.dot(toPlane).toFixed(2) };
         r.stillHere = G.zones.index === zone0 && NP.gate === g;
         // Turn round and fly in through its middle.
         p.pos.copy(g.pos).addScaledVector(g.normal, 1); p.prevPos.copy(p.pos);
@@ -9582,7 +9585,7 @@ try {
     [firstPowerupTimer > 0 && firstPowerupTimer <= 25, `the first power-up comes within 25 s of take-off (timer at boot: ${firstPowerupTimer})`],
     [report.bulletCrater > 1 && report.orbCrater > 1, 'bullets and orbs that hit the ground leave craters'],
     [report.pit.depth >= 30 && report.pit.mesh >= 25 && report.pit.cellMax <= 100, 'a 20-bullet burst digs a 30 m+ pit that shows on the mesh within 0.2 s, and crater lists stay short'],
-    [((r) => r.open && r.ahead > 150 && r.scale > 0.9 && r.picture && /portal to .* is open/.test(r.label) && r.stayed && r.follow.d3 < r.follow.d0 - 30 && r.follow.d3 < 125 && r.follow.behind && r.follow.following && r.follow.clear > 16 && r.stillHere && r.through)(report.nextPortal), `next-land portal: finishing a land opens a portal ahead showing the next land, you can stay, it follows you when you fly past, and flying through it takes you on (${JSON.stringify(report.nextPortal)})`],
+    [((r) => r.open && r.ahead > 150 && r.scale > 0.9 && r.picture && /portal to .* is open/.test(r.label) && r.stayed && r.paused && /Portal to/.test(r.card) && r.follow.d3 < r.follow.d0 - 50 && r.follow.d3 > 280 && r.follow.behind && r.follow.following && r.follow.facing > 0.9 && r.follow.clear > 16 && r.stillHere && r.through)(report.nextPortal), `next-land portal: finishing a land opens a portal ahead showing the next land, it's the objective (no new ones start), you can stay, it follows a good way back facing you, and flying through it takes you on (${JSON.stringify(report.nextPortal)})`],
     [report.zoneAdvanced, 'completing objectives advances to the next zone (through the portal)'],
     [(({ zoneShift: z }) => z.pending && z.at1.far < 0.6 && z.at1.rebuilt && (z.gap0 < 0.05 || z.gap2 > z.gap0 * 0.25) && z.far15 > 0.9 && z.gap15 < 0.02 && !z.stale15)(report), `a new zone eases in: fog bank before the land swaps, slow sky blend, clear again after 15 s (${JSON.stringify(report.zoneShift)})`],
     [report.zones.length >= 30, 'every zone loads (30+)'],

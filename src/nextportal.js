@@ -1,8 +1,9 @@
 // The next-land portal (David, Dec 20). Finishing a land no longer flies you straight on: a big painted portal opens
 // ahead, its window a living picture of the next land (that land's postcard, drifting slowly like a view through a
-// window). Fly through it when you're ready, or stay and keep playing: objectives, bosses and world changes carry on
-// as normal. Fly past it, or wander off, and it tags along behind you, so the way on is always a quick turn away.
-// Turn toward it and it holds still so you can line up and fly in.
+// window). It's the objective now (David, Dec 20): no new objectives start while it's open, the objective card names
+// it and the marker and edge arrow point at it. There's no rush: stay and fly as long as you like. Fly away from it and
+// it follows a good way back (TRAIL), so a normal turn brings it into view; it always turns to face the plane, so
+// you fly straight in, and it holds still once you turn toward it or get close.
 //
 // zones.js opens it (onObjectiveComplete) and flies you on through it (advance). A campaign chapter never opens one
 // (a chapter stays in its land), and any other land change (Boss Rush, the dev menu, a new flight) closes it.
@@ -14,12 +15,14 @@ export const NEXT_PORTAL = {
   R: 16,          // window radius (m); fly through within R - 1 of its middle
   ahead: 230,     // m ahead of you where it opens
   grow: 1.6,      // s it takes to paint itself open
-  trail: 95,      // m behind you where it waits once it follows
-  fightTrail: 260, // m behind you while a boss or the aces are up: it keeps out of the fight
-  far: 420,       // m: this far away (anywhere) and it comes after you
-  behind: -0.25,  // it follows while it's behind you: (portal - you) · forward < behind × distance
-  near: 70,       // m: closer than this it never moves, so you can line up
-  catchUp: 30,    // m/s faster than you it can move (it eases in, so this is a cap)
+  trail: 320,     // m behind you where it waits once it follows (David: not too close, a normal turn brings it into view)
+  fightTrail: 420, // m behind you while a boss or the aces are up: it keeps out of the fight
+  start: 380,     // m: further than this, and behind you, it starts to follow
+  far: 800,       // m: this far away (anywhere) and it comes after you
+  behind: -0.25,  // it's behind you while (portal - you) · forward < behind × distance; turn so it isn't and it stops
+  catchUp: 30,    // m/s faster than you it can close the gap
+  face: 2,        // how fast it turns to face the plane (1/s)
+  faceNear: 60,   // m: closer than this it stops turning, so you can line up and fly in
   clear: 8,       // m it keeps above the ground (beyond its radius)
   teleport: 40,   // m: a jump bigger than this in one frame (a respawn, a test) doesn't count as flying through
   hum: 260,       // m: within this it hums now and then
@@ -49,7 +52,7 @@ export class NextPortal {
     mesh.lookAt(_w.copy(pos).add(normal));
     mesh.scale.setScalar(0.01);
     G.scene.add(mesh);
-    this.gate = { index, name, mesh, pos: mesh.position, normal: normal.clone(), t: 0, following: false, told: false, hum: 0, sealed: false, toldSealed: false };
+    this.gate = { index, name, mesh, pos: mesh.position, normal: normal.clone(), t: 0, following: false, told: false, hum: 0, sealed: false, toldSealed: false, carded: false };
     G.audio.sparkle();
     return this.gate;
   }
@@ -57,6 +60,7 @@ export class NextPortal {
   close() {
     const g = this.gate;
     if (!g) return;
+    if (g.carded && !this.G.objectives.current) this.G.ui.setObjective(null);
     this.G.scene.remove(g.mesh);
     g.mesh.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
     this.gate = null;
@@ -101,14 +105,14 @@ export class NextPortal {
         if (!g.toldSealed) { g.toldSealed = true; G.ui.notify('🎨 The portal waits until the fight is over.', 'info', 3, 1); }
       }
     }
-    // Follow: once it's behind you (you flew past it or turned away) or far off, it trails along behind.
+    // Follow: once it's well behind you, or far off, it comes after you, keeping a good way back.
     const to = _v.copy(g.pos).sub(p.pos), d = to.length();
     const behind = to.dot(p.forward) < NEXT_PORTAL.behind * d;
-    const follow = d > NEXT_PORTAL.near && (behind || d > NEXT_PORTAL.far);
+    const follow = (behind && d > (fight ? NEXT_PORTAL.fightTrail : NEXT_PORTAL.start)) || d > NEXT_PORTAL.far;
     if (follow) {
       if (!g.told) {
         g.told = true;
-        G.ui.notify(`🎨 The portal to ${g.name} tags along behind you. Turn around whenever you're ready.`, 'info', 4, 1);
+        G.ui.notify(`🎨 The portal to ${g.name} follows you. Turn around whenever you're ready.`, 'info', 4, 1);
       }
       const flat = _w.copy(p.forward).setY(0);
       if (flat.lengthSq() < 1e-6) flat.set(0, 0, -1);
@@ -117,16 +121,22 @@ export class NextPortal {
       target.y = p.pos.y + 6;
       this.lift(target);
       const step = target.sub(g.pos), gap = step.length();
-      const cap = ((p.speed || 0) + NEXT_PORTAL.catchUp) * dt;
-      const move = Math.min(((p.speed || 0) + gap) * dt, cap, gap); // keeps pace, closing the gap up to catchUp m/s
+      const move = Math.min(((p.speed || 0) + gap) * dt, ((p.speed || 0) + NEXT_PORTAL.catchUp) * dt, gap);
       if (gap > 1e-3) g.pos.addScaledVector(step, move / gap);
-      // Face the plane, upright, so the picture is the first thing you see when you turn round.
+    }
+    // Always face the plane, upright, so you can fly straight in from wherever you are (but not once you're lining up).
+    if (d > NEXT_PORTAL.faceNear) {
       const face = _w.copy(p.pos).sub(g.pos).setY(0);
       if (face.lengthSq() > 1e-6) {
         face.normalize();
-        g.normal.lerp(face, 1 - Math.exp(-dt * 3)).normalize();
+        g.normal.lerp(face, 1 - Math.exp(-dt * NEXT_PORTAL.face)).normalize();
         g.mesh.lookAt(_t.copy(g.pos).add(g.normal));
       }
+    }
+    // Its own objective card, once the success banner has had its moment.
+    if (!g.carded && g.t > 1.5 && !G.objectives.current) {
+      g.carded = true;
+      G.ui.setObjective({ title: `🎨 Portal to ${g.name}`, desc: 'Fly through it when you\'re ready. No rush.' });
     }
     g.following = follow;
     if (d < NEXT_PORTAL.hum && (g.hum -= dt) <= 0) {

@@ -1001,6 +1001,8 @@ export class Objectives {
     if (this.G.campaign?.on) this.G.campaign.update(dt);
     if (!this.current) {
       if (this.G.player.dead) return;
+      // The next-land portal is the objective while it's open (nextportal.js): nothing new starts until you're through.
+      if (this.G.nextPortal?.gate) { this.cooldown = Math.max(this.cooldown, 3); return; }
       this.cooldown -= dt;
       if (this.cooldown <= 0) this.next();
       return;
