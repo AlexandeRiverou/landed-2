@@ -1887,6 +1887,10 @@ try {
     const bossSky = { islands: G.world.floatingIslands, speed: G.player.baseSpeed };
     out.bossLoopFrom = { islands: bossSky.islands, speed: bossSky.speed, stock: stockSpeed };
     G.world.floatingIslands = 0; G.player.baseSpeed = G.player.speed = stockSpeed; G.terrain.rebuildAll(); step(30);
+    // Through the boss turns the journey moves on at once when a land is done (as the player flying straight through
+    // its portal would), so each boss fights in the land its checks were tuned in. The portal itself has its own check.
+    const NPa = G.nextPortal, ownOpen = Object.hasOwn(NPa, 'open');
+    NPa.open = () => { G.zones.advance(); return null; };
     for (const kind of Object.keys(window.BOSSES_FOR_TEST)) {
       ownRolls(kind);
       // A Time Freeze or Slow-Mo grabbed from the last boss's drop would stop this one from attacking.
@@ -2017,6 +2021,7 @@ try {
       G.enemies.list.filter((x) => !x.boss).forEach((x) => G.enemies.removeEnemy(x));
     }
     if (ownUA) SPa.updateArches = ua0; else delete SPa.updateArches;
+    if (!ownOpen) delete NPa.open;
     G.world.floatingIslands = bossSky.islands; G.player.baseSpeed = bossSky.speed; G.terrain.rebuildAll(); step(30);
     ownRolls('after the boss loop');
     if (!out.carrier) out.carrier = { spawned: false };
