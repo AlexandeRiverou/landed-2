@@ -79,7 +79,13 @@ const ROCKS = { n: 2, every: 12, max: 2 };
 // Its gadgets take lap-2 hp, its moons fly lap 2 (faster, a pair of shots per wind-up), Grumblings get the lap-2 cap,
 // Grudge Rocks come from phase `rocksFrom` (not 3, `rockIn` s after the shield drops), and from phase 2 it throws Sulk
 // Rings (RING). Nothing new hits hard: every new attack is telegraphed and can be flown round.
-const FINALE = { rocksFrom: 2, rockIn: 5 };
+// It also looks the part: `size` × bigger (everything scales with it: hit shapes, moons' orbits, bounces), its rock
+// `rock` with a smouldering red glow that beats like a heart (beat: per s, phase 3 faster), a red `aura` (opacity
+// throbbing between aura[1] and aura[2]), brows `brow` rad angrier, and smoke with embers off its crown every `smoke` s.
+const FINALE = {
+  rocksFrom: 2, rockIn: 5, size: 1.35, rock: '#6e3a4e', glow: [0.1, 0.03, 0.04], beat: [1, 1.3, 1.8],
+  aura: ['#ff3a2a', 0.1, 0.26], brow: 0.18, smoke: 0.12, shake: [1.2, 0.8],
+};
 // Sulk Rings (finale only, phase 2+): a purple ring glows round the planet's middle for `warn` s (a rumble), then rolls
 // out from it as a wave at `speed` m/s (enemy time) to `max` m. It lies in the plane through the planet's centre and
 // you (tilted toward you, level sideways), with a `gap`° hole `off`° to one side of you, drawn as a hole: climb or dive
@@ -107,6 +113,8 @@ const TEXT = {
   grumblings: 'Grumblings! Tiny opinions with teeth.',
   noOpinions: 'Grumbleglobe has run out of opinions. Temporarily.',
   ring: 'Sulk Ring! Climb, dive or fly through its gap.',
+  finaleName: 'Grumbleglobe, the Big Frown',
+  finaleArrive: '⚠ THE BIG FROWN: Grumbleglobe has saved up every grumble in the sketchbook, and it\'s HUGE. Pop its moons, hit its eye, dodge its Sulk Rings!',
   bounce: ['The planet flicked you off. Rude.', 'Grumbleglobe: "Personal space!"', 'Boing. That was your dignity.'],
   glareBack: 'Grumbleglobe is glaring at your back. Swerve!',
   firstEye: 'Right in the eye! It\'s really upset now.',
@@ -287,8 +295,8 @@ function buildPlanet() {
   geo.computeVertexNormals();
   const rock = lambert('#6a5a7a', '#2a2030', 1);
   add(body, geo, rock);
-  add(group, new THREE.SphereGeometry(R * 1.12, 32, 16), new THREE.MeshBasicMaterial({ color: '#b88aff', transparent: true, opacity: 0.1, side: THREE.BackSide, depthWrite: false, fog: false }));
-  return { group, body, rock };
+  const aura = add(group, new THREE.SphereGeometry(R * 1.12, 32, 16), new THREE.MeshBasicMaterial({ color: '#b88aff', transparent: true, opacity: 0.1, side: THREE.BackSide, depthWrite: false, fog: false }));
+  return { group, body, rock, aura };
 }
 
 // ---------- the boss ----------
@@ -299,9 +307,18 @@ export class Globe {
     const p = G.player, f = _a.set(p.forward.x, 0, p.forward.z);
     if (f.lengthSq() < 1e-4) f.set(0, 0, -1);
     f.normalize();
-    const C = p.pos.clone().addScaledVector(f, GLOBE.ahead);
-    C.y = clamp(p.pos.y, heightAt(C.x, C.z) + R + GLOBE.floorGap, GLOBE.top); // the zone's own ground (its chunks may not be built yet)
-    const { group, body, rock } = buildPlanet();
+    const size = finale ? FINALE.size : 1, Rs = R * size;
+    const C = p.pos.clone().addScaledVector(f, GLOBE.ahead * size);
+    C.y = clamp(p.pos.y, heightAt(C.x, C.z) + Rs + GLOBE.floorGap, GLOBE.top - (Rs - R)); // the zone's own ground (its chunks may not be built yet)
+    const { group, body, rock, aura } = buildPlanet();
+    this.size = size;
+    this.aura = aura;
+    if (finale) { // the Big Frown (FINALE): redder rock, a red aura
+      rock.color.set(FINALE.rock);
+      rock.emissive.setRGB(...FINALE.glow);
+      aura.material.color.set(FINALE.aura[0]);
+      this.smokeT = 0;
+    }
     group.position.copy(C);
     group.scale.setScalar(0.01);
     body.rotation.y = Math.atan2(p.pos.x - C.x, p.pos.z - C.z); // face first
@@ -393,8 +410,8 @@ export class Globe {
     // The entity Enemies knows: a boss that is never in BOSSES (no modifiers, no twins, no deck).
     this.e = {
       type: 'boss', kind: 'grumbleglobe', planet: this, mesh: group, pos: group.position, vel: new THREE.Vector3(), hp: 100, maxHp: 100,
-      radius: R, t: 0, quest: true, boss: true, dead: false, enraged: false, chase: null, attacks: 0,
-      def: { name: TEXT.name, short: 'Grumbleglobe', noun: 'Grumbleglobe', radius: R, dmg: 0 },
+      radius: R * size, t: 0, quest: true, boss: true, dead: false, enraged: false, chase: null, attacks: 0,
+      def: { name: finale ? TEXT.finaleName : TEXT.name, short: 'Grumbleglobe', noun: 'Grumbleglobe', radius: R * size, dmg: 0 },
     };
     this.e.mesh.userData.parts = this.parts;
     G.enemies.list.push(this.e);
@@ -421,7 +438,7 @@ export class Globe {
     const G = this.G, p = G.player, e = this.e;
     e.t += dt;
     this.grow = Math.min(1, this.grow + real / GLOBE.grow);
-    this.group.scale.setScalar(Math.max(0.01, 1 - (1 - this.grow) ** 3) * this.deflateK);
+    this.group.scale.setScalar(Math.max(0.01, 1 - (1 - this.grow) ** 3) * this.deflateK * this.size);
     if (this.dying < 0 && !this.dozing) this.turn(dt, p);
     if (this.dying < 0 && !this.dozing && this.grow >= 1) this.orbit(dt);
     this.group.updateMatrixWorld(true);
@@ -914,6 +931,19 @@ export class Globe {
     G.audio.tone(1320, 0.18, { type: 'triangle', vol: 0.05, delay: 0.09 });
   }
 
+  // The Big Frown's look (FINALE): a heartbeat in its glow and aura (phase 3's cracks take the glow over), and smoke
+  // with embers off its crown. A steady swell, no flashing.
+  bigFrown(real, t) {
+    const F = FINALE, b = 0.5 + 0.5 * Math.sin(t * TAU * F.beat[this.phase - 1]), beat = b ** 3;
+    this.aura.material.opacity = F.aura[1] + (F.aura[2] - F.aura[1]) * beat;
+    if (this.phase < 3) this.rock.emissive.setRGB(F.glow[0] + 0.14 * beat, F.glow[1] + 0.02 * beat, F.glow[2] + 0.02 * beat);
+    if (this.dozing || (this.smokeT -= real) > 0) return;
+    this.smokeT = F.smoke;
+    const top = _c.copy(this.C).addScaledVector(Y, R * this.k + 12).add(_a.set(rand(-30, 30), 0, rand(-30, 30)));
+    this.G.fx.emit(top, 2, { colors: ['#3a2a30', '#5a4048', '#2a1e24'], speed: 18, life: 1.6, size: 16 });
+    this.G.fx.emit(top, 1, { colors: ['#ff7a3a', '#ffb04a'], speed: 30, life: 0.9, size: 3 });
+  }
+
   // Sulk Rings (finale, phase 2+): wait, glow round the middle (warn), roll out (roll), gone.
   ringStep(dt, dist) {
     const G = this.G, p = G.player, x = this.ring, m = this.ringMesh;
@@ -926,10 +956,10 @@ export class Globe {
     x.t += dt;
     if (x.state === 'warn') {
       const k = Math.min(1, x.t / RING.warn);
-      m.scale.setScalar(R + 8 + 4 * Math.sin(x.t * 18));
+      m.scale.setScalar(R + (8 + 4 * Math.sin(x.t * 18)) / this.size); // just off the surface (world R × size + 8)
       m.material.opacity = RING.opacity * (0.3 + 0.7 * k);
       if (x.t >= RING.warn) {
-        Object.assign(x, { state: 'roll', r: R + 8 });
+        Object.assign(x, { state: 'roll', r: R * this.size + 8 });
         G.audio.noise(0.5, { vol: 0.1, freq: 260 });
         G.shake(0.4, 0.3);
       }
@@ -937,7 +967,7 @@ export class Globe {
     }
     const r0 = x.r;
     x.r += RING.speed * dt;
-    m.scale.setScalar(x.r);
+    m.scale.setScalar(x.r / this.size);
     m.material.opacity = RING.opacity * clamp((RING.max - x.r) / 120, 0, 1);
     if (x.r >= RING.max) return this.clearRing();
     if (p.dead || x.passed) return;
@@ -974,9 +1004,9 @@ export class Globe {
     const s = gapAt + (RING.gap * DEG) / 2, a0 = _a.copy(u).multiplyScalar(Math.cos(s)).addScaledVector(v, Math.sin(s));
     const b0 = _b.copy(u).multiplyScalar(-Math.sin(s)).addScaledVector(v, Math.cos(s));
     this.ringMesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(a0, b0, n));
-    this.ringMesh.scale.setScalar(R + 8);
+    this.ringMesh.scale.setScalar(R + 8 / this.size);
     this.ringMesh.visible = true;
-    this.ring = { state: 'warn', t: 0, r: R + 8, u, v, n, gapAt, hit: false, passed: false };
+    this.ring = { state: 'warn', t: 0, r: R * this.size + 8, u, v, n, gapAt, hit: false, passed: false };
     this.ringT = RING.every[this.phase - 1];
     if (!this.rings++) G.ui.notify(TEXT.ring, 'bad', 3, 1);
     G.audio.tone(90, RING.warn, { type: 'sawtooth', vol: 0.05, slide: 60 });
@@ -989,7 +1019,7 @@ export class Globe {
   }
 
   // The surface point under you (plus `up` m).
-  surfaceToward(at, up = 0) { return _a.subVectors(at, this.C).setLength(R + up).add(this.C).clone(); }
+  surfaceToward(at, up = 0) { return _a.subVectors(at, this.C).setLength(R * this.size + up).add(this.C).clone(); }
 
   // Phase 3: Grudge Rocks, ROCKS.n every ROCKS.every s, at most ROCKS.max of them about.
   spawns(dt) {
@@ -1024,7 +1054,7 @@ export class Globe {
     x.shield.visible = this.moons() > 0 && !x.broken;
     x.shield.material.opacity = 0.16 + 0.05 * Math.sin(t * TAU * 0.5); // 0.5 Hz
     // The face: brows by mood, cheeks puffing over a spit wind-up, the "O" when shocked or spitting.
-    const brow = BROWS[this.phase - 1];
+    const brow = BROWS[this.phase - 1] + (this.finale && this.phase < 3 ? FINALE.brow : 0);
     for (const b of F.brows) b.rotation.y += (b.userData.side * brow - b.rotation.y) * ease * 0.5;
     const puff = this.spit.wind > 0 ? 1 + (SPIT.puff - 1) * (1 - this.spit.wind / SPIT.wind) : 1;
     for (const c of F.cheeks) c.scale.setScalar(this.spit.wind > 0 ? puff : c.scale.x + (1 - c.scale.x) * ease);
@@ -1035,6 +1065,7 @@ export class Globe {
       const k = v.state === 'glow' ? 1 - v.t / PORE.warn : 0; // a steady ramp, no flashing
       v.core.material.color.setRGB(0.1 + 0.9 * k, 0.055 + 0.55 * k, 0.125 + 0.1 * k);
     }
+    if (this.finale && this.dying < 0) this.bigFrown(real, t);
     if (this.phase > 2) {
       const k = 0.5 + 0.5 * Math.sin(t * 4); // ~0.64 Hz
       this.cracks.children[0].material.opacity = 0.55 + 0.45 * k;
@@ -1099,7 +1130,7 @@ export class Globe {
       }
       const u = Math.min(1, (t - D.freeze) / D.shrink);
       this.deflateK = 1 - (1 - D.to) * u * u;
-      this.group.scale.setScalar(this.deflateK);
+      this.group.scale.setScalar(this.deflateK * this.size);
       b.rotation.y += D.spin * u * real;
       // Air rushing out of the eye socket.
       G.fx.emit(this.eye.obj.getWorldPosition(_a), D.puffs, { colors: ['#b88aff', '#8a7a9a', '#ffffff'], speed: 50, life: 0.6, size: 6 });
@@ -1164,7 +1195,7 @@ export class Globe {
 
   bar() {
     const e = this.e, moons = this.moons();
-    return { name: TEXT.name, hp: Math.max(0, e.hp), maxHp: e.maxHp, enraged: e.enraged, away: this.far, note: moons ? `moons: ${moons}` : this.eyeOpen() ? 'eye open!' : this.eye.broken ? '' : 'eye shut' };
+    return { name: this.finale ? TEXT.finaleName : TEXT.name, hp: Math.max(0, e.hp), maxHp: e.maxHp, enraged: e.enraged, away: this.far, note: moons ? `moons: ${moons}` : this.eyeOpen() ? 'eye open!' : this.eye.broken ? '' : 'eye shut' };
   }
 
   // The objective card's progress line: what to do now, and the pores left.
@@ -1201,8 +1232,9 @@ export function mkSiege(G, level) {
   const finale = !!(G.campaign?.on && G.campaign.finale); // the story's last fight: tougher (FINALE)
   const globe = new Globe(G, finale), e = globe.e;
   G.ui.bossBar(globe.bar());
-  G.ui.notify(TEXT.arrive, 'bad', 5);
+  G.ui.notify(finale ? TEXT.finaleArrive : TEXT.arrive, 'bad', finale ? 6 : 5);
   G.audio.zap();
+  if (finale) { G.shake(...FINALE.shake); G.audio.noise(1.2, { vol: 0.14, freq: 140 }); }
   return objective({
     type: 'boss', boss: 'grumbleglobe', siege: true, needsEnemies: true, noun: 'Grumbleglobe', globe, wakeText: TEXT.wake,
     reward: Math.round((400 + level * 100) * GLOBE.reward),
