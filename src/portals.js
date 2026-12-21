@@ -1,5 +1,6 @@
 // Secret portals and the Prism Vault. Play earns a portal: a boss beaten, or PORTAL.need objectives done in one
-// flight. Then a glowing ring opens somewhere hidden ahead (low, behind a peak or up high, like the hidden finds) for
+// flight. Up to PORTAL.max a flight (David, Dec 20: more secret gates): after one is used or missed, another boss or
+// PORTAL.more objectives earn the next, and each opens a harder trial (TRIALS) that pays a little more. Then a glowing ring opens somewhere hidden ahead (low, behind a peak or up high, like the hidden finds) for
 // PORTAL.life s. Fly through it and you're warped to the Prism Vault: a short course of prisms weaving between crystal
 // spires over a glowing floor, against the clock. When the clock runs out, every star is taken, you bump into the floor
 // or a spire, or you stray off the course, the vault sends you back to the ring you went in by, heading the same way.
@@ -8,7 +9,8 @@
 //   - prisms pay score only;
 //   - hangar coins only for a clean clear (every star, before the clock, without a bump): VAULT.coin, 3 since
 //     David's Dec 11 ask, shown big at the end of the run;
-//   - one portal per flight, earned by real play; never in Boss Rush or Flight School, and a dev-menu "Complete
+//   - at most PORTAL.max portals per flight (so at most 3 + 3 + 4 = 10 coins, and only for three clean clears of ever
+//     harder trials), each earned by real play; never in Boss Rush or Flight School, and a dev-menu "Complete
 //     objective" earns nothing.
 //
 // While you're in the vault the world holds still (main.js steps only the plane, this module, the camera and the HUD)
@@ -19,7 +21,9 @@ import { world } from './world.js';
 import { rand } from './texts.js';
 
 export const PORTAL = {
-  need: 3,       // objectives done in one flight (not forced) that earn the portal; a boss beaten earns it at once
+  need: 3,       // objectives done in one flight (not forced) that earn the first portal; a boss beaten earns it at once
+  more: 5,       // after a portal is used or missed: objectives (or a boss) that earn the next one
+  max: 3,        // portals a flight, one per trial in TRIALS
   delay: 6,      // s after earning it before it opens: the success banner goes first
   life: 90,      // s it stays open; missed, it closes, and that was this flight's portal
   R: 9,          // ring radius (m); fly through its middle, within R - 1
@@ -43,6 +47,14 @@ export const VAULT = {
   spires: 30,    // crystal spires beside the course
   flash: 0.6,    // s of white flash on the way in and out
 };
+// The vault's trials, one per portal of a flight, in this order: each harder than the last (smaller prisms, a tighter
+// line, closer spires, less time) and worth a little more. Fair: the first few prisms always weave gently, spires
+// never stand on the line, and the clock leaves slack at cruising speed (the smoke test checks the pace each needs).
+export const TRIALS = [
+  { id: 'prism', name: 'Prism Run', line: 'take every prism', stars: VAULT.stars, gap: VAULT.gap, starR: VAULT.starR, time: VAULT.time, coin: VAULT.coin, path: 'weave', spireOff: [16, 60], ring: '#9b6bff' },
+  { id: 'needle', name: 'Needle Run', line: 'thread the small prisms', stars: 18, gap: 50, starR: 5, time: 30, coin: 3, path: 'needle', spireOff: [13, 40], ring: '#ff7ad9' },
+  { id: 'corkscrew', name: 'Corkscrew', line: 'follow the spiral', stars: 20, gap: 46, starR: 6, time: 30, coin: 4, path: 'corkscrew', spireOff: [14, 50], ring: '#ffc24a' },
+];
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -51,6 +63,7 @@ const VIOLET = '#9b6bff', CYAN = '#6ff6ff';
 export class Portals {
   constructor(G) {
     this.G = G;
+    this.trials = TRIALS;  // for tests
     this.off = false;     // tests: no portal while other systems are being measured
     this.portal = null;   // { pos, normal, mesh, t, life, hinted }
     this.active = false;  // in the vault
@@ -68,7 +81,8 @@ export class Portals {
     if (this.active) this.exit('reset');
     this.closePortal();
     this.done = 0;          // objectives done this flight (not forced)
-    this.earned = false;    // this flight's portal is earned (open, pending or already used)
+    this.earned = false;    // a portal is earned and not yet used or missed (pending, open or in the vault)
+    this.gates = 0;         // portals earned this flight (at most PORTAL.max); the next trial is TRIALS[gates - 1]
     this.pending = -1;      // s until it opens; -1: nothing waiting
     this.last = null;       // the last vault run's result, for tests and the HUD
   }
@@ -80,17 +94,28 @@ export class Portals {
     return !this.off && !G.finds?.off && !G.rush?.on && !G.campaign?.on && !G.objectives?.current?.lesson;
   }
 
-  // objectives.js complete(): count real play. A boss earns the portal at once; otherwise PORTAL.need objectives do.
+  // objectives.js complete(): count real play. A boss earns a portal at once; otherwise PORTAL.need objectives earn the
+  // first, and PORTAL.more each one after.
   objective(obj, forced) {
-    if (forced || this.earned || !obj || obj.lesson || !this.allowed()) return;
+    if (forced || this.earned || this.gates >= PORTAL.max || !obj || obj.lesson || !this.allowed()) return;
     this.done++;
-    if (obj.type === 'boss' || this.done >= PORTAL.need) this.earn();
+    if (obj.type === 'boss' || this.done >= (this.gates ? PORTAL.more : PORTAL.need)) this.earn();
   }
 
   earn() {
-    if (this.earned) return;
+    if (this.earned || this.gates >= PORTAL.max) return;
     this.earned = true;
+    this.gates++;
     this.pending = PORTAL.delay;
+  }
+
+  // The trial behind this flight's current (or last) portal.
+  trial() { return TRIALS[Math.min(TRIALS.length, Math.max(1, this.gates)) - 1]; }
+
+  // A portal used or missed: count afresh toward the next one, if this flight has one left.
+  spent() {
+    this.earned = false;
+    this.done = 0;
   }
 
   // ---------- the portal in the world ----------
@@ -100,7 +125,7 @@ export class Portals {
     const G = this.G, p = G.player;
     this.closePortal();
     this.pending = -1;
-    this.earned = true;
+    if (!this.earned) { this.earned = true; this.gates = Math.min(PORTAL.max, this.gates + 1); } // developer menu
     let at = pos;
     if (!at) {
       at = G.finds.hidingSpot().pos;
@@ -112,12 +137,14 @@ export class Portals {
     const normal = _f.copy(p.forward).setY(0);
     if (normal.lengthSq() < 1e-6) normal.set(0, 0, -1);
     normal.normalize();
-    const mesh = this.ringMesh();
+    const mesh = this.ringMesh(), T = this.trial();
+    mesh.userData.ring.material.color.set(T.ring); // each trial's ring has its own colour
     mesh.position.copy(at);
     mesh.lookAt(_v.copy(at).add(normal));
     G.scene.add(mesh);
     this.portal = { pos: mesh.position, normal: normal.clone(), mesh, t: 0, life: PORTAL.life, hinted: false, hum: 0, side: null };
-    G.ui.notify('🌀 You earned a secret portal! It\'s hidden out there: low, behind a peak or up high. It closes in 90 s.', 'good', 5, 1);
+    const which = this.gates > 1 ? `Secret portal ${this.gates} of ${PORTAL.max}: the ${T.name}!` : 'You earned a secret portal!';
+    G.ui.notify(`🌀 ${which} It's hidden out there: low, behind a peak or up high. It closes in ${PORTAL.life} s.`, 'good', 5, 1);
     G.audio.sparkle();
     return this.portal;
   }
@@ -145,7 +172,7 @@ export class Portals {
         shards.add(s);
       }
       g.add(ring, rim, swirl, shards);
-      Object.assign(g.userData, { swirl, shards, rim });
+      Object.assign(g.userData, { swirl, shards, rim, ring });
       this.ringProto = g;
     }
     return this.ringProto;
@@ -168,7 +195,8 @@ export class Portals {
     u.rim.scale.setScalar(1 + 0.05 * Math.sin(P.t * 4));
     if (P.life <= 0 || world.underwater) {
       this.closePortal();
-      G.ui.notify('🌀 The secret portal closed. Earn another next flight.', 'info', 3);
+      this.spent();
+      G.ui.notify(this.gates < PORTAL.max ? '🌀 The secret portal closed. Beat a boss or keep finishing objectives to earn another.' : '🌀 The secret portal closed. That was this flight\'s last one.', 'info', 3);
       return;
     }
     const d = p.pos.distanceTo(P.pos);
@@ -188,18 +216,19 @@ export class Portals {
 
   // ---------- the Prism Vault ----------
 
-  // Warp in: keep where you were, build the course ahead of you, and put the plane at its start.
-  enter() {
+  // Warp in (to this flight's trial, or the one given: developer menu, tests): keep where you were, build the course ahead of you, and put the plane at its start.
+  enter(trial = null) {
     const G = this.G, p = G.player;
     if (this.active) return;
     if (!this.scene) this.buildScene();
     const back = { pos: (this.portal?.pos || p.pos).clone(), quat: p.quat.clone(), speed: p.speed };
     this.closePortal();
-    this.earned = true;
+    this.pending = -1; // (developer menu: straight in while one waits to open)
+    const T = trial || this.trial();
     const yaw = Math.atan2(-p.forward.x, -p.forward.z);
     const origin = new THREE.Vector3(p.pos.x, VAULT.floor + VAULT.fly, p.pos.z);
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), side = new THREE.Vector3(-fwd.z, 0, fwd.x);
-    this.vault = { back, origin, fwd, side, t: 0, ready: VAULT.ready, count: 0, time: VAULT.time, got: 0, bumped: false, ended: null, endT: 0, score: 0 };
+    this.vault = { T, back, origin, fwd, side, t: 0, ready: VAULT.ready, count: 0, time: T.time, got: 0, bumped: false, ended: null, endT: 0, score: 0 };
     this.root.position.set(origin.x, 0, origin.z);
     this.layCourse();
     this.active = true;
@@ -217,18 +246,29 @@ export class Portals {
     document.body.classList.add('in-vault'); // the world's objective card steps aside (style.css)
     this.refreshHud();
     G.audio.zap(); G.audio.sparkle();
-    G.ui.notify(`💎 PRISM VAULT: take all ${VAULT.stars} prisms in ${VAULT.time} s without a bump for 🪙 ${VAULT.coin} hangar coins.`, 'good', 4, 1);
+    G.ui.notify(`💎 PRISM VAULT · ${T.name.toUpperCase()}: take all ${T.stars} prisms in ${T.time} s without a bump for 🪙 ${T.coin} hangar coins.`, 'good', 4, 1);
   }
 
-  // The course: stars every VAULT.gap m on a weaving line ahead, and crystal spires beside it (never on it).
+  // The course: stars every T.gap m on a line ahead (its shape set by the trial), and crystal spires beside it (never
+  // on it).
   layCourse() {
-    const V = this.vault, n = VAULT.stars, pts = [];
+    const V = this.vault, T = V.T, n = T.stars, pts = [];
     const ph = [rand(0, 6), rand(0, 6), rand(0, 6)], amp = rand(38, 55), sgn = Math.random() < 0.5 ? -1 : 1;
     for (let i = 0; i < n; i++) {
-      const along = VAULT.lead + i * VAULT.gap;
+      const along = VAULT.lead + i * T.gap;
       const k = Math.min(1, (i + 1) / 5); // the first few stars weave gently: time to find the line
-      const lat = k * sgn * (amp * (Math.sin(i * 0.42 + ph[0]) - Math.sin(ph[0])) + 18 * (Math.sin(i * 0.19 + ph[1]) - Math.sin(ph[1])));
-      const up = 26 * Math.sin(i * 0.5 + ph[2]) - 26 * Math.sin(ph[2]) * Math.max(0, 1 - i / 3);
+      let lat, up;
+      if (T.path === 'needle') { // quicker, narrower swings, up and down too
+        lat = k * sgn * (30 * (Math.sin(i * 0.6 + ph[0]) - Math.sin(ph[0])) + 10 * (Math.sin(i * 0.23 + ph[1]) - Math.sin(ph[1])));
+        up = k * 20 * (Math.sin(i * 0.7 + ph[2]) - Math.sin(ph[2]));
+      } else if (T.path === 'corkscrew') { // round and round: side to side and up and down a quarter turn apart
+        const a = i * 0.45;
+        lat = k * sgn * 32 * Math.sin(a);
+        up = k * 28 * (1 - Math.cos(a));
+      } else {
+        lat = k * sgn * (amp * (Math.sin(i * 0.42 + ph[0]) - Math.sin(ph[0])) + 18 * (Math.sin(i * 0.19 + ph[1]) - Math.sin(ph[1])));
+        up = 26 * Math.sin(i * 0.5 + ph[2]) - 26 * Math.sin(ph[2]) * Math.max(0, 1 - i / 3);
+      }
       pts.push(new THREE.Vector3().copy(V.origin).addScaledVector(V.fwd, along).addScaledVector(V.side, lat).setY(V.origin.y + up));
     }
     V.pts = pts;
@@ -238,11 +278,12 @@ export class Portals {
     for (let i = 0; i < line.length - 1; i++) for (let k = 0; k < 4; k++) dense.push(line[i].clone().lerp(line[i + 1], k / 4));
     dense.push(line[line.length - 1].clone());
     V.dense = dense;
-    // Stars.
+    // Stars (the trial may use fewer than there are: the rest hide, already "got").
     this.stars.forEach((s, i) => {
+      if (i >= n) { s.visible = false; s.userData.got = true; return; }
       s.position.copy(pts[i]).sub(this.root.position);
       s.visible = true;
-      s.scale.setScalar(1);
+      s.scale.setScalar(T.starR / VAULT.starR);
       s.userData.got = false;
       s.userData.pop = 0;
     });
@@ -252,6 +293,7 @@ export class Portals {
       arr[i * 3] = pts[i].x - V.origin.x; arr[i * 3 + 1] = pts[i].y; arr[i * 3 + 2] = pts[i].z - V.origin.z;
     }
     this.trail.geometry.attributes.position.needsUpdate = true;
+    this.trail.geometry.setDrawRange(0, n);
     this.trail.computeLineDistances();
     // Spires: beside the line, some taller than it, so cutting corners costs you.
     const spires = [];
@@ -259,7 +301,7 @@ export class Portals {
       let x = 0, z = 0, ok = false, r = 0, h = 0;
       for (let tries = 0; tries < 20 && !ok; tries++) {
         const a = pts[Math.floor(Math.random() * pts.length)];
-        const off = (Math.random() < 0.5 ? -1 : 1) * rand(16, 60);
+        const off = (Math.random() < 0.5 ? -1 : 1) * rand(T.spireOff[0], T.spireOff[1]);
         x = a.x + V.side.x * off + V.fwd.x * rand(-20, 20); z = a.z + V.side.z * off + V.fwd.z * rand(-20, 20);
         r = rand(5, 11); h = rand(VAULT.fly * 0.5, VAULT.fly + 45);
         ok = dense.every((q) => Math.hypot(q.x - x, q.z - z) > r + 9) && spires.every((s) => Math.hypot(s.x - x, s.z - z) > s.r + r + 4);
@@ -289,18 +331,20 @@ export class Portals {
     this.hud.style.display = 'none';
     document.body.classList.remove('in-vault');
     this.flash = G.comfort?.reducedMotion ? 0 : 1;
-    const clean = why === 'clear';
+    const clean = why === 'clear', T = V.T;
+    this.spent();
+    const more = this.gates < PORTAL.max ? ' Another portal waits for more good flying.' : '';
     let line;
     if (clean) {
       G.score += VAULT.clearPts;
-      G.finds.earn(VAULT.coin);
-      line = `💎 CLEAN CLEAR! All ${VAULT.stars} prisms: +${VAULT.clearPts} and 🪙 +${VAULT.coin} hangar coins (${G.finds.coins} in the Hangar).`;
+      G.finds.earn(T.coin);
+      line = `💎 CLEAN CLEAR! All ${T.stars} prisms: +${VAULT.clearPts} and 🪙 +${T.coin} hangar coins (${G.finds.coins} in the Hangar).${more}`;
     } else if (why !== 'reset') {
       const how = why === 'bump' ? 'Bonk! The vault spat you out.' : why === 'stray' ? 'You flew off the course.' : 'Time\'s up.';
-      line = `${how} 💎 ${V.got}/${VAULT.stars} prisms, +${V.score}. Take them all without a bump for ${VAULT.coin} hangar coins.`;
+      line = `${how} 💎 ${V.got}/${T.stars} prisms, +${V.score}. Take them all without a bump for ${T.coin} hangar coins.${more}`;
       G.audio.whoosh();
     }
-    this.last = { why, got: V.got, score: V.score + (clean ? VAULT.clearPts : 0), coin: clean ? VAULT.coin : 0 };
+    this.last = { why, trial: T.id, got: V.got, score: V.score + (clean ? VAULT.clearPts : 0), coin: clean ? T.coin : 0 };
     if (line) G.ui.notify(line, clean ? 'good' : 'info', 5, 1);
     this.vault = null;
   }
@@ -321,7 +365,7 @@ export class Portals {
     if (why === 'bump') { this.G.audio.hit(); this.G.shake(0.8, 0.4); }
     // A clean clear: the coins, big, before the vault sends you back (David, Dec 11: make the win plain to see).
     if (why === 'clear') {
-      this.G.ui.callout(`🪙 +${VAULT.coin} HANGAR COINS`, `CLEAN CLEAR! All ${VAULT.stars} prisms · +${VAULT.clearPts}`, VAULT.cheer + 0.6);
+      this.G.ui.callout(`🪙 +${V.T.coin} HANGAR COINS`, `CLEAN CLEAR! ${V.T.name}, all ${V.T.stars} prisms · +${VAULT.clearPts}`, VAULT.cheer + 0.6);
       this.G.ui.el.call.classList.add('gold');
       this.G.audio.success();
     }
@@ -339,13 +383,13 @@ export class Portals {
     if (V.ready > 0) {
       V.ready -= dt;
       const n = Math.ceil(V.ready);
-      if (V.ready <= 0) { G.ui.callout('GO!', 'Take every prism, touch nothing', 0.9); G.audio.zap(); }
+      if (V.ready <= 0) { G.ui.callout('GO!', `${V.T.name}: ${V.T.line}, touch nothing`, 0.9); G.audio.zap(); }
       else if (n !== V.count) { V.count = n; G.ui.callout(String(n), 'Find the line of prisms ahead', 1); G.audio.ding(0.8); }
     } else V.time -= dt;
     // Stars: take the ones you fly through.
-    const R2 = VAULT.starR * VAULT.starR;
+    const R2 = V.T.starR * V.T.starR, n = V.T.stars;
     this.stars.forEach((s, i) => {
-      if (s.userData.got) return;
+      if (s.userData.got || i >= n) return;
       _v.copy(V.pts[i]);
       if (_v.distanceToSquared(p.pos) < R2) {
         s.userData.got = true;
@@ -354,7 +398,7 @@ export class Portals {
         G.score += VAULT.starPts;
         G.audio.ding(1 + V.got * 0.03);
         this.refreshHud();
-        if (V.got === VAULT.stars && !V.bumped) this.finish('clear');
+        if (V.got === n && !V.bumped) this.finish('clear');
       }
     });
     if (V.ended) return;
@@ -500,7 +544,7 @@ export class Portals {
     if (next >= 0) {
       this.next.position.copy(this.stars[next].position);
       this.next.lookAt(p.pos);
-      this.next.scale.setScalar(1 + 0.1 * Math.sin(V.t * 6));
+      this.next.scale.setScalar((1 + 0.1 * Math.sin(V.t * 6)) * V.T.starR / VAULT.starR);
     }
   }
 
@@ -521,7 +565,7 @@ export class Portals {
   refreshHud() {
     const V = this.vault;
     if (!V) return;
-    this.hud.textContent = `🌀 PRISM VAULT · 💎 ${V.got}/${VAULT.stars} · ⏱ ${Math.max(0, Math.ceil(V.time))}`;
+    this.hud.textContent = `🌀 ${V.T.name.toUpperCase()} · 💎 ${V.got}/${V.T.stars} · ⏱ ${Math.max(0, Math.ceil(V.time))}`;
     this.hud.classList.toggle('late', V.time < 8);
   }
 }

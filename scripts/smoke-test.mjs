@@ -9170,10 +9170,34 @@ try {
       // The clock runs out: no coin.
       P.enter(); P.vault.ready = 0; P.vault.time = 0.05; steps(20);
       out.time = P.last && { ...P.last, coins: F.coins - c2 };
-      // One portal a flight: another boss earns nothing more.
-      P.objective({ type: 'boss' }, false); steps(2);
-      out.once = P.pending < 0 && !P.portal;
       out.cardBack = !document.body.classList.contains('in-vault');
+      // More portals a flight (up to three), each a harder trial worth a little more: another boss earns the second
+      // (the Needle Run), five more real objectives the third (the Corkscrew), and nothing earns a fourth.
+      const clearRun = () => {
+        const c0 = F.coins; P.enter(); P.vault.ready = 0;
+        for (const pt of P.vault.pts) { p.pos.copy(pt); p.prevPos.copy(pt); G.step(1 / 30); }
+        steps(100);
+        return P.last && { trial: P.last.trial, why: P.last.why, got: P.last.got, coin: P.last.coin, coins: F.coins - c0 };
+      };
+      P.objective({ type: 'boss' }, false);
+      out.second = P.earned && P.gates === 2 && P.pending > 0 && P.trial().id === 'needle';
+      out.needle = clearRun();
+      for (let k = 0; k < 4; k++) P.objective({ type: 'hoops' }, false);
+      out.fourOnly = P.earned;
+      P.objective({ type: 'hoops' }, false);
+      out.third = P.earned && P.gates === 3 && P.trial().id === 'corkscrew';
+      out.cork = clearRun();
+      P.objective({ type: 'boss' }, false); for (let k = 0; k < 6; k++) P.objective({ type: 'hoops' }, false);
+      out.max = !P.earned && P.gates === 3 && P.pending < 0 && !P.portal;
+      // Fair: every trial's first prism is a long way ahead, and its clock leaves slack at cruising speed.
+      out.fair = P.trials.map((T) => {
+        P.enter(T);
+        const V = P.vault;
+        let len = 0; [V.origin, ...V.pts].reduce((a, b) => { len += a.distanceTo(b); return b; });
+        const r = { id: T.id, n: V.pts.length, lead: Math.round(V.pts[0].distanceTo(V.origin)), pace: Math.round((len - 3 * p.baseSpeed) / V.time), cruise: p.baseSpeed };
+        P.exit('reset');
+        return r;
+      });
     } finally {
       P.resetRun();
       F.coins = keep.coins; F.runCoins = keep.run; F.off = keep.off; F.timer = keep.timer;
@@ -9475,7 +9499,10 @@ try {
       && q.ready && q.ready.held && q.ready.lead >= 200 && q.focus && q.cheer && q.cardBack
       && q.clear && q.clear.why === 'clear' && q.clear.got === 22 && q.clear.coin === 3 && q.clear.coins === 3 && q.clear.stored && q.clear.score === 22 * 25 + 400 && q.clear.gained >= q.clear.score && q.back
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
-      && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
+      && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0
+      && q.second && q.needle && q.needle.trial === 'needle' && q.needle.why === 'clear' && q.needle.got === 18 && q.needle.coin === 3 && q.needle.coins === 3
+      && !q.fourOnly && q.third && q.cork && q.cork.trial === 'corkscrew' && q.cork.why === 'clear' && q.cork.got === 20 && q.cork.coin === 4 && q.cork.coins === 4 && q.max
+      && q.fair && q.fair.length === 3 && q.fair.every((t) => t.lead >= 200 && t.pace <= 0.85 * t.cruise))(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), up to three a flight (another boss or five more objectives each), each a harder trial (Prism Run 3 coins, Needle Run 3, Corkscrew 4) whose clock leaves slack at cruising speed; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
     [(({ escort: x }) => x && x.type === 'escort' && x.inScene && x.size >= 40 && x.barShown && x.bar.includes('Cargo Blimp') && x.spawned && x.line && x.told >= 1.2 && x.oneAtATime
       && x.reward && x.moved > 20 && x.waits && x.waitNote && x.failed && x.delivered)(report), `escort missions: a big cargo blimp with a health bar flies its route; raiders telegraph each dive (red glow and line, one at a time) and a hit costs the blimp hull; far from you it waits; zero hull fails, the drop-off ring completes it (${JSON.stringify(report.escort)})`],
