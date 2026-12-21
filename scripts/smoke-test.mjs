@@ -8419,7 +8419,7 @@ try {
       let k = 0; while (o.current && k < 900) { for (const e of G.enemies.list) if (e.boss) e.hp = 0; G.step(1 / 30); k++; }
       out.done = C.phase; out.wonAtClear = C.won; // won the moment the boss falls (a crash after it can't undo that)
       steps(3); out.ring = C.paint.ringT > 0;
-      // Once the CHAPTER CLEAR banner is done, the chapter's story page shows on the lore card (campaign.js `page`).
+      // Once the CHAPTER CLEAR banner is done, the chapter's own lore note shows on the lore card (campaign.js giveLore).
       const lc = document.getElementById('lore-card');
       out.pageEarly = lc.classList.contains('show');
       steps(1.5);
@@ -8434,14 +8434,22 @@ try {
         cont: document.getElementById('go-continue').classList.contains('hidden'), saved: JSON.parse(localStorage.getItem('landed-campaign') || 'null'), button: txt('campaign') };
     });
     camp.won = await card();
-    // The Lore shelf keeps a story page for every chapter cleared: chapter 1's in full, the other seven still ???.
-    camp.shelf = await cp.evaluate(() => {
-      const G = window.G; G.hangar.open('lore');
-      const r = [...document.querySelectorAll('#lore-book .page-row')];
-      const ages = G.campaign.chapters.map((c) => c.page.age);
-      const out = { ages: ages.every((a, i) => i === 0 || a > ages[i - 1]), n: r.length, head: document.querySelector('#lore-book .page-head')?.textContent, first: r[0]?.textContent, locked: r.filter((x) => x.classList.contains('locked')).length,
-        notes: document.querySelectorAll('#lore-book .lore-row').length };
+    // The note is one of the usual lore notes: read and kept on the Lore shelf; the other chapters' notes are not
+    // hidden out in the world (only their clears give them), and the early chapters' notes are early-stage ones.
+    camp.shelf = await cp.evaluate(async () => {
+      const G = window.G, { LORE } = await import('./src/finds.js'), { CHAPTERS } = await import('./src/campaign.js');
+      const ch = LORE.filter((n) => n.chapter), stages = CHAPTERS.map((c) => ch.find((n) => n.chapter === c.id)?.stage || 0);
+      const read = [...G.finds.lore];
+      G.hangar.open('lore');
+      const row = document.querySelector('#lore-book .lore-row[data-note="ch-woods"]');
+      const out = { notes: LORE.length, chapters: ch.length, read, stages, rising: stages.every((s, i) => s > 0 && (i === 0 || s >= stages[i - 1])), first: stages[0], last: stages.at(-1),
+        row: row && !row.classList.contains('locked') && row.textContent.includes(LORE.find((n) => n.id === 'ch-woods').title), title: LORE.find((n) => n.id === 'ch-woods').title };
       G.hangar.close(); document.getElementById('lore-card').classList.remove('show');
+      // Out in the world a note find never picks a chapter's note.
+      const F = G.finds, keep = F.lore; let picked = 0;
+      F.lore = new Set(); for (let k = 0; k < 200; k++) if (F.nextNote()?.chapter) picked++;
+      F.lore = new Set(LORE.filter((n) => !n.last && !n.chapter).map((n) => n.id)); out.onlyChapters = F.nextNote();
+      F.lore = keep; out.picked = picked;
       return out;
     });
     await cp.click('#again');
@@ -9534,7 +9542,7 @@ try {
       && /^📜 \d+ m$/.test(l.tag) && l.edge.edge && l.edge.arrow === 'block' && l.edge.spark === 'none' && l.edge.ang.endsWith('rad') && l.coinRing)(report),
       `lore note marker: parchment corner brackets and a "📜 120 m" tag with no box behind it, a scroll and chevron at the screen edge; coins keep their ring (${JSON.stringify(report.finds.warm.lore)})`],
     [(({ finds: { coin: c } }) => c.gone && c.score === 120 && c.boost === 1 && Math.abs(c.hull - 30) < 0.01 && c.run === 1 && c.total === 1 && c.stored === '1')(report), `hidden coin: +120, boost refilled, +20 hull, counted and remembered (${JSON.stringify(report.finds.coin)})`],
-    [(({ finds: { note: n, title: t, last: l, allRead: a, reset: r, n: N } }) => N === 30 && n.score === 150 && n.shown && !n.paused && n.count === '📜 Lore 1/30' && n.title && n.stored && n.notLast && n.folded && t.startsWith('📜 Lore 1/30 · 🪙 1 hidden coin found') && l.early === 0 && l.stageEarly === 0 && l.then && a === 'coin' && r.none && r.timer === 30 && r.runCoins === 0 && r.lore === 30)(report), `lore notes: +150 and a card "Lore 1/30" (no pause, a click folds it), remembered, counted on the title card; early notes come before later ones; the last page only comes last, then notes turn into coins; a new run keeps what you read (${JSON.stringify({ note: report.finds.note, title: report.finds.title, last: report.finds.last, allRead: report.finds.allRead, reset: report.finds.reset })})`],
+    [(({ finds: { note: n, title: t, last: l, allRead: a, reset: r, n: N } }) => N === 38 && n.score === 150 && n.shown && !n.paused && n.count === '📜 Lore 1/38' && n.title && n.stored && n.notLast && n.folded && t.startsWith('📜 Lore 1/38 · 🪙 1 hidden coin found') && l.early === 0 && l.stageEarly === 0 && l.then && a === 'coin' && r.none && r.timer === 30 && r.runCoins === 0 && r.lore === 38)(report), `lore notes: +150 and a card "Lore 1/38" (no pause, a click folds it), remembered, counted on the title card; early notes come before later ones; the last page only comes last, then notes turn into coins; a new run keeps what you read (${JSON.stringify({ note: report.finds.note, title: report.finds.title, last: report.finds.last, allRead: report.finds.allRead, reset: report.finds.reset })})`],
     [report.firstObjective === 'hoop', 'first objective is a hoop'],
     [LESSON.type === 'lesson' && LESSON.card && LESSON.hoops === 3 && /hoops/i.test(LESSON.say), `a first-ever flight opens Flight School with its card and three hoops (${JSON.stringify(LESSON)})`],
     [LESSON.calm && LESSON.stillLesson, 'Flight School is calm: no enemies, power-ups or nags while it runs'],
@@ -9935,7 +9943,7 @@ try {
     [home.flying.started && !home.flying.paused && !home.flying.title, 'main menu: TAKE OFF from the title card flies again'],
     [home.over.over && home.overBtn && !home.overTitle.started && home.overTitle.title && !home.overTitle.gameover && !home.overTitle.over, 'main menu: Game Over has MAIN MENU too, and it goes back to the title card'],
     [home.touchShown && home.touchPaused.paused && home.touchPaused.pause, 'main menu: on a touchscreen the ⏸ button opens the pause card'],
-    [shop.title[0] === '🛩️ HANGAR · 🪙 5' && shop.title[1] === '📜 LORE · 1/30' && shop.overButtons === 6, `hangar: the title card shows HANGAR with the coin wallet and LORE with notes read, and Game Over has both (and TROPHIES, POSTCARDS and BOSS BOOK) (${JSON.stringify({ title: shop.title, over: shop.overButtons })})`],
+    [shop.title[0] === '🛩️ HANGAR · 🪙 5' && shop.title[1] === '📜 LORE · 1/38' && shop.overButtons === 6, `hangar: the title card shows HANGAR with the coin wallet and LORE with notes read, and Game Over has both (and TROPHIES, POSTCARDS and BOSS BOOK) (${JSON.stringify({ title: shop.title, over: shop.overButtons })})`],
     [shop.before.open && shop.before.rows.pup.text === 'FLYING' && shop.before.rows.dart.text === 'BUY' && !shop.before.rows.dart.off && shop.before.rows.hornet.text === 'NEED 7 MORE' && shop.before.rows.hornet.off, `hangar: Sky Pup flying, Dart (3) for sale, Twin Hornet (12) out of reach with 5 coins (${JSON.stringify(shop.before)})`],
     [shop.after.wallet === 2 && shop.after.kind === 'dart' && Math.abs(shop.after.speed - 44 * 1.08) < 0.01 && shop.after.hull === 90 && Math.abs(shop.after.regen - 1.15) < 1e-9 && shop.after.rows.dart.text === 'FLYING' && shop.after.rows.pup.text === 'FLY THIS' && shop.after.sub.startsWith('🪙 2 coins'), `hangar: buying the Dart takes 3 coins and flies it at once (+8% speed, 90 hull, boost refills 15% faster) (${JSON.stringify(shop.after)})`],
     [!shop.enterStarted && shop.closed && shop.titleAfter[0] === '🛩️ HANGAR · 🪙 2', `hangar: Enter in a panel doesn't take off, Escape closes it, the title button shows the new wallet (${JSON.stringify({ enter: shop.enterStarted, closed: shop.closed, title: shop.titleAfter })})`],
@@ -9948,7 +9956,7 @@ try {
       && shop.decal.swapped.kind === 'pup' && shop.decal.swapped.onPlane === '🪿,🪿' && shop.decal.cleared.onPlane === '' && !shop.decal.cleared.icon && shop.decal.cleared.on === 'none',
       `boss decals: earned badges only, a pick puts it on both wings, it moves to another plane, and NONE clears it (${JSON.stringify(shop.decal)})`],
     [shop.reloaded.selected === 'dart' && shop.reloaded.kind === 'dart' && shop.reloaded.wallet === 2 && shop.reloaded.owned === 'dart,pup' && Math.abs(shop.reloaded.speed - 44 * 1.08) < 0.01, `hangar: the bought plane, the pick and the wallet survive a reload (${JSON.stringify(shop.reloaded)})`],
-    [shop.lore.open && shop.lore.n === 30 && shop.lore.sub.startsWith('1/30') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 29 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 30 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
+    [shop.lore.open && shop.lore.n === 38 && shop.lore.sub.startsWith('1/38') && shop.lore.dent.includes('The First Landing') && shop.lore.locked === 37 && shop.lore.last.includes('Sealed') && shop.loreClosed, `lore shelf: 38 rows, the read note in full, "???" for the rest, the last page sealed, Back closes it (${JSON.stringify(shop.lore)})`],
     [shop.flight.started && shop.flight.kind === 'dart' && shop.flight.inScene && shop.flight.finite && !shop.flight.dead, `hangar: the picked plane takes off and flies (${JSON.stringify(shop.flight)})`],
     [(({ pass: d }) => d.land === d.today && d.best === 'Not flown yet today' && d.streak === '🔥 1 day in a row' && /^New flight in \d+h \d\dm$/.test(d.next) && d.distinct >= 25 && d.repeats === 0 && !d.siege && !d.kept.includes('not-a-date'))(daily), `daily flight: the boarding pass names today's land, not flown yet, yesterday's streak and the countdown; lands don't repeat day to day and never open on Grumbleglobe (${JSON.stringify(daily.pass)})`],
     [(({ first: f, pass: p }) => f.on && f.started && f.zone === f.land && f.badge && f.badge.startsWith('📅 DAILY') && f.types.startsWith('hoop,') && f.steps.finite && !f.steps.dead)(daily), `daily flight: DAILY FLIGHT takes off in today's land with the HUD pill, opens on a hoop, and flies (${JSON.stringify(daily.first)})`],
@@ -9974,7 +9982,7 @@ try {
     [(({ flight: f }) => f.start.on && f.start.land === 'Autumn Woods' && f.start.wash > 0.5 && f.start.phase === 'paint' && f.start.panel && f.high === 0 && f.mid > 15000 && f.cov > 0.9 && f.under === 0)(camp), `campaign: chapter 1 flies in a washed-out Autumn Woods and the plane paints a wide circle ahead of it at a normal flying height, not from way up (${JSON.stringify(camp.flight)})`],
     [(({ flight: f }) => f.gated && /^📖 Ch 1 · 🎨 \d+% · 🎯 1\/4 at 25%$/.test(f.badge0) && f.first && f.first !== 'boss' && f.splash > 5000 && f.banner.includes('🎨 Paint splash') && f.sameZone && ['obj0', 'obj1', 'obj2'].every((k) => f[k] && f[k] !== 'boss') && f.before4 === 'paint' && f.wake === 'wake' && f.past && /^📖 Ch 1 · 💀 /.test(f.badge))(camp), `campaign: painting opens the objectives (none before 25%, one per 25%); the 4th one done wakes the boss; they splash paint, stay in the chapter's land and bring no random boss; the brush keeps painting past a full meter (${JSON.stringify(camp.flight)})`],
     [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.wonAtClear && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
-    [(({ flight: f, shelf: sh }) => !f.pageEarly && f.page.shown && f.page.count === '📖 Story page 1/8 · age 6' && f.page.title === 'Inside The Lines' && sh.n === 8 && sh.locked === 7 && sh.first.includes('age 6. Inside The Lines') && sh.ages && sh.head.includes('1/8') && sh.notes === 30)(camp), `campaign: a chapter clear ends with its story page on the lore card once the banner is done, and the Lore shelf keeps it (8 story pages in the order the kid lived them, youngest first, chapter 1's read, the hidden notes unchanged) (${JSON.stringify({ page: camp.flight.page, early: camp.flight.pageEarly, shelf: camp.shelf })})`],
+    [(({ flight: f, shelf: sh }) => !f.pageEarly && f.page.shown && f.page.count === `📜 Lore 1/${sh.notes}` && f.page.title === sh.title && sh.read.join() === 'ch-woods' && sh.row && sh.chapters === 8 && sh.rising && sh.first === 1 && sh.last === 3 && sh.picked === 0 && sh.onlyChapters === null)(camp), `campaign: a chapter clear ends with its own lore note (one of the usual notes, vague in early chapters, stage 3 by the last) on the lore card once the banner is done, kept on the Lore shelf; chapter notes never turn up as finds out in the world (${JSON.stringify({ page: camp.flight.page, early: camp.flight.pageEarly, shelf: camp.shelf })})`],
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],

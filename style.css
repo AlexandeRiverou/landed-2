@@ -618,11 +618,10 @@ button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .plane-row .plane-btn, .upgrade-row .plane-btn { margin: 0; font-size: 14px; padding: 8px 12px; min-height: 44px; min-width: 96px; border-radius: 12px; box-shadow: 0 4px 0 var(--ink); }
 .plane-row .plane-btn:disabled, .upgrade-row .plane-btn:disabled { cursor: default; opacity: 0.55; transform: none; box-shadow: 0 4px 0 var(--ink); }
 .plane-row .plane-btn.flying, .upgrade-row .plane-btn.flying { opacity: 1; background: #7aff9a; }
-.lore-row, .page-row { background: linear-gradient(160deg, #fffaf0, #f3e3bf); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 12px; }
-.lore-row b, .page-row b { display: block; font-size: 15px; }
-.lore-row p, .page-row p { margin: 3px 0 0; font-size: 13px; font-weight: 600; font-style: italic; line-height: 1.35; }
-.lore-row.locked, .page-row.locked { background: #ece8f4; opacity: 0.7; }
-.page-head { margin-top: 10px; font-size: 13px; font-weight: 800; letter-spacing: 1px; }
+.lore-row { background: linear-gradient(160deg, #fffaf0, #f3e3bf); border: 2px solid var(--ink); border-radius: 10px; padding: 8px 12px; }
+.lore-row b { display: block; font-size: 15px; }
+.lore-row p { margin: 3px 0 0; font-size: 13px; font-weight: 600; font-style: italic; line-height: 1.35; }
+.lore-row.locked { background: #ece8f4; opacity: 0.7; }
 
 /* Achievements (achievements.js): the unlock toast, the Trophies button and the Trophy Room. Medal colours by tier. */
 .trophy, #trophy-toast { --m1: #f6c48a; --m2: #c47a35; --m3: #7a4416; --glow: rgba(255, 170, 90, 0.55); }
