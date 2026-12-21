@@ -317,6 +317,17 @@ hull; a **lore note** (a little paper plane) pays +150 and opens a short card, "
 away). The last of the 12 notes only turns up once you've read the other 11. Notes read and coins found are remembered
 between visits and shown on the title card.
 
+**Switch gates** (`src/switchgates.js`, `GATE`): in lands with ground (not the caves, the reef, space or the tiny
+planets), a while after you arrive and then every few minutes, a huge stone bastion (190 m wide, 82 m tall, in the
+land's own rock) stands 700 to 1000 m ahead with a sealed gate in its face, torches flickering and banners rippling.
+A small carved switch is hidden somewhere on the rock: high on a side, up top among the boulders or under a ledge on
+the front. Its gem breathes the same teal as the runes on the doors and glints now and then; there's no light column.
+Shoot it for "+15 Hidden switch!": the ground shakes, dust pours off the lintel and both gates grind open, then the
+crystals inside light up down a short secret path with three rune rings. Fly in one end and out the other for "+50
+Secret path!" (+10 a ring), plus 1 hangar coin if you threaded every ring. A gate pays once and a flight's gates pay at
+most 2 coins, so it isn't a coin farm. Unlike a secret portal it isn't earned: you just have to spot it. The rock and
+the shut doors are solid (a bump costs a little hull and shoves you clear). No new gate during a boss fight.
+
 **Secret portals** (`src/portals.js`): earned by real play, up to three a flight. Beat a boss, or finish three objectives in one
 flight (never in Boss Rush or Flight School, and never from the developer menu's Complete), and a few seconds later a
 glowing violet ring opens somewhere hidden ahead for 90 s; it hums as you close in. Fly through it to the **Prism

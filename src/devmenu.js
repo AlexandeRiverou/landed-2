@@ -201,6 +201,11 @@ export class DevMenu {
     button(portal, '💎 Prism Vault now', () => { this.close(); G.portals.enter(); }, 'Straight into the bonus course (this flight\'s current trial)');
     TRIALS.forEach((T, i) => button(portal, `💎 ${T.name} (${T.coin} coins)`, () => { this.close(); G.portals.enter(T); }, `Straight into secret portal ${i + 1}'s trial`));
 
+    // Switch gates (switchgates.js): raise one ahead now (wherever the ground is), or flip its switch.
+    const sg = section('Switch gate');
+    button(sg, '🗝️ Switch gate ahead', () => { G.zones.gates.drop(); G.zones.gates.place(600); this.close(); }, 'A sealed gate 600 m ahead, facing you (any ground, even steep)');
+    button(sg, '🔓 Open it', () => { const c = G.zones.gates.gate; if (c) G.zones.gates.flip(c); this.close(); }, 'As if you shot its switch');
+
     const cheats = section('Cheats & tools');
     this.godBtn = button(cheats, '', () => this.toggleGod(), 'No damage, no crashing');
     this.relaxBtn = button(cheats, '', () => { G.setRelax(!G.relax); this.refresh(); });
