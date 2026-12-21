@@ -207,6 +207,16 @@ export class UI {
       return;
     }
     const obj = G.objectives.current;
+    // The next-land portal (nextportal.js) is the objective while it's open: the marker and arrow point at it.
+    const gate = !obj && G.nextPortal?.gate;
+    if (gate) {
+      e.objProgress.textContent = ''; e.objPar.textContent = '';
+      if (p.dead) { e.marker.style.display = 'none'; e.arrow.style.display = 'none'; e.objDist.textContent = ''; return; }
+      const dist = Math.round(p.pos.distanceTo(gate.pos));
+      e.objDist.textContent = `📍 ${dist} m away`;
+      this.updatePointer(gate.pos, dist);
+      return;
+    }
     e.objProgress.textContent = obj ? obj.progress || '' : '';
     // Par countdown: whole seconds left, rounded up (never "0 s left" while the bonus is open); red in the last 3 s.
     const parLeft = obj && Number.isFinite(obj.par) ? obj.par - obj.t : 0;
