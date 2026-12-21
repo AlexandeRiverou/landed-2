@@ -2,7 +2,7 @@
 // tube of pale streaks flowing along a gentle, winding course about 1 km long, with wisps spiralling down it and a
 // brighter core, so you can see which way it runs from far off. Fly into one heading its way and it sweeps you along:
 // a push along the flow that eases in and out (strongest at the core, nothing at the rim or its two ends, nothing if
-// you're flying against it), never touching the controls. Stay in it a moment and it's "+5 Riding the wind!", once
+// you're flying against it), with a gentle pull toward its middle, never touching the controls. Stay in it a moment and it's "+5 Riding the wind!", once
 // per river.
 //
 // Each river lives a while: it fades in somewhere ahead, crossing your way at about your height and well clear of the
@@ -21,26 +21,27 @@ export const RIVER = {
   radius: 20,             // m: the part that carries you
   look: 15,               // m: the visible tube's radius (the carry reaches a little past it)
   clear: 55,              // m above the ground (and any hill along it)
-  push: 38,               // m/s along the flow at the core, heading straight down it
+  push: 52,               // m/s along the flow at the core, heading straight down it
+  pull: 7,                // m/s toward the core at the rim (less nearer the middle), while it carries you
   ends: 0.12,             // the push fades in over this share of the length at each end
   ease: 0.4,              // s for the push to ease in or out
   ride: 1.5,              // s riding it (pushed at least minPush) before it counts
   minPush: 12,            // m/s
   score: 5,
   flow: 70,               // m/s the streaks and wisps travel (looks only)
-  wisps: 160,
+  wisps: 110,
   life: [45, 80],         // s before it starts to fade
   fadeIn: 3, fadeOut: 4,  // s
   drop: 1700,             // m: gone once you're this far from all of it
 };
 
 const LOOKS = {
-  sky: { tube: '#eaf6ff', core: '#ffffff', wisps: ['#ffffff', '#dff2ff', '#c4e6ff', '#f4fbff'], tubeA: 0.55, coreA: 0.6, puff: ['#ffffff', '#cfeaff'] },
-  space: { tube: '#8ae8ff', core: '#e6c4ff', wisps: ['#9af0ff', '#c8a8ff', '#ffffff', '#6ad8ff'], tubeA: 0.6, coreA: 0.7, puff: ['#9af0ff', '#e0c8ff'] },
+  sky: { tube: '#eaf6ff', core: '#ffffff', wisps: ['#ffffff', '#dff2ff', '#c4e6ff', '#f4fbff'], tubeA: 0.28, coreA: 0.3, wispA: 0.5, puff: ['#ffffff', '#cfeaff'] },
+  space: { tube: '#8ae8ff', core: '#e6c4ff', wisps: ['#9af0ff', '#c8a8ff', '#ffffff', '#6ad8ff'], tubeA: 0.32, coreA: 0.38, wispA: 0.55, puff: ['#9af0ff', '#e0c8ff'] },
 };
 const TIP = 'Wind river! Fly into the streaming air, heading its way, for a speed boost.';
 
-const _v = new THREE.Vector3(), _c = new THREE.Color(), _Y = new THREE.Vector3(0, 1, 0);
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Color(), _Y = new THREE.Vector3(0, 1, 0);
 
 export class WindRivers {
   constructor(G) {
@@ -76,10 +77,10 @@ export class WindRivers {
     const cv = document.createElement('canvas');
     cv.width = 256; cv.height = 64;
     const x = cv.getContext('2d'), R = this.R;
-    x.fillStyle = 'rgba(255,255,255,0.13)';
+    x.fillStyle = 'rgba(255,255,255,0.05)';
     x.fillRect(0, 0, 256, 64);
-    for (let i = 0; i < 22; i++) {
-      const y = R(2, 62), len = R(40, 150), x0 = R(0, 256), h = R(1.5, 4.5), a = R(0.35, 0.9);
+    for (let i = 0; i < 16; i++) {
+      const y = R(2, 62), len = R(40, 150), x0 = R(0, 256), h = R(1, 3), a = R(0.25, 0.65);
       for (const off of [0, -256]) { // wraps round the tile's seam
         const g = x.createLinearGradient(x0 + off, 0, x0 + off + len, 0);
         g.addColorStop(0, 'rgba(255,255,255,0)');
@@ -142,10 +143,10 @@ export class WindRivers {
     const pos = new Float32Array(k * 3), col = new Float32Array(k * 4), size = new Float32Array(k);
     for (let i = 0; i < k; i++) {
       W.s[i] = R(0, len); W.a[i] = R(0, Math.PI * 2); W.r[i] = R(0.15, 1.05) * RIVER.look;
-      W.v[i] = RIVER.flow * R(0.75, 1.3); W.w[i] = R(-2.2, 2.2); W.base[i] = R(0.45, 0.95);
+      W.v[i] = RIVER.flow * R(0.75, 1.3); W.w[i] = R(-2.2, 2.2); W.base[i] = R(0.5, 1) * L.wispA;
       _c.set(L.wisps[i % L.wisps.length]);
       col.set([_c.r, _c.g, _c.b, 0], i * 4);
-      size[i] = R(5, 10);
+      size[i] = R(3.5, 7);
     }
     const wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -223,6 +224,17 @@ export class WindRivers {
     return RIVER.push * Math.sqrt(1 - (d / RIVER.radius) ** 2) * ends * along * r.vis;
   }
 
+  // The gentle pull toward the core that river r adds while it carries you (m/s, into `out`): stronger the further
+  // out you are, scaled with the push, and never along the flow (only across it).
+  pullAt(r, pos, v, out) {
+    const { i, d } = this.nearest(r, pos);
+    out.copy(r.P[i]).sub(pos);
+    out.addScaledVector(r.T[i], -out.dot(r.T[i])); // across the flow only
+    const off = out.length();
+    if (off < 0.5 || d >= RIVER.radius) return out.set(0, 0, 0);
+    return out.multiplyScalar((RIVER.pull * Math.min(1, off / RIVER.radius) * (v / RIVER.push)) / off);
+  }
+
   update(dt) {
     if (!this.look || this.off) {
       if (this.list.length) { while (this.list.length) this.drop(this.list.length - 1); this.push.set(0, 0, 0); }
@@ -247,7 +259,7 @@ export class WindRivers {
     if (flying) {
       for (const r of this.list) {
         const v = this.pushAt(r, p.pos, p.forward);
-        if (v > best) { best = v; inside = r; this.target.copy(r.T[this.nearest(r, p.pos).i]).multiplyScalar(v); }
+        if (v > best) { best = v; inside = r; this.target.copy(r.T[this.nearest(r, p.pos).i]).multiplyScalar(v).add(this.pullAt(r, p.pos, v, _w)); }
       }
     }
     const wasIn = this.push.length() > RIVER.minPush;

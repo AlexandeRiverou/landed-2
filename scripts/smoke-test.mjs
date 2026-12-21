@@ -9394,6 +9394,9 @@ try {
       out.score = G.score - s0;
       r.ride = 0; step(60, () => at(r.P[i], r.T[i]));
       out.again = G.score - s0; // once per river
+      // Off to one side of the core, heading down it: a gentle pull back toward the middle.
+      step(30, () => at(r.P[i].clone().addScaledVector(r.N[i], RIVER.radius * 0.6), r.T[i]));
+      out.pull = +(-RV.push.dot(r.N[i])).toFixed(2);
       step(30, () => at(r.P[i], r.T[i].clone().negate()));
       out.against = +RV.push.length().toFixed(2);
       step(30, () => at(r.P[i].clone().addScaledVector(r.N[i], RIVER.radius + 10), r.T[i]));
@@ -9415,7 +9418,7 @@ try {
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
-    [(({ rivers: q }) => q && q.offInTests === true && q.cave === 'none:0' && q.reef === 'none:0' && q.space === 'space:1' && q.meadow === 'sky:1' && q.clear > 15 && q.animated && q.full > 30 && q.gain > 0.8 && q.score1s === 0 && q.score === 5 && q.again === 5 && q.against < 0.5 && q.beside < 0.5 && q.end < q.full * 0.4 && q.gone)(report), `wind rivers: every open-sky land has streams of fast air (solar wind in space, none in the caves or on the reef), well clear of the ground and always flowing; heading down one carries you along hard, nothing against it, beside it or near its ends; +5 once per river after 1.5 s riding; it fades and goes (${JSON.stringify(report.rivers)})`],
+    [(({ rivers: q }) => q && q.offInTests === true && q.cave === 'none:0' && q.reef === 'none:0' && q.space === 'space:1' && q.meadow === 'sky:1' && q.clear > 15 && q.animated && q.full > 45 && q.gain > 1.2 && q.pull > 1.5 && q.pull < 8 && q.score1s === 0 && q.score === 5 && q.again === 5 && q.against < 0.5 && q.beside < 0.5 && q.end < q.full * 0.4 && q.gone)(report), `wind rivers: every open-sky land has streams of fast air (solar wind in space, none in the caves or on the reef), well clear of the ground and always flowing; heading down one carries you along hard, gently pulling you toward its middle, nothing against it, beside it or near its ends; +5 once per river after 1.5 s riding; it fades and goes (${JSON.stringify(report.rivers)})`],
     [(({ traffic: q }) => q && q.offInTests === true && q.cave === 'balloon' && q.caveFits && q.reef === 'airship' && /^(airship|liner)(,(airship|liner))?$/.test(q.space) && q.meadow && q.count >= 2 && q.moved > 5 && q.animated && q.pass === 5 && q.passOnce === 5 && q.bumped === 1 && q.shoveUp && q.slower && q.clearing > 3 && q.harmless && q.gone)(report), `sky traffic: every land has friendly craft in its own look (lantern balloons inside the caves, submarines on the reef, shuttles and airships in space); they move and animate; a close pass pays +5 once; a bump does no harm, slows you and nudges you off (never down); far behind, they go (${JSON.stringify(report.traffic)})`],
     [(({ aces: a }) => a && a.ready && a.relaxBlocks && a.hook && a.notYet && a.due && !a.early && a.arrived && a.allNames && a.hp === '5,5,5' && a.behind && a.bar.includes('Sour Kestrels') && a.arriveToast
       && a.breakFrames < 900 && a.regulars === 0 && a.fired && a.regroup && a.reform && a.downToast && a.angry && a.newLead && a.lastToast && a.gain === a.expect && a.allToast && a.over && a.noCoins && a.barGone
