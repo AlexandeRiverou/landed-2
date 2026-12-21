@@ -9489,7 +9489,7 @@ try {
   // Short of the goal after three, a spare volunteers; the goal reached completes it. (Last on this page.)
   report.skydive = await page.evaluate(async () => {
     const { SKYDIVE: S } = await import('./src/skydive.js');
-    const { OBJECTIVE_TYPES } = await import('./src/objectives.js');
+    const { OBJECTIVE_TYPES, groundAt } = await import('./src/objectives.js');
     const G = window.G, p = G.player, E = G.enemies, O = G.objectives, out = {};
     const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
     const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.persuasion.neglect = 0; G.step(1 / 30); } };
@@ -9533,7 +9533,7 @@ try {
       // Dropped over the bullseye: 3 points, +25.
       const drop = (j, dx, h) => {
         Object.assign(j, { state: 'open', opened: 1, t: 0 }); j.g.userData.canopy.visible = true;
-        j.g.position.set(z.position.x + dx, z.position.y + h, z.position.z); j.v.set(0, -9, 0);
+        j.g.position.set(z.position.x + dx, groundAt(G, z.position.x + dx, z.position.z) + h, z.position.z); j.v.set(0, -9, 0); // h over the ground there
       };
       const land = (dx) => {
         const j = sd.jumpers[sd.jumpers.length - 1], pts = sd.points, s0 = G.score;
