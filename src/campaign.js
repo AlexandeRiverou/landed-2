@@ -28,56 +28,57 @@ import { waterLine } from './world.js';
 const STORE_KEY = 'landed-campaign';
 
 // land: the zone it's flown in; boss: its BOSSES key; paint: m² of paint that wakes the boss; par: s for the time star;
-// page: the story page (a diary entry from the sketchbook, finds.js lore) a clear gives you: its card shows once the
+// page: the story page (a diary entry from the sketchbook, finds.js lore) a clear gives you, in the order the kid
+// lived them (age: how old they were, youngest in chapter 1, oldest at the end): its card shows once the
 // CHAPTER CLEAR banner is done (CAMPAIGN.page), and it's kept on the Lore shelf for every chapter cleared (hangar.js).
 export const CHAPTERS = [
   {
     id: 'woods', land: 'Autumn Woods', boss: 'harvestOwl', title: 'The Gray Leaves', paint: 700000, par: 300,
     intro: ['Grumbleglobe has sucked the colour out of the Autumn Woods. The leaves are gray. The pumpkins are gray. Everyone is upset.', 'Fly over the land to paint it back. Lady Hootrude is guarding the stolen colour.'],
     outro: 'The woods are orange again. Lady Hootrude says it was a misunderstanding. It was not.',
-    page: { id: 'page-woods', title: 'Red Ink', text: 'My spelling test came back covered in red ink. That night I drew a stern owl so the red marks had somewhere to live. The next test had fewer. The owl looked almost proud.' },
+    page: { id: 'page-woods', age: 6, title: 'Inside The Lines', text: 'My first drawing at school got a frowny sticker because I went outside the lines. At home I drew a big owl to watch the lines for me. She is very strict. I still go outside them sometimes.' },
   },
   {
     id: 'peaks', land: 'Frozen Peaks', boss: 'auroraRay', title: 'Colourless Cold', paint: 800000, par: 330,
     intro: ['Next stop: the Frozen Peaks. The snow is still white, but the sky lost its blue and the snowmen lost their scarves.', 'Paint the peaks back and Glacierra will come out to complain.'],
     outro: 'The aurora is back. The snowmen are still judgmental, but now in colour.',
-    page: { id: 'page-peaks', title: 'Snow Day', text: 'Winter break, and everyone I knew was away. I drew the coldest mountains I could, with one ray gliding alone under the lights. Then the kid next door knocked and asked if I wanted to build a snowman. I said yes way too fast.' },
+    page: { id: 'page-peaks', age: 7, title: 'Snow Day', text: 'Winter break, and all my friends were away. I drew the coldest mountains I could, with one ray gliding alone under the lights. Then the kid next door knocked and asked if I wanted to build a snowman. I said yes way too fast.' },
   },
   {
     id: 'volcano', land: 'Volcano Land', boss: 'lavaSerpent', title: 'Gray Lava', paint: 900000, par: 360,
     intro: ['Volcano Land without colour is just a big gray barbecue. Grumbleglobe took the glow right out of the lava.', 'Paint it hot again. Magmadora lives in that lava, and she wants her orange back too. Just not from you.'],
     outro: 'The lava glows again. Grumbleglobe felt that one. It is looking at you from very far away.',
-    page: { id: 'page-volcano', title: 'The Hot Feeling', text: 'I get a hot feeling in my chest when things are not fair. I drew it as a lava lady so I could look at it from high up. It is easier to fly over it than to be stuck inside it.' },
+    page: { id: 'page-volcano', age: 8, title: 'The Hot Feeling', text: 'I get a hot feeling in my chest when things are not fair. I drew it as a lava lady so I could look at it from high up. It is easier to fly over it than to be stuck inside it.' },
   },
   {
     id: 'islands', land: 'Tropical Archipelago', boss: 'islandTurtle', title: 'Faded Islands', paint: 900000, par: 360,
     intro: ['The Tropical Archipelago has gone the colour of old dishwater. The sea is gray. The parrots are furious.', 'Paint the islands back. Grandma Atolla is napping somewhere out there, and one of those islands is her.'],
     outro: 'The sea is blue again. Grandma Atolla says she was only resting her eyes. For three chapters.',
-    page: { id: 'page-islands', title: 'Floating', text: 'Grandma says the sea is only scary until you float. Today I floated. She did not clap. She just smiled like she knew all along, then dozed off in her chair with her hat over her face.' },
+    page: { id: 'page-islands', age: 9, title: 'Floating', text: 'Grandma says the sea is only scary until you float. Today I floated. She did not clap. She just smiled like she knew all along, then dozed off in her chair with her hat over her face.' },
   },
   {
     id: 'neon', land: 'Neon Grid', boss: 'boomboxMech', title: 'Unplugged', paint: 950000, par: 380,
     intro: ['Somebody pulled the plug on the Neon Grid. No glow, no stripes, no synth. Just a very sad 1986.', 'Paint it bright again. DJ Gigawatt hates the silence, and he will blame you for it.'],
     outro: 'The Grid is glowing again. DJ Gigawatt drops one last beat and calls it a remix.',
-    page: { id: 'page-neon', title: 'The School Dance', text: 'At the school dance the music was so loud I could not hear myself think, so I stood by the wall all night. Then my song came on and I danced anyway, badly. Nobody laughed. Two kids joined in.' },
+    page: { id: 'page-neon', age: 11, title: 'The School Dance', text: 'At the school dance the music was so loud I could not hear myself think, so I stood by the wall all night. Then my song came on and I danced anyway, badly. Nobody laughed. Two kids joined in.' },
   },
   {
     id: 'sky', land: 'Sky Islands', boss: 'cloudRam', title: 'Gray Skies', paint: 900000, par: 390,
     intro: ['Up in the Sky Islands even the waterfalls went gray. The islands float about looking embarrassed.', 'Paint them back as you fly between them. Lord Thundermutton thinks gray is very distinguished. He is wrong.'],
     outro: 'The islands are green again. Lord Thundermutton insists he preferred it before. His fleece disagrees.',
-    page: { id: 'page-sky', title: 'The Sulk Cloud', text: 'When I sulk I go gray and puffy like a storm cloud and say I like it that way. Dad just waits with me and never pushes. By dinner the cloud has blown away and I am starving.' },
+    page: { id: 'page-sky', age: 12, title: 'The Sulk Cloud', text: 'Twelve is a cloudy age. When I sulk I go gray and puffy and say I like it that way. Dad just sits with me and never pushes. By dinner the cloud has blown away and I am starving.' },
   },
   {
     id: 'moon', land: 'The Moon', boss: 'moonWalrus', title: 'Dark Side', paint: 1000000, par: 420,
     intro: ['Grumbleglobe drained the Moon too. Yes, the Moon was already gray. Now it is grayer. That takes effort.', 'Paint the craters back to silver. Commodore Tuskworth is out on his course and does not want to be disturbed.'],
     outro: 'The Moon shines again. Commodore Tuskworth points at a tiny frowning planet nearby. Grumbleglobe. Go.',
-    page: { id: 'page-moon', title: 'Laps', text: 'All summer I practised on the empty court after dinner, lap after lap, like going round and round the Moon. Nobody watched except the Moon, and it never tells anyone how many shots you missed.' },
+    page: { id: 'page-moon', age: 14, title: 'Laps', text: 'All summer I practised on the empty court after dinner, lap after lap, like going round and round the Moon. Nobody watched except the Moon, and it never tells anyone how many shots you missed.' },
   },
   {
     id: 'globe', land: 'Grumbleglobe', boss: 'grumbleglobe', siege: true, title: 'The Big Frown', paint: 1, par: 420,
     intro: ['Here it is: Grumbleglobe, the little planet with a big frown, holding all the colour it stole.', 'No painting this time. Pop its moons, hit its eye, and give everyone their colour back.'],
     outro: 'Grumbleglobe lets go of every colour at once. For the first time in a very long time, it smiles.',
-    page: { id: 'page-globe', title: 'Letting Go', text: 'I held on to being angry for so long that I forgot what it was about. Tonight I tried to remember and could not. So I opened my hand and let it go, like a balloon. The sky did not mind. It just got a little brighter.' },
+    page: { id: 'page-globe', age: 16, title: 'Letting Go', text: 'I held on to being angry for so long that I forgot what it was about. Tonight I tried to remember and could not. So I opened my hand and let it go, like a balloon. The sky did not mind. It just got a little brighter.' },
   },
 ];
 // The chapter's boss by name (chapter 8's is the world boss, not in BOSSES).
@@ -333,7 +334,7 @@ export class Campaign {
   givePage() {
     this.pageT = 0;
     const n = this.index + 1;
-    this.G.finds?.showNote?.(this.chapter.page, `📖 Story page ${n}/${CHAPTERS.length} · chapter ${n} clear`);
+    this.G.finds?.showNote?.(this.chapter.page, `📖 Story page ${n}/${CHAPTERS.length} · age ${this.chapter.page.age}`);
     this.G.audio?.sparkle?.();
   }
   // Story pages you have: one for each chapter cleared, normal or hard (the Lore shelf).

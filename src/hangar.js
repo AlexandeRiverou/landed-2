@@ -455,7 +455,7 @@ export class Hangar {
       row.dataset.page = c.id;
       const t = document.createElement('b');
       const p = document.createElement('p');
-      if (C.hasPage(c)) { t.textContent = `Ch ${i + 1}. ${c.page.title}`; p.textContent = c.page.text; }
+      if (C.hasPage(c)) { t.textContent = `Ch ${i + 1} · age ${c.page.age}. ${c.page.title}`; p.textContent = c.page.text; }
       else { row.classList.add('locked'); t.textContent = `Ch ${i + 1}. ???`; p.textContent = `Clear chapter ${i + 1} to keep this page.`; }
       row.append(t, p);
       return row;
