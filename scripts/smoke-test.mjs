@@ -8487,7 +8487,29 @@ try {
           return { warn, hurt: hp - p.health, passed: x.passed, paid: G.score - sc };
         };
         out.fin.hit = roll(false); out.fin.gap = roll(true);
-        g.clearRing(); p.god = god; p.health = h0;
+        g.clearRing();
+        // Sulk Seekers: a hum with the "O", then slow orbs that turn toward you for a few seconds.
+        g.eye.state = 'shut'; g.spit.wind = 0; g.seekT = 0; g.seekWind = 0; p.health = p.maxHealth; p.invuln = 99;
+        p.pos.copy(g.C).addScaledVector(g.eye.wn, 350);
+        g.seekStep(0.01, 350);
+        const wound = g.seekWind > 0;
+        g.seekStep(1, 350);
+        const V = p.pos.constructor, sk = g.seekers[0], side = new V().crossVectors(g.eye.wn, new V(0, 1, 0)).normalize();
+        p.pos.addScaledVector(side, 120);
+        const off = () => sk ? sk.vel.angleTo(new V().subVectors(p.pos, sk.pos)) : -1, a0 = off();
+        g.seekStep(0.5, 350);
+        out.fin.seek = { wound, n: g.seekers.length, a0: +a0.toFixed(3), a1: +off().toFixed(3) };
+        G.enemies.shots.splice(0).forEach((x) => G.scene.remove(x.mesh)); g.seekers = [];
+        // The Big Sigh: it breathes in, then blows you away from it, without harm.
+        g.gust = null; g.gustT = 0; p.invuln = 0; p.health = p.maxHealth;
+        p.pos.copy(g.C).addScaledVector(g.eye.wn, 350);
+        g.gustStep(0.01, 350);
+        const warned = g.gust?.state === 'warn';
+        g.gust.t = 99; g.gustStep(0.01, 350);
+        const d0 = p.pos.distanceTo(g.C), hp1 = p.health;
+        for (let k = 0; k < 45; k++) g.gustStep(1 / 30, p.pos.distanceTo(g.C));
+        out.fin.gust = { warned, pushed: +(p.pos.distanceTo(g.C) - d0).toFixed(1), hurt: hp1 - p.health };
+        g.gust = null; p.god = god; p.health = h0;
       }
       o.complete(false); // the planet beaten
       out.done = C.phase; out.won = C.won;
@@ -9983,7 +10005,7 @@ try {
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],
-    [(({ finale: { fin: f } }) => f && f.finale && f.lap2 && Math.round(f.moonHp) === 14 && f.hint && f.size === 1.35 && f.radius === 216 && f.name === 'Grumbleglobe, the Big Frown' && f.aura === 'ff3a2a' && f.hit?.warn && f.hit.hurt > 0 && f.hit.hurt <= 12 && f.hit.passed && f.gap?.warn && f.gap.hurt === 0 && f.gap.passed && f.gap.paid >= 25)(camp), `campaign: chapter 8's Grumbleglobe is the Big Frown, 1.35x bigger with a red aura, tougher (lap-2 gadgets), and throws Sulk Rings that glow first, cost a little hull in their plane and pay a dodge through their hole (${JSON.stringify(camp.finale?.fin)})`],
+    [(({ finale: { fin: f } }) => f && f.finale && f.lap2 && Math.round(f.moonHp) === 14 && f.hint && f.size === 1.35 && f.radius === 216 && f.name === 'Grumbleglobe, the Big Frown' && f.aura === 'ff3a2a' && f.hit?.warn && f.hit.hurt > 0 && f.hit.hurt <= 12 && f.hit.passed && f.gap?.warn && f.gap.hurt === 0 && f.gap.passed && f.gap.paid >= 25 && f.seek?.wound && f.seek.n >= 2 && f.seek.a1 < f.seek.a0 && f.gust?.warned && f.gust.pushed > 5 && f.gust.hurt === 0)(camp), `campaign: chapter 8's Grumbleglobe is the Big Frown, 1.35x bigger with a red aura, tougher (lap-2 gadgets): Sulk Rings glow first, cost a little hull in their plane and pay a dodge through their hole; Sulk Seekers hum first, then turn toward you; the Big Sigh breathes in, then pushes you away without harm (${JSON.stringify(camp.finale?.fin)})`],
     [(({ finale: f, end: c }) => f.credits === 'credits' && f.finished && f.paint && f.home === 'Meadowlands' && f.badge === '🌈 The End' && ['HOME AGAIN', 'STARRING'].includes(f.card) && f.free && f.calm && f.over && c.h1 === 'The End' && c.lines.includes('Story complete!') && c.saved?.finished === true)(camp), `campaign: the ending flies home to the Meadowlands with no enemies and no planes lost, shows the credits, ends on THE END and unlocks the Rainbow Restorer paint (${JSON.stringify({ finale: camp.finale, end: camp.end })})`],
     [(({ hard: h }) => !h.error && h.shown && h.pick && h.first && h.second && h.total.includes('🥇 0 / 8 gold') && h.on && h.lead === 0.9 && h.boss === 3 && h.badge.startsWith('🔥 📖 Ch 1') && h.hp === 6 && h.h1 === 'Gold Rank!' && h.again === 'NEXT CHAPTER' && h.saved?.woods === 3 && h.next && h.chip === '🥇 GOLD' && h.normal === 1 && h.off)(camp), `campaign: after the ending, 🔥 HARD MODE on the chapter map flies chapter 1 against smarter, tougher enemies and a stronger boss; three stars on hard is gold rank and opens chapter 2 on hard (${JSON.stringify(camp.hard)})`],
     [ach.boot.ids === 'loop,coin' && ach.boot.total === 25 && ach.boot.toast === 0 && ach.boot.steam === 'sync:ACH_LOOP+ACH_FINDERS_KEEPERS' && ach.boot.isNew && ach.title[2] === '🏆 TROPHIES · 2/25', `achievements: an old save loads (an unknown id dropped), a coin found before unlocks Finders Keepers quietly, Steam gets a sync, the title card shows TROPHIES 2/25 with NEW (${JSON.stringify({ boot: ach.boot, title: ach.title })})`],
