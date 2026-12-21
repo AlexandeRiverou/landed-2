@@ -465,7 +465,9 @@ try {
     out.objectiveTypes = types.length;
     out.noHerd = !types.includes('herd') && types.includes('treasure');
     out.bannerMaxLines = 0;
-    for (const t of types) {
+    // Skydiver drops (the newest type) are flown and completed by their own check, last on this page: a 41st round
+    // here would reshape the world once more and move every check after it (the boss turns among them).
+    for (const t of types.filter((x) => x !== 'skydive')) {
       step(60);
       if (G.objectives.current) { G.objectives.current.dispose(G); G.objectives.current = null; }
       G.objectives.completed = 1;
@@ -9363,7 +9365,13 @@ try {
       E.clearAll(); E.spawnTimer = 1e9;
       G.zones.enter(0); E.clearAll(); settle();
       out.allowed = G.zones.allowsObjective('skydive');
-      O.startType('skydive');
+      // Picked like any other objective when it's the only one not played lately.
+      const bossAt = O.nextBossAt;
+      O.completed = 1; G.zones.sinceZone = 0; O.pendingBoss = false; O.nextBossAt = 1e9;
+      O.recent = window.OBJ_FOR_TEST.OBJECTIVE_TYPES.filter((x) => x !== 'skydive');
+      O.next(); O.cooldown = 1e9; O.nextBossAt = bossAt;
+      out.picked = O.current?.type;
+      if (out.picked !== 'skydive') { if (O.current) { O.current.dispose(G); O.current = null; } O.startType('skydive'); }
       const o = O.current, sd = o.skydive, z = sd.zone;
       out.type = o.type; out.inScene = !!z.parent; out.reward = o.reward; out.goal = sd.goal; out.left = sd.left;
       sd.goal = 6; sd.wind.set(0, 0, 0);
@@ -9444,7 +9452,7 @@ try {
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
       && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
-    [(({ skydive: k }) => k && !k.error && k.allowed && k.type === 'skydive' && k.inScene && k.reward <= 200 && k.goal === 3 && k.left === 3 && k.outside === 0 && k.low === 0 && k.high === 0
+    [(({ skydive: k }) => k && !k.error && k.allowed && k.picked === 'skydive' && k.type === 'skydive' && k.inScene && k.reward <= 200 && k.goal === 3 && k.left === 3 && k.outside === 0 && k.low === 0 && k.high === 0
       && k.held === 1 && k.leftAfter === 2 && k.carried && k.free && k.open && k.canopy >= 0.95 && k.sink <= -8 && k.swings
       && k.bull === 3 && k.bullScore >= 25 && k.bullScore < 40 && k.red === 2 && k.redScore >= 12 && k.redScore < 25 && k.miss === 0 && k.missScore < 5 && k.spare && k.last === 3 && k.done && k.disposed
       && k.real && k.realLanded && k.realLand < 60)(report), `skydiver drops: FIRE in the drop window sends one jumper (none outside it, too low or too high, one per press); they free-fall, open a swinging canopy, sink and score by ring (bullseye 3, red 2, off 0, modest score); a spare volunteers when short; the goal completes it; a real drop lands near the target (${JSON.stringify(report.skydive)})`],
