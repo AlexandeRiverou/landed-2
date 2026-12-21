@@ -9380,9 +9380,8 @@ try {
       out.held = sd.jumpers.length; out.leftAfter = sd.left;
       const J = sd.jumpers[0];
       out.carried = !!J && J.v.x > 5;
+      out.free = J.state === 'free' && J.t < S.freeFall; // released on the first of those 30 frames: still falling
       step(20, away);
-      out.free = J.state === 'free';
-      step(25, away);
       out.open = J.state === 'open' && J.g.userData.canopy.visible;
       step(30, away);
       out.canopy = +J.g.userData.canopy.scale.x.toFixed(2); out.sink = +J.v.y.toFixed(1);
