@@ -387,9 +387,10 @@ export class Globe {
     this.moonsDown = 0;
     this.rocks = [];
     this.rockT = 0;
-    // Sulk Rings (finale): one mesh, a torus of radius 1 with RING.gap° left open, scaled to the wave's radius.
-    this.ringMesh = add(group, new THREE.TorusGeometry(1, RING.tube, 6, 96, TAU - RING.gap * DEG), basic(RING.color, RING.opacity, true));
-    this.ringMesh.visible = false;
+    // Sulk Rings (finale): one mesh, a torus of radius 1 with RING.gap° left open, scaled to the wave's radius. Made only
+    // in the finale: every new three.js object rolls Math.random for its id, and the regular planet's rolls stay as they were.
+    this.ringMesh = finale ? add(group, new THREE.TorusGeometry(1, RING.tube, 6, 96, TAU - RING.gap * DEG), basic(RING.color, RING.opacity, true)) : null;
+    if (this.ringMesh) this.ringMesh.visible = false;
     this.ring = null; // { state: 'warn' | 'roll', t, r, u, v, n, gapAt, hit, passed }
     this.ringT = 0;
     this.rings = 0;   // rings thrown this fight
@@ -1015,7 +1016,7 @@ export class Globe {
 
   clearRing() {
     this.ring = null;
-    this.ringMesh.visible = false;
+    if (this.ringMesh) this.ringMesh.visible = false;
   }
 
   // The surface point under you (plus `up` m).
