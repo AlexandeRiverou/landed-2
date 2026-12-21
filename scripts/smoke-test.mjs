@@ -112,8 +112,9 @@ try {
   // Every page records page and console errors, and gets no network beyond the local server.
   const guard = async (page) => {
     await seedRandom(page);
-    // Sky traffic (traffic.js) roams every land: off while other systems are measured; its own check turns it on.
-    await page.addInitScript(() => { window.__smokeNoTraffic = true; });
+    // Sky traffic (traffic.js) and wind rivers (windrivers.js) roam every land: off while other systems are measured;
+    // their own checks turn them on.
+    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
@@ -9184,10 +9185,34 @@ try {
       // The clock runs out: no coin.
       P.enter(); P.vault.ready = 0; P.vault.time = 0.05; steps(20);
       out.time = P.last && { ...P.last, coins: F.coins - c2 };
-      // One portal a flight: another boss earns nothing more.
-      P.objective({ type: 'boss' }, false); steps(2);
-      out.once = P.pending < 0 && !P.portal;
       out.cardBack = !document.body.classList.contains('in-vault');
+      // More portals a flight (up to three), each a harder trial worth a little more: another boss earns the second
+      // (the Needle Run), five more real objectives the third (the Corkscrew), and nothing earns a fourth.
+      const clearRun = () => {
+        const c0 = F.coins; P.enter(); P.vault.ready = 0;
+        for (const pt of P.vault.pts) { p.pos.copy(pt); p.prevPos.copy(pt); G.step(1 / 30); }
+        steps(100);
+        return P.last && { trial: P.last.trial, why: P.last.why, got: P.last.got, coin: P.last.coin, coins: F.coins - c0 };
+      };
+      P.objective({ type: 'boss' }, false);
+      out.second = P.earned && P.gates === 2 && P.pending > 0 && P.trial().id === 'needle';
+      out.needle = clearRun();
+      for (let k = 0; k < 4; k++) P.objective({ type: 'hoops' }, false);
+      out.fourOnly = P.earned;
+      P.objective({ type: 'hoops' }, false);
+      out.third = P.earned && P.gates === 3 && P.trial().id === 'corkscrew';
+      out.cork = clearRun();
+      P.objective({ type: 'boss' }, false); for (let k = 0; k < 6; k++) P.objective({ type: 'hoops' }, false);
+      out.max = !P.earned && P.gates === 3 && P.pending < 0 && !P.portal;
+      // Fair: every trial's first prism is a long way ahead, and its clock leaves slack at cruising speed.
+      out.fair = P.trials.map((T) => {
+        P.enter(T);
+        const V = P.vault;
+        let len = 0; [V.origin, ...V.pts].reduce((a, b) => { len += a.distanceTo(b); return b; });
+        const r = { id: T.id, n: V.pts.length, lead: Math.round(V.pts[0].distanceTo(V.origin)), pace: Math.round((len - 3 * p.baseSpeed) / V.time), cruise: p.baseSpeed };
+        P.exit('reset');
+        return r;
+      });
     } finally {
       P.resetRun();
       F.coins = keep.coins; F.runCoins = keep.run; F.off = keep.off; F.timer = keep.timer;
@@ -9403,9 +9428,78 @@ try {
     return out;
   });
 
+  // Wind rivers (windrivers.js): streams of fast air in every open-sky land (space: solar wind; none in the caves or
+  // on the reef), well clear of the ground, always flowing and fading in and out. Heading down one carries you along
+  // hard, nothing against it, beside it or at its ends; +5 once per river after 1.5 s riding.
+  report.rivers = await page.evaluate(async () => {
+    const { RIVER } = await import('./src/windrivers.js');
+    const { ZONES } = await import('./src/zones.js');
+    const G = window.G, p = G.player, E = G.enemies, O = G.objectives, RV = G.zones.rivers, out = {};
+    const V = p.forward.constructor;
+    const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
+    const zi = (n) => ZONES.findIndex((z) => z.name === n);
+    const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.step(1 / 30); } };
+    out.offInTests = RV.off;
+    try {
+      Object.assign(G, { paused: false, gameOver: false, relax: false });
+      Object.assign(p, { god: true, dead: false, lives: 99, landed: null, maneuver: null });
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      O.cooldown = 1e9; E.clearAll(); E.spawnTimer = 1e9;
+      RV.off = false;
+      const visit = (name) => {
+        G.zones.enter(zi(name)); E.clearAll();
+        for (let k = 0; k < 60 && RV.rivers.length < 1; k++) step(15);
+        return `${RV.look || 'none'}:${RV.rivers.length}`;
+      };
+      out.cave = visit('Crystal Caverns');
+      out.reef = visit('Sunken Reef');
+      out.space = visit('Low Orbit');
+      out.meadow = visit('Meadowlands');
+      const r = RV.rivers[0];
+      if (!r) return out;
+      out.clear = +Math.min(...r.P.filter((_, i) => i % 3 === 0).map((q) => q.y - G.terrain.surfaceHeight(q.x, q.z))).toFixed(1);
+      r.age = RIVER.fadeIn + 1; r.life = 1e6; step(1);
+      const o0 = r.outer.material.map.offset.x, w0 = r.wisps.geometry.attributes.position.getX(3);
+      step(3);
+      out.animated = r.outer.material.map.offset.x !== o0 && r.wisps.geometry.attributes.position.getX(3) !== w0;
+      // Park the plane in the middle of the river each frame, heading the given way.
+      const i = r.n >> 1, at = (pos, dir) => { p.pos.copy(pos); p.prevPos.copy(pos); p.quat.setFromUnitVectors(new V(0, 0, -1), dir); p.updateAxes(); E.clearAll(); };
+      const s0 = G.score;
+      step(30, () => at(r.P[i], r.T[i]));
+      out.full = +RV.push.length().toFixed(1);
+      out.score1s = G.score - s0;
+      // One frame: how much further along the flow it carried the plane than its own speed.
+      at(r.P[i], r.T[i]); const v = p.speed, a = p.pos.clone(); G.step(1 / 30);
+      out.gain = +(p.pos.clone().sub(a).dot(r.T[i]) - v / 30).toFixed(2);
+      step(30, () => at(r.P[i], r.T[i]));
+      out.score = G.score - s0;
+      r.ride = 0; step(60, () => at(r.P[i], r.T[i]));
+      out.again = G.score - s0; // once per river
+      // Off to one side of the core, heading down it: a gentle pull back toward the middle.
+      step(30, () => at(r.P[i].clone().addScaledVector(r.N[i], RIVER.radius * 0.6), r.T[i]));
+      out.pull = +(-RV.push.dot(r.N[i])).toFixed(2);
+      step(30, () => at(r.P[i], r.T[i].clone().negate()));
+      out.against = +RV.push.length().toFixed(2);
+      step(30, () => at(r.P[i].clone().addScaledVector(r.N[i], RIVER.radius + 10), r.T[i]));
+      out.beside = +RV.push.length().toFixed(2);
+      step(30, () => at(r.P[1], r.T[1]));
+      out.end = +RV.push.length().toFixed(2);
+      // It fades away and goes.
+      r.life = r.age; step(Math.round(RIVER.fadeOut * 30) + 10, () => at(r.P[i].clone().addScaledVector(r.N[i], 200), r.T[i]));
+      out.gone = !RV.rivers.includes(r);
+    } finally {
+      RV.off = true; G.step(1 / 30);
+      E.spawnTimer = keep.timer; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ rivers: q }) => q && q.offInTests === true && q.cave === 'none:0' && q.reef === 'none:0' && q.space === 'space:1' && q.meadow === 'sky:1' && q.clear > 15 && q.animated && q.full > 45 && q.gain > 1.2 && q.pull > 1.5 && q.pull < 8 && q.score1s === 0 && q.score === 5 && q.again === 5 && q.against < 0.5 && q.beside < 0.5 && q.end < q.full * 0.4 && q.gone)(report), `wind rivers: every open-sky land has streams of fast air (solar wind in space, none in the caves or on the reef), well clear of the ground and always flowing; heading down one carries you along hard, gently pulling you toward its middle, nothing against it, beside it or near its ends; +5 once per river after 1.5 s riding; it fades and goes (${JSON.stringify(report.rivers)})`],
     [(({ traffic: q }) => q && q.offInTests === true && q.cave === 'balloon' && q.caveFits && q.reef === 'airship' && /^(airship|liner)(,(airship|liner))?$/.test(q.space) && q.meadow && q.count >= 2 && q.moved > 5 && q.animated && q.pass === 5 && q.passOnce === 5 && q.bumped === 1 && q.shoveUp && q.slower && q.clearing > 3 && q.harmless && q.gone)(report), `sky traffic: every land has friendly craft in its own look (lantern balloons inside the caves, submarines on the reef, shuttles and airships in space); they move and animate; a close pass pays +5 once; a bump does no harm, slows you and nudges you off (never down); far behind, they go (${JSON.stringify(report.traffic)})`],
     [(({ aces: a }) => a && a.ready && a.relaxBlocks && a.hook && a.notYet && a.due && !a.early && a.arrived && a.allNames && a.hp === '5,5,5' && a.behind && a.bar.includes('Sour Kestrels') && a.arriveToast
       && a.breakFrames < 900 && a.regulars === 0 && a.fired && a.regroup && a.reform && a.downToast && a.angry && a.newLead && a.lastToast && a.gain === a.expect && a.allToast && a.over && a.noCoins && a.barGone
@@ -9420,7 +9514,10 @@ try {
       && q.ready && q.ready.held && q.ready.lead >= 200 && q.focus && q.cheer && q.cardBack
       && q.clear && q.clear.why === 'clear' && q.clear.got === 22 && q.clear.coin === 3 && q.clear.coins === 3 && q.clear.stored && q.clear.score === 22 * 25 + 400 && q.clear.gained >= q.clear.score && q.back
       && q.bump && q.bump.why === 'bump' && q.bump.got === 3 && q.bump.coin === 0 && q.bump.coins === 0 && !q.bump.dead
-      && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0 && q.once)(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), one a flight; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
+      && q.time && q.time.why === 'time' && q.time.coin === 0 && q.time.coins === 0
+      && q.second && q.needle && q.needle.trial === 'needle' && q.needle.why === 'clear' && q.needle.got === 18 && q.needle.coin === 3 && q.needle.coins === 3
+      && !q.fourOnly && q.third && q.cork && q.cork.trial === 'corkscrew' && q.cork.why === 'clear' && q.cork.got === 20 && q.cork.coin === 4 && q.cork.coins === 4 && q.max
+      && q.fair && q.fair.length === 3 && q.fair.every((t) => t.lead >= 200 && t.pace <= 0.85 * t.cruise))(report), `secret portals: earned by a boss or three real objectives (never forced or in Boss Rush), up to three a flight (another boss or five more objectives each), each a harder trial (Prism Run 3 coins, Needle Run 3, Corkscrew 4) whose clock leaves slack at cruising speed; through the ring the Prism Vault holds the world still; a countdown holds the clock, the first prism is 200 m+ ahead and the HUD points at it with the objective card hidden; prisms pay score only, a clean clear pays exactly 3 hangar coins in a gold callout, a bump or running out of time pays none, and you come back at the ring (${JSON.stringify(report.portals)})`],
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
     [(({ escort: x }) => x && x.type === 'escort' && x.inScene && x.size >= 40 && x.barShown && x.bar.includes('Cargo Blimp') && x.spawned && x.line && x.told >= 1.2 && x.oneAtATime
       && x.reward && x.moved > 20 && x.waits && x.waitNote && x.failed && x.delivered)(report), `escort missions: a big cargo blimp with a health bar flies its route; raiders telegraph each dive (red glow and line, one at a time) and a hit costs the blimp hull; far from you it waits; zero hull fails, the drop-off ring completes it (${JSON.stringify(report.escort)})`],
