@@ -35,7 +35,8 @@ export const NOTE = { points: 150, minShow: 7, perWord: 0.32 };
 // note by note, the lands turn out to be a sketchbook a kid kept while growing up: each boss a hard stretch they got
 // through, each find (coins, lights, planes, doors) something they learned. Notes come in stages: every stage 1 note is
 // found before any stage 2, and so on, so the early ones stay cryptic and the later ones say more. The last one only
-// turns up once every other note is found.
+// turns up once every other note is found. A note with `chapter` is never hidden out there: clearing that story
+// campaign chapter gives it (campaign.js), and it counts like any other note, the last page included.
 export const LORE = [
   { id: 'dent', stage: 1, title: 'The First Landing', text: 'A plane came down out of nowhere and touched the grass. Wherever it flew, the gray gave way to green. Nobody here had seen that colour before.' },
   { id: 'paint', stage: 1, title: 'Wet Paint', text: 'The trail behind the plane is not smoke. Touch it and your finger comes away blue.' },
@@ -47,6 +48,9 @@ export const LORE = [
   { id: 'lights', stage: 1, title: 'Little Lights', text: 'Little lights fall from the sky when I try again. Nobody hands them out. They come when trying wins over sulking.' },
   { id: 'coins', stage: 1, title: 'Where Coins Hide', text: 'The best coins are tucked where nobody looks: behind a hill, under a ledge, way up high. I only find them when I slow down.' },
   { id: 'garden', stage: 1, title: 'The Giant\'s Garden', text: 'Everything in the garden is bigger than me. The flowers, the watering can, the steps. I keep coming back to see if I have grown. A little, I think.' },
+  { id: 'ch-woods', stage: 1, chapter: 'woods', title: 'Outside The Lines', text: 'The colour kept spilling past the edges of the woods. Something with big round eyes watched from the branches and said nothing. Next morning the edges were neater, and the leaves were orange anyway.' },
+  { id: 'ch-peaks', stage: 1, chapter: 'peaks', title: 'Two Sets Of Tracks', text: 'The peaks were the quietest part of the sky. One ray of light glided there all alone. Then a second set of tracks showed up in the snow, right beside the first.' },
+  { id: 'ch-volcano', stage: 1, chapter: 'volcano', title: 'Under The Crust', text: 'The mountain only rumbles when something is not fair. Fly high enough and you can watch it boil without getting burned.' },
   { id: 'lava', stage: 2, title: 'Hot Lava', text: 'The lava runs hottest after I lose. Today I lost, and I clapped for the winner anyway. Down in the volcano, something went quiet.' },
   { id: 'move', stage: 2, title: 'A New Sky', text: 'We moved, so I drew a new sky. The clouds here do not know me yet. I am learning their names one storm at a time.' },
   { id: 'planes', stage: 2, title: 'New Wings', text: 'Every time I learn something new, a little light shows up in the sky. Yesterday it was a whole new plane.' },
@@ -58,6 +62,9 @@ export const LORE = [
   { id: 'buddy', stage: 2, title: 'Picked Last', text: 'The little plane beside you showed up the year I met my best friend. We were both picked last that day. Nobody gets picked last up here.' },
   { id: 'hangar', stage: 2, title: 'The Shelf', text: 'The hangar fills up the way my shelf does: one new thing at a time, each one earned. I keep the old planes too. They got me here.' },
   { id: 'caves', stage: 2, title: 'Wrong Turns', text: 'Down in the caves, every wrong turn sparkles. I got lost so many times I started drawing the sparkles on purpose.' },
+  { id: 'ch-islands', stage: 2, chapter: 'islands', title: 'Low Tide', text: 'The islands only show their sandbars at low tide. I used to sit on the shore and wait for them, cross and bored. Now I bring a book. The sea comes and goes, and so do I.' },
+  { id: 'ch-neon', stage: 2, chapter: 'neon', title: 'The Loud Room', text: 'The Grid was so loud I stood at the edge all night. Then my song came on and I danced anyway, badly. Nobody laughed. Two others joined in.' },
+  { id: 'ch-sky', stage: 2, chapter: 'sky', title: 'The Sulk Cloud', text: 'When I sulk I go gray and puffy like the clouds up here, and say I like it that way. Somebody always sits and waits it out with me. By dinner the cloud has blown away.' },
   { id: 'moon', stage: 3, title: 'The Team', text: 'I did not make the team the first year. So I drew the walrus in charge and put him far away, on the dark side of the moon. The next year I made it. I left him there anyway. He looks happy.' },
   { id: 'island', stage: 3, title: 'Grandma\'s Island', text: 'I drew Grandma\'s island the summer she taught me to swim. In here she guards it fiercely. Back then she just held my hands until I let go.' },
   { id: 'space', stage: 3, title: 'Far Away', text: 'When I started drawing space, I was old enough to know how far away it is. I drew it anyway. Far is not the same as never.' },
@@ -66,6 +73,8 @@ export const LORE = [
   { id: 'mom', stage: 3, title: 'Under The Bed', text: 'Mom found the sketchbook under my bed and turned every page. She stopped at the frowning planet and did not ask. She just said the colours were getting better.' },
   { id: 'frown', stage: 3, title: 'The Frowning Planet', text: 'I drew the frowning planet the year I was angry at everything. I never wrote down who it was. Tonight I erased the frown and drew a small smile. It fits better now.' },
   { id: 'school', stage: 3, title: 'Last Day Of School', text: 'Last day of school. I flipped through every page from the start. The early ones are messy. I would not fix a single line.' },
+  { id: 'ch-moon', stage: 3, chapter: 'moon', title: 'Laps', text: 'All summer I practised on the empty court after dinner, round and round, like the Moon. Nobody watched but the Moon, and it never tells anyone how many shots I missed.' },
+  { id: 'ch-globe', stage: 3, chapter: 'globe', title: 'Open Hand', text: 'For a long time I kept my fist closed around something hot. I could not even remember what it was any more. Tonight I opened my hand. Nothing fell out. It just felt lighter, like a balloon string slipping through my fingers, and the sky got a little brighter.' },
   { id: 'lastpage', stage: 3, title: 'The Last Page', text: 'You found every page. I had forgotten this old sketchbook. Tonight I turned the pages one by one, and wherever I looked, the colour came back to me. Remembering was like flying a little plane through my own faraway memories. Thank you for flying through.', last: true },
 ];
 
@@ -154,10 +163,24 @@ export class Finds {
   nextNote() {
     const left = this.loreLeft();
     if (!left.length) return null;
-    const open = left.length > 1 ? left.filter((n) => !n.last) : left;
+    if (left.length === 1 && left[0].last) return left[0]; // the last page, once every other note is read
+    const open = left.filter((n) => !n.last && !n.chapter); // a chapter's note comes from its clear, not out here
+    if (!open.length) return null;
     const stage = Math.min(...open.map((n) => n.stage || 1)); // the earliest stage with notes still to find
     const pool = open.filter((n) => (n.stage || 1) === stage);
     return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  // A story campaign chapter cleared (campaign.js): its lore note is read and kept, and its card shows. False if the
+  // chapter has no note.
+  giveChapter(id) {
+    const note = LORE.find((n) => n.chapter === id);
+    if (!note) return false;
+    this.lore.add(note.id);
+    saveLore(this.lore);
+    this.showNote(note);
+    this.refreshTitle();
+    return true;
   }
 
   // Somewhere ahead and off to one side, then tucked low, behind a peak or up high.

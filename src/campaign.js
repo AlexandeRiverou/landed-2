@@ -28,6 +28,9 @@ import { waterLine } from './world.js';
 const STORE_KEY = 'landed-campaign';
 
 // land: the zone it's flown in; boss: its BOSSES key; paint: m² of paint that wakes the boss; par: s for the time star.
+// Every clear also gives the chapter's own lore note (finds.js LORE, the note whose `chapter` is the chapter's id): one
+// of the usual notes, on the same shelf, vague in the early chapters and closer to the diary in the late ones. Its card
+// shows once the CHAPTER CLEAR banner is done (CAMPAIGN.lore).
 export const CHAPTERS = [
   {
     id: 'woods', land: 'Autumn Woods', boss: 'harvestOwl', title: 'The Gray Leaves', paint: 700000, par: 300,
@@ -90,9 +93,9 @@ export const PLAYABLE = CHAPTERS.filter((c) => !c.soon).length;
 // gate, and once the last is done the boss comes. splash: m radius of the paint an objective
 // throws down; wake: s from a full meter to the boss; retry/reroll: s between
 // tries at a spot for the boss and before its land is rolled afresh; finish: s the CHAPTER CLEAR banner shows before
-// the card; level: boss level (HP +20 a level) is the chapter number plus this; siegeIn: s more before chapter 8's
+// the card; lore: s after the clear its lore note shows (the banner is gone by then); level: boss level (HP +20 a level) is the chapter number plus this; siegeIn: s more before chapter 8's
 // planet comes (its intro banner shows first).
-export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0, siegeIn: 5 };
+export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0, siegeIn: 5, lore: 4 };
 // Hard mode (enemies.js reads it through Campaign.tough): lead: how far ahead of you regulars aim (× your speed × the
 // orb's flight time; a normal flight's is 0.5, so weaving matters); hp: × a regular's hit points; every: × the time
 // between spawns; cap: more regulars at once; unlock: points added to the score the enemy unlocks check (the
@@ -138,6 +141,7 @@ export class Campaign {
     this.wait = 0;
     this.tries = 0;
     this.won = false;
+    this.loreT = 0;
     this.recorded = false;
     this.done = 0;     // objectives done (each gate opens the next)
     this.told = 0;     // gates announced
@@ -213,6 +217,7 @@ export class Campaign {
     this.paint.update(dt);
     if (this.phase === 'done') {
       this.finishT -= dt;
+      if (this.loreT > 0 && (this.loreT -= dt) <= 0) this.giveLore();
       if (this.finishT <= 0 && !G.gameOver) { if (this.finale && !this.hard) this.credits(); else G.endRun(); } // the ending plays once, after the story run
       return;
     }
@@ -309,11 +314,18 @@ export class Campaign {
     this.won = true; // won now: a crash in the lava while the banner shows can't take the clear away
     this.crashes = G.stats.crashes; // and the no-planes-lost star counts up to now
     this.finishT = CAMPAIGN.finish;
+    this.loreT = CAMPAIGN.lore; // the chapter's lore note comes once the banner is done
     this.paint.restore(p.pos.x, p.pos.z);
     G.enemies.clearAll();
     G.audio.success();
     const soon = this.soonNext;
     return ['🌈 The colour is back!', this.chapter.outro, ...(soon ? [`That's the story so far: chapter ${this.index + 2}, ${soon.land}, is coming soon!`] : [])];
+  }
+
+  // Every clear ends with the chapter's lore note, a usual note kept on the Lore shelf (again on a replay).
+  giveLore() {
+    this.loreT = 0;
+    if (this.G.finds?.giveChapter?.(this.chapter.id)) this.G.audio?.sparkle?.();
   }
 
   // Chapter 8 won and its banner done: the ending. Home to the Meadowlands in full colour (the zone shift as in a free
