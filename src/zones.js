@@ -9,6 +9,7 @@ import { Thermals } from './thermals.js';
 import { Tornadoes } from './tornadoes.js';
 import { HollowTemple } from './hollowtemple.js';
 import { SkyTraffic } from './traffic.js';
+import { WindRivers } from './windrivers.js';
 import { CURVE, AXIS_CURVE, CURVE_AXIS, noCurve } from './curve.js';
 import { disposeTree } from './models.js';
 
@@ -205,6 +206,7 @@ export class Zones {
     this.twisters = new Tornadoes(G); // roaming tornadoes in the Dune Sea
     this.hollowTemple = new HollowTemple(G); // the Haunted Hollow's Lantern Tree and the Lost Temple
     this.traffic = new SkyTraffic(G); // friendly airliners, balloons and airships in every land
+    this.rivers = new WindRivers(G); // streams of fast air that sweep you along, in every open-sky land
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })
@@ -232,12 +234,30 @@ export class Zones {
   allowsEnemy(def) { return !(this.current.noGround && def.ground); }
 
   // Called once per completed objective. Returns lines for the success card when a new zone begins.
+  // Finishing a land opens the portal to the next one (nextportal.js); you fly on when you fly through it. While it's
+  // open, objectives carry on as normal (world changes and all) and the count toward the land after waits.
   onObjectiveComplete() {
-    if (this.G.campaign?.on) return null; // a campaign chapter stays in its land (campaign.js)
+    const G = this.G;
+    if (G.campaign?.on) return null; // a campaign chapter stays in its land (campaign.js)
+    if (G.nextPortal?.gate) { this.sinceZone = Math.min(this.sinceZone + 1, ZONE_EVERY - 1); return null; }
     if (++this.sinceZone < ZONE_EVERY) return null;
     this.sinceZone = 0;
-    let next = this.index + 1;
-    if (next >= ZONES.length) { next = 0; this.lap++; }
+    if (!G.nextPortal) return this.advance();
+    const { next, lap } = this.upNext(), name = ZONES[next].name;
+    G.nextPortal.open(next, name);
+    return [`Portal open: next stop ${name}${lap > 1 ? ` (lap ${lap})` : ''}!`, 'Fly through when you\'re ready, or stay and play. It tags along.'];
+  }
+
+  upNext() {
+    const next = this.index + 1;
+    return next >= ZONES.length ? { next: 0, lap: this.lap + 1 } : { next, lap: this.lap };
+  }
+
+  // On into the next land (through the portal). Returns its arrival lines.
+  advance() {
+    const { next, lap } = this.upNext();
+    this.lap = lap;
+    this.sinceZone = 0;
     this.enter(next);
     this.G.progress.reachZone(next, this.lap);
     this.G.aces?.landed(); // every few new lands, the Sour Kestrels come hunting (aces.js)
@@ -253,6 +273,7 @@ export class Zones {
 
   enterNow(i, { instant = false, keepSeed = false } = {}) {
     const G = this.G;
+    G.nextPortal?.close(); // any land change (through it, Boss Rush, the dev menu, a new flight) closes the portal
     this.index = i;
     const z = this.current;
     // A world boss belongs to its zone: leaving ends its fight. Back in (or still in) its zone, a fight under way counts.
@@ -280,6 +301,7 @@ export class Zones {
     this.twisters.configure(z.twisters);
     this.hollowTemple.configure(z.setPiece);
     this.traffic.configure(z);
+    this.rivers.configure(z);
     this.buildDecor(z.decor, !instant);
     if (!instant) {
       G.terrain.rebuildAll(ZONE_SHIFT.REBUILD_DELAY);
@@ -404,6 +426,7 @@ export class Zones {
     this.twisters.update(dt);
     this.hollowTemple.update(dt);
     this.traffic.update(dt);
+    this.rivers.update(dt);
     const cam = G.camera.position;
     this.decor.position.copy(cam);
     if (this.fading) this.fading.group.position.copy(cam);
@@ -422,7 +445,8 @@ export class Zones {
     if (music && music.mood !== undefined) music.setMood(mood); // music starts after the first click
     if (this.cardTimer > 0 && (this.cardTimer -= dt) <= 0) this.el.card.classList.remove('show');
     const left = ZONE_EVERY - this.sinceZone;
-    this.el.label.textContent = `🗺 ${z.name} · next zone in ${left} objective${left > 1 ? 's' : ''}`;
+    const gate = G.nextPortal?.gate;
+    this.el.label.textContent = gate ? `🗺 ${z.name} · 🎨 portal to ${gate.name} is open` : `🗺 ${z.name} · next zone in ${left} objective${left > 1 ? 's' : ''}`;
   }
 }
 

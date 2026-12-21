@@ -1,6 +1,7 @@
 // Secret developer menu for testing: hold 1 and 0 together for 3 seconds mid-flight (on touch screens: one finger
 // in each top corner). Jump to any zone, boss or objective, grab power-ups, and cheat. The game pauses while it's open.
 import { ZONES } from './zones.js';
+import { TRIALS } from './portals.js';
 import { BOSSES, BOSS_MODS } from './enemies.js';
 import { OBJECTIVE_TYPES, findOpenSea } from './objectives.js';
 import { POWERUPS } from './powerups.js';
@@ -197,7 +198,8 @@ export class DevMenu {
     // Secret portals (portals.js): open one straight ahead, or jump into the Prism Vault at once.
     const portal = section('Secret portal');
     button(portal, '🌀 Open a portal ahead', () => { const p = G.player; G.portals.open(p.pos.clone().addScaledVector(p.forward, 150)); this.close(); }, 'A portal 150 m ahead, facing you. Uses this flight\'s portal');
-    button(portal, '💎 Prism Vault now', () => { this.close(); G.portals.enter(); }, 'Straight into the bonus course');
+    button(portal, '💎 Prism Vault now', () => { this.close(); G.portals.enter(); }, 'Straight into the bonus course (this flight\'s current trial)');
+    TRIALS.forEach((T, i) => button(portal, `💎 ${T.name} (${T.coin} coins)`, () => { this.close(); G.portals.enter(T); }, `Straight into secret portal ${i + 1}'s trial`));
 
     const cheats = section('Cheats & tools');
     this.godBtn = button(cheats, '', () => this.toggleGod(), 'No damage, no crashing');
