@@ -21,13 +21,13 @@ export const GATE = {
   every: [150, 240],      // s after a gate goes before the next can appear
   near: 700, far: 1000,   // m ahead
   drop: 1800,             // gone once you're this far away
-  slope: 25,              // the most the ground may vary under it
+  slope: 45,              // the most the ground may vary under it (the rock reaches 60 m below the floor)
   W: 190, D: 170, H: 82,  // bastion width, depth (the path's length), height above the gate's floor
   base: 60,               // rock goes this far below the floor, for slopes
   gateW: 40, gateH: 46,   // each gateway
   switchR: 5,             // m: a bullet this close to the switch flips it
   open: 4.2,              // s for the doors to grind open
-  ringR: 11,              // the rune rings' radius
+  ringR: 8,               // the rune rings' radius: they weave side to side and high to low, so threading all three takes flying
   rings: 3,
   dmg: 6, bumpEvery: 1,
   switchScore: 15, ringScore: 10, pathScore: 50,
@@ -87,7 +87,7 @@ export class SwitchGates {
     const f = p.forward.clone().setY(0);
     if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
     f.normalize();
-    for (let tries = 0; tries < (forceAt ? 1 : 6); tries++) {
+    for (let tries = 0; tries < (forceAt ? 1 : 10); tries++) {
       const d = forceAt ?? R(GATE.near, GATE.far), s = forceAt ? 0 : R(-0.4, 0.4) * d;
       const x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
       const yaw = Math.atan2(p.pos.x - x, p.pos.z - z), cs = Math.cos(yaw), sn = Math.sin(yaw);
@@ -96,8 +96,8 @@ export class SwitchGates {
         const lx = a * GATE.W / 2, lz = b * GATE.D / 2;
         hs.push(T.surfaceHeight(x + lx * cs + lz * sn, z - lx * sn + lz * cs));
       }
-      const lo = Math.min(...hs), hi = Math.max(...hs);
-      if (!forceAt && (lo < world.seaLevel + 2 || hi - lo > GATE.slope)) continue;
+      const lo = Math.min(...hs), hi = Math.max(...hs), mid = hs[12], gates = [hs[10], hs[14]]; // middle, each gateway
+      if (!forceAt && (Math.min(mid, ...gates) < world.seaLevel + 2 || hi - lo > GATE.slope)) continue;
       const castle = G.zones?.setPieces?.castle;
       if (!forceAt && castle && Math.hypot(castle.pos.x - x, castle.pos.z - z) < 350) continue;
       const keep = Math.random; // three rolls mesh ids from Math.random: our own dice for that too
@@ -194,9 +194,10 @@ export class SwitchGates {
       cl.scale.y = 2.2; cl.rotation.z = sx * 0.5;
       crystals.push({ mesh: cl, mat: m, at: (D / 2 - cz) / D });
     }
-    const ringM = mat(TEAL, { basic: true, opacity: 0, add: true, side: THREE.DoubleSide }), rings = [];
-    for (let i = 0; i < C.rings; i++) {
-      const rz = D / 2 - D * (i + 1) / (C.rings + 1), rx = R(-gw / 2 + C.ringR + 3, gw / 2 - C.ringR - 3), ry = R(C.ringR + 3, gh - C.ringR - 3);
+    const ringM = mat(TEAL, { basic: true, opacity: 0, add: true, side: THREE.DoubleSide }), rings = [], first = R(0, 1) < 0.5 ? -1 : 1;
+    for (let i = 0; i < C.rings; i++) { // alternate sides and heights: a weave, not a straight line
+      const alt = i % 2 ? -first : first, rz = D / 2 - D * (i + 1) / (C.rings + 1);
+      const rx = alt * R(gw / 2 - C.ringR - 5, gw / 2 - C.ringR - 2), ry = alt > 0 ? R(C.ringR + 2, C.ringR + 6) : R(gh - C.ringR - 6, gh - C.ringR - 2);
       const m = add(new THREE.TorusGeometry(C.ringR, 0.9, 8, 28), ringM, rx, ry, rz);
       rings.push({ mesh: m, x: rx, y: ry, z: rz });
     }

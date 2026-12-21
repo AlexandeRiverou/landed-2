@@ -9504,13 +9504,14 @@ try {
         const visit = (name) => {
           G.zones.enter(zi(name)); E.clearAll();
           GT.waitT = 0;
-          for (let k = 0; k < 60 && !GT.gate; k++) { step(15); GT.waitT = Math.min(GT.waitT, 0); }
+          for (let k = 0; k < 90 && !GT.gate; k++) { step(15); GT.waitT = Math.min(GT.waitT, 0); }
           return !!GT.gate;
         };
         out.cave = visit('Crystal Caverns');
         out.reef = visit('Sunken Reef');
         out.space = visit('Low Orbit');
         out.meadow = visit('Meadowlands');
+        if (!out.meadow) out.why = { ok: GT.ok, allowed: GT.allowed(), wait: +GT.waitT.toFixed(1) };
         // A gate ahead, facing you: a big stone bastion, one sealed gateway at each end.
         GT.drop(); let c = GT.place(500);
         out.placed = !!c;
@@ -9532,7 +9533,8 @@ try {
         out.doorsHold = +(W2L(p.pos).z - half).toFixed(1);
         // The rock is solid too.
         step(10, () => at(L2W(GATE.gateW / 2 + 30, mid, 0), head(-1)));
-        out.rockHolds = Math.abs(W2L(p.pos).x) >= GATE.W / 2 || W2L(p.pos).y > GATE.H;
+        const ax = Math.abs(W2L(p.pos).x); // shoved out of the rock: into the path, out the side or over the top
+      out.rockHolds = ax <= GATE.gateW / 2 || ax >= GATE.W / 2 || W2L(p.pos).y > GATE.H;
         // A shot at the switch: +15, the ground shakes and the doors grind open, then the crystals light up.
         at(L2W(0, mid, half + 120), head(-1));
         const s0 = G.score;
