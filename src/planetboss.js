@@ -82,7 +82,11 @@ const ROCKS = { n: 2, every: 12, max: 2 };
 // It also looks the part: `size` × bigger (everything scales with it: hit shapes, moons' orbits, bounces), its rock
 // `rock` with a smouldering red glow that beats like a heart (beat: per s, phase 3 faster), a red `aura` (opacity
 // throbbing between aura[1] and aura[2]), brows `brow` rad angrier, and smoke with embers off its crown every `smoke` s.
+// The rework (Dec 20, "still super easy"): gadgets take `hp` × their hp (not lap 2's 1.4), the spit comes `spitK` × as
+// often, the moons may fire `perWindow` at a time, and it never lets you rest: `breather` m out before it counts as a
+// breather, and it hunts you (CHASE) and charges (CHARGE).
 const FINALE = {
+  hp: 2.5, spitK: 0.6, perWindow: 3, breather: 950,
   rocksFrom: 2, rockIn: 5, size: 1.35, rock: '#6e3a4e', glow: [0.1, 0.03, 0.04], beat: [1, 1.3, 1.8],
   aura: ['#ff3a2a', 0.1, 0.26], brow: 0.18, smoke: 0.12, shake: [1.2, 0.8],
 };
@@ -98,13 +102,21 @@ const FINALE = {
 // orbs go, `spread`° apart, that turn toward you at up to `turn` rad/s for `track` s, then fly straight on: out-turn
 // them, or cut sideways late. Every every[phase - 1] s, only with you within `range` m and the face toward you, never
 // while the eye twitches or stares, the cheeks puff or a Sulk Ring glows.
-const SEEK = { wind: 0.8, n: 2, nMad: 3, spread: 25, speed: 48, turn: 0.9, track: 3.2, dmg: 6, size: 2.2, color: '#ff5ad0', every: [0, 9, 7], first: 5, range: 600 };
+const SEEK = { wind: 0.8, n: 2, nMad: 3, spread: 25, speed: 52, turn: 1.0, track: 3.2, dmg: 6, size: 2.2, color: '#ff5ad0', every: [8, 5, 3.5], first: 5, range: 650 };
 // The Big Sigh (finale, phase 2+): it breathes in for `warn` s (dust streaks pulled toward it, a rising roar), then
 // blows for `blow` s: a wind pushing you straight away from it at up to `push` m/s, fading to nothing at `range` m from
 // its centre. It does no harm: it costs you ground (fly into it with boost to hold on). Every every[phase - 1] s, never
 // while the eye twitches or stares (your turn).
-const GUST = { warn: 1.2, blow: 2.6, push: 30, range: 620, every: [0, 15, 11], first: 9 };
-const RING = { warn: 1.4, speed: 75, max: 560, gap: 60, off: [40, 60], tube: 0.025, pad: 4, dmg: 7, near: 30, every: [0, 11, 8], first: 3, range: 520, color: '#c070ff', opacity: 0.75 };
+// The hunt (finale): with you more than `from` m from its centre it rolls after you at up to `speed` m/s (enemy time),
+// easing in over `ease` m, its moons and all with it; it never sinks within `floor` m of the ground.
+const CHASE = { from: 430, speed: 34, ease: 150, floor: 40 };
+// The Tantrum Charge (finale, phase 2+, every every[phase - 1] s, `first` s after the shield drops): it shudders and a
+// red line runs from it to where you are for `warn` s, then it rams `dist` m along that line at `speed` m/s. Get off
+// the line. A touch is the usual bounce (BOUNCE: 12 hull, never your last). Never while the eye twitches or stares,
+// only with you within `range` m.
+const CHARGE = { warn: 1.6, dist: 320, speed: 170, every: [0, 14, 9], first: 7, range: 750, line: 30, color: '#ff3a2a' };
+const GUST = { warn: 1.2, blow: 2.6, push: 34, range: 650, every: [0, 11, 8], first: 9 };
+const RING = { warn: 1.4, speed: 75, max: 560, gap: 60, off: [40, 60], tube: 0.025, pad: 4, dmg: 7, near: 30, every: [0, 7, 5], first: 3, range: 600, color: '#c070ff', opacity: 0.75 };
 const RUBBLE = { n: 8, size: [12, 14], speed: 15, safe: 3 };
 // The finale: `freeze` s shuddering with an "x" for an eye, then over `shrink` s it shrinks to `to` × (ease-in) while
 // spinning up to `spin` rad/s with a long raspberry (at most `puffs` particles a frame), then it bursts.
@@ -124,6 +136,8 @@ const TEXT = {
   noOpinions: 'Grumbleglobe has run out of opinions. Temporarily.',
   ring: 'Sulk Ring! Climb, dive or fly through its gap.',
   seek: 'Sulk Seekers! They follow you for a few seconds. Out-turn them.',
+  charge: 'TANTRUM! It\'s charging down the red line. Get off it!',
+  hunt: 'Running won\'t help. Grumbleglobe is rolling after you!',
   gust: 'It\'s taking a deep breath... BIG SIGH! Boost to hold your ground.',
   finaleName: 'Grumbleglobe, the Big Frown',
   finaleArrive: '⚠ THE BIG FROWN: Grumbleglobe has saved up every grumble in the sketchbook, and it\'s HUGE. Pop its moons, hit its eye, dodge its Sulk Rings!',
@@ -341,7 +355,7 @@ export class Globe {
     this.finale = finale; // the campaign's last fight (FINALE)
     this.lap2 = G.zones.lap > 1 || finale;
     // Every gadget (and the crown) is a boss part: hit shape, surface normal (local), and its own state.
-    const hpK = this.lap2 ? GLOBE.lapHp : 1;
+    const hpK = this.finale ? FINALE.hp : this.lap2 ? GLOBE.lapHp : 1;
     const part = (obj, kind, s, n) => {
       const K = KINDS[kind], hp = kind === 'crown' ? K.hp : K.hp * hpK;
       return {
@@ -409,6 +423,8 @@ export class Globe {
     this.seekers = []; // Sulk Seeker orbs still steering (finale)
     this.seekT = 0; this.seekWind = 0; this.seeks = 0;
     this.gust = null; this.gustT = 0; this.gusts = 0; // the Big Sigh (finale): { state: 'warn' | 'blow', t }
+    this.charge = null; this.chargeT = 0; this.charges = 0; this.hunted = false; // the hunt and the Tantrum Charge (finale)
+    if (finale) this.seekT = SEEK.first; // the seekers start in phase 1
     this.tauntT = 6;
     this.tinkAt = -1;
     this.tips = {};
@@ -457,6 +473,7 @@ export class Globe {
     this.group.scale.setScalar(Math.max(0.01, 1 - (1 - this.grow) ** 3) * this.deflateK * this.size);
     if (this.dying < 0 && !this.dozing) this.turn(dt, p);
     if (this.dying < 0 && !this.dozing && this.grow >= 1) this.orbit(dt);
+    if (this.finale && this.dying < 0 && !this.dozing && this.grow >= 1) this.hunt(dt, p);
     this.group.updateMatrixWorld(true);
     for (const x of this.parts) {
       x.wa.copy(x.a).applyMatrix4(x.obj.matrixWorld);
@@ -693,7 +710,7 @@ export class Globe {
         if ((x.wind -= dt) <= 0) { this.fire(x); x.shots = this.lap2 ? 1 : 0; x.cd = x.shots ? MOON.burstGap : MOON.every; }
       } else if (x.cd <= MOON.wind) {
         x.cd = MOON.wind; // waiting for you, or for room in the window
-        if (vis && x.seen && W.n < MOON.perWindow) {
+        if (vis && x.seen && W.n < (this.finale ? FINALE.perWindow : MOON.perWindow)) {
           W.n++;
           x.wind = MOON.wind;
           G.audio.tone(420, MOON.wind, { type: 'sine', vol: 0.04, slide: 700 });
@@ -737,7 +754,7 @@ export class Globe {
 
   spitFire() {
     const G = this.G, p = G.player, s = this.spit;
-    s.cd = SPIT.cd[this.phase - 1];
+    s.cd = SPIT.cd[this.phase - 1] * (this.finale ? FINALE.spitK : 1);
     this.oT = Math.max(this.oT, SPIT.oFire);
     if (p.dead || this.dozing) return;
     const from = this.face.o.getWorldPosition(new THREE.Vector3()).addScaledVector(this.eye.wn, 10);
@@ -864,7 +881,7 @@ export class Globe {
     const G = this.G;
     this.phase = phase;
     if (phase === 2) {
-      if (this.finale) { this.ringT = RING.first; this.rockT = FINALE.rockIn; this.seekT = SEEK.first; this.gustT = GUST.first; }
+      if (this.finale) { this.ringT = RING.first; this.rockT = FINALE.rockIn; this.seekT = Math.min(this.seekT, SEEK.first); this.gustT = GUST.first; this.chargeT = CHARGE.first; }
       G.ui.notify(TEXT.phase2, 'bad', 4, 1);
       return;
     }
@@ -1047,7 +1064,7 @@ export class Globe {
       if ((this.seekWind -= dt) <= 0) this.seekFire();
       return;
     }
-    if (this.phase < 2 || (this.seekT -= dt) > 0) return;
+    if ((this.seekT -= dt) > 0) return;
     if (p.dead || this.far || dist > SEEK.range || this.eye.state === 'twitch' || this.eye.state === 'open' || this.spit.wind > 0 || this.ring?.state === 'warn' || !this.facesYou(dist)) return;
     this.seekWind = SEEK.wind;
     this.seekT = SEEK.every[this.phase - 1];
@@ -1072,6 +1089,38 @@ export class Globe {
       this.seekers.push(s);
     }
     G.audio.tone(700, 0.3, { type: 'triangle', vol: 0.06, slide: -300 });
+  }
+
+  // The hunt: rolls after you when you're far (CHASE), and in phase 2+ the Tantrum Charge (CHARGE). It carries its
+  // moons and gadgets with it (they all hang off its group).
+  hunt(dt, p) {
+    const G = this.G, C = this.C, to = _a.subVectors(p.pos, C), dist = to.length();
+    to.divideScalar(Math.max(dist, 1));
+    let move = 0;
+    const x = this.charge;
+    if (x?.state === 'warn' && (x.t = (x.t || 0) + dt) > CHARGE.warn + 1) this.charge = null; // its warning was cleared
+    if (x?.state === 'go') {
+      move = Math.min(x.left, CHARGE.speed * dt);
+      x.left -= move;
+      C.addScaledVector(x.dir, move);
+      if (x.left <= 0) this.charge = null;
+    } else if (!x && !p.dead && dist > CHASE.from) {
+      move = CHASE.speed * Math.min(1, (dist - CHASE.from) / CHASE.ease) * dt;
+      C.addScaledVector(to, move);
+      if (!this.hunted && dist > CHASE.from + CHASE.ease) { this.hunted = true; G.ui.notify(TEXT.hunt, 'bad', 3, 1); }
+    }
+    if (move > 0) C.y = clamp(C.y, heightAt(C.x, C.z) + R * this.k + CHASE.floor, GLOBE.top - R * (this.k - 1));
+    // The charge: wind-up (a red line to where you are), then the ram.
+    if (x || this.phase < 2 || (this.chargeT -= dt) > 0) return;
+    if (p.dead || this.far || dist > CHARGE.range || this.eye.state === 'twitch' || this.eye.state === 'open') return;
+    const dir = to.clone(), len = Math.min(CHARGE.dist + R * this.k, dist + R * this.k);
+    this.charge = { state: 'warn', dir, left: Math.min(CHARGE.dist, Math.max(0, dist - 40)) };
+    this.chargeT = CHARGE.every[this.phase - 1];
+    G.enemies.warn(_c.copy(C).addScaledVector(dir, len / 2), CHARGE.line, CHARGE.color, CHARGE.warn, () => { if (this.charge?.state === 'warn') this.charge.state = 'go'; }, { shape: 'column', owner: this.e, h: len, dir });
+    if (!this.charges++) G.ui.notify(TEXT.charge, 'bad', 3, 2);
+    G.audio.tone(80, CHARGE.warn, { type: 'sawtooth', vol: 0.08, slide: 160 });
+    G.shake(0.5, CHARGE.warn);
+    this.e.attacks++;
   }
 
   // The Big Sigh: breathe in (warn), then blow you away from the planet (blow). Harmless; it pushes, never hurts.
@@ -1121,8 +1170,9 @@ export class Globe {
 
   // More than GLOBE.breather m out, once you've come in: a breather (repairs sooner, faster), with one quiet line.
   checkFar(dist) {
-    if (dist <= GLOBE.breather) this.engaged = true;
-    const far = this.engaged && dist > GLOBE.breather && !this.G.player.dead;
+    const B = this.finale ? FINALE.breather : GLOBE.breather;
+    if (dist <= B) this.engaged = true;
+    const far = this.engaged && dist > B && !this.G.player.dead;
     if (far && !this.far && this.G.time - this.farAt > 10) { this.farAt = this.G.time; this.G.ui.notify(TEXT.far, 'info', 3, 1); }
     this.far = far;
   }
@@ -1191,7 +1241,7 @@ export class Globe {
     for (const v of this.of('pore')) this.quiet(v);
     this.spit.wind = 0;
     this.clearRing();
-    this.seekWind = 0; this.seekers = []; this.gust = null;
+    this.seekWind = 0; this.seekers = []; this.gust = null; this.charge = null;
     this.glare.visible = this.glareTip.visible = this.sightTip.visible = false;
     this.beamT = 0;
     this.sight = null;
@@ -1310,7 +1360,7 @@ export class Globe {
     for (const m of this.of('moon')) { m.wind = 0; m.shots = 0; m.tip.material.opacity = 0.0001; }
     this.spit.wind = 0;
     this.clearRing();
-    this.seekWind = 0; this.seekers = []; this.gust = null;
+    this.seekWind = 0; this.seekers = []; this.gust = null; this.charge = null;
     this.glare.visible = this.glareTip.visible = this.sightTip.visible = false;
     this.beamT = 0;
     this.sight = null;
@@ -1334,7 +1384,7 @@ export function mkSiege(G, level) {
     desc: 'The whole planet is the boss. Pop its 3 moons to drop the shield, then hit its eye when it opens. Bare rock does nothing.',
     caps: new Set(['easier']),
     signText: ['THE PLANET', 'IS THE BOSS →'],
-    hints: ['Moons first: their cyan tethers hold the shield.', 'Cheeks puffing? It\'s about to spit. Slide sideways.', 'Eye open means your turn. Eye shut means its turn.', 'Barrel roll through the glare for a bonus.', 'Shoot the glowing pores to stop the Grumblings.', ...(finale ? ['A purple ring round its middle? A Sulk Ring: climb, dive or fly through its gap.', 'Pink orbs follow you for a few seconds: turn hard and they overshoot.', 'Dust rushing toward it? A Big Sigh is coming: boost into it.'] : [])],
+    hints: ['Moons first: their cyan tethers hold the shield.', 'Cheeks puffing? It\'s about to spit. Slide sideways.', 'Eye open means your turn. Eye shut means its turn.', 'Barrel roll through the glare for a bonus.', 'Shoot the glowing pores to stop the Grumblings.', ...(finale ? ['A purple ring round its middle? A Sulk Ring: climb, dive or fly through its gap.', 'Pink orbs follow you for a few seconds: turn hard and they overshoot.', 'Dust rushing toward it? A Big Sigh is coming: boost into it.', 'A red line from the planet to you? It\'s about to charge: get off the line.'] : [])],
     target() { return globe.target(); },
     onUpdate(dt, G) {
       const b = globe.bar();
