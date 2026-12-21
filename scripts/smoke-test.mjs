@@ -9354,6 +9354,7 @@ try {
   // Short of the goal after three, a spare volunteers; the goal reached completes it. (Last on this page.)
   report.skydive = await page.evaluate(async () => {
     const { SKYDIVE: S } = await import('./src/skydive.js');
+    const { OBJECTIVE_TYPES } = await import('./src/objectives.js');
     const G = window.G, p = G.player, E = G.enemies, O = G.objectives, out = {};
     const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
     const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.persuasion.neglect = 0; G.step(1 / 30); } };
@@ -9368,7 +9369,7 @@ try {
       // Picked like any other objective when it's the only one not played lately.
       const bossAt = O.nextBossAt;
       O.completed = 1; G.zones.sinceZone = 0; O.pendingBoss = false; O.nextBossAt = 1e9;
-      O.recent = window.OBJ_FOR_TEST.OBJECTIVE_TYPES.filter((x) => x !== 'skydive');
+      O.recent = OBJECTIVE_TYPES.filter((x) => x !== 'skydive');
       O.next(); O.cooldown = 1e9; O.nextBossAt = bossAt;
       out.picked = O.current?.type;
       if (out.picked !== 'skydive') { if (O.current) { O.current.dispose(G); O.current = null; } O.startType('skydive'); }
