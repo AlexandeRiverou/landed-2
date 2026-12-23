@@ -9620,7 +9620,8 @@ try {
         step(3, () => at(L2W(0, mid, half + 120), head(-1)));
         out.flipped = c.state;
         out.switchPts = G.score - s0;
-        out.shook = G.camShake.t > 0 || G.comfort.reducedMotion;
+        step(Math.round(GATE.pulse * 30) + 6, () => at(L2W(0, mid, half + 120), head(-1))); // the pulse runs down the trail, then the ground shakes
+      out.shook = G.camShake.t > 0 || G.comfort.reducedMotion;
           step(Math.round(GATE.open * 30) + 20, () => at(L2W(0, mid, half + 120), head(-1)));
         out.state = c.state;
         out.iris = +c.gates[0].petals[0].g.position.distanceTo(new V(0, GATE.gateH / 2, 1.5)).toFixed(1); // the petals slid back into the rock
