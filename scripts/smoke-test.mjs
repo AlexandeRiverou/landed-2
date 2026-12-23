@@ -3820,6 +3820,15 @@ try {
     let s0 = G.score;
     F.drop('coin', p.pos.clone().addScaledVector(p.forward, 4)); F.update(0.016);
     out.coin = { gone: !F.find, score: G.score - s0, boost: p.boost, hull: p.maxHealth - p.health, run: F.runCoins, total: F.coins, stored: localStorage.getItem('landed.coins') };
+    // The reward (pickupfx.js): the tally under the score opens, a coin flies into it and rolls it up to the wallet,
+    // and it says what the coins bring closer in the Hangar; then it folds away again.
+    const R = G.rewards, tally = document.getElementById('coin-tally');
+    out.reward = { open: tally.classList.contains('open'), flying: R.flying.length, glow: document.getElementById('pickup-glow').className };
+    for (let k = 0; k < 40; k++) R.update(0.05);
+    out.reward.landed = R.flying.length === 0 && tally.querySelector('b').textContent === String(G.hangar.wallet);
+    out.reward.goal = tally.querySelector('span').textContent;
+    for (let k = 0; k < 120; k++) R.update(0.05);
+    out.reward.folded = !tally.classList.contains('open');
     // A lore note: points and its card (no pause), remembered; a click folds it away.
     s0 = G.score;
     const paused0 = G.paused;
@@ -3832,6 +3841,7 @@ try {
       title: card.querySelector('b').textContent === LORE.find((n) => n.id === id).title, stored: JSON.parse(localStorage.getItem('landed.lore')).includes(id),
       notLast: !LORE.find((n) => n.id === id).last,
     };
+    out.note.unfold = card.classList.contains('unfold');
     card.click(); out.note.folded = !card.classList.contains('show');
     out.title = document.getElementById('finds-count').textContent;
     // The last page turns up only once every other note is read; with every note read, a note drop is a coin.
@@ -9711,6 +9721,7 @@ try {
     [(({ finds: { warm: { lore: l } } }) => l.lore && !l.bubble && l.bg === 'rgba(0, 0, 0, 0)' && l.border === '0px' && l.frame === 'block' && l.ring === 'none'
       && /^📜 \d+ m$/.test(l.tag) && l.edge.edge && l.edge.arrow === 'block' && l.edge.spark === 'none' && l.edge.ang.endsWith('rad') && l.coinRing)(report),
       `lore note marker: parchment corner brackets and a "📜 120 m" tag with no box behind it, a scroll and chevron at the screen edge; coins keep their ring (${JSON.stringify(report.finds.warm.lore)})`],
+    [(({ finds: { reward: r, note: n } }) => r.open && r.flying === 1 && r.glow.startsWith('gold') && r.landed && /more for|Enough for/.test(r.goal) && r.folded && n.unfold)(report), `pickup rewards: a coin flies into the tally under the score, rolls it up to the wallet, names what it brings closer in the Hangar, then folds away; a lore card unrolls (${JSON.stringify({ reward: report.finds.reward, unfold: report.finds.note.unfold })})`],
     [(({ finds: { coin: c } }) => c.gone && c.score === 120 && c.boost === 1 && Math.abs(c.hull - 30) < 0.01 && c.run === 1 && c.total === 1 && c.stored === '1')(report), `hidden coin: +120, boost refilled, +20 hull, counted and remembered (${JSON.stringify(report.finds.coin)})`],
     [(({ finds: { note: n, title: t, last: l, allRead: a, reset: r, n: N } }) => N === 38 && n.score === 150 && n.shown && !n.paused && n.count === '📜 Lore 1/38' && n.title && n.stored && n.notLast && n.folded && t.startsWith('📜 Lore 1/38 · 🪙 1 hidden coin found') && l.early === 0 && l.stageEarly === 0 && l.then && a === 'coin' && r.none && r.timer === 30 && r.runCoins === 0 && r.lore === 38)(report), `lore notes: +150 and a card "Lore 1/38" (no pause, a click folds it), remembered, counted on the title card; early notes come before later ones; the last page only comes last, then notes turn into coins; a new run keeps what you read (${JSON.stringify({ note: report.finds.note, title: report.finds.title, last: report.finds.last, allRead: report.finds.allRead, reset: report.finds.reset })})`],
     [report.firstObjective === 'hoop', 'first objective is a hoop'],

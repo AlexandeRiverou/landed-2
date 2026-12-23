@@ -148,6 +148,7 @@ export class Finds {
     this.coins += n;
     saveCoins(this.coins);
     this.refreshTitle();
+    if (this.G.player && !this.G.player.dead) this.G.rewards?.coin(null, n, this.runCoins);
   }
 
   // Forget lore read and coins counted (developer menu, tests).
@@ -336,8 +337,7 @@ export class Finds {
       p.health = Math.min(p.maxHealth, p.health + COIN.hull);
       G.fx.emit(at, 70, { colors: ['#ffd23a', '#fff3a0', '#ffffff'], speed: 45, life: 1.1, size: 5, up: 15 });
       G.fx.popText(at, `🪙 Hidden coin! +${COIN.points}`);
-      G.audio.sparkle();
-      G.audio.ding(1.25);
+      G.rewards?.coin(at, 1, this.runCoins); // the ka-ching, the ring and the coin flying into the tally (pickupfx.js)
       const where = { low: 'Ground skimmer!', peak: 'Peak peeker!', sky: 'Cloud diver!' }[k.spot] || 'Sharp eyes!';
       G.ui.notify(`🪙 ${where} Boost refilled, +${COIN.hull} hull. ${this.runCoins > 1 ? `${this.runCoins} coins this flight.` : ''}`.trim(), 'good', 3.5, 1);
     } else {
@@ -347,8 +347,8 @@ export class Finds {
       G.score += NOTE.points;
       G.fx.emit(at, 60, { colors: ['#fff8e0', '#dff4ff', '#ffffff'], speed: 35, life: 1.4, size: 5, up: 10 });
       G.fx.popText(at, `📜 Lore note! +${NOTE.points}`);
-      G.audio.success();
       this.showNote(k.note);
+      G.rewards?.note(at, this.card); // a paper rustle, a warm chord, the card unfolding (pickupfx.js)
     }
     this.refreshTitle();
   }
@@ -457,7 +457,8 @@ export class Finds {
   showNote(note) {
     this.cardCount.textContent = `📜 Lore ${this.lore.size}/${LORE.length}`;
     this.cardTitle.textContent = note.title;
-    this.cardText.textContent = note.text;
+    if (this.G.rewards) this.G.rewards.ink(this.cardText, note.text); // the words write themselves in
+    else this.cardText.textContent = note.text;
     this.card.classList.add('show');
     clearTimeout(this.cardTimer);
     const secs = Math.max(NOTE.minShow, note.text.split(/\s+/).length * NOTE.perWord);
