@@ -9558,11 +9558,11 @@ try {
     return out;
   });
 
-  // Switch gates (switchgates.js): now and then a big stone bastion with a sealed gate stands ahead in a land with
-  // ground (none in the caves, on the reef or in space). Alive while sealed (torches, a breathing gem that glints, no
-  // light column); rock and shut doors are solid. A shot at the hidden switch: +15 and the doors grind open, the
-  // crystals light up. Through the path: +10 a ring and +50, plus a hangar coin only if every ring was threaded; once
-  // per gate, at most GATE.coins coins a flight.
+  // Switch gates (switchgates.js): rarely, a big stone bastion with a sealed round vault door stands ahead in a land
+  // with ground (none in the caves, on the reef or in space). Alive while sealed (braziers, a breathing gem that
+  // glints, no light column); rock and the shut door are solid. A shot at the hidden switch: +15, and the door spirals
+  // open and the hall lights up. Through it: +10 a ring and +50; the coin by the far door pays a hangar coin only on a
+  // run that threaded every ring; once per gate, at most GATE.coins coins a flight.
   report.gates = await page.evaluate(async () => {
       const { GATE } = await import('./src/switchgates.js');
       const { ZONES } = await import('./src/zones.js');
@@ -9621,15 +9621,14 @@ try {
         out.flipped = c.state;
         out.switchPts = G.score - s0;
         out.shook = G.camShake.t > 0 || G.comfort.reducedMotion;
-        const d0 = c.gates[0].doors[0].hinge.rotation.y;
-        step(Math.round(GATE.open * 30) + 20, () => at(L2W(0, mid, half + 120), head(-1)));
+          step(Math.round(GATE.open * 30) + 20, () => at(L2W(0, mid, half + 120), head(-1)));
         out.state = c.state;
-        out.doors = +Math.abs(c.gates[0].doors[0].hinge.rotation.y - d0).toFixed(2);
+        out.iris = +c.gates[0].petals[0].g.position.distanceTo(new V(0, GATE.gateH / 2, 1.5)).toFixed(1); // the petals slid back into the rock
         step(90, () => at(L2W(0, mid, half + 120), head(-1)));
-        out.lit = c.crystals.every((cr) => cr.mat.color.g > 0.5) && c.ringM.opacity > 0.4;
+        out.lit = c.lit >= 1.5 && c.ringM.opacity > 0.4 && c.coin.visible;
         // The secret path: in the front, through all three rings, out the back.
         const fly = (skip) => {
-          const pts = [new V(0, mid, half + 30), ...c.rings.filter((_, i) => i !== skip).map((r) => new V(r.x, r.y, r.z)), new V(0, mid, -half - 30)];
+          const pts = [new V(0, mid, half + 30), ...c.rings.filter((_, i) => i !== skip).map((r) => new V(r.x, r.y, r.z)), c.coinAt.clone(), new V(0, mid, -half - 30)];
           let pos = pts[0].clone();
           for (let i = 1; i < pts.length; i++) {
             const to = pts[i];
@@ -9676,7 +9675,7 @@ try {
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
-    [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.doors > 1.4 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); torches flicker and the switch's gem breathes and glints (no light column); rock and shut doors are solid; shooting the hidden switch pays +15, shakes the ground and opens the doors, and the crystals and rings light up; the secret path pays +10 a ring and +50, plus a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],
+    [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.iris > 20 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); braziers flicker and the switch's gem breathes and glints (no light column); rock and the shut door are solid; shooting the hidden switch pays +15, shakes the ground and spirals the round door open, and the hall, the rings and the coin light up; the secret path pays +10 a ring and +50, and the coin pays a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],
     [(({ rivers: q }) => q && q.offInTests === true && q.cave === 'none:0' && q.reef === 'none:0' && q.space === 'space:1' && q.meadow === 'sky:1' && q.clear > 15 && q.animated && q.full > 45 && q.gain > 1.2 && q.pull > 1.5 && q.pull < 8 && q.score1s === 0 && q.score === 5 && q.again === 5 && q.against < 0.5 && q.beside < 0.5 && q.end < q.full * 0.4 && q.gone)(report), `wind rivers: every open-sky land has streams of fast air (solar wind in space, none in the caves or on the reef), well clear of the ground and always flowing; heading down one carries you along hard, gently pulling you toward its middle, nothing against it, beside it or near its ends; +5 once per river after 1.5 s riding; it fades and goes (${JSON.stringify(report.rivers)})`],
     [(({ traffic: q }) => q && q.offInTests === true && q.cave === 'balloon' && q.caveFits && q.reef === 'airship' && /^(airship|liner)(,(airship|liner))?$/.test(q.space) && q.meadow && q.count >= 2 && q.moved > 5 && q.animated && q.pass === 5 && q.passOnce === 5 && q.bumped === 1 && q.shoveUp && q.slower && q.clearing > 3 && q.harmless && q.gone)(report), `sky traffic: every land has friendly craft in its own look (lantern balloons inside the caves, submarines on the reef, shuttles and airships in space); they move and animate; a close pass pays +5 once; a bump does no harm, slows you and nudges you off (never down); far behind, they go (${JSON.stringify(report.traffic)})`],
     [(({ aces: a }) => a && a.ready && a.relaxBlocks && a.hook && a.notYet && a.due && !a.early && a.arrived && a.allNames && a.hp === '5,5,5' && a.behind && a.bar.includes('Sour Kestrels') && a.arriveToast
