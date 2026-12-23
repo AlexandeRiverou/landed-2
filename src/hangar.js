@@ -105,6 +105,11 @@ export class Hangar {
     return [...this.owned].reduce((a, id) => a + (byId(id)?.price || 0), 0) + upg + (this.G.mutators?.spent || 0);
   }
   get wallet() { return Math.max(0, this.coins - this.spent); }
+  // Planes and upgrades not owned yet, cheapest first (a coin pickup says which one it brought closer, pickupfx.js).
+  wishlist() {
+    return [...PLANES.filter((p) => !this.owned.has(p.id)), ...UPGRADES.filter((u) => !this.upgrades.has(u.id))]
+      .filter((x) => x.price > 0).sort((a, b) => a.price - b.price);
+  }
   get bestLevel() { return this.G.progress?.best?.level || 1; }
   unlocked(l) { return !!l && (l.story ? !!this.G.campaign?.finished : l.level <= this.bestLevel); }
   openPanel() { return Object.keys(this.panels).find((k) => !this.panels[k].el.classList.contains('hidden')) || null; }

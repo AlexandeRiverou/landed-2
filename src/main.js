@@ -20,6 +20,7 @@ import { DevMenu } from './devmenu.js';
 import { Secrets } from './secrets.js';
 import { Finds } from './finds.js';
 import { Hangar } from './hangar.js';
+import { Rewards } from './pickupfx.js';
 import { Achievements } from './achievements.js';
 import { Recap } from './recap.js';
 import { StyleMeter } from './style.js';
@@ -86,6 +87,7 @@ G.campaign = new Campaign(G); // 📖 CAMPAIGN: chapters through washed-out land
 G.powerups = new PowerUps(G);
 G.finds = new Finds(G); // rare hidden coins and lore notes for explorers
 G.hangar = new Hangar(G); // title-card Hangar (planes bought with hidden coins) and Lore shelf
+G.rewards = new Rewards(G); // what picking up a coin or a lore note feels like
 G.style = new StyleMeter(G); // stunt combos: chained tricks fill the style meter and pay a bonus
 G.recap = new Recap(G); // the Game Over card's run recap: eight stats that count up, with per-stat bests
 G.achievements = new Achievements(G); // 25 achievements, saved locally, and the Trophy Room (title card); Steam-ready
@@ -291,6 +293,7 @@ function resetRun(zone, keepZone = false) {
   G.damage.reset();
   G.portals.resetRun();
   G.finds.resetRun();
+  G.rewards.reset();
   G.achievements.resetRun();
   G.recap.resetRun();
   G.style.resetRun();
@@ -527,6 +530,7 @@ function step(dt) {
     G.portals.update(dt);
     p.events.length = 0;
     G.fx.update(dt);
+    G.rewards.update(dt);
     updateCamera(dt);
     G.ui.update(dt);
     engineSound(p);
@@ -557,6 +561,7 @@ function step(dt) {
   G.mutators.award(G.score - scoreBefore); // run mutators: their bonus share on top
   G.progress.update(dt);
   G.fx.update(dt);
+  G.rewards.update(dt);
   updateCamera(dt);
   G.sky.update(dt);
   G.ui.update(dt);
