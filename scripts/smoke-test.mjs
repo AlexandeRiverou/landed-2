@@ -9639,7 +9639,7 @@ try {
         out.lit = c.lit >= 1.5 && c.ringM.opacity > 0.4 && c.coin.visible;
         // The secret path: in the front, through all three rings, out the back.
         const fly = (skip) => {
-          const pts = [new V(0, mid, half + 30), ...c.rings.filter((_, i) => i !== skip).map((r) => new V(r.x, r.y, r.z)), c.coinAt.clone(), new V(0, mid, -half - 30)];
+          const pts = [new V(0, mid, half + 30), ...c.rings.map((r, i) => (i === skip ? new V(r.x > 0 ? -18 : 18, r.y > mid ? 4 : 44, r.z) : new V(r.x, r.y, r.z))), c.coinAt.clone(), new V(0, mid, -half - 30)];
           let pos = pts[0].clone();
           for (let i = 1; i < pts.length; i++) {
             const to = pts[i];

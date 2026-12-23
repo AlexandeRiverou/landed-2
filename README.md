@@ -326,7 +326,7 @@ the front); its gem breathes teal and glints, and a faint trail of rune tiles ru
 There's no light column. Shoot it for "+15 Hidden switch!": a pulse races down the trail, the carved rings around the
 door spin, the guardians' eyes blaze, the ground shakes and the door's eight petals spiral back into the rock. Inside
 is a lit hall: stone arches, crystals in three colours, stalactites, a glowing water channel, murals that light up in a
-wave and drifting motes, with three rune rings weaving side to side and high to low (+10 each). Thread all three on one
+wave and drifting motes, with three big rune rings in a gentle weave (+10 each, a near miss counts). Thread all three on one
 run and the gold coin by the far door is yours to fly through (1 hangar coin); out the other end is "+50 Secret path!".
 A gate pays once and a flight's gates pay at most 2 coins. Unlike a secret portal it isn't earned: you just have to spot
 it. The rock, the guardians, the arches and the shut door are solid (a bump costs a little hull and shoves you clear).

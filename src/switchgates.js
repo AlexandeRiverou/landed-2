@@ -8,7 +8,7 @@
 // Shoot the switch and the bastion wakes: a pulse of light races down the trail to the door, the carved rings around it
 // spin, the guardians' eyes and staffs blaze, the ground shakes, and the door's eight petals spiral open. Inside is a
 // lit hall: stone arches, crystal clusters in three colours, stalactites, a glowing water channel, carved murals that
-// light up in a wave, drifting motes, and three rune rings that weave side to side and high to low. Thread every ring
+// light up in a wave, drifting motes, and three big rune rings in a gentle weave. Thread every ring
 // and a big gold coin by the far door is yours to fly through (one hangar coin). Out the other end is "Secret path!".
 // The rock, the guardians and the shut door are solid (a bump costs a little hull and shoves you clear).
 //
@@ -36,7 +36,8 @@ export const GATE = {
   switchR: 5,             // m: a bullet this close to the switch flips it
   open: 6,                // s from the shot to a fully open door: the pulse runs, the rings spin, the petals open
   pulse: 1.6, spin: 1.6,
-  ringR: 8,               // the rune rings' radius: they weave side to side and high to low
+  ringR: 11,              // the rune rings' radius: big, in a gentle weave (David, Dec 23: the first ones were too hard)
+  ringPad: 3,             // m past the rim still counts as threaded
   rings: 3,
   coinR: 6,               // fly this close to the coin (every ring threaded) to take it
   dmg: 6, bumpEvery: 1,
@@ -316,11 +317,11 @@ export class SwitchGates {
     // Lining: dark stone faces over the hall's walls and ceiling, so it reads as a hall and not sunlit rock.
     for (const sx of [-1, 1]) { const w = add(new THREE.PlaneGeometry(D, gh), hall, sx * (gw / 2 - 0.3), cy, 0); w.rotation.y = -sx * Math.PI / 2; }
     add(new THREE.PlaneGeometry(gw, D), hall, 0, gh - 0.3, 0).rotation.x = Math.PI / 2;
-    // The rune rings, weaving: alternate sides and heights, so threading all three takes flying.
+    // The rune rings, in a gentle weave: a little to one side and up, then the other side and down.
     const ringM = mat(TEAL, { basic: true, opacity: 0, add: true, side: THREE.DoubleSide }), rings = [], first = R(0, 1) < 0.5 ? -1 : 1;
     for (let i = 0; i < C.rings; i++) {
       const alt = i % 2 ? -first : first, rz = half - D * (i + 1) / (C.rings + 1);
-      const rx = alt * R(gw / 2 - C.ringR - 5, gw / 2 - C.ringR - 2), ry = alt > 0 ? R(C.ringR + 2, C.ringR + 6) : R(gh - C.ringR - 6, gh - C.ringR - 2);
+      const rx = alt * R(2, 5), ry = cy + (alt > 0 ? -1 : 1) * R(3, 6);
       const rg = new THREE.Group(); rg.position.set(rx, ry, rz); g.add(rg);
       add(new THREE.TorusGeometry(C.ringR, 0.9, 8, 28), ringM, 0, 0, 0, rg);
       const inner = add(new THREE.TorusGeometry(C.ringR - 1.8, 0.35, 6, 24), ringM, 0, 0, 0, rg);
@@ -505,7 +506,7 @@ export class SwitchGates {
     for (let i = 0; i < c.rings.length; i++) {
       const r = c.rings[i];
       if (c.run.rings.has(i) || Math.sign(P.z - r.z) === Math.sign(L.z - r.z)) continue;
-      if (Math.hypot(L.x - r.x, L.y - r.y) > GATE.ringR) continue;
+      if (Math.hypot(L.x - r.x, L.y - r.y) > GATE.ringR + GATE.ringPad) continue;
       c.run.rings.add(i);
       G.fx.emit(p.pos, 18, { colors: [TEAL, '#ffffff'], speed: 14, life: 0.7, size: 3 });
       G.audio?.ping?.(0, 1 + 0.25 * c.run.rings.size);
