@@ -112,6 +112,21 @@ export class Sfx {
   ping(pan = 0, pitch = 1, vol = 0.12) { this.tone(1200 * pitch, 0.18, { type: 'sine', vol, pan }); }
   honk(p = 1, delay = 0) { this.tone(330 * p, 0.22, { type: 'sawtooth', vol: 0.12, slide: -60, delay }); this.tone(320 * p, 0.22, { type: 'square', vol: 0.05, slide: -60, delay }); }
   quack() { this.tone(640, 0.09, { type: 'sawtooth', vol: 0.09, slide: -280 }); this.tone(600, 0.14, { type: 'sawtooth', vol: 0.09, slide: -300, delay: 0.13 }); }
+  // A hidden coin: a bright two-note ka-ching and a shimmer, a whole step higher for each coin already found this flight.
+  coin(step = 0) {
+    const k = 2 ** ((Math.min(step, 7) * 2) / 12);
+    this.tone(988 * k, 0.08, { type: 'square', vol: 0.05 });
+    this.tone(1319 * k, 0.4, { type: 'square', vol: 0.05, delay: 0.07 });
+    this.tone(2637 * k, 0.45, { type: 'sine', vol: 0.05, delay: 0.07 });
+    [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f * k, 0.18, { type: 'sine', vol: 0.035, delay: 0.18 + i * 0.05 }));
+  }
+  // A coin landing in the tally under the score: a soft tick, climbing.
+  coinTick(i = 0) { this.tone(1760 * 2 ** (Math.min(i, 8) / 12), 0.07, { type: 'triangle', vol: 0.05 }); }
+  // A lore note: paper rustling, then a soft warm chord. Quiet on purpose.
+  page() {
+    this.noise(0.12, { vol: 0.07, freq: 5000 }); this.noise(0.16, { vol: 0.05, freq: 3500, delay: 0.1 });
+    [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.9, { type: 'sine', vol: 0.045, delay: 0.2 + i * 0.09 }));
+  }
   sparkle() { [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, 0.2, { type: 'sine', vol: 0.07, delay: i * 0.07 })); }
   nag() { this.tone(520, 0.12, { type: 'triangle', vol: 0.1 }); this.tone(390, 0.18, { type: 'triangle', vol: 0.1, delay: 0.12 }); }
   // A tiny crowd: a patter of noise claps and a rising "wooo".
