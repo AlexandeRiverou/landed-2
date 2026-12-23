@@ -112,9 +112,9 @@ try {
   // Every page records page and console errors, and gets no network beyond the local server.
   const guard = async (page) => {
     await seedRandom(page);
-    // Sky traffic (traffic.js) and wind rivers (windrivers.js) roam every land: off while other systems are measured;
+    // Sky traffic (traffic.js), wind rivers (windrivers.js) and switch gates (switchgates.js) roam every land: off while other systems are measured;
     // their own checks turn them on.
-    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; });
+    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; window.__smokeNoGates = true; });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
@@ -9568,9 +9568,125 @@ try {
     return out;
   });
 
+  // Switch gates (switchgates.js): rarely, a big stone bastion with a sealed round vault door stands ahead in a land
+  // with ground (none in the caves, on the reef or in space). Alive while sealed (braziers, a breathing gem that
+  // glints, no light column); rock and the shut door are solid. A shot at the hidden switch: +15, and the door spirals
+  // open and the hall lights up. Through it: +10 a ring and +50; the coin by the far door pays a hangar coin only on a
+  // run that threaded every ring; once per gate, at most GATE.coins coins a flight.
+  report.gates = await page.evaluate(async () => {
+      const { GATE } = await import('./src/switchgates.js');
+      const { ZONES } = await import('./src/zones.js');
+      const G = window.G, p = G.player, E = G.enemies, O = G.objectives, GT = G.zones.gates, out = {};
+      const V = p.forward.constructor;
+      const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
+      const zi = (n) => ZONES.findIndex((z) => z.name === n);
+      const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.step(1 / 30); } };
+      out.offInTests = GT.off;
+      try {
+        Object.assign(G, { paused: false, gameOver: false, relax: false });
+        Object.assign(p, { god: true, dead: false, lives: 99, landed: null, maneuver: null });
+        if (O.current) { O.current.dispose(G); O.current = null; }
+        O.cooldown = 1e9; E.clearAll(); E.spawnTimer = 1e9;
+        GT.off = false; GT.resetRun();
+        const visit = (name) => {
+          G.zones.enter(zi(name)); E.clearAll();
+          GT.waitT = 0;
+          for (let k = 0; k < 90 && !GT.gate; k++) { step(15); GT.waitT = Math.min(GT.waitT, 0); }
+          return !!GT.gate;
+        };
+        out.cave = visit('Crystal Caverns');
+        out.reef = visit('Sunken Reef');
+        out.space = visit('Low Orbit');
+        out.meadow = visit('Meadowlands');
+        if (!out.meadow) out.why = { ok: GT.ok, allowed: GT.allowed(), wait: +GT.waitT.toFixed(1) };
+        // A gate ahead, facing you: a big stone bastion, one sealed gateway at each end.
+        GT.drop(); let c = GT.place(500);
+        out.placed = !!c;
+        if (!c) return out;
+        const W2L = (v) => GT.local(c, v, new V());
+        const L2W = (x, y, z) => { const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw); return new V(c.pos.x + x * cs + z * sn, c.pos.y + y, c.pos.z - x * sn + z * cs); };
+        const head = (dz) => { const d = L2W(0, 0, dz).sub(L2W(0, 0, 0)).normalize(); return d; };
+        const at = (pos, dir) => { p.pos.copy(pos); p.prevPos.copy(pos); p.quat.setFromUnitVectors(new V(0, 0, -1), dir); p.updateAxes(); E.clearAll(); };
+        out.faces = +W2L(p.pos).z.toFixed(0); // you're out in front of the front gateway (+z)
+        // Alive while sealed: torches flicker, the gem breathes, and now and then a glint.
+        const t0 = c.torches[0].mesh.scale.x, g0 = c.gemM.emissive.g;
+        let glint = 0;
+        step(150, () => { glint = Math.max(glint, c.glintM.opacity); });
+        out.animated = c.torches[0].mesh.scale.x !== t0 && c.gemM.emissive.g !== g0 && glint > 0.3;
+        out.size = `${GATE.W}x${GATE.H}`;
+        // Shut doors are solid: fly at the front gateway and you stop outside them.
+        const half = GATE.D / 2, mid = GATE.gateH / 2;
+        at(L2W(0, mid, half + 8), head(-1)); step(60);
+        out.doorsHold = +(W2L(p.pos).z - half).toFixed(1);
+        // The rock is solid too.
+        step(10, () => at(L2W(GATE.gateW / 2 + 30, mid, 0), head(-1)));
+        const ax = Math.abs(W2L(p.pos).x); // shoved out of the rock: into the path, out the side or over the top
+      out.rockHolds = ax <= GATE.gateW / 2 || ax >= GATE.W / 2 || W2L(p.pos).y > GATE.H;
+        // A shot at the switch: +15, the ground shakes and the doors grind open, then the crystals light up.
+        at(L2W(0, mid, half + 120), head(-1));
+        const s0 = G.score;
+        const vel = new V(0, -400, 0); // a shot coming down onto it
+        p.bullets.push({ mesh: new c.group.constructor(), pos: c.switchPos.clone().addScaledVector(vel, -0.5 / 30), vel, life: 1, dmg: 1, homing: false });
+        step(3, () => at(L2W(0, mid, half + 120), head(-1)));
+        out.flipped = c.state;
+        out.switchPts = G.score - s0;
+        step(Math.round(GATE.pulse * 30) + 6, () => at(L2W(0, mid, half + 120), head(-1))); // the pulse runs down the trail, then the ground shakes
+      out.shook = G.camShake.t > 0 || G.comfort.reducedMotion;
+          step(Math.round(GATE.open * 30) + 20, () => at(L2W(0, mid, half + 120), head(-1)));
+        out.state = c.state;
+        out.iris = +c.gates[0].petals[0].g.position.distanceTo(new V(0, GATE.gateH / 2, 1.5)).toFixed(1); // the petals slid back into the rock
+        step(90, () => at(L2W(0, mid, half + 120), head(-1)));
+        out.lit = c.lit >= 1.5 && c.ringM.opacity > 0.4 && c.coin.visible;
+        // The secret path: in the front, through all three rings, out the back.
+        const fly = (skip) => {
+          const pts = [new V(0, mid, half + 30), ...c.rings.map((r, i) => (i === skip ? new V(r.x > 0 ? -18 : 18, r.y > mid ? 4 : 44, r.z) : new V(r.x, r.y, r.z))), c.coinAt.clone(), new V(0, mid, -half - 30)];
+          let pos = pts[0].clone();
+          for (let i = 1; i < pts.length; i++) {
+            const to = pts[i];
+            while (pos.distanceTo(to) > 3) {
+              const dir = to.clone().sub(pos).normalize();
+              pos.addScaledVector(dir, 3);
+              const w = L2W(pos.x, pos.y, pos.z), wd = L2W(dir.x, dir.y, dir.z).sub(L2W(0, 0, 0)).normalize();
+              at(w, wd); G.step(1 / 30);
+            }
+          }
+          step(5, () => at(L2W(0, mid, -half - 40), head(-1)));
+        };
+        const coins0 = G.finds.coins, s1 = G.score;
+        fly();
+        out.path = G.score - s1;
+        out.coin = G.finds.coins - coins0;
+        const s2 = G.score; fly();
+        out.again = G.score - s2;
+        out.coinAgain = G.finds.coins - coins0;
+        // A second gate, a ring skipped: the path pays, the coin doesn't.
+        const next = (skip) => {
+          GT.drop(); c = GT.place(500); if (!c) return null;
+          GT.flip(c); step(Math.round(GATE.open * 30) + 30, () => at(L2W(0, mid, half + 120), head(-1)));
+          const a = G.score, k = G.finds.coins; fly(skip); return [G.score - a, G.finds.coins - k];
+        };
+        out.skipped = next(1);
+        out.second = next();
+        out.third = next(); // the flight's gate coins are all found by now
+        out.flightCoins = G.finds.coins - coins0;
+        // Far behind, it goes.
+        at(L2W(0, 400, half + GATE.drop + 200), head(-1)); step(2);
+        out.gone = !GT.gate;
+        // A fresh flight pays again.
+        GT.resetRun(); out.reset = GT.coinsLeft === GATE.coins;
+      } finally {
+        GT.drop(); GT.off = true; G.step(1 / 30);
+        E.spawnTimer = keep.timer; O.cooldown = keep.cd;
+        Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+        Object.assign(p, { god: keep.god, dead: keep.dead });
+      }
+      return out;
+    });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.iris > 20 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); braziers flicker and the switch's gem breathes and glints (no light column); rock and the shut door are solid; shooting the hidden switch pays +15, shakes the ground and spirals the round door open, and the hall, the rings and the coin light up; the secret path pays +10 a ring and +50, and the coin pays a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],
     [(({ rivers: q }) => q && q.offInTests === true && q.cave === 'none:0' && q.reef === 'none:0' && q.space === 'space:1' && q.meadow === 'sky:1' && q.clear > 15 && q.animated && q.full > 45 && q.gain > 1.2 && q.pull > 1.5 && q.pull < 8 && q.score1s === 0 && q.score === 5 && q.again === 5 && q.against < 0.5 && q.beside < 0.5 && q.end < q.full * 0.4 && q.gone)(report), `wind rivers: every open-sky land has streams of fast air (solar wind in space, none in the caves or on the reef), well clear of the ground and always flowing; heading down one carries you along hard, gently pulling you toward its middle, nothing against it, beside it or near its ends; +5 once per river after 1.5 s riding; it fades and goes (${JSON.stringify(report.rivers)})`],
     [(({ traffic: q }) => q && q.offInTests === true && q.cave === 'balloon' && q.caveFits && q.reef === 'airship' && /^(airship|liner)(,(airship|liner))?$/.test(q.space) && q.meadow && q.count >= 2 && q.moved > 5 && q.animated && q.pass === 5 && q.passOnce === 5 && q.bumped === 1 && q.shoveUp && q.slower && q.clearing > 3 && q.harmless && q.gone)(report), `sky traffic: every land has friendly craft in its own look (lantern balloons inside the caves, submarines on the reef, shuttles and airships in space); they move and animate; a close pass pays +5 once; a bump does no harm, slows you and nudges you off (never down); far behind, they go (${JSON.stringify(report.traffic)})`],
     [(({ aces: a }) => a && a.ready && a.relaxBlocks && a.hook && a.notYet && a.due && !a.early && a.arrived && a.allNames && a.hp === '5,5,5' && a.behind && a.bar.includes('Sour Kestrels') && a.arriveToast

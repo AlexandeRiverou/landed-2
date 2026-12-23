@@ -10,6 +10,7 @@ import { Tornadoes } from './tornadoes.js';
 import { HollowTemple } from './hollowtemple.js';
 import { SkyTraffic } from './traffic.js';
 import { WindRivers } from './windrivers.js';
+import { SwitchGates } from './switchgates.js';
 import { CURVE, AXIS_CURVE, CURVE_AXIS, noCurve } from './curve.js';
 import { disposeTree } from './models.js';
 
@@ -207,6 +208,7 @@ export class Zones {
     this.hollowTemple = new HollowTemple(G); // the Haunted Hollow's Lantern Tree and the Lost Temple
     this.traffic = new SkyTraffic(G); // friendly airliners, balloons and airships in every land
     this.rivers = new WindRivers(G); // streams of fast air that sweep you along, in every open-sky land
+    this.gates = new SwitchGates(G); // now and then a sealed stone gate: shoot its hidden switch for a secret path
     this.decor = new THREE.Group(); // planets in the sky, follows the camera like the sky dome
     this.decks = [];                // gas giant cloud decks (part of the decor) that scroll as you fly
     this.fading = null;             // zone change: the old decor fading out ({ group, t, mats })
@@ -302,6 +304,7 @@ export class Zones {
     this.hollowTemple.configure(z.setPiece);
     this.traffic.configure(z);
     this.rivers.configure(z);
+    this.gates.configure(z);
     this.buildDecor(z.decor, !instant);
     if (!instant) {
       G.terrain.rebuildAll(ZONE_SHIFT.REBUILD_DELAY);
@@ -427,6 +430,7 @@ export class Zones {
     this.hollowTemple.update(dt);
     this.traffic.update(dt);
     this.rivers.update(dt);
+    this.gates.update(dt);
     const cam = G.camera.position;
     this.decor.position.copy(cam);
     if (this.fading) this.fading.group.position.copy(cam);

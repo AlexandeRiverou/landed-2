@@ -317,6 +317,21 @@ hull; a **lore note** (a little paper plane) pays +150 and opens a short card, "
 away). The last of the 12 notes only turns up once you've read the other 11. Notes read and coins found are remembered
 between visits and shown on the title card.
 
+**Switch gates** (`src/switchgates.js`, `GATE`): a rare find in lands with ground (not the caves, the reef, space or
+the tiny planets): the first comes 4 to 7 minutes into a land, the next 12 to 18 minutes later, 3 a flight at most. A
+huge stone bastion (230 m wide, 96 m tall, in the land's own rock) stands 700 to 1000 m ahead with a round vault door
+in a carved facade: two giant stone guardians with glowing staffs whose heads turn to watch you, braziers, banners and
+two waterfalls. A small carved switch is hidden on the rock (high on a side, up top by a boulder, or under a ledge on
+the front); its gem breathes teal and glints, and a faint trail of rune tiles runs from it across the rock to the door.
+There's no light column. Shoot it for "+15 Hidden switch!": a pulse races down the trail, the carved rings around the
+door spin, the guardians' eyes blaze, the ground shakes and the door's eight petals spiral back into the rock. Inside
+is a lit hall: stone arches, crystals in three colours, stalactites, a glowing water channel, murals that light up in a
+wave and drifting motes, with three big rune rings in a gentle weave (+10 each, a near miss counts). Thread all three on one
+run and the gold coin by the far door is yours to fly through (1 hangar coin); out the other end is "+50 Secret path!".
+A gate pays once and a flight's gates pay at most 2 coins. Unlike a secret portal it isn't earned: you just have to spot
+it. The rock, the guardians, the arches and the shut door are solid (a bump costs a little hull and shoves you clear).
+No new gate during a boss fight. Developer menu: Switch gate.
+
 **Secret portals** (`src/portals.js`): earned by real play, up to three a flight. Beat a boss, or finish three objectives in one
 flight (never in Boss Rush or Flight School, and never from the developer menu's Complete), and a few seconds later a
 glowing violet ring opens somewhere hidden ahead for 90 s; it hums as you close in. Fly through it to the **Prism
