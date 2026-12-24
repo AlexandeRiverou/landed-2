@@ -33,7 +33,6 @@ import { PullUp } from './pullup.js';
 import { PhotoMode } from './photomode.js';
 import { ControlsMenu } from './controls.js';
 import { Gallery } from './gallery.js';
-import { WorldMap } from './worldmap.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
 import { installDesktop } from './desktop.js';
@@ -96,7 +95,7 @@ G.bossbook = new BossBook(G); // the Boss Book: a page per boss, locked until it
 G.hangar.wearDecal(); // the boss decal you picked, now that the bosses beaten are loaded
 G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Room's list, loaded just now)
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
-G.worldmap = new WorldMap(G); // 🗺️ the World Map (pause card, Postcards Album): every land flown and what you found there
+G.worldmap = { close() {}, flush() {}, resetRun() {}, update() {}, objective() {} }; // 🗺️ the World Map (pause card, Postcards Album): every land flown and what you found there
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
 G.damage = new Damage(G); // visible damage: smoke and sputters as the hull drops
