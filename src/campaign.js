@@ -94,8 +94,11 @@ export const PLAYABLE = CHAPTERS.filter((c) => !c.soon).length;
 // throws down; wake: s from a full meter to the boss; retry/reroll: s between
 // tries at a spot for the boss and before its land is rolled afresh; finish: s the CHAPTER CLEAR banner shows before
 // the card; lore: s after the clear its lore note shows (the banner is gone by then); level: boss level (HP +20 a level) is the chapter number plus this; siegeIn: s more before chapter 8's
-// planet comes (its intro banner shows first).
-export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0, siegeIn: 5, lore: 4 };
+// planet comes (its intro banner shows first); shot/missile: m radius of the paint splat a bullet / a missile throws
+// where it hits the ground (it counts toward the meter, a little next to the brush).
+export const CAMPAIGN = { gates: 4, splash: 160, wake: 3, retry: 0.5, reroll: 8, finish: 6, level: 0, siegeIn: 5, lore: 4, shot: 18, missile: 40 };
+// The colours a bullet's paint splat flies off in (instead of the dirt a free flight's bullet kicks up).
+const SPLAT = ['#ff4f7a', '#ffb02e', '#ffe14a', '#4fd17a', '#3ab8ff', '#9a6aff'];
 // Hard mode (enemies.js reads it through Campaign.tough): lead: how far ahead of you regulars aim (× your speed × the
 // orb's flight time; a normal flight's is 0.5, so weaving matters); hp: × a regular's hit points; every: × the time
 // between spawns; cap: more regulars at once; unlock: points added to the score the enemy unlocks check (the
@@ -183,6 +186,16 @@ export class Campaign {
       this.told = g;
       if (this.done < g && !this.G.objectives.current) { this.G.ui.notify(`🎨 ${Math.round(this.fill * 100)}% painted: an objective is on its way!`, 'good', 3, 1); this.G.audio.ding?.(0.6 + g * 0.1); }
     }
+  }
+
+  // A bullet (or missile) that hits the ground in a chapter splats paint there (player.js updateBullets), with a burst
+  // of colour in place of dirt. Returns true when it painted, so the caller skips the dirt.
+  shotPaint(b) {
+    if (!this.on || this.phase === 'done' || this.phase === 'credits' || WASH.value <= 0) return false;
+    const big = !!b.missile;
+    this.addPaint(this.paint.stamp(b.pos.x, b.pos.z, big ? CAMPAIGN.missile : CAMPAIGN.shot));
+    this.G.fx.emit(b.pos, big ? 40 : 18, { colors: SPLAT, speed: big ? 40 : 26, life: 0.9, size: big ? 8 : 6, gravity: -45, up: 26 });
+    return true;
   }
 
   // Objectives.next in a chapter: no plain hoop after chapter 1, and none of the types the chapters before this one

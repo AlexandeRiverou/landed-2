@@ -746,7 +746,7 @@ export class Player {
         // Bullets blast real holes in the ground: a fresh hit digs a pit, more hits on it dig it out fast.
         const crater = b.crater || BULLET_CRATER; // a missile digs a bigger one
         if (!isle) this.G.terrain.deform(b.pos.x, b.pos.z, crater.r, crater.depth);
-        this.G.fx.dirt(b.pos);
+        if (isle || !this.G.campaign?.shotPaint(b)) this.G.fx.dirt(b.pos); // in a chapter, a paint splat (campaign.js)
         this.G.audio.thump();
         this.removeBullet(i);
       }
