@@ -425,6 +425,15 @@ the back with the day found, missing ones are a blank "?". Lands visited before 
 list) are added quietly. Like trophies, postcards count with the developer menu in use; its *Show this land's postcard* previews one
 without saving it. Saved in `localStorage` (`landed.postcards`). Tuning: `POSTCARD` (timings, paint size).
 
+**World Map** (`src/worldmap.js`): 🗺️ MAP on the pause card, or 🗺️ WORLD MAP in the Postcards Album, opens a sketchbook
+page with all 32 lands in journey order along a winding flight path (rows of 4, snaking; it scrolls on phones). Flown
+lands are doodled in their postcard colours with their stamp, the rest are gray pencil outlines with a "?". The path
+between two flown lands is crayon and marches along; the rest is pencil dots. A little plane bobs over the land you're
+in (or the last one you flew). Tap a land (or use ← →) to see its landmark, how often and since when you've flown it,
+and what you found there: objectives, hidden coins, lore notes (counted, never quoted) and bosses beaten. Lands with a
+postcard but no log count as flown. A Boss Rush logs nothing; dev-menu flights count. The dev menu can fill or forget
+the map. Saved in `localStorage` (`landed.worldmap`). Tuning: `MAP` (layout), `LANDMARKS` (names).
+
 **Power-ups** (`src/powerups.js`): a spinning gift floats into view ahead of you about once a minute (the first after
 25 s; never more than one waiting), and every boss drops one. Most last close to a minute (Time Freeze 22 s, Ghost Mode 35 s, Double
 Points 70 s), shown with a countdown in the bottom-left: Bubble Shield, Rapid Fire, Triple Shot, Homing Bullets, Turbo (while you

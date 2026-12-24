@@ -217,6 +217,8 @@ export class DevMenu {
     button(cheats, '🌪 Twister ahead', () => this.twister(), 'Jumps to the Dune Sea if needed, then a full-grown twister spins up just ahead');
     button(cheats, "📮 Show this land's postcard", () => { this.close(); G.postcards.preview(); }, 'Slides the card in; saves nothing');
     button(cheats, 'Forget postcards', () => { G.postcards.reset(); G.ui.notify('Postcards forgotten. Go collect them again.', 'info', 3, 2); });
+    button(cheats, '🗺️ Fill the world map', () => { G.worldmap.fillAll(); G.ui.notify('Every land on the world map is drawn in.', 'info', 3, 2); }, 'Marks every land flown once, to look at the whole map');
+    button(cheats, 'Forget the world map', () => { G.worldmap.reset(); G.ui.notify('World map wiped. A blank page again.', 'info', 3, 2); });
 
     // Each secret's effect, recorded as found like the real trigger would.
     const secrets = section('Secrets');
