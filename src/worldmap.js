@@ -22,6 +22,7 @@ export const MAP = {
   TOP: 64,     // px from the page top to the first row
   X: [13, 38, 62, 87], // % across the page for the 4 columns
   SPACE: [21, 29], // journey indexes drawn on night-blue (Low Orbit to Alien World)
+  SAVE: 5,     // s of flight a change waits before it's written to storage
 };
 
 // Each land's landmark (zones.js setPiece key → icon and name).
@@ -83,7 +84,10 @@ export class WorldMap {
     this.base = { coins: 0, notes: 0 }; // this flight's find counters, last seen
     this.sel = -1;
     this.spots = layout();
+    this.dirty = false; // changes not saved yet: written a few seconds later, or on pause, map, game over and leaving
+    this.saveT = 0;
     this.build();
+    addEventListener('pagehide', () => this.flush());
   }
 
   // ---------- the log (also G.worldmap in the console and tests) ----------
@@ -101,12 +105,13 @@ export class WorldMap {
 
   // A fresh flight (main.js resetRun): the next land counts as a new visit.
   resetRun() {
+    this.flush();
     this.here = null;
     this.base = { coins: this.G.finds?.runCoins || 0, notes: this.G.finds?.runNotes || 0 };
   }
 
   // Every frame of flight (main.js step).
-  update() {
+  update(dt = 0) {
     const G = this.G, z = G.zones?.current, f = G.finds;
     if (!z || !NAMES.includes(z.name)) return;
     const live = this.recording();
@@ -127,8 +132,13 @@ export class WorldMap {
     if (live && coins > this.base.coins) { this.touch(z.name).coins += coins - this.base.coins; dirty = true; }
     if (live && notes > this.base.notes) { this.touch(z.name).notes += notes - this.base.notes; dirty = true; }
     this.base = { coins, notes };
-    if (dirty) this.save();
+    if (dirty) this.mark();
+    if (this.dirty && (this.saveT -= dt) <= 0) this.flush();
   }
+
+  // A change to keep: saved within MAP.SAVE s (not on every land change, which a long flight does a lot).
+  mark() { if (!this.dirty) { this.dirty = true; this.saveT = MAP.SAVE; } }
+  flush() { if (this.dirty) { this.dirty = false; this.save(); } }
 
   // An objective was finished (objectives.js): counted for the land it was in, and a boss is noted by name.
   objective(obj, forced = false) {
@@ -140,13 +150,14 @@ export class WorldMap {
       const id = obj.siege ? 'grumbleglobe' : obj.boss;
       if (id && !r.bosses.includes(id)) r.bosses.push(id);
     }
-    this.save();
+    this.mark();
   }
 
   // Forget the log (dev menu, tests).
   reset() {
     this.state = { v: 1, lands: {}, last: null };
     this.here = null;
+    this.dirty = false;
     this.save();
     if (this.isOpen()) this.fill();
   }
@@ -155,6 +166,7 @@ export class WorldMap {
   fillAll() {
     const now = Date.now();
     for (const n of NAMES) { const r = this.touch(n); if (!r.visits) { r.visits = 1; r.first = r.last = now; } }
+    this.dirty = false;
     this.save();
     if (this.isOpen()) this.fill();
   }
@@ -216,6 +228,7 @@ export class WorldMap {
   isOpen() { return !this.panel.classList.contains('hidden'); }
 
   open() {
+    this.flush();
     this.opener = document.activeElement;
     this.panel.classList.toggle('still', !!this.G.comfort?.reducedMotion);
     this.fill();

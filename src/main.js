@@ -274,6 +274,7 @@ function endRun() {
   G.rush.refresh();
   G.campaign.refresh();
   G.postcards.refresh();
+  G.worldmap.flush(); // the World Map's log of this flight
   $('gameover').classList.remove('hidden');
   G.recap.show();
   G.audio.setEngine(0, false);
@@ -404,6 +405,7 @@ function setPaused(v) {
   G.paused = v;
   if (!v) G.input.clearQueued(); // nor one pushed while paused
   if (!v) G.worldmap.close(); // a pad's B or the touch button can resume with the map open
+  else G.worldmap.flush();
   $('pause').classList.toggle('hidden', !v);
   if (v) $('pause-quip').textContent = pick(T.pause);
   G.audio.setEngine(0, !v);
