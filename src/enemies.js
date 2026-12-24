@@ -2336,6 +2336,7 @@ export class Enemies {
       G.stats.kills++;
       G.powerups.drop(e.pos.clone()); // bosses always drop a power-up
     } else if (byPlayer && !e.paid) this.payout(e);
+    if (byPlayer && !e.boss) G.stickers?.beat(e.type); // the Sticker Book: the first of a kind earns its sticker
     if (byPlayer && e.byBuddy) G.powerups.buddy?.cheer(e); // the wingman's kill: a cheer and maybe a victory roll
     if (byPlayer && !SMALL[e.type] && !e.def.quiet && !G.comfort?.reducedMotion) G.hitStop = Math.max(G.hitStop || 0, HIT_STOP);
     if (e.def.squeak) G.audio.tone(1400, 0.08, { type: 'square', vol: 0.05, slide: 600 });
