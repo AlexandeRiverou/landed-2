@@ -8907,7 +8907,7 @@ try {
     wm.albumAfter = await mp.evaluate(() => ({ map: document.getElementById('worldmap').classList.contains('hidden'), album: !document.getElementById('postcards').classList.contains('hidden') }));
     wm.rush = await mp.evaluate(() => {
       const G = window.G, M = G.worldmap, before = JSON.stringify(M.state.lands);
-      G.rush.on = true; G.zones.enter(7); M.resetRun(); G.step(1 / 30); M.objective({ type: 'boss', boss: 'kingDrone' }); G.rush.on = false;
+      G.zones.enter(7); M.resetRun(); G.rush.on = true; M.update(); M.objective({ type: 'boss', boss: 'kingDrone' }); G.rush.on = false;
       return { same: JSON.stringify(M.state.lands) === before };
     });
     await mp.reload();
