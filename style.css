@@ -1196,7 +1196,7 @@ body.photo #vault-hud, body.photo #vault-flash { display: none !important; }
 /* ---------- Sticker Book (stickers.js): a sticker per kind of enemy beaten, dashed gaps for the rest ---------- */
 .map-btn + .sticker-btn, .photo-btn + .sticker-btn { margin-left: 8px; }
 .sticker-btn, .sticker-from-book { position: relative; }
-.sticker-from-book { background: #fff3c4 !important; }
+.menu-panel .sticker-from-book { margin-top: 12px; font-size: 17px; padding: 8px 28px; min-height: 44px; background: #fff3c4; }
 .sticker-btn.has-new::after, .sticker-from-book.has-new::after {
   content: ''; position: absolute; top: -5px; right: -5px; width: 12px; height: 12px;
   background: var(--bad); border: 2px solid var(--ink); border-radius: 50%;

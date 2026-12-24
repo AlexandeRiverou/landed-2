@@ -141,7 +141,7 @@ export class StickerBook {
     const back = document.querySelector('#boss-book .panel-back');
     if (back) {
       const row = Object.assign(document.createElement('div'), { className: 'album-actions' });
-      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'panel-back sticker-from-book' });
+      const b = Object.assign(document.createElement('button'), { type: 'button', className: 'sticker-from-book' });
       b.addEventListener('click', () => this.open());
       back.replaceWith(row);
       row.append(b, back);
