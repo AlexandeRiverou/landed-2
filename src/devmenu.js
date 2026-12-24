@@ -206,6 +206,11 @@ export class DevMenu {
     button(sg, '🗝️ Switch gate ahead', () => { G.zones.gates.drop(); G.zones.gates.place(600); this.close(); }, 'A sealed gate 600 m ahead, facing you (any ground, even steep)');
     button(sg, '🔓 Open it', () => { const c = G.zones.gates.gate; if (c) G.zones.gates.flip(c); this.close(); }, 'As if you shot its switch');
 
+    // Lost baby planes (babies.js): one sitting just ahead, or one already following you with its nest close by.
+    const bb = section('Lost baby plane');
+    button(bb, '🐣 Baby plane nearby', () => { G.zones.babies.hide(120, 25); this.close(); }, 'A lost baby plane 120 m ahead, a little to the right: fly close to pick it up');
+    button(bb, '🏠 Baby + nest ahead', () => { const B = G.zones.babies; B.join(B.hide(5, 0), 450); this.close(); }, 'A baby already following you, its nest 450 m ahead');
+
     const cheats = section('Cheats & tools');
     this.godBtn = button(cheats, '', () => this.toggleGod(), 'No damage, no crashing');
     this.relaxBtn = button(cheats, '', () => { G.setRelax(!G.relax); this.refresh(); });

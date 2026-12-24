@@ -113,8 +113,11 @@ try {
   const guard = async (page) => {
     await seedRandom(page);
     // Sky traffic (traffic.js), wind rivers (windrivers.js) and switch gates (switchgates.js) roam every land: off while other systems are measured;
-    // their own checks turn them on.
-    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; window.__smokeNoGates = true; });
+    // their own checks turn them on. Boot on a plain day: on Dec 24-26 the Christmas snow day (secrets.js) changed the
+    // first flight's weather, and every check after it flew another world. The date checks pass their own dates, and the
+    // reload check below (sessionStorage smokeRealDate) boots on the page clock's date.
+    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; window.__smokeNoGates = true; window.__smokeNoBabies = true;
+      try { if (!sessionStorage.getItem('smokeRealDate')) window.__smokeBootDate = '2026-07-14T12:00:00'; } catch { /* no storage */ } });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
@@ -7930,6 +7933,7 @@ try {
     const G = window.G, dm = G.devmenu, update = dm.update.bind(dm);
     window.framesSeen = 0;
     dm.update = () => { window.framesSeen++; update(); }; // frame() calls it once a frame, paused or not
+    try { sessionStorage.setItem('smokeRealDate', '1'); } catch { /* no storage */ } // the reload below boots on the clock's date
     return { paused: G.paused, time: G.time, perf: performance.now() };
   });
   // Found secrets survive a reload. The reload pretends it's April 1, so the boot-time date check runs too.
@@ -9683,9 +9687,103 @@ try {
       return out;
     });
 
+  // Lost baby planes (babies.js): one hides in each land, ground or sky. Alive while it waits (hops, flutters, a "?"
+  // bubble, puffs). Fly close: it joins you (+20) and its nest appears with mama circling. It follows at up to
+  // BABY.keep m/s; leave it far behind and it's lost, circling where it is, until you go back. At the nest: +150 and a
+  // hangar coin, at most BABY.coins coins a flight. A land change takes it away.
+  report.babies = await page.evaluate(async () => {
+    const { BABY } = await import('./src/babies.js');
+    const { ZONES } = await import('./src/zones.js');
+    const { groundAt } = await import('./src/objectives.js');
+    const G = window.G, p = G.player, E = G.enemies, O = G.objectives, B = G.zones.babies, out = {};
+    const V = p.forward.constructor;
+    const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
+    const zi = (n) => ZONES.findIndex((z) => z.name === n);
+    const at = (pos, dir) => { p.pos.copy(pos); p.prevPos.copy(pos); p.quat.setFromUnitVectors(new V(0, 0, -1), dir); p.updateAxes(); E.clearAll(); };
+    out.offInTests = B.off;
+    try {
+      Object.assign(G, { paused: false, gameOver: false, relax: false });
+      Object.assign(p, { god: true, dead: false, lives: 99, landed: null, maneuver: null });
+      if (O.current) { O.current.dispose(G); O.current = null; }
+      O.cooldown = 1e9; E.clearAll(); E.spawnTimer = 1e9;
+      B.off = false; B.resetRun();
+      // It hides by itself a little way into a land.
+      G.zones.enter(zi('Meadowlands')); E.clearAll();
+      for (let k = 0; k < 900 && !B.baby; k++) { B.waitT = Math.min(B.waitT, 0); G.step(1 / 30); }
+      out.hidesItself = !!B.baby && B.baby.state === 'hiding';
+      // Fly to where it waits (the plane stays aloft over it): alive, then it joins.
+      const fly = (to, speed, n = 1e4, stop) => { // straight at `to` at `speed` m/s, one 1/30 s step at a time
+        for (let k = 0; k < n; k++) {
+          const d = to.clone().sub(p.pos);
+          if (d.length() < speed / 30 || stop?.()) return;
+          const to2 = p.pos.clone().addScaledVector(d.normalize(), speed / 30);
+          at(to2, d); G.step(1 / 30); p.pos.copy(to2); // undo the plane's own flying, so `speed` is the real speed
+        }
+      };
+      let b = B.hide(300, 0);
+      out.onGround = +(b.pos.y - groundAt(G, b.pos.x, b.pos.z, b.pos.y)).toFixed(1);
+      at(b.pos.clone().add(new V(0, 40, 250)), new V(0, 0, -1));
+      const y0 = b.pos.y, r0 = b.g.userData.prop.rotation.z;
+      let hop = 0;
+      for (let k = 0; k < 120; k++) { G.step(1 / 30); hop = Math.max(hop, b.pos.y - y0); }
+      out.alive = hop > 0.3 && b.g.userData.prop.rotation.z !== r0 && b.bubble.visible;
+      const s0 = G.score;
+      fly(b.pos.clone().setY(b.pos.y + 15), 44, 400, () => b.state !== 'hiding');
+      out.joined = b.state; out.joinPts = G.score - s0;
+      out.nest = !!B.nest && +Math.hypot(B.nest.pos.x - b.pos.x, B.nest.pos.z - b.pos.z).toFixed(0);
+      const m0 = B.nest.mama.position.clone(); G.step(1 / 30);
+      out.mamaFlies = B.nest.mama.position.distanceTo(m0) > 0.2;
+      // Cruise 400 m: it flies at your wing.
+      const nestAir = B.nest.pos.clone().setY(Math.max(B.nest.pos.y + 50, p.pos.y));
+      const dir = nestAir.clone().sub(p.pos).setY(0).normalize();
+      fly(p.pos.clone().addScaledVector(dir, 100).setY(p.pos.y + 80), 44); // climb, then cruise level
+      fly(p.pos.clone().addScaledVector(dir, 400), 44);
+      out.keepsUp = b.state === 'following' && +b.pos.distanceTo(p.pos).toFixed(0);
+      // Boost hard away (90 m/s, sideways): it falls behind and gets lost.
+      const side = new V(-dir.z, 0, dir.x);
+      fly(p.pos.clone().addScaledVector(side, 900), 90);
+      out.lost = b.state;
+      out.chipLost = document.getElementById('baby-home').classList.contains('lost');
+      // Back for it: it joins again.
+      fly(b.pos.clone(), 44, 2000, () => b.state === 'following');
+      out.back = b.state;
+      // Lead it into the nest at cruise: home, +150 and a hangar coin.
+      const coins0 = G.finds.coins, s1 = G.score;
+      fly(B.nest.pos.clone().setY(B.nest.pos.y + 40), 40, 3000, () => b.state === 'home');
+      { const hold = p.pos.clone(), hd = p.forward.clone(); for (let k = 0; k < 90 && b.state !== 'home'; k++) { at(hold, hd); G.step(1 / 30); p.pos.copy(hold); } }
+      out.home = b.state; out.homePts = G.score - s1; out.coin = G.finds.coins - coins0;
+      for (let k = 0; k < Math.round((BABY.hug + 4) * 30); k++) G.step(1 / 30);
+      out.flewOff = !B.baby && !B.nest;
+      // Two more rescues straight away: only one more coin this flight.
+      const rescue = () => {
+        const c = G.finds.coins, s = G.score, bb = B.hide(5, 0); B.join(bb, 200);
+        fly(B.nest.pos.clone().setY(B.nest.pos.y + 40), 40, 3000, () => bb.state === 'home');
+        { const hold = p.pos.clone(), hd = p.forward.clone(); for (let k = 0; k < 90 && bb.state !== 'home'; k++) { at(hold, hd); G.step(1 / 30); p.pos.copy(hold); } }
+        const r = [bb.state, G.finds.coins - c]; B.drop(); return r;
+      };
+      out.second = rescue(); out.third = rescue();
+      out.flightCoins = G.finds.coins - coins0;
+      // In space it floats in the sky (no ground there); a land change takes a following one away.
+      G.zones.enter(zi('Low Orbit')); E.clearAll();
+      b = B.hide(200, 0);
+      out.spaceFloats = b.float && Math.abs(b.pos.y - p.pos.y) < 100;
+      B.join(b);
+      G.zones.enter(zi('Meadowlands')); E.clearAll();
+      out.zoneTakes = !B.baby && !B.nest && document.getElementById('baby-home').style.display === 'none';
+      B.resetRun(); out.reset = B.coinsLeft === BABY.coins;
+    } finally {
+      B.drop(); B.off = true; G.step(1 / 30);
+      E.spawnTimer = keep.timer; O.cooldown = keep.cd;
+      Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
+      Object.assign(p, { god: keep.god, dead: keep.dead });
+    }
+    return out;
+  });
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ babies: q }) => q && q.offInTests === true && q.hidesItself && Math.abs(q.onGround - 1.6) < 1 && q.alive && q.joined === 'following' && q.joinPts >= 20 && q.nest >= 950 && q.mamaFlies && q.keepsUp > 0 && q.keepsUp < 40 && q.lost === 'lost' && q.chipLost && q.back === 'following' && q.home === 'home' && q.homePts >= 150 && q.coin === 1 && q.flewOff && q.second?.[0] === 'home' && q.second?.[1] === 1 && q.third?.[0] === 'home' && q.third?.[1] === 0 && q.flightCoins === 2 && q.spaceFloats && q.zoneTakes && q.reset)(report), `lost baby planes: one hides by itself in a land (on the ground, or floating where there's no ground), alive while it waits; flying close makes it join (+20) and puts its nest about 1000+ m off with mama circling; it flies beside you at cruise (within 40 m), gets lost when you boost far away and rejoins when you go back; at the nest it pays +150 and a hangar coin, at most 2 coins a flight, then the family flies off; a land change takes it away (${JSON.stringify(report.babies)})`],
     [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.iris > 20 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); braziers flicker and the switch's gem breathes and glints (no light column); rock and the shut door are solid; shooting the hidden switch pays +15, shakes the ground and spirals the round door open, and the hall, the rings and the coin light up; the secret path pays +10 a ring and +50, and the coin pays a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],
     [(({ rivers: q }) => q && q.offInTests === true && q.cave === 'none:0' && q.reef === 'none:0' && q.space === 'space:1' && q.meadow === 'sky:1' && q.clear > 15 && q.animated && q.full > 45 && q.gain > 1.2 && q.pull > 1.5 && q.pull < 8 && q.score1s === 0 && q.score === 5 && q.again === 5 && q.against < 0.5 && q.beside < 0.5 && q.end < q.full * 0.4 && q.gone)(report), `wind rivers: every open-sky land has streams of fast air (solar wind in space, none in the caves or on the reef), well clear of the ground and always flowing; heading down one carries you along hard, gently pulling you toward its middle, nothing against it, beside it or near its ends; +5 once per river after 1.5 s riding; it fades and goes (${JSON.stringify(report.rivers)})`],
     [(({ traffic: q }) => q && q.offInTests === true && q.cave === 'balloon' && q.caveFits && q.reef === 'airship' && /^(airship|liner)(,(airship|liner))?$/.test(q.space) && q.meadow && q.count >= 2 && q.moved > 5 && q.animated && q.pass === 5 && q.passOnce === 5 && q.bumped === 1 && q.shoveUp && q.slower && q.clearing > 3 && q.harmless && q.gone)(report), `sky traffic: every land has friendly craft in its own look (lantern balloons inside the caves, submarines on the reef, shuttles and airships in space); they move and animate; a close pass pays +5 once; a bump does no harm, slows you and nudges you off (never down); far behind, they go (${JSON.stringify(report.traffic)})`],

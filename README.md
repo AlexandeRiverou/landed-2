@@ -332,6 +332,16 @@ A gate pays once and a flight's gates pay at most 2 coins. Unlike a secret porta
 it. The rock, the guardians, the arches and the shut door are solid (a bump costs a little hull and shoves you clear).
 No new gate during a boss fight. Developer menu: Switch gate.
 
+**Lost baby planes** (`src/babies.js`, `BABY`): once in each land, 40 to 80 s in, a tiny lost plane hides 450 to 650 m
+ahead and 140 to 240 m off your line: in a field, perched on a hill, bobbing on the water, or floating in the sky where
+there's no ground. It hops, looks around, flutters, its propeller coughs out puffs and a "?" bubble bobs over it; within
+260 m it cheeps (faster the closer you are) and within 200 m the HUD notices. Fly within 20 m and it joins you (+20):
+its woven nest appears 1000 to 1350 m away with a big mama plane circling over it, trailing puffs, and a pink HUD chip
+points home. The baby flies beside your right wing, weaving a little, at up to 62 m/s (you cruise at 44): boost far ahead and after 2.5 s more
+than 200 m away it's lost, circling and crying where it is, and the chip points back to it. Bring it within 50 m of the
+nest for "+150 Home safe!" and a hangar coin (at most 2 coins a flight; later rescues pay points only); the family loops
+together and flies off. No new baby during a boss fight. Developer menu: Lost baby plane.
+
 **Secret portals** (`src/portals.js`): earned by real play, up to three a flight. Beat a boss, or finish three objectives in one
 flight (never in Boss Rush or Flight School, and never from the developer menu's Complete), and a few seconds later a
 glowing violet ring opens somewhere hidden ahead for 90 s; it hums as you close in. Fly through it to the **Prism
