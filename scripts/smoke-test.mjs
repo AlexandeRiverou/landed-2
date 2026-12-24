@@ -113,8 +113,11 @@ try {
   const guard = async (page) => {
     await seedRandom(page);
     // Sky traffic (traffic.js), wind rivers (windrivers.js) and switch gates (switchgates.js) roam every land: off while other systems are measured;
-    // their own checks turn them on.
-    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; window.__smokeNoGates = true; window.__smokeNoBabies = true; });
+    // their own checks turn them on. Boot on a plain day: on Dec 24-26 the Christmas snow day (secrets.js) changed the
+    // first flight's weather, and every check after it flew another world. The date checks pass their own dates, and the
+    // reload check below (sessionStorage smokeRealDate) boots on the page clock's date.
+    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; window.__smokeNoGates = true; window.__smokeNoBabies = true;
+      try { if (!sessionStorage.getItem('smokeRealDate')) window.__smokeBootDate = '2026-07-14T12:00:00'; } catch { /* no storage */ } });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
@@ -7930,6 +7933,7 @@ try {
     const G = window.G, dm = G.devmenu, update = dm.update.bind(dm);
     window.framesSeen = 0;
     dm.update = () => { window.framesSeen++; update(); }; // frame() calls it once a frame, paused or not
+    try { sessionStorage.setItem('smokeRealDate', '1'); } catch { /* no storage */ } // the reload below boots on the clock's date
     return { paused: G.paused, time: G.time, perf: performance.now() };
   });
   // Found secrets survive a reload. The reload pretends it's April 1, so the boot-time date check runs too.

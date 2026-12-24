@@ -101,7 +101,9 @@ export class Secrets {
     });
 
     this.booting = true;
-    this.checkDate();
+    // The smoke test boots on a plain day (window.__smokeBootDate), so a run on a holiday flies the same world.
+    const boot = typeof window !== 'undefined' && window.__smokeBootDate;
+    this.checkDate(boot ? new Date(boot) : undefined);
     this.booting = false;
     this.refreshTitle();
   }
