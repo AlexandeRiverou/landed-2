@@ -8404,6 +8404,15 @@ try {
       const fl = Math.hypot(p.forward.x, p.forward.z) || 1;
       out.cov = C.paint.coverage(p.pos.x + (p.forward.x / fl) * PAINT.ahead, p.pos.z + (p.forward.z / fl) * PAINT.ahead, 40);
       out.under = C.paint.coverage(p.pos.x - (p.forward.x / fl) * 150, p.pos.z - (p.forward.z / fl) * 150, 20); // not behind
+      // A bullet that hits the ground splats paint there (fresh land well off to the side, away from the brush), and it
+      // counts toward the meter.
+      const sx = p.pos.x + p.right.x * 700, sz = p.pos.z + p.right.z * 700, sy = G.terrain.surfaceHeight(sx, sz) - 1;
+      const { Vector3 } = await import('three');
+      out.shotBefore = C.paint.coverage(sx, sz, 8);
+      before = C.painted;
+      p.bullets.push({ mesh: { position: new Vector3() }, pos: new Vector3(sx, sy, sz), vel: new Vector3(), life: 1, dmg: 1 });
+      G.step(1 / 30);
+      out.shot = { cov: C.paint.coverage(sx, sz, 8), gain: C.painted - before };
       // No objective comes before 25% of the meter is painted; at 25% one does.
       const zone = G.zones.index;
       let t = 0; while (!o.current && t < 10) { steps(0.5); t += 0.5; }
@@ -10336,6 +10345,7 @@ try {
     [(({ map: m }) => m.open && m.n === 8 && m.first && m.second && m.soon === 0 && m.total === '⭐ 0 / 24 stars · 8 chapters')(camp), `campaign: 📖 CAMPAIGN opens an 8-chapter map, chapter 1 open, chapter 2 locked, none coming soon (${JSON.stringify(camp.map)})`],
     [(({ flight: f }) => f.start.on && f.start.land === 'Autumn Woods' && f.start.wash > 0.5 && f.start.phase === 'paint' && f.start.panel && f.high === 0 && f.mid > 15000 && f.cov > 0.9 && f.under === 0)(camp), `campaign: chapter 1 flies in a washed-out Autumn Woods and the plane paints a wide circle ahead of it at a normal flying height, not from way up (${JSON.stringify(camp.flight)})`],
     [(({ flight: f }) => f.gated && /^📖 Ch 1 · 🎨 \d+% · 🎯 1\/4 at 25%$/.test(f.badge0) && f.first && f.first !== 'boss' && f.splash > 5000 && f.banner.includes('🎨 Paint splash') && f.sameZone && ['obj0', 'obj1', 'obj2'].every((k) => f[k] && f[k] !== 'boss') && f.before4 === 'paint' && f.wake === 'wake' && f.past && /^📖 Ch 1 · 💀 /.test(f.badge))(camp), `campaign: painting opens the objectives (none before 25%, one per 25%); the 4th one done wakes the boss; they splash paint, stay in the chapter's land and bring no random boss; the brush keeps painting past a full meter (${JSON.stringify(camp.flight)})`],
+    [(({ flight: f }) => f.shotBefore < 0.05 && f.shot.cov > 0.5 && f.shot.gain > 300)(camp), `campaign: a bullet that hits the ground splats paint there and fills the meter (${JSON.stringify({ before: camp.flight.shotBefore, shot: camp.flight.shot })})`],
     [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.wonAtClear && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
     [(({ flight: f, shelf: sh }) => !f.pageEarly && f.page.shown && f.page.count === `📜 Lore 1/${sh.notes}` && f.page.title === sh.title && sh.read.join() === 'ch-woods' && sh.row && sh.chapters === 8 && sh.rising && sh.first === 1 && sh.last === 3 && sh.picked === 0 && sh.onlyChapters === null)(camp), `campaign: a chapter clear ends with its own lore note (one of the usual notes, vague in early chapters, stage 3 by the last) on the lore card once the banner is done, kept on the Lore shelf; chapter notes never turn up as finds out in the world (${JSON.stringify({ page: camp.flight.page, early: camp.flight.pageEarly, shelf: camp.shelf })})`],
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
