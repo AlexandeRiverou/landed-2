@@ -4,7 +4,7 @@
 // it cheep (faster the closer you get) and the HUD notices. Fly close and it perks up and tucks in behind you.
 //
 // Then lead it home: its nest appears a good way off, with a big mama plane circling over it, and a little HUD chip
-// points the way. The baby flies in your wake but it's small: it can't keep up with a long boost or a wild chase. Lose
+// points the way. The baby flies at your wing, in view the whole way, but it's small: it can't keep up with a long boost or a wild chase. Lose
 // it and it stops where it is, circles and cries, and the chip points back to it. Bring it to the nest and the two
 // loop together and fly off: points, and a hangar coin (at most BABY.coins a flight, so it's never a coin farm,
 // David Dec 10).
@@ -28,7 +28,7 @@ export const BABY = {
   hear: 260,              // m: within this it cheeps, faster the closer you are
   hint: 200,              // m: within this the HUD notices
   keep: 62,               // m/s: its top speed. You cruise at 44 m/s; boost long and it falls behind
-  lag: 1.1,               // s behind you along your path
+  wing: [8, 2.5, 5],      // m: where it flies beside you (right, up, back), so it stays in view
   stray: 200,             // m: further than this from you for strayT s and it's lost again
   strayT: 2.5,
   home: [1000, 1350],     // m from where you find it to the nest
@@ -307,16 +307,17 @@ export class LostBabies {
     G.ui?.callout?.('🐣 LOST BABY PLANE', 'Lead it home to its nest. Easy on the boost!', 2.6);
   }
 
-  // Tuck in behind you: aim at where you were BABY.lag s ago (a little off to one side), no faster than BABY.keep.
+  // Fly at your wing (BABY.wing), no faster than BABY.keep.
   follow(b, dt, dist) {
     const G = this.G, p = G.player, T = G.time || 0;
-    this.trail.push({ t: T, x: p.pos.x, y: p.pos.y, z: p.pos.z });
-    while (this.trail.length > 2 && this.trail[1].t < T - BABY.lag) this.trail.shift();
-    const q = this.trail[0];
-    _a.set(q.x, q.y, q.z).addScaledVector(p.right || _v.set(1, 0, 0), 5).addScaledVector(_up, 2);
-    _b.subVectors(_a, b.pos).multiplyScalar(2.5);
+    // Its spot: off your right wing, a little up and back, where the camera sees it, weaving gently around it.
+    const [side, up, back] = BABY.wing;
+    _a.copy(p.pos).addScaledVector(p.right, side + Math.sin(T * 1.3) * 2).addScaledVector(_up, up + Math.sin(T * 1.9) * 1.2)
+      .addScaledVector(p.forward, -back);
+    // Fly your speed plus a pull toward that spot, but never faster than it can go (BABY.keep).
+    _b.copy(p.forward).multiplyScalar(p.speed || 0).addScaledVector(_v.subVectors(_a, b.pos), 2.5);
     if (_b.length() > BABY.keep) _b.setLength(BABY.keep);
-    b.vel.lerp(_b, 1 - Math.exp(-dt * 3));
+    b.vel.lerp(_b, 1 - Math.exp(-dt * 6));
     b.pos.addScaledVector(b.vel, dt);
     const g = groundAt(G, b.pos.x, b.pos.z, b.pos.y);
     if (g > -200 && b.pos.y < g + 3) { b.pos.y = g + 3; b.vel.y = Math.max(0, b.vel.y); }

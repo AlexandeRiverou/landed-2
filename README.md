@@ -337,7 +337,7 @@ ahead and 140 to 240 m off your line: in a field, perched on a hill, bobbing on 
 there's no ground. It hops, looks around, flutters, its propeller coughs out puffs and a "?" bubble bobs over it; within
 260 m it cheeps (faster the closer you are) and within 200 m the HUD notices. Fly within 20 m and it joins you (+20):
 its woven nest appears 1000 to 1350 m away with a big mama plane circling over it, trailing puffs, and a pink HUD chip
-points home. The baby follows in your wake at up to 62 m/s (you cruise at 44): boost far ahead and after 2.5 s more
+points home. The baby flies beside your right wing, weaving a little, at up to 62 m/s (you cruise at 44): boost far ahead and after 2.5 s more
 than 200 m away it's lost, circling and crying where it is, and the chip points back to it. Bring it within 50 m of the
 nest for "+150 Home safe!" and a hangar coin (at most 2 coins a flight; later rescues pay points only); the family loops
 together and flies off. No new baby during a boss fight. Developer menu: Lost baby plane.
