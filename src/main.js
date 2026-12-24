@@ -562,7 +562,6 @@ function step(dt) {
   G.recap.update(dt); // so does the run recap
   G.style.update(dt); // and the stunt combo meter
   G.postcards.update(dt); // after achievements: a dev-menu flight collects nothing
-  G.worldmap.update(dt); // the land you're in, and the finds it gave you this frame
   p.events.length = 0;
   // Double Points: whatever was earned this frame counts twice.
   if (G.powerups.has('double') && G.score > scoreBefore) G.score += G.score - scoreBefore;
