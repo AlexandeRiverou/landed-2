@@ -9712,7 +9712,8 @@ try {
         for (let k = 0; k < n; k++) {
           const d = to.clone().sub(p.pos);
           if (d.length() < speed / 30 || stop?.()) return;
-          d.normalize(); at(p.pos.clone().addScaledVector(d, speed / 30), d); G.step(1 / 30);
+          const to2 = p.pos.clone().addScaledVector(d.normalize(), speed / 30);
+          at(to2, d); G.step(1 / 30); p.pos.copy(to2); // undo the plane's own flying, so `speed` is the real speed
         }
       };
       let b = B.hide(300, 0);
@@ -9745,7 +9746,7 @@ try {
       // Lead it into the nest at cruise: home, +150 and a hangar coin.
       const coins0 = G.finds.coins, s1 = G.score;
       fly(B.nest.pos.clone().setY(B.nest.pos.y + 40), 40, 3000, () => b.state === 'home');
-      for (let k = 0; k < 90 && b.state !== 'home'; k++) { at(p.pos, p.forward.clone()); G.step(1 / 30); }
+      { const hold = p.pos.clone(), hd = p.forward.clone(); for (let k = 0; k < 90 && b.state !== 'home'; k++) { at(hold, hd); G.step(1 / 30); p.pos.copy(hold); } }
       out.home = b.state; out.homePts = G.score - s1; out.coin = G.finds.coins - coins0;
       for (let k = 0; k < Math.round((BABY.hug + 4) * 30); k++) G.step(1 / 30);
       out.flewOff = !B.baby && !B.nest;
@@ -9753,7 +9754,7 @@ try {
       const rescue = () => {
         const c = G.finds.coins, s = G.score, bb = B.hide(5, 0); B.join(bb, 200);
         fly(B.nest.pos.clone().setY(B.nest.pos.y + 40), 40, 3000, () => bb.state === 'home');
-        for (let k = 0; k < 90 && bb.state !== 'home'; k++) { at(p.pos, p.forward.clone()); G.step(1 / 30); }
+        { const hold = p.pos.clone(), hd = p.forward.clone(); for (let k = 0; k < 90 && bb.state !== 'home'; k++) { at(hold, hd); G.step(1 / 30); p.pos.copy(hold); } }
         const r = [bb.state, G.finds.coins - c]; B.drop(); return r;
       };
       out.second = rescue(); out.third = rescue();
@@ -9761,7 +9762,7 @@ try {
       // In space it floats in the sky (no ground there); a land change takes a following one away.
       G.zones.enter(zi('Low Orbit')); E.clearAll();
       b = B.hide(200, 0);
-      out.spaceFloats = b.float && b.pos.y > G.terrain.surfaceHeight(b.pos.x, b.pos.z) + 20;
+      out.spaceFloats = b.float && Math.abs(b.pos.y - p.pos.y) < 100;
       B.join(b);
       G.zones.enter(zi('Meadowlands')); E.clearAll();
       out.zoneTakes = !B.baby && !B.nest && document.getElementById('baby-home').style.display === 'none';

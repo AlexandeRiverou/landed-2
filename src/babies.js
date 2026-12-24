@@ -15,6 +15,7 @@ import { makeTextSprite } from './models.js';
 import { groundAt } from './objectives.js';
 import { seeded } from './thermals.js';
 import { curveDrop } from './curve.js';
+import { world } from './world.js';
 
 export const BABY = {
   first: [40, 80],        // s into a land before its baby hides
@@ -177,7 +178,7 @@ export class LostBabies {
     if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
     f.normalize();
     const pos = new THREE.Vector3(p.pos.x + f.x * d - f.z * s, 0, p.pos.z + f.z * d + f.x * s);
-    let g = groundAt(G, pos.x, pos.z, p.pos.y), float = g < -200;
+    let g = groundAt(G, pos.x, pos.z, p.pos.y), float = g < -200 || world.floor < -200; // space: the ground is far below
     if (!float && this.rng() < 0.5) { // look round for a hill to perch on
       let best = g;
       for (let k = 0; k < 6; k++) {
@@ -217,7 +218,7 @@ export class LostBabies {
     if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
     f.normalize().applyAxisAngle(_up, this.R(-0.9, 0.9));
     const d = at ?? this.R(...BABY.home), pos = new THREE.Vector3(b.pos.x + f.x * d, 0, b.pos.z + f.z * d);
-    const g0 = groundAt(G, pos.x, pos.z, p.pos.y), float = g0 < -200;
+    const g0 = groundAt(G, pos.x, pos.z, p.pos.y), float = g0 < -200 || world.floor < -200;
     pos.y = float ? THREE.MathUtils.clamp(p.pos.y, 120, 900) : g0 + 2;
     const roof = G.terrain.ceilingHeight?.(pos.x, pos.z, pos.y) ?? Infinity;
     if (pos.y > roof - 60) pos.y = Math.max(g0 + 2, roof - 60);
