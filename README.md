@@ -431,7 +431,9 @@ lands are doodled in their postcard colours with their stamp, the rest are gray 
 between two flown lands is crayon and marches along; the rest is pencil dots. A little plane bobs over the land you're
 in (or the last one you flew). Tap a land (or use ← →) to see its landmark, how often and since when you've flown it,
 and what you found there: objectives, hidden coins, lore notes (counted, never quoted) and bosses beaten. Lands with a
-postcard but no log count as flown. A Boss Rush logs nothing; dev-menu flights count. The dev menu can fill or forget
+postcard but no log count as flown. A land you've cleared (its portal opened, or the journey has gone past it) gets a
+✔, and mid-flight in a free flight its 🛫 WARP button flies you straight there (the objective under way ends; a fresh
+one comes in the new land). A Boss Rush logs nothing; dev-menu flights count. The dev menu can fill or forget
 the map. Saved in `localStorage` (`landed.worldmap`). Tuning: `MAP` (layout), `LANDMARKS` (names).
 
 **Power-ups** (`src/powerups.js`): a spinning gift floats into view ahead of you about once a minute (the first after

@@ -1179,3 +1179,8 @@ body.photo #vault-hud, body.photo #vault-flash { display: none !important; }
   .map-info { min-height: 96px; }
 }
 .map-land:active { transform: translate(-50%, -50%); box-shadow: none; }
+.mi-warp { margin-top: 6px; font-size: 13px; font-weight: 700; color: #7a6a5a; }
+.map-warp { margin: 0; font-size: 15px; padding: 6px 16px; border-radius: 12px; background: linear-gradient(135deg, #8ad8ff, #c8f0ff); box-shadow: 0 4px 0 var(--ink); }
+.map-warp:hover { background: linear-gradient(135deg, #6acbff, #b0e8ff); }
+.map-land.cleared .ml-blob::after { content: '✔'; position: absolute; bottom: -8px; left: -8px; font-size: 13px; width: 20px; height: 20px; line-height: 17px; text-align: center;
+  border-radius: 50%; border: 2px solid var(--ink); background: var(--good); color: #fff; }

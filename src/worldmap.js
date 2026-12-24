@@ -3,6 +3,8 @@
 // between two flown lands is drawn in crayon (and marches along); the rest is dotted pencil. A little plane bobs over
 // the land you are in (or the last one you flew). Tap a land and the strip under the map says what it is: its
 // landmark, how often you have flown it, and what you found there (objectives, hidden coins, lore notes, bosses).
+// A land you have cleared (its portal opened, or the journey has gone past it) has a 🛫 WARP button: mid-flight, in a
+// free flight, it takes you straight there (David, Dec 24).
 // Lore notes are only counted, never quoted.
 //
 // Opened from 🗺️ MAP on the pause card and 🗺️ WORLD MAP in the Postcards Album (no new title-card tile: David found the
@@ -61,7 +63,7 @@ export const LANDMARKS = {
 };
 export const landmarkOf = (i) => LANDMARKS[ZONES[i]?.setPiece] || ['📍', 'A landmark nobody has named yet'];
 
-const fresh = () => ({ visits: 0, first: 0, last: 0, obj: 0, coins: 0, notes: 0, bosses: [] });
+const fresh = () => ({ visits: 0, first: 0, last: 0, obj: 0, coins: 0, notes: 0, bosses: [], cleared: false });
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const day = (at) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const bossName = (id) => (id === 'grumbleglobe' ? 'Grumbleglobe' : BOSSES[id]?.short || BOSSES[id]?.name || 'a boss');
@@ -98,6 +100,37 @@ export class WorldMap {
   get total() { return NAMES.length; }
   recording() { return !this.G.rush?.on; }
 
+  // A land you've finished (its portal opened), or one the journey has already gone past (furthest land reached).
+  cleared(i) {
+    const f = this.G.progress?.furthest;
+    return !!this.rec(NAMES[i])?.cleared || !!(f && (f.lap > 1 || i < f.index));
+  }
+
+  // Warping works mid-flight in a free flight (not a Daily Flight, Boss Rush, campaign chapter or the Prism Vault).
+  canWarp() {
+    const G = this.G;
+    return !!(G.started && !G.gameOver && !G.daily?.on && !G.rush?.on && !G.campaign?.on && !G.portals?.active && !G.photo?.active);
+  }
+
+  // Fly straight to a cleared land: the objective under way ends, the next one comes in the new land.
+  warp(i) {
+    const G = this.G;
+    if (!this.canWarp() || !this.cleared(i) || i === G.zones.index) return false;
+    this.close();
+    if (G.paused) document.getElementById('resume')?.click();
+    G.persuasion?.reset?.(null);
+    if (G.objectives.current) { G.objectives.current.dispose(G); G.objectives.current = null; }
+    G.objectives.dropHeld?.();
+    G.objectives.cooldown = 4;
+    G.ui?.setObjective?.(null);
+    G.zones.enter(i);
+    G.zones.sinceZone = 0; // a full land's worth of objectives before the journey moves on
+    G.ui?.notify?.(`🛫 Warped to ${NAMES[i]}. Welcome back!`, 'good', 3, 2);
+    G.audio?.tone?.(660, 0.18, { type: 'triangle', vol: 0.08 });
+    G.audio?.tone?.(990, 0.25, { type: 'sine', vol: 0.06, delay: 0.12 });
+    return true;
+  }
+
   touch(name) {
     const r = (this.state.lands[name] ||= fresh());
     return r;
@@ -131,6 +164,8 @@ export class WorldMap {
     const coins = f?.runCoins || 0, notes = f?.runNotes || 0;
     if (live && coins > this.base.coins) { this.touch(z.name).coins += coins - this.base.coins; dirty = true; }
     if (live && notes > this.base.notes) { this.touch(z.name).notes += notes - this.base.notes; dirty = true; }
+    // Finishing a land opens the portal to the next one: the land counts as cleared, and you can warp back to it.
+    if (live && G.nextPortal?.gate && !this.rec(z.name)?.cleared) { this.touch(z.name).cleared = true; dirty = true; }
     this.base = { coins, notes };
     if (dirty) this.mark();
     if (this.dirty && (this.saveT -= dt) <= 0) this.flush();
@@ -289,6 +324,7 @@ export class WorldMap {
       blob.append(Object.assign(document.createElement('span'), { className: 'ml-stamp', textContent: got ? r.stamp[0] : '?' }));
       const rec = this.rec(name);
       if (got && rec?.bosses?.length) blob.append(Object.assign(document.createElement('span'), { className: 'ml-crown', textContent: '👑' }));
+      if (got && this.cleared(i)) b.classList.add('cleared');
       b.append(blob, Object.assign(document.createElement('span'), { className: 'ml-name', textContent: got ? name : `Zone ${i + 1}` }));
       b.addEventListener('click', () => this.pick(i));
       b.addEventListener('focus', () => this.pick(i));
@@ -343,6 +379,20 @@ export class WorldMap {
       for (const id of rec.bosses) chip(`${bossIcon(id)} ${bossName(id)}`, 'boss');
     } else chip('Finds count from your next flight here', 'muted');
     lines.push(chips);
+    // Warp: to a land you've cleared, mid-flight.
+    const here = this.G.started && !this.G.gameOver && i === this.G.zones?.index;
+    if (!here) {
+      const w = document.createElement('div');
+      w.className = 'mi-warp';
+      if (!this.cleared(i)) w.textContent = '🔒 Clear this land to warp here';
+      else if (!this.canWarp()) w.textContent = this.G.started && !this.G.gameOver ? '🛫 Warping works in a free flight' : '🛫 Warp here mid-flight: pause, then 🗺️ MAP';
+      else {
+        const b = Object.assign(document.createElement('button'), { type: 'button', className: 'map-warp', textContent: `🛫 WARP TO ${name.toUpperCase()}` });
+        b.addEventListener('click', () => this.warp(i));
+        w.append(b);
+      }
+      lines.push(w);
+    }
     info.replaceChildren(head, ...lines);
   }
 }
@@ -358,7 +408,7 @@ function load() {
         const now = Date.now();
         s.lands[name] = {
           visits: num(r.visits), first: Math.min(num(r.first), now), last: Math.min(num(r.last), now),
-          obj: num(r.obj), coins: num(r.coins), notes: num(r.notes),
+          obj: num(r.obj), coins: num(r.coins), notes: num(r.notes), cleared: r.cleared === true,
           bosses: Array.isArray(r.bosses) ? [...new Set(r.bosses.filter((id) => id === 'grumbleglobe' || Object.hasOwn(BOSSES, id)))] : [],
         };
       }

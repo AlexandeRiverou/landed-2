@@ -8882,7 +8882,8 @@ try {
       G.finds.runCoins += 1; fly(0.2); G.finds.runNotes += 1; fly(0.2);
       M.objective({ type: 'boss', boss: 'lavaSerpent' }); M.objective({ type: 'hoops' }); M.objective({ type: 'hoops' }, true);
       G.zones.enter(0); fly(0.5); G.zones.enter(2); fly(0.5); // back and forth: a second visit each
-      return { home: home.visits, canyon: { ...M.rec('Canyon Country'), bosses: M.rec('Canyon Country').bosses.join() }, meadow: M.rec('Meadowlands').visits, count: M.count, last: M.state.last };
+      G.nextPortal.open(3, 'Dune Sea'); fly(0.2); G.nextPortal.close(); // Canyon Country finished: cleared
+      return { home: home.visits, canyon: { ...M.rec('Canyon Country'), bosses: M.rec('Canyon Country').bosses.join() }, meadow: M.rec('Meadowlands').visits, count: M.count, last: M.state.last, cleared: [0, 2, 3].map((i) => M.cleared(i)).join() };
     });
     await mp.evaluate(() => document.getElementById('t-pause').click());
     await mp.evaluate(() => document.getElementById('map-btn').click());
@@ -8901,6 +8902,18 @@ try {
     });
     await mp.keyboard.press('Escape');
     wm.closed = await mp.evaluate(() => ({ map: document.getElementById('worldmap').classList.contains('hidden'), paused: window.G.paused && !document.getElementById('pause').classList.contains('hidden') }));
+    // Warp: from Meadowlands (paused), the map offers a warp only to a cleared land; it closes the map, unpauses and flies there.
+    wm.warp = await mp.evaluate(() => {
+      const G = window.G, M = G.worldmap, el = document.getElementById('worldmap');
+      G.zones.enter(0);
+      document.getElementById('map-btn').click();
+      el.querySelector('.map-land[data-index="3"]').click();
+      const locked = el.querySelector('.mi-warp')?.textContent, lockedBtn = !!el.querySelector('.map-warp');
+      el.querySelector('.map-land[data-index="2"]').click();
+      const btn = el.querySelector('.map-warp'), label = btn?.textContent, badge = el.querySelector('.map-land[data-index="2"]').classList.contains('cleared');
+      btn?.click();
+      return { locked, lockedBtn, label, badge, zone: G.zones.index, mapClosed: el.classList.contains('hidden'), paused: G.paused, again: M.warp(5) };
+    });
     await mp.evaluate(() => { document.getElementById('resume').click(); window.G.endRun(); window.G.postcards.open(); document.querySelector('#postcards .map-from-album').click(); });
     wm.album = await mp.evaluate(() => ({ map: !document.getElementById('worldmap').classList.contains('hidden'), here: document.querySelector('#worldmap .map-land.here')?.dataset.index }));
     await mp.keyboard.press('Escape');
@@ -10245,6 +10258,7 @@ try {
     [wm.boot.count === 1 && wm.boot.total === 32 && wm.boot.dune && wm.boot.log === 0 && wm.boot.pauseBtn && wm.boot.albumBtn === '🗺️ WORLD MAP' && !wm.boot.titleBtn, `world map: a land with a postcard counts as flown, 🗺️ MAP sits on the pause card and 🗺️ WORLD MAP in the Album, nothing new on the title card (${JSON.stringify(wm.boot)})`],
     [wm.fly.home === 1 && wm.fly.meadow === 2 && wm.fly.canyon.visits === 2 && wm.fly.canyon.obj === 2 && wm.fly.canyon.coins === 1 && wm.fly.canyon.notes === 1 && wm.fly.canyon.bosses === 'lavaSerpent' && wm.fly.canyon.first > 0 && wm.fly.count === 3 && wm.fly.last === 'Canyon Country', `world map: each land flown logs its visits, objectives (not forced ones), coins, notes and bosses (${JSON.stringify(wm.fly)})`],
     [wm.open.open && wm.open.lands === 32 && wm.open.hops === 31 && wm.open.got === '0,2,3' && wm.open.here === '2' && wm.open.lit === 1 && wm.open.plane && wm.open.blank === '?Zone 6' && wm.open.sub.startsWith('3/32 lands flown') && wm.open.canyonInfo.includes('The Railway Trestle') && wm.open.canyonInfo.includes('2 objectives') && wm.open.canyonInfo.includes('1 coin') && wm.open.canyonInfo.includes('1 note') && wm.open.canyonInfo.includes('Magmadora') && wm.open.duneInfo.includes('The Camel Caravan') && wm.open.duneInfo.includes('earlier trip') && wm.open.blankInfo.includes('Not flown yet') && !wm.open.blankInfo.includes('Geode'), `world map: 32 lands on the path, crayon only between flown lands, the plane on the land you're in, a land's landmark and finds on tap, unflown ones kept blank (${JSON.stringify(wm.open)})`],
+    [wm.fly.cleared === 'false,true,false' && wm.warp.locked === '🔒 Clear this land to warp here' && !wm.warp.lockedBtn && wm.warp.label === '🛫 WARP TO CANYON COUNTRY' && wm.warp.badge && wm.warp.zone === 2 && wm.warp.mapClosed && !wm.warp.paused && wm.warp.again === false, `world map: a land whose portal opened is cleared and gets a ✔; mid-flight the map warps you to it (closing the map, unpausing), and an uncleared land stays locked (${JSON.stringify({ cleared: wm.fly.cleared, warp: wm.warp })})`],
     [wm.closed.map && wm.closed.paused && wm.album.map && wm.album.here === '2' && wm.albumAfter.map && wm.albumAfter.album && wm.rush.same && wm.reloaded.count === 3 && wm.reloaded.canyon === '2/2/1/1/lavaSerpent' && wm.reloaded.last === 'Canyon Country', `world map: Escape closes only the map, the Album opens it too, a Boss Rush logs nothing, and the log survives a reload (${JSON.stringify({ closed: wm.closed, album: wm.album, albumAfter: wm.albumAfter, rush: wm.rush, reloaded: wm.reloaded })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 5 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
