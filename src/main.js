@@ -293,6 +293,7 @@ function resetRun(zone, keepZone = false) {
   G.damage.reset();
   G.portals.resetRun();
   G.zones.gates.resetRun();
+  G.zones.babies.resetRun();
   G.finds.resetRun();
   G.rewards.reset();
   G.achievements.resetRun();

@@ -396,6 +396,14 @@ body.in-vault #objective { display: none !important; } /* the Prism Vault: the w
   animation: spin 2s linear infinite;
 }
 #marker span { display: block; margin-top: 6px; font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 2px 0 var(--ink), 0 0 4px var(--ink); }
+/* Lost baby planes (babies.js): a chip pointing home to the nest (or back to a lost baby), clamped to the edge. */
+#baby-home { position: absolute; display: none; align-items: center; gap: 4px; transform: translate(-50%, -50%); padding: 3px 9px; border-radius: 999px;
+  background: rgba(255, 143, 177, 0.92); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 0 0 2px var(--ink); pointer-events: none; }
+#baby-home b { text-shadow: 0 1px 0 var(--ink); }
+#baby-home.edge { opacity: 0.85; }
+#baby-home.lost { background: rgba(255, 184, 74, 0.95); animation: babyPulse 0.8s ease-in-out infinite alternate; }
+@keyframes babyPulse { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { #baby-home.lost { animation: none; } }
 @keyframes spin { from { transform: rotate(45deg); } to { transform: rotate(405deg); } }
 
 #edge-arrow { position: absolute; display: none; transform: translate(-50%, -50%); }
