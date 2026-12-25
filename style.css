@@ -1192,3 +1192,25 @@ body.photo #vault-hud, body.photo #vault-flash { display: none !important; }
 .map-warp:hover { background: linear-gradient(135deg, #6acbff, #b0e8ff); }
 .map-land.cleared .ml-blob::after { content: '✔'; position: absolute; bottom: -8px; left: -8px; font-size: 13px; width: 20px; height: 20px; line-height: 17px; text-align: center;
   border-radius: 50%; border: 2px solid var(--ink); background: var(--good); color: #fff; }
+
+/* Page flip (pageflip.js): between campaign lands the old land, on a sketchbook page, turns over to the left round its
+   spiral binding, revealing the new land. Above everything, and clicks go through it. */
+#pageflip { position: fixed; inset: 0; z-index: 90; pointer-events: none; perspective: 1800px; overflow: hidden; }
+#pageflip .pf-page {
+  position: absolute; inset: 0; transform-origin: 0 50%; backface-visibility: hidden; will-change: transform;
+  background: #f6efdd linear-gradient(transparent 0 calc(100% - 1px), rgba(90, 120, 170, 0.12) 0) 0 0 / 100% 34px;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.35), inset 0 0 0 10px rgba(246, 239, 221, 0.9), inset 0 0 22px 14px rgba(120, 95, 60, 0.25);
+}
+#pageflip .pf-pic { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); filter: saturate(0.85) sepia(0.12); }
+#pageflip .pf-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.05) 40%, rgba(255, 248, 230, 0.35)); opacity: 0; }
+/* The spiral binding: wire loops down the left edge. */
+#pageflip .pf-rings {
+  position: absolute; top: 0; bottom: 0; left: 6px; width: 22px;
+  background: radial-gradient(circle at 11px 14px, #2b2b33 0 4px, #c9c9d2 4.5px 7px, transparent 7.5px) 0 0 / 22px 28px repeat-y;
+}
+#pageflip.turn .pf-page { animation: pf-turn var(--pf-turn) cubic-bezier(0.45, 0.05, 0.55, 0.95) var(--pf-hold) both; }
+#pageflip.turn .pf-shade { animation: pf-shade var(--pf-turn) ease-in var(--pf-hold) both; }
+#pageflip.fade .pf-page { animation: pf-fade var(--pf-turn) ease-out var(--pf-hold) both; }
+@keyframes pf-turn { from { transform: rotateY(0deg); } to { transform: rotateY(-100deg); } }
+@keyframes pf-shade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pf-fade { from { opacity: 1; } to { opacity: 0; } }

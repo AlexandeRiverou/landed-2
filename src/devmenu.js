@@ -163,6 +163,7 @@ export class DevMenu {
     const camp = section('Campaign');
     const campSave = (stars, text) => { G.campaign.save.stars = stars; try { localStorage.setItem('landed-campaign', JSON.stringify(G.campaign.save)); } catch { /* not kept */ } G.campaign.refresh(); G.ui.notify(text, 'info', 3, 2); };
     button(camp, '💀 Wake the boss', () => { if (G.campaign.on && G.campaign.phase === 'paint') { G.campaign.addPaint(G.campaign.goal); G.campaign.done = 4; G.campaign.wake(); } else G.ui.notify('Not painting a campaign chapter.', 'warn', 3, 2); }, 'Mid chapter: full meter, objectives done, the land\'s boss wakes up');
+    button(camp, '📄 Page flip', () => { this.close(); G.pageflip.play(); }, 'Turns the screen over like a sketchbook page, as between campaign lands').dataset.pageflip = '1';
     button(camp, '📖 Open all chapters', () => campSave(Object.fromEntries(G.campaign.chapters.slice(0, -1).map((c) => [c.id, 1])), `Chapters 1 to ${G.campaign.chapters.length - 1} marked cleared (1 star each).`), 'Marks every chapter but the last cleared with 1 star, so all of them open');
     button(camp, '🌈 Play the ending', () => {
       const c = G.campaign;
