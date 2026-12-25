@@ -1195,7 +1195,7 @@ body.photo #vault-hud, body.photo #vault-flash { display: none !important; }
 
 /* Page flip (pageflip.js): between campaign lands the old land, on a sketchbook page, turns over to the left round its
    spiral binding, revealing the new land. Above everything, and clicks go through it. */
-#pageflip { position: fixed; inset: 0; z-index: 90; pointer-events: none; perspective: 1800px; overflow: hidden; }
+#pageflip { position: fixed; inset: 0; z-index: 90; pointer-events: none; perspective: max(1800px, 250vw); overflow: hidden; }
 #pageflip .pf-page {
   position: absolute; inset: 0; transform-origin: 0 50%; backface-visibility: hidden; will-change: transform;
   background: #f6efdd linear-gradient(transparent 0 calc(100% - 1px), rgba(90, 120, 170, 0.12) 0) 0 0 / 100% 34px;

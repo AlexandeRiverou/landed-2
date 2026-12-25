@@ -6,7 +6,7 @@
 // main.js flyCampaign plays it when a chapter starts in a land other than the one on screen (NEXT CHAPTER, or another
 // chapter picked from the Game Over card); a retry in the same land, a free flight, the World Map warp and the
 // next-land portal don't flip. The developer menu's 📄 Page flip plays it on demand.
-export const PAGEFLIP = { hold: 0.15, turn: 0.75, fade: 0.4, width: 960 }; // s flat, s turning, s fade (reduced motion), px wide picture
+export const PAGEFLIP = { hold: 0.25, turn: 0.75, fade: 0.4, width: 1280 }; // s flat, s turning, s fade (reduced motion), px wide picture
 
 export class PageFlip {
   constructor(G) {
@@ -59,7 +59,8 @@ export class PageFlip {
     el.classList.add(calm ? 'fade' : 'turn');
     this.active = true;
     this.count++;
-    this.G.audio?.whoosh?.(); // a paper swish
+    const a = this.G.audio; // paper: a crisp lift, then a soft slap as it lands
+    a?.noise?.(0.18, { vol: 0.06, freq: 5200, delay: PAGEFLIP.hold }); a?.noise?.(0.12, { vol: 0.08, freq: 900, delay: PAGEFLIP.hold + 0.55 });
     this.timer = setTimeout(() => this.stop(), (PAGEFLIP.hold + (calm ? PAGEFLIP.fade : PAGEFLIP.turn)) * 1000 + 60);
   }
 

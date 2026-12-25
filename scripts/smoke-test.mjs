@@ -8484,7 +8484,7 @@ try {
       return { n: F.count, active: F.active, shown: !el.classList.contains('hidden'), anim: el.classList.contains('turn') || el.classList.contains('fade'), clicks: cs.pointerEvents, z: +cs.zIndex };
     });
     camp.flip.base = flips0; camp.flip.n -= flips0;
-    await new Promise((r) => setTimeout(r, 1200));
+    await new Promise((r) => setTimeout(r, 1600));
     camp.flip.after = await cp.evaluate(() => ({ active: window.G.pageflip.active, hidden: document.getElementById('pageflip').classList.contains('hidden') }));
     camp.next = await cp.evaluate(async () => {
       const G = window.G, C = G.campaign, o = G.objectives, { WASH } = await import('./src/paint.js');
