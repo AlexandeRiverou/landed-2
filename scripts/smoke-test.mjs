@@ -9007,6 +9007,59 @@ try {
   }
   report.wm = wm;
 
+  // Sticker Book (stickers.js): a fresh context. 🌟 STICKERS sits on the pause card and 🌟 STICKER BOOK in the Boss
+  // Book, nothing new on the title card; every kind of enemy in TYPES has a page and every sticker belongs to one. The
+  // first drone you shoot down earns its sticker (a toast, the pause button's dot), a second only counts, a drone that
+  // rams you and a boss kind earn nothing. The book shows the sticker, dashed gaps for the rest, peels the new one in once,
+  // Escape closes only the book, the Boss Book opens it too, and the book survives a reload.
+  const sb = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const sp = await guard(await ctx.newPage());
+    await sp.goto(origin + '/');
+    await sp.waitForFunction(() => window.G && window.G.step && window.G.stickers, null, { timeout: 30000 });
+    sb.boot = await sp.evaluate(async () => {
+      const { TYPES } = await import('./src/enemies.js'), { STICKERS, EXTRA } = await import('./src/stickers.js'), S = window.G.stickers;
+      return { count: S.count, total: S.total, types: Object.keys(TYPES).length + Object.keys(EXTRA).length, stray: Object.keys(STICKERS).filter((k) => !TYPES[k] && !EXTRA[k]).join(), gremlin: !!STICKERS.gremlin && S.kinds().includes('gremlin'),
+        captions: Object.values(STICKERS).every((v) => v.length === 3 && v.every((x) => typeof x === 'string' && x.length > 1)), named: Object.keys(STICKERS).length,
+        pauseBtn: document.querySelector('#pause #sticker-btn')?.textContent, bookBtn: document.querySelector('#boss-book .sticker-from-book')?.textContent,
+        titleBtn: !!document.querySelector('#title #sticker-btn, #title .sticker-from-book') };
+    });
+    await sp.evaluate(() => document.getElementById('start').click());
+    sb.fly = await sp.evaluate(() => {
+      const G = window.G, S = G.stickers, E = G.enemies, p = G.player, toasts = [];
+      p.lives = 1e6; p.god = true; E.spawnTimer = 1e9; G.finds.off = true;
+      const note = G.ui.notify.bind(G.ui); G.ui.notify = (t, ...a) => { toasts.push(t); return note(t, ...a); };
+      const at = () => p.pos.clone().addScaledVector(p.forward || new p.pos.constructor(0, 0, 1), 120);
+      const down = (type, mine) => { const e = E.spawn(type, at()); E.kill(E.list.indexOf(e), mine); };
+      down('drone', true);
+      const first = { count: S.count, has: S.has('drone'), dot: document.getElementById('sticker-btn').classList.contains('has-new'), toast: toasts.find((t) => t.includes('New sticker')) || '' };
+      down('drone', true); down('mine', false);
+      const boss = S.beat('kingDrone');
+      G.ui.notify = note;
+      return { first, count: S.count, times: S.times('drone'), mine: S.has('mine'), boss, stickerToasts: toasts.filter((t) => t.includes('New sticker')).length };
+    });
+    await sp.evaluate(() => document.getElementById('t-pause').click());
+    await sp.evaluate(() => document.getElementById('sticker-btn').click());
+    sb.open = await sp.evaluate(() => {
+      const el = document.getElementById('stickers'), cells = [...el.querySelectorAll('.sticker')], drone = el.querySelector('.sticker[data-kind="drone"]');
+      return { open: !el.classList.contains('hidden'), cells: cells.length, got: el.querySelectorAll('.sticker.got').length, gaps: el.querySelectorAll('.sticker.gap').length,
+        fresh: el.querySelectorAll('.sticker.fresh').length, drone: drone?.textContent, gap: el.querySelector('.sticker[data-kind="ufo"]')?.textContent,
+        sub: el.querySelector('.panel-sub').textContent, dot: document.getElementById('sticker-btn').classList.contains('has-new') };
+    });
+    await sp.keyboard.press('Escape');
+    sb.closed = await sp.evaluate(() => ({ book: document.getElementById('stickers').classList.contains('hidden'), paused: window.G.paused && !document.getElementById('pause').classList.contains('hidden') }));
+    await sp.evaluate(() => { document.getElementById('resume').click(); window.G.endRun(); window.G.bossbook.open(); document.querySelector('#boss-book .sticker-from-book').click(); });
+    sb.fromBook = await sp.evaluate(() => ({ open: !document.getElementById('stickers').classList.contains('hidden'), fresh: document.querySelectorAll('#stickers .sticker.fresh').length }));
+    await sp.keyboard.press('Escape');
+    sb.bookAfter = await sp.evaluate(() => ({ book: document.getElementById('stickers').classList.contains('hidden'), boss: !document.getElementById('boss-book').classList.contains('hidden') }));
+    await sp.reload();
+    await sp.waitForFunction(() => window.G && window.G.step && window.G.stickers, null, { timeout: 30000 });
+    sb.reloaded = await sp.evaluate(() => { const S = window.G.stickers; return { count: S.count, times: S.times('drone'), fresh: S.fresh.length }; });
+    await ctx.close();
+  }
+  report.sb = sb;
+
   // Gamepad: a fake standard pad flies, shoots, boosts, does a stunt, presses menu buttons and rumbles on a hit.
   report.pad = await page.evaluate(() => {
     const G = window.G, inp = G.input;
@@ -10433,6 +10486,9 @@ try {
     [wm.fly.home === 1 && wm.fly.meadow === 2 && wm.fly.canyon.visits === 2 && wm.fly.canyon.obj === 2 && wm.fly.canyon.coins === 1 && wm.fly.canyon.notes === 1 && wm.fly.canyon.bosses === 'lavaSerpent' && wm.fly.canyon.first > 0 && wm.fly.count === 3 && wm.fly.last === 'Canyon Country', `world map: each land flown logs its visits, objectives (not forced ones), coins, notes and bosses (${JSON.stringify(wm.fly)})`],
     [wm.open.open && wm.open.lands === 32 && wm.open.hops === 31 && wm.open.got === '0,2,3' && wm.open.here === '2' && wm.open.lit === 1 && wm.open.plane && wm.open.blank === '?Zone 6' && wm.open.sub.startsWith('3/32 lands flown') && wm.open.canyonInfo.includes('The Railway Trestle') && wm.open.canyonInfo.includes('2 objectives') && wm.open.canyonInfo.includes('1 coin') && wm.open.canyonInfo.includes('1 note') && wm.open.canyonInfo.includes('Magmadora') && wm.open.duneInfo.includes('The Camel Caravan') && wm.open.duneInfo.includes('earlier trip') && wm.open.blankInfo.includes('Not flown yet') && !wm.open.blankInfo.includes('Geode'), `world map: 32 lands on the path, crayon only between flown lands, the plane on the land you're in, a land's landmark and finds on tap, unflown ones kept blank (${JSON.stringify(wm.open)})`],
     [wm.fly.cleared === 'false,true,false' && wm.warp.locked === '🔒 Clear this land to warp here' && !wm.warp.lockedBtn && wm.warp.label === '🛫 WARP TO CANYON COUNTRY' && wm.warp.badge && wm.warp.zone === 2 && wm.warp.mapClosed && !wm.warp.paused && wm.warp.again === false, `world map: a land whose portal opened is cleared and gets a ✔; mid-flight the map warps you to it (closing the map, unpausing), and an uncleared land stays locked (${JSON.stringify({ cleared: wm.fly.cleared, warp: wm.warp })})`],
+    [sb.boot.count === 0 && sb.boot.total === sb.boot.types && sb.boot.stray === '' && sb.boot.captions && sb.boot.named >= 34 && sb.boot.gremlin && /^🌟 STICKERS · 0\/\d+$/.test(sb.boot.pauseBtn || '') && /^🌟 STICKER BOOK · 0\//.test(sb.boot.bookBtn || '') && !sb.boot.titleBtn, `sticker book: a page per kind of enemy, every sticker has an icon, caption and hint, 🌟 STICKERS on the pause card and in the Boss Book, nothing new on the title card (${JSON.stringify(sb.boot)})`],
+    [sb.fly.first.count === 1 && sb.fly.first.has && sb.fly.first.dot && sb.fly.first.toast.includes('Angry Drone') && sb.fly.count === 1 && sb.fly.times === 2 && !sb.fly.mine && sb.fly.boss === false && sb.fly.stickerToasts === 1, `sticker book: the first drone shot down earns its sticker (one toast, a dot on the button), a second only counts, a mine that rams you and a boss earn nothing (${JSON.stringify(sb.fly)})`],
+    [sb.open.open && sb.open.cells === sb.boot.total && sb.open.got === 1 && sb.open.gaps === sb.boot.total - 1 && sb.open.fresh === 1 && sb.open.drone?.includes('Angry Drone') && sb.open.drone?.includes('×2') && sb.open.gap?.startsWith('?') && sb.open.gap?.includes('???') && !sb.open.dot && sb.closed.book && sb.closed.paused && sb.fromBook.open && sb.fromBook.fresh === 0 && sb.bookAfter.book && sb.bookAfter.boss && sb.reloaded.count === 1 && sb.reloaded.times === 2 && sb.reloaded.fresh === 0, `sticker book: the pause button opens the stickers with gaps for the rest and the new one peeling in once, Escape closes only the book, the Boss Book opens it too, and it survives a reload (${JSON.stringify({ open: sb.open, closed: sb.closed, fromBook: sb.fromBook, bookAfter: sb.bookAfter, reloaded: sb.reloaded })})`],
     [wm.closed.map && wm.closed.paused && wm.album.map && wm.album.here === '2' && wm.albumAfter.map && wm.albumAfter.album && wm.rush.same && wm.reloaded.count === 3 && wm.reloaded.canyon === '2/2/1/1/lavaSerpent' && wm.reloaded.last === 'Canyon Country', `world map: Escape closes only the map, the Album opens it too, a Boss Rush logs nothing, and the log survives a reload (${JSON.stringify({ closed: wm.closed, album: wm.album, albumAfter: wm.albumAfter, rush: wm.rush, reloaded: wm.reloaded })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 5 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],

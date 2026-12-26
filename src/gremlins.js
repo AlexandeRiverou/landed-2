@@ -163,6 +163,7 @@ export class Gremlins {
     G.audio.pop();
     G.score += GREM.points;
     this.popped++;
+    G.stickers?.beat('gremlin'); // the Sticker Book: the first one popped earns its sticker
     if (!this.list.some((o) => o !== g && (o.state === 'pop' || o.state === 'scrub' || o.state === 'flee'))) G.ui.notify('🎨 Every eraser gremlin popped. Your picture is safe!', 'good', 2.5, 1);
   }
 

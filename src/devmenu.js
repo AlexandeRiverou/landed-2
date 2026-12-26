@@ -226,6 +226,8 @@ export class DevMenu {
     button(cheats, "📮 Show this land's postcard", () => { this.close(); G.postcards.preview(); }, 'Slides the card in; saves nothing');
     button(cheats, 'Forget postcards', () => { G.postcards.reset(); G.ui.notify('Postcards forgotten. Go collect them again.', 'info', 3, 2); });
     button(cheats, '🗺️ Fill the world map', () => { G.worldmap.fillAll(); G.ui.notify('Every land on the world map is drawn in.', 'info', 3, 2); }, 'Marks every land flown once, to look at the whole map');
+    button(cheats, '🌟 Fill the sticker book', () => { G.stickers.fillAll(); G.ui.notify('One of every enemy beaten: the sticker book is full.', 'info', 3, 2); }, 'Marks one of every kind of enemy beaten, to look at the whole book');
+    button(cheats, 'Forget the sticker book', () => { G.stickers.reset(); G.ui.notify('Sticker book wiped. Every page is a gap again.', 'info', 3, 2); });
     button(cheats, 'Forget the world map', () => { G.worldmap.reset(); G.ui.notify('World map wiped. A blank page again.', 'info', 3, 2); });
 
     // Each secret's effect, recorded as found like the real trigger would.
