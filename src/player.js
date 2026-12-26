@@ -741,6 +741,7 @@ export class Player {
       b.pos.addScaledVector(b.vel, dt);
       b.mesh.position.copy(b.pos);
       if (b.life <= 0) { this.removeBullet(i); continue; }
+      if (this.G.campaign?.gremlins.hit(b)) { this.removeBullet(i); continue; } // an eraser gremlin (gremlins.js)
       const isle = this.G.terrain.islandAt(b.pos.x, b.pos.y, b.pos.z, 0); // sky islands stop bullets, from any side
       if (isle || b.pos.y < this.G.terrain.surfaceHeight(b.pos.x, b.pos.z, b.pos.y)) {
         // Bullets blast real holes in the ground: a fresh hit digs a pit, more hits on it dig it out fast.

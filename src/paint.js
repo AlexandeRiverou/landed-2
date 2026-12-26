@@ -85,6 +85,24 @@ export class Paint {
     return (gained / 255) * c * c;
   }
 
+  // Rub the paint out of a circle of radius r (m) at (x, z), the reverse of stamp: the middle back to washed out, a
+  // soft rim (eraser gremlins, gremlins.js). Returns the square metres of paint lost.
+  erase(x, z, r) {
+    const c = PAINT.cell, cx = x / c, cz = z / c, rc = r / c;
+    let lost = 0;
+    for (let j = Math.floor(cz - rc); j <= Math.ceil(cz + rc); j++) {
+      for (let i = Math.floor(cx - rc); i <= Math.ceil(cx + rc); i++) {
+        const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cz) / rc;
+        if (d >= 1) continue;
+        const v = Math.round(255 * Math.max(0, (d - 0.6) / 0.4)); // the most paint left here
+        const k = (((j % N) + N) % N) * N + (((i % N) + N) % N);
+        if (v < data[k]) { lost += data[k] - v; data[k] = v; }
+      }
+    }
+    if (lost) this.dirty = true;
+    return (lost / 255) * c * c;
+  }
+
   // How much of the circle round (x, z) is painted (0-1): tests and the HUD's "fresh land" hint read it.
   coverage(x, z, r = 30) {
     const c = PAINT.cell, cx = x / c, cz = z / c, rc = r / c;

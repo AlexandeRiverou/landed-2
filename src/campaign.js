@@ -2,7 +2,8 @@
 // time, and you fly from the Autumn Woods out to space to take it back. Eight chapters, each one land:
 //   - the land starts washed out (paint.js). Flying over it paints a wide band of colour back, just ahead of the plane,
 //     at any normal height, all chapter long (the brush never stops, not even at a full meter or in the boss fight).
-//     The 🎨 meter fills with the paint laid down.
+//     The 🎨 meter fills with the paint laid down. A while in, packs of eraser gremlins (gremlins.js) pop up on painted
+//     land and rub it out again (the meter drops, never below the last gate it reached): shoot them to save it.
 //   - painting opens the objectives: one at 25%, 50%, 75% and 100% of the meter (CAMPAIGN.gates). Each one done
 //     throws a big splash of paint.
 //   - with every objective done the land's boss wakes. Beat it and the colour washes back over the whole land:
@@ -24,6 +25,7 @@ import { bossSpot, findOpenSea } from './objectives.js';
 import { SERPENT } from './bossmoves.js';
 import { Paint, PAINT, WASH } from './paint.js';
 import { waterLine } from './world.js';
+import { Gremlins } from './gremlins.js';
 
 const STORE_KEY = 'landed-campaign';
 
@@ -113,6 +115,7 @@ export class Campaign {
     this.G = G;
     this.on = false;
     this.paint = new Paint();
+    this.gremlins = new Gremlins(G, this);
     this.save = load(); // { stars: { woods: 3, ... }, hard: { woods: 3, ... }, played: { woods: ['hoop', ...] }, finished: true once the ending has played }
     this.hard = false;     // this chapter is flown in hard mode
     this.hardPick = false; // the chapter map's 🔥 HARD MODE switch
@@ -151,6 +154,7 @@ export class Campaign {
     this.save.played[this.chapter.id] = []; // this try's objectives (later chapters skip them: pool())
     this.crashes = null; // planes lost by the clear (the banner and the ending after it don't count)
     this.paint.start();
+    this.gremlins.reset();
     if (this.chapter.siege) { this.phase = 'wake'; this.wait = -CAMPAIGN.siegeIn; this.done = CAMPAIGN.gates; this.painted = this.goal; } // no paint: the planet comes after the intro
     this.badge(true);
     return true;
@@ -161,6 +165,7 @@ export class Campaign {
     this.on = false;
     this.hard = false;
     this.paint.off();
+    this.gremlins.clear();
     this.badge(true);
   }
 
@@ -188,11 +193,20 @@ export class Campaign {
     }
   }
 
+  // Eraser gremlins rubbed m2 of paint out (gremlins.js): the meter drops, but never below the last gate it reached,
+  // so an objective already opened stays open.
+  rubOut(m2) {
+    if (this.phase !== 'paint') return;
+    const floor = (this.told / CAMPAIGN.gates) * this.goal;
+    if (this.painted > floor) this.painted = Math.max(floor, this.painted - m2);
+  }
+
   // A bullet (or missile) that hits the ground in a chapter splats paint there (player.js updateBullets), with a burst
   // of colour in place of dirt. Returns true when it painted, so the caller skips the dirt.
   shotPaint(b) {
     if (!this.on || this.phase === 'done' || this.phase === 'credits' || WASH.value <= 0) return false;
     const big = !!b.missile;
+    this.gremlins.nearMiss(b.pos, b.dmg ?? 1); // close to a gremlin's feet it hits it, a bit off it scares it
     this.addPaint(this.paint.stamp(b.pos.x, b.pos.z, big ? CAMPAIGN.missile : CAMPAIGN.shot));
     this.G.fx.emit(b.pos, big ? 40 : 18, { colors: SPLAT, speed: big ? 40 : 26, life: 0.9, size: big ? 8 : 6, gravity: -45, up: 26 });
     return true;
@@ -228,6 +242,7 @@ export class Campaign {
   update(dt) {
     const G = this.G, p = G.player;
     this.paint.update(dt);
+    this.gremlins.update(dt);
     if (this.phase === 'done') {
       this.finishT -= dt;
       if (this.loreT > 0 && (this.loreT -= dt) <= 0) this.giveLore();
