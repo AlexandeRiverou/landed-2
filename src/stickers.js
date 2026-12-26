@@ -12,6 +12,11 @@ import { TYPES } from './enemies.js';
 
 const KEY = 'landed.stickers';
 
+// Enemies that aren't in TYPES but still count as a kind you can beat (their own systems call beat()).
+export const EXTRA = {
+  gremlin: { name: 'Eraser Gremlin' }, // gremlins.js: the story campaign's erasers
+};
+
 // Per kind of enemy: [icon, caption once beaten, hint while it's a gap].
 export const STICKERS = {
   drone: ['🤖', 'Buzzed in angry. Left in pieces. Still angry.', 'Buzzes about almost everywhere.'],
@@ -47,6 +52,7 @@ export const STICKERS = {
   swordfish: ['🐟', 'Had one idea. It was pointy. It didn\'t work.', 'Charges over warm water.'],
   ace: ['🎖️', 'One of three. Flew in a V. Left in a U.', 'Flies in a V with two friends.'],
   dragonling: ['🐲', 'Tiny dragon, big feelings. Took a nap.', 'Lives where the castles are.'],
+  gremlin: ['🩹', 'Rubbed out your colours. Got rubbed out back.', 'Scrubs at a picture you are painting.'],
 };
 
 // A stable little tilt per sticker, so the page looks stuck in by hand (and never moves between visits).
@@ -71,9 +77,9 @@ export class StickerBook {
 
   // ---------- the book (also G.stickers in the console and tests) ----------
 
-  kinds() { return Object.keys(TYPES); }
+  kinds() { return [...Object.keys(TYPES), ...Object.keys(EXTRA)]; }
   page(kind) {
-    const s = STICKERS[kind], def = TYPES[kind];
+    const s = STICKERS[kind], def = TYPES[kind] || EXTRA[kind];
     return { kind, name: def?.name || kind, icon: s?.[0] || '⭐', caption: s?.[1] || `Beaten! ${def?.name || 'This one'} is in the book now.`, hint: s?.[2] || 'Out there somewhere.' };
   }
   has(kind) { return (this.state.got[kind] | 0) > 0; }
@@ -84,7 +90,7 @@ export class StickerBook {
 
   // An enemy of this kind was brought down by you (enemies.js kill). The first one of a kind earns its sticker.
   beat(kind) {
-    if (!TYPES[kind]) return false;
+    if (!TYPES[kind] && !EXTRA[kind]) return false;
     const first = !this.has(kind);
     this.state.got[kind] = this.times(kind) + 1;
     if (first) {

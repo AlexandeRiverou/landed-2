@@ -8475,7 +8475,17 @@ try {
       F.lore = keep; out.picked = picked;
       return out;
     });
+    // NEXT CHAPTER turns the screen over like a sketchbook page (pageflip.js): a picture of the old land on a page that
+    // turns away over the new one, short, on real time, and it lets clicks through. A free flight doesn't flip.
+    const flips0 = await cp.evaluate(() => window.G.pageflip.count);
     await cp.click('#again');
+    camp.flip = await cp.evaluate(() => {
+      const F = window.G.pageflip, el = document.getElementById('pageflip'), cs = getComputedStyle(el);
+      return { n: F.count, active: F.active, shown: !el.classList.contains('hidden'), anim: el.classList.contains('turn') || el.classList.contains('fade'), clicks: cs.pointerEvents, z: +cs.zIndex };
+    });
+    camp.flip.base = flips0; camp.flip.n -= flips0;
+    await new Promise((r) => setTimeout(r, 1600));
+    camp.flip.after = await cp.evaluate(() => ({ active: window.G.pageflip.active, hidden: document.getElementById('pageflip').classList.contains('hidden') }));
     camp.next = await cp.evaluate(async () => {
       const G = window.G, C = G.campaign, o = G.objectives, { WASH } = await import('./src/paint.js');
       const out = { on: C.on, index: C.index, land: G.zones.current.name, over: G.gameOver, wash: WASH.value, open: !document.querySelector('#camp-panel .camp-chip[data-chapter="1"]').disabled };
@@ -8496,7 +8506,7 @@ try {
     await cp.click('#go-mode');
     camp.free = await cp.evaluate(async () => {
       const G = window.G, { WASH } = await import('./src/paint.js');
-      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden') };
+      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden'), flips: G.pageflip.count };
     });
     // Chapter 8 (every chapter before it cleared): Grumbleglobe itself, no paint and no objectives, the planet comes
     // after the intro. Beat it and the ending plays: home to the Meadowlands, no enemies, no planes lost, the credit
@@ -8606,6 +8616,60 @@ try {
       out.chip = panel.querySelector('.camp-chip[data-chapter="0"] .camp-stars').textContent;
       out.normal = C.stars('woods'); // the story's own stars untouched
       C.end(); out.off = !C.tough && E.leadK() === 0.5;
+      return out;
+    }).catch((e) => ({ error: String(e) }));
+    await ctx.close();
+  }
+  // Eraser gremlins (gremlins.js): none in a chapter's first GREM.first s; a pack (the dev menu's, rolling none of the
+  // world's dice) pops up on painted land, scrubs it out and the meter drops, never below the last gate reached; a
+  // natural pack comes on painted land; bullets hurt and pop one in a splash of paint and a few points; a bullet landing
+  // near one sends it scurrying; once the boss wakes they all dig away.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const gp = await guard(await ctx.newPage());
+    await gp.goto(origin + '/');
+    await gp.waitForFunction(() => window.G && window.G.step && window.G.campaign, null, { timeout: 30000 });
+    camp.gremlins = await gp.evaluate(async () => {
+      const G = window.G, C = G.campaign, p = G.player, Gr = C.gremlins, { GREM } = await import('./src/gremlins.js'), { Vector3 } = await import('three'), out = {};
+      G.finds.off = true;
+      G.flyCampaign(0);
+      p.god = true;
+      const steps = (s) => { for (let k = 0; k < s * 30; k++) G.step(1 / 30); };
+      const shoot = (g, dx = 0, ground = false) => {
+        const x = g.pos.x + dx, z = g.pos.z, y = ground ? G.terrain.surfaceHeight(x, z) - 1 : g.pos.y + 4 * GREM.size;
+        const b = { mesh: { position: new Vector3() }, pos: new Vector3(x, y, z), vel: new Vector3(), life: 1, dmg: 1 };
+        p.bullets.push(b); G.step(1 / 30); return b;
+      };
+      out.wait = Gr.packT; out.first = GREM.first;
+      steps(1); out.early = Gr.list.length;
+      const keep = Math.random; let rolls = 0; Math.random = () => { rolls++; return keep(); };
+      try { out.made = Gr.spawnPack(true); } finally { Math.random = keep; }
+      out.rolls = rolls; out.markers = Gr.list.every((g) => g.marker);
+      const g0 = Gr.list[0], at = { x: g0.pos.x, z: g0.pos.z }, covBefore = C.paint.coverage(at.x, at.z, 15); // where it popped up
+      p.pos.addScaledVector(p.right, 1200); // away, so the brush doesn't paint over their scrubbing
+      steps(1); out.state = Gr.list.map((g) => g.state);
+      const rubOut = C.rubOut; let drop = 0; // the meter the scrubbing took (the brush keeps painting elsewhere meanwhile)
+      C.rubOut = (m2) => { const was = C.painted; rubOut.call(C, m2); drop += was - C.painted; };
+      try { steps(2); } finally { C.rubOut = rubOut; }
+      out.rub = { covBefore, covAfter: C.paint.coverage(at.x, at.z, 15), drop };
+      // Shot: a hit takes hit points and spends the bullet; enough of them pop it in paint.
+      Gr.list.forEach((g) => { g.rubT = 99; }); // nobody scrubs while this is measured
+      const hp0 = g0.hp, b = shoot(g0);
+      out.hit = { hp0, hp1: g0.hp, gone: !p.bullets.includes(b) };
+      const score = G.score;
+      for (let k = 0; k < 20 && g0.hp > 0; k++) shoot(g0);
+      out.kill = { dead: g0.hp <= 0 && g0.state !== 'scrub', score: G.score - score, popped: Gr.popped, cov: C.paint.coverage(g0.pos.x, g0.pos.z, 15) };
+      // A near miss on the ground sends another scurrying.
+      const g1 = Gr.list.find((g) => g !== g0 && g.state === 'scrub');
+      if (g1) { shoot(g1, 30, true); out.flee = g1.state; }
+      // A natural pack: on painted land round you, once the timer is up.
+      Gr.clear(); C.addPaint(C.paint.stamp(p.pos.x, p.pos.z, 520)); C.addPaint(C.goal * 0.05); Gr.packT = 0;
+      G.step(1 / 30); out.natural = Gr.list.length;
+      // The meter never drops below the last gate reached.
+      C.addPaint(Math.max(0, C.gate * C.goal - C.painted) + 1);
+      const floor = (C.told / 4) * C.goal; C.rubOut(1e12); out.floor = C.told >= 1 && C.painted === floor;
+      // The boss wakes: they dig away.
+      C.wake(); steps(1.5); out.away = Gr.list.length;
       return out;
     }).catch((e) => ({ error: String(e) }));
     await ctx.close();
@@ -8955,8 +9019,8 @@ try {
     await sp.goto(origin + '/');
     await sp.waitForFunction(() => window.G && window.G.step && window.G.stickers, null, { timeout: 30000 });
     sb.boot = await sp.evaluate(async () => {
-      const { TYPES } = await import('./src/enemies.js'), { STICKERS } = await import('./src/stickers.js'), S = window.G.stickers;
-      return { count: S.count, total: S.total, types: Object.keys(TYPES).length, stray: Object.keys(STICKERS).filter((k) => !TYPES[k]).join(),
+      const { TYPES } = await import('./src/enemies.js'), { STICKERS, EXTRA } = await import('./src/stickers.js'), S = window.G.stickers;
+      return { count: S.count, total: S.total, types: Object.keys(TYPES).length + Object.keys(EXTRA).length, stray: Object.keys(STICKERS).filter((k) => !TYPES[k] && !EXTRA[k]).join(), gremlin: !!STICKERS.gremlin && S.kinds().includes('gremlin'),
         captions: Object.values(STICKERS).every((v) => v.length === 3 && v.every((x) => typeof x === 'string' && x.length > 1)), named: Object.keys(STICKERS).length,
         pauseBtn: document.querySelector('#pause #sticker-btn')?.textContent, bookBtn: document.querySelector('#boss-book .sticker-from-book')?.textContent,
         titleBtn: !!document.querySelector('#title #sticker-btn, #title .sticker-from-book') };
@@ -10402,7 +10466,9 @@ try {
     [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.wonAtClear && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
     [(({ flight: f, shelf: sh }) => !f.pageEarly && f.page.shown && f.page.count === `📜 Lore 1/${sh.notes}` && f.page.title === sh.title && sh.read.join() === 'ch-woods' && sh.row && sh.chapters === 8 && sh.rising && sh.first === 1 && sh.last === 3 && sh.picked === 0 && sh.onlyChapters === null)(camp), `campaign: a chapter clear ends with its own lore note (one of the usual notes, vague in early chapters, stage 3 by the last) on the lore card once the banner is done, kept on the Lore shelf; chapter notes never turn up as finds out in the world (${JSON.stringify({ page: camp.flight.page, early: camp.flight.pageEarly, shelf: camp.shelf })})`],
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
+    [(({ gremlins: g }) => g && !g.error && g.wait === g.first && g.early === 0 && g.made >= 2 && g.rolls === 0 && g.markers && g.state.every((s) => s === 'scrub') && g.rub.covBefore > 0.8 && g.rub.covAfter < 0.4 && g.rub.drop > 0 && g.hit.hp1 < g.hit.hp0 && g.hit.gone && g.kill.dead && g.kill.score >= 30 && g.kill.popped === 1 && g.kill.cov > 0.5 && g.flee === 'flee' && g.natural >= 1 && g.floor && g.away === 0)(camp), `campaign: eraser gremlins pop up on painted land, scrub it out (the meter drops, never below the last gate), dodge near misses, pop in paint when shot and dig away once the boss wakes (${JSON.stringify(camp.gremlins)})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
+    [(({ flip: f, next: n, free: fr }) => f.n === 1 && f.active && f.shown && f.anim && f.clicks === 'none' && f.z >= 50 && !f.after.active && f.after.hidden && n.land === 'Frozen Peaks' && fr.flips === f.base + 1)(camp), `campaign: NEXT CHAPTER turns the screen over like a sketchbook page onto the new land, gone within a second and letting clicks through; a free flight doesn't flip (${JSON.stringify({ flip: camp.flip, free: camp.free?.flips })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],
     [(({ finale: { fin: f } }) => f && f.finale && f.lap2 && Math.round(f.moonHp) === 25 && f.hint && f.size === 1.35 && f.radius === 216 && f.name === 'Grumbleglobe, the Big Frown' && f.aura === 'ff3a2a' && f.hit?.warn && f.hit.hurt > 0 && f.hit.hurt <= 12 && f.hit.passed && f.gap?.warn && f.gap.hurt === 0 && f.gap.passed && f.gap.paid >= 25 && f.seek?.wound && f.seek.n >= 2 && f.seek.a1 < f.seek.a0 && f.gust?.warned && f.gust.pushed > 5 && f.gust.hurt === 0 && f.chase > 20 && f.charge?.warned && f.charge.rammed > 100)(camp), `campaign: chapter 8's Grumbleglobe is the Big Frown, 1.35x bigger with a red aura, tougher (2.5x gadget hp): Sulk Rings glow first, cost a little hull in their plane and pay a dodge through their hole; Sulk Seekers hum first, then turn toward you; the Big Sigh breathes in, then pushes you away without harm; far off it rolls after you, and its Tantrum Charge shows a red line before it rams (${JSON.stringify(camp.finale?.fin)})`],
     [(({ finale: f, end: c }) => f.credits === 'credits' && f.finished && f.paint && f.home === 'Meadowlands' && f.badge === '🌈 The End' && ['HOME AGAIN', 'STARRING'].includes(f.card) && f.free && f.calm && f.over && c.h1 === 'The End' && c.lines.includes('Story complete!') && c.saved?.finished === true)(camp), `campaign: the ending flies home to the Meadowlands with no enemies and no planes lost, shows the credits, ends on THE END and unlocks the Rainbow Restorer paint (${JSON.stringify({ finale: camp.finale, end: camp.end })})`],
@@ -10420,7 +10486,7 @@ try {
     [wm.fly.home === 1 && wm.fly.meadow === 2 && wm.fly.canyon.visits === 2 && wm.fly.canyon.obj === 2 && wm.fly.canyon.coins === 1 && wm.fly.canyon.notes === 1 && wm.fly.canyon.bosses === 'lavaSerpent' && wm.fly.canyon.first > 0 && wm.fly.count === 3 && wm.fly.last === 'Canyon Country', `world map: each land flown logs its visits, objectives (not forced ones), coins, notes and bosses (${JSON.stringify(wm.fly)})`],
     [wm.open.open && wm.open.lands === 32 && wm.open.hops === 31 && wm.open.got === '0,2,3' && wm.open.here === '2' && wm.open.lit === 1 && wm.open.plane && wm.open.blank === '?Zone 6' && wm.open.sub.startsWith('3/32 lands flown') && wm.open.canyonInfo.includes('The Railway Trestle') && wm.open.canyonInfo.includes('2 objectives') && wm.open.canyonInfo.includes('1 coin') && wm.open.canyonInfo.includes('1 note') && wm.open.canyonInfo.includes('Magmadora') && wm.open.duneInfo.includes('The Camel Caravan') && wm.open.duneInfo.includes('earlier trip') && wm.open.blankInfo.includes('Not flown yet') && !wm.open.blankInfo.includes('Geode'), `world map: 32 lands on the path, crayon only between flown lands, the plane on the land you're in, a land's landmark and finds on tap, unflown ones kept blank (${JSON.stringify(wm.open)})`],
     [wm.fly.cleared === 'false,true,false' && wm.warp.locked === '🔒 Clear this land to warp here' && !wm.warp.lockedBtn && wm.warp.label === '🛫 WARP TO CANYON COUNTRY' && wm.warp.badge && wm.warp.zone === 2 && wm.warp.mapClosed && !wm.warp.paused && wm.warp.again === false, `world map: a land whose portal opened is cleared and gets a ✔; mid-flight the map warps you to it (closing the map, unpausing), and an uncleared land stays locked (${JSON.stringify({ cleared: wm.fly.cleared, warp: wm.warp })})`],
-    [sb.boot.count === 0 && sb.boot.total === sb.boot.types && sb.boot.stray === '' && sb.boot.captions && sb.boot.named >= 33 && /^🌟 STICKERS · 0\/\d+$/.test(sb.boot.pauseBtn || '') && /^🌟 STICKER BOOK · 0\//.test(sb.boot.bookBtn || '') && !sb.boot.titleBtn, `sticker book: a page per kind of enemy, every sticker has an icon, caption and hint, 🌟 STICKERS on the pause card and in the Boss Book, nothing new on the title card (${JSON.stringify(sb.boot)})`],
+    [sb.boot.count === 0 && sb.boot.total === sb.boot.types && sb.boot.stray === '' && sb.boot.captions && sb.boot.named >= 34 && sb.boot.gremlin && /^🌟 STICKERS · 0\/\d+$/.test(sb.boot.pauseBtn || '') && /^🌟 STICKER BOOK · 0\//.test(sb.boot.bookBtn || '') && !sb.boot.titleBtn, `sticker book: a page per kind of enemy, every sticker has an icon, caption and hint, 🌟 STICKERS on the pause card and in the Boss Book, nothing new on the title card (${JSON.stringify(sb.boot)})`],
     [sb.fly.first.count === 1 && sb.fly.first.has && sb.fly.first.dot && sb.fly.first.toast.includes('Angry Drone') && sb.fly.count === 1 && sb.fly.times === 2 && !sb.fly.mine && sb.fly.boss === false && sb.fly.stickerToasts === 1, `sticker book: the first drone shot down earns its sticker (one toast, a dot on the button), a second only counts, a mine that rams you and a boss earn nothing (${JSON.stringify(sb.fly)})`],
     [sb.open.open && sb.open.cells === sb.boot.total && sb.open.got === 1 && sb.open.gaps === sb.boot.total - 1 && sb.open.fresh === 1 && sb.open.drone?.includes('Angry Drone') && sb.open.drone?.includes('×2') && sb.open.gap?.startsWith('?') && sb.open.gap?.includes('???') && !sb.open.dot && sb.closed.book && sb.closed.paused && sb.fromBook.open && sb.fromBook.fresh === 0 && sb.bookAfter.book && sb.bookAfter.boss && sb.reloaded.count === 1 && sb.reloaded.times === 2 && sb.reloaded.fresh === 0, `sticker book: the pause button opens the stickers with gaps for the rest and the new one peeling in once, Escape closes only the book, the Boss Book opens it too, and it survives a reload (${JSON.stringify({ open: sb.open, closed: sb.closed, fromBook: sb.fromBook, bookAfter: sb.bookAfter, reloaded: sb.reloaded })})`],
     [wm.closed.map && wm.closed.paused && wm.album.map && wm.album.here === '2' && wm.albumAfter.map && wm.albumAfter.album && wm.rush.same && wm.reloaded.count === 3 && wm.reloaded.canyon === '2/2/1/1/lavaSerpent' && wm.reloaded.last === 'Canyon Country', `world map: Escape closes only the map, the Album opens it too, a Boss Rush logs nothing, and the log survives a reload (${JSON.stringify({ closed: wm.closed, album: wm.album, albumAfter: wm.albumAfter, rush: wm.rush, reloaded: wm.reloaded })})`],

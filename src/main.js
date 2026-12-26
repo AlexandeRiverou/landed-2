@@ -45,6 +45,7 @@ import { Engine } from './engine.js';
 import { Damage } from './damage.js';
 import { Portals } from './portals.js';
 import { NextPortal } from './nextportal.js';
+import { PageFlip } from './pageflip.js';
 
 installCurvature(); // before anything compiles a shader
 
@@ -108,6 +109,7 @@ G.engine = new Engine(G); // 🔑 Engine Cut-off: a Hangar upgrade, G / B cuts t
 G.aces = new Aces(G); // 🛩️ the Sour Kestrels: three named enemy aces who hunt you every few lands, tougher each visit
 G.mutators = new Mutators(G); // 🎲 MUTATORS: opt-in twists for bonus points (free flights only); its button ends the menu rows
 G.zones = new Zones(G);
+G.pageflip = new PageFlip(G); // between campaign lands the screen turns over like a sketchbook page
 G.nextPortal = new NextPortal(G); // finishing a land opens a portal to the next one; it tags along if you fly past
 G.input = new Input(canvas);
 G.input.invert = settings.invert;
@@ -379,6 +381,8 @@ function flyCampaign(i = 0, hard = false) {
   if (G.started && !G.gameOver) return;
   const ch = CHAPTERS[i];
   if (!ch || !G.campaign.unlocked(i, hard)) { G.ui.notify(ch?.soon ? `📖 Chapter ${i + 1} is coming soon.` : `🔒 Clear chapter ${i} first.`, 'warn', 3, 2); return; }
+  const flip = G.started && G.zones.index !== zoneOf(ch); // on to another land: the old one turns over like a page (pageflip.js)
+  if (flip) G.pageflip.play(); // before the new land is built, so the page shows the old one
   if (!G.started) start(true);
   G.daily.end();
   G.rush.end();
