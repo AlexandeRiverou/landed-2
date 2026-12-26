@@ -163,6 +163,8 @@ export class DevMenu {
     const camp = section('Campaign');
     const campSave = (stars, text) => { G.campaign.save.stars = stars; try { localStorage.setItem('landed-campaign', JSON.stringify(G.campaign.save)); } catch { /* not kept */ } G.campaign.refresh(); G.ui.notify(text, 'info', 3, 2); };
     button(camp, '💀 Wake the boss', () => { if (G.campaign.on && G.campaign.phase === 'paint') { G.campaign.addPaint(G.campaign.goal); G.campaign.done = 4; G.campaign.wake(); } else G.ui.notify('Not painting a campaign chapter.', 'warn', 3, 2); }, 'Mid chapter: full meter, objectives done, the land\'s boss wakes up');
+    // Eraser gremlins (gremlins.js): a pack right ahead, on a patch painted for them.
+    button(camp, '✏️ Eraser gremlins', () => { const C = G.campaign; if (C.on && C.phase === 'paint' && !C.chapter.siege) { C.gremlins.spawnPack(true); this.close(); } else G.ui.notify('Not painting a campaign chapter.', 'warn', 3, 2); }, 'Mid chapter: a pack of eraser gremlins pops up 220 m ahead, scrubbing a freshly painted patch');
     button(camp, '📖 Open all chapters', () => campSave(Object.fromEntries(G.campaign.chapters.slice(0, -1).map((c) => [c.id, 1])), `Chapters 1 to ${G.campaign.chapters.length - 1} marked cleared (1 star each).`), 'Marks every chapter but the last cleared with 1 star, so all of them open');
     button(camp, '🌈 Play the ending', () => {
       const c = G.campaign;

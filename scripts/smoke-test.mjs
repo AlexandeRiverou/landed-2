@@ -8610,6 +8610,60 @@ try {
     }).catch((e) => ({ error: String(e) }));
     await ctx.close();
   }
+  // Eraser gremlins (gremlins.js): none in a chapter's first GREM.first s; a pack (the dev menu's, rolling none of the
+  // world's dice) pops up on painted land, scrubs it out and the meter drops, never below the last gate reached; a
+  // natural pack comes on painted land; bullets hurt and pop one in a splash of paint and a few points; a bullet landing
+  // near one sends it scurrying; once the boss wakes they all dig away.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const gp = await guard(await ctx.newPage());
+    await gp.goto(origin + '/');
+    await gp.waitForFunction(() => window.G && window.G.step && window.G.campaign, null, { timeout: 30000 });
+    camp.gremlins = await gp.evaluate(async () => {
+      const G = window.G, C = G.campaign, p = G.player, Gr = C.gremlins, { GREM } = await import('./src/gremlins.js'), { Vector3 } = await import('three'), out = {};
+      G.finds.off = true;
+      G.flyCampaign(0);
+      p.god = true;
+      const steps = (s) => { for (let k = 0; k < s * 30; k++) G.step(1 / 30); };
+      const shoot = (g, dx = 0, ground = false) => {
+        const x = g.pos.x + dx, z = g.pos.z, y = ground ? G.terrain.surfaceHeight(x, z) - 1 : g.pos.y + 4 * GREM.size;
+        const b = { mesh: { position: new Vector3() }, pos: new Vector3(x, y, z), vel: new Vector3(), life: 1, dmg: 1 };
+        p.bullets.push(b); G.step(1 / 30); return b;
+      };
+      out.wait = Gr.packT; out.first = GREM.first;
+      steps(1); out.early = Gr.list.length;
+      const keep = Math.random; let rolls = 0; Math.random = () => { rolls++; return keep(); };
+      try { out.made = Gr.spawnPack(true); } finally { Math.random = keep; }
+      out.rolls = rolls; out.markers = Gr.list.every((g) => g.marker);
+      const g0 = Gr.list[0], at = { x: g0.pos.x, z: g0.pos.z }, covBefore = C.paint.coverage(at.x, at.z, 15); // where it popped up
+      p.pos.addScaledVector(p.right, 1200); // away, so the brush doesn't paint over their scrubbing
+      steps(1); out.state = Gr.list.map((g) => g.state);
+      const rubOut = C.rubOut; let drop = 0; // the meter the scrubbing took (the brush keeps painting elsewhere meanwhile)
+      C.rubOut = (m2) => { const was = C.painted; rubOut.call(C, m2); drop += was - C.painted; };
+      try { steps(2); } finally { C.rubOut = rubOut; }
+      out.rub = { covBefore, covAfter: C.paint.coverage(at.x, at.z, 15), drop };
+      // Shot: a hit takes hit points and spends the bullet; enough of them pop it in paint.
+      Gr.list.forEach((g) => { g.rubT = 99; }); // nobody scrubs while this is measured
+      const hp0 = g0.hp, b = shoot(g0);
+      out.hit = { hp0, hp1: g0.hp, gone: !p.bullets.includes(b) };
+      const score = G.score;
+      for (let k = 0; k < 20 && g0.hp > 0; k++) shoot(g0);
+      out.kill = { dead: g0.hp <= 0 && g0.state !== 'scrub', score: G.score - score, popped: Gr.popped, cov: C.paint.coverage(g0.pos.x, g0.pos.z, 15) };
+      // A near miss on the ground sends another scurrying.
+      const g1 = Gr.list.find((g) => g !== g0 && g.state === 'scrub');
+      if (g1) { shoot(g1, 30, true); out.flee = g1.state; }
+      // A natural pack: on painted land round you, once the timer is up.
+      Gr.clear(); C.addPaint(C.paint.stamp(p.pos.x, p.pos.z, 520)); C.addPaint(C.goal * 0.05); Gr.packT = 0;
+      G.step(1 / 30); out.natural = Gr.list.length;
+      // The meter never drops below the last gate reached.
+      C.addPaint(Math.max(0, C.gate * C.goal - C.painted) + 1);
+      const floor = (C.told / 4) * C.goal; C.rubOut(1e12); out.floor = C.told >= 1 && C.painted === floor;
+      // The boss wakes: they dig away.
+      C.wake(); steps(1.5); out.away = Gr.list.length;
+      return out;
+    }).catch((e) => ({ error: String(e) }));
+    await ctx.close();
+  }
   report.camp = camp;
 
   // Achievements and the Trophy Room (achievements.js): a fresh context with 1 hidden coin and an old save (Loop won,
@@ -10349,6 +10403,7 @@ try {
     [(({ flight: f, won: c }) => f.wake === 'wake' && f.boss === 'harvestOwl' && f.bossPhase === 'boss' && f.done === 'done' && f.wonAtClear && f.ring && f.over && f.won && c.h1 === 'Chapter Clear!' && c.lines.includes('Chapter 1: The Gray Leaves · ⭐') && c.again === 'NEXT CHAPTER' && c.mode === '🛫 FREE FLIGHT' && c.cont && c.saved?.stars?.woods >= 1 && c.button.startsWith('📖 CAMPAIGN · ⭐'))(camp), `campaign: Lady Hootrude comes; beating her brings the colour back and clears the chapter with stars saved, NEXT CHAPTER and no Continue (${JSON.stringify({ flight: camp.flight, won: camp.won })})`],
     [(({ flight: f, shelf: sh }) => !f.pageEarly && f.page.shown && f.page.count === `📜 Lore 1/${sh.notes}` && f.page.title === sh.title && sh.read.join() === 'ch-woods' && sh.row && sh.chapters === 8 && sh.rising && sh.first === 1 && sh.last === 3 && sh.picked === 0 && sh.onlyChapters === null)(camp), `campaign: a chapter clear ends with its own lore note (one of the usual notes, vague in early chapters, stage 3 by the last) on the lore card once the banner is done, kept on the Lore shelf; chapter notes never turn up as finds out in the world (${JSON.stringify({ page: camp.flight.page, early: camp.flight.pageEarly, shelf: camp.shelf })})`],
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
+    [(({ gremlins: g }) => g && !g.error && g.wait === g.first && g.early === 0 && g.made >= 2 && g.rolls === 0 && g.markers && g.state.every((s) => s === 'scrub') && g.rub.covBefore > 0.8 && g.rub.covAfter < 0.4 && g.rub.drop > 0 && g.hit.hp1 < g.hit.hp0 && g.hit.gone && g.kill.dead && g.kill.score >= 30 && g.kill.popped === 1 && g.kill.cov > 0.5 && g.flee === 'flee' && g.natural >= 1 && g.floor && g.away === 0)(camp), `campaign: eraser gremlins pop up on painted land, scrub it out (the meter drops, never below the last gate), dodge near misses, pop in paint when shot and dig away once the boss wakes (${JSON.stringify(camp.gremlins)})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],
     [(({ finale: { fin: f } }) => f && f.finale && f.lap2 && Math.round(f.moonHp) === 25 && f.hint && f.size === 1.35 && f.radius === 216 && f.name === 'Grumbleglobe, the Big Frown' && f.aura === 'ff3a2a' && f.hit?.warn && f.hit.hurt > 0 && f.hit.hurt <= 12 && f.hit.passed && f.gap?.warn && f.gap.hurt === 0 && f.gap.passed && f.gap.paid >= 25 && f.seek?.wound && f.seek.n >= 2 && f.seek.a1 < f.seek.a0 && f.gust?.warned && f.gust.pushed > 5 && f.gust.hurt === 0 && f.chase > 20 && f.charge?.warned && f.charge.rammed > 100)(camp), `campaign: chapter 8's Grumbleglobe is the Big Frown, 1.35x bigger with a red aura, tougher (2.5x gadget hp): Sulk Rings glow first, cost a little hull in their plane and pay a dodge through their hole; Sulk Seekers hum first, then turn toward you; the Big Sigh breathes in, then pushes you away without harm; far off it rolls after you, and its Tantrum Charge shows a red line before it rams (${JSON.stringify(camp.finale?.fin)})`],
