@@ -8475,7 +8475,17 @@ try {
       F.lore = keep; out.picked = picked;
       return out;
     });
+    // NEXT CHAPTER turns the screen over like a sketchbook page (pageflip.js): a picture of the old land on a page that
+    // turns away over the new one, short, on real time, and it lets clicks through. A free flight doesn't flip.
+    const flips0 = await cp.evaluate(() => window.G.pageflip.count);
     await cp.click('#again');
+    camp.flip = await cp.evaluate(() => {
+      const F = window.G.pageflip, el = document.getElementById('pageflip'), cs = getComputedStyle(el);
+      return { n: F.count, active: F.active, shown: !el.classList.contains('hidden'), anim: el.classList.contains('turn') || el.classList.contains('fade'), clicks: cs.pointerEvents, z: +cs.zIndex };
+    });
+    camp.flip.base = flips0; camp.flip.n -= flips0;
+    await new Promise((r) => setTimeout(r, 1600));
+    camp.flip.after = await cp.evaluate(() => ({ active: window.G.pageflip.active, hidden: document.getElementById('pageflip').classList.contains('hidden') }));
     camp.next = await cp.evaluate(async () => {
       const G = window.G, C = G.campaign, o = G.objectives, { WASH } = await import('./src/paint.js');
       const out = { on: C.on, index: C.index, land: G.zones.current.name, over: G.gameOver, wash: WASH.value, open: !document.querySelector('#camp-panel .camp-chip[data-chapter="1"]').disabled };
@@ -8496,7 +8506,7 @@ try {
     await cp.click('#go-mode');
     camp.free = await cp.evaluate(async () => {
       const G = window.G, { WASH } = await import('./src/paint.js');
-      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden') };
+      return { on: G.campaign.on, over: G.gameOver, wash: WASH.value, badge: document.getElementById('camp-badge').classList.contains('hidden'), flips: G.pageflip.count };
     });
     // Chapter 8 (every chapter before it cleared): Grumbleglobe itself, no paint and no objectives, the planet comes
     // after the intro. Beat it and the ending plays: home to the Meadowlands, no enemies, no planes lost, the credit
@@ -10405,6 +10415,7 @@ try {
     [(({ next: n }) => n.woods.length >= 4 && n.woods.includes('hoop') && n.types.length === 3 && n.types.every((t) => t && t !== 'hoop' && t !== 'boss' && !n.woods.includes(t)))(camp), `campaign: chapter 2's objectives don't repeat chapter 1's (no easy first hoop, none of the types chapter 1 played) (${JSON.stringify({ woods: camp.next.woods, types: camp.next.types })})`],
     [(({ gremlins: g }) => g && !g.error && g.wait === g.first && g.early === 0 && g.made >= 2 && g.rolls === 0 && g.markers && g.state.every((s) => s === 'scrub') && g.rub.covBefore > 0.8 && g.rub.covAfter < 0.4 && g.rub.drop > 0 && g.hit.hp1 < g.hit.hp0 && g.hit.gone && g.kill.dead && g.kill.score >= 30 && g.kill.popped === 1 && g.kill.cov > 0.5 && g.flee === 'flee' && g.natural >= 1 && g.floor && g.away === 0)(camp), `campaign: eraser gremlins pop up on painted land, scrub it out (the meter drops, never below the last gate), dodge near misses, pop in paint when shot and dig away once the boss wakes (${JSON.stringify(camp.gremlins)})`],
     [(({ next: n, lost: l, free: f }) => n.on && n.index === 1 && n.land === 'Frozen Peaks' && !n.over && n.wash > 0.5 && n.open && l.h1 === 'Game Over' && l.again === 'RETRY CHAPTER' && l.lines.includes('% painted') && !f.on && !f.over && f.wash === 0 && f.badge)(camp), `campaign: NEXT CHAPTER flies chapter 2 in the Frozen Peaks, losing offers RETRY CHAPTER, and FREE FLIGHT leaves the campaign in full colour (${JSON.stringify({ next: camp.next, lost: camp.lost, free: camp.free })})`],
+    [(({ flip: f, next: n, free: fr }) => f.n === 1 && f.active && f.shown && f.anim && f.clicks === 'none' && f.z >= 50 && !f.after.active && f.after.hidden && n.land === 'Frozen Peaks' && fr.flips === f.base + 1)(camp), `campaign: NEXT CHAPTER turns the screen over like a sketchbook page onto the new land, gone within a second and letting clicks through; a free flight doesn't flip (${JSON.stringify({ flip: camp.flip, free: camp.free?.flips })})`],
     [(({ finale: f }) => !f.error && f.lockedPaint && f.open && f.start.on && f.start.land === 'Grumbleglobe' && f.start.phase === 'wake' && f.start.badge === '📖 Ch 8 · 💀 Grumbleglobe' && f.early && f.siege && f.phase === 'boss' && f.done === 'done' && f.won)(camp), `campaign: chapter 8 flies in Grumbleglobe with no painting, the planet itself comes after the intro, and beating it wins the chapter (${JSON.stringify(camp.finale)})`],
     [(({ finale: { fin: f } }) => f && f.finale && f.lap2 && Math.round(f.moonHp) === 25 && f.hint && f.size === 1.35 && f.radius === 216 && f.name === 'Grumbleglobe, the Big Frown' && f.aura === 'ff3a2a' && f.hit?.warn && f.hit.hurt > 0 && f.hit.hurt <= 12 && f.hit.passed && f.gap?.warn && f.gap.hurt === 0 && f.gap.passed && f.gap.paid >= 25 && f.seek?.wound && f.seek.n >= 2 && f.seek.a1 < f.seek.a0 && f.gust?.warned && f.gust.pushed > 5 && f.gust.hurt === 0 && f.chase > 20 && f.charge?.warned && f.charge.rammed > 100)(camp), `campaign: chapter 8's Grumbleglobe is the Big Frown, 1.35x bigger with a red aura, tougher (2.5x gadget hp): Sulk Rings glow first, cost a little hull in their plane and pay a dodge through their hole; Sulk Seekers hum first, then turn toward you; the Big Sigh breathes in, then pushes you away without harm; far off it rolls after you, and its Tantrum Charge shows a red line before it rams (${JSON.stringify(camp.finale?.fin)})`],
     [(({ finale: f, end: c }) => f.credits === 'credits' && f.finished && f.paint && f.home === 'Meadowlands' && f.badge === '🌈 The End' && ['HOME AGAIN', 'STARRING'].includes(f.card) && f.free && f.calm && f.over && c.h1 === 'The End' && c.lines.includes('Story complete!') && c.saved?.finished === true)(camp), `campaign: the ending flies home to the Meadowlands with no enemies and no planes lost, shows the credits, ends on THE END and unlocks the Rainbow Restorer paint (${JSON.stringify({ finale: camp.finale, end: camp.end })})`],
