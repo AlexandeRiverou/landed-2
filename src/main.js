@@ -33,6 +33,7 @@ import { PullUp } from './pullup.js';
 import { PhotoMode } from './photomode.js';
 import { ControlsMenu } from './controls.js';
 import { Gallery } from './gallery.js';
+import { StickerBook } from './stickers.js';
 import { WorldMap } from './worldmap.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
@@ -98,6 +99,7 @@ G.hangar.wearDecal(); // the boss decal you picked, now that the bosses beaten a
 G.rush.refresh(); // the rush row unlocks from the bosses beaten (the Trophy Room's list, loaded just now)
 G.postcards = new Postcards(G); // a painted postcard from each land on its first visit, and the Album (title card)
 G.worldmap = new WorldMap(G); // 🗺️ the World Map (pause card, Postcards Album): every land flown and what you found there
+G.stickers = new StickerBook(G); // 🌟 the Sticker Book (pause card, Boss Book): a sticker for every kind of enemy beaten
 G.gallery = new Gallery(G); // 🖼️ PHOTOS: Photo Mode shots kept on this device
 G.controls = new ControlsMenu(G); // 🎮 CONTROLS on the title and pause cards: every key, button and gesture
 G.damage = new Damage(G); // visible damage: smoke and sputters as the hull drops
@@ -193,7 +195,7 @@ fetch('VERSION.json')
   .catch(() => {});
 
 function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which greet you themselves
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.worldmap.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); G.campaign.close(); // a pad's A or Start can take off with a panel open
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.worldmap.close(); G.stickers.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); G.campaign.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
   G.audio.init();
   G.paused = false;
@@ -277,6 +279,7 @@ function endRun() {
   G.campaign.refresh();
   G.postcards.refresh();
   G.worldmap.flush(); // the World Map's log of this flight
+  G.stickers.flush(); // this flight's sticker counts
   $('gameover').classList.remove('hidden');
   G.recap.show();
   G.audio.setEngine(0, false);
@@ -286,7 +289,7 @@ function endRun() {
 // A fresh run in place, no reload: lives, score, level and perks, power-ups, enemies, the objective and the journey
 // all start over, in zone `zone`. With `keepZone` ("Continue") the journey stays on the lap it reached.
 function resetRun(zone, keepZone = false) {
-  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.worldmap.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); G.campaign.close();
+  G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.worldmap.close(); G.stickers.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); G.campaign.close();
   continuedFrom = keepZone ? G.zones.current.name : null;
   G.score = 0;
   G.stats.crashes = G.stats.kills = 0;
@@ -409,8 +412,8 @@ function setPaused(v) {
   if (!G.started || G.gameOver) return;
   G.paused = v;
   if (!v) G.input.clearQueued(); // nor one pushed while paused
-  if (!v) G.worldmap.close(); // a pad's B or the touch button can resume with the map open
-  else G.worldmap.flush();
+  if (!v) { G.worldmap.close(); G.stickers.close(); } // a pad's B or the touch button can resume with a panel open
+  else { G.worldmap.flush(); G.stickers.flush(); }
   $('pause').classList.toggle('hidden', !v);
   if (v) $('pause-quip').textContent = pick(T.pause);
   G.audio.setEngine(0, !v);
