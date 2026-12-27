@@ -1,7 +1,7 @@
-"""Draws the Landed app icon (a red low-poly plane over a faceted sky) and writes every size.
+"""Draws the Landed app icon (a red low-poly plane finishing a loop-the-loop) and writes every size.
 
 Usage: python3 scripts/make-icon.py <out-dir>   (needs Pillow)
-Writes icon-1024.png, shortcut-icon-512/256.png, shortcut-icon.ico (16-256, simplified art at 32 px and below),
+Writes icon-1024.png, shortcut-icon-512/256.png, shortcut-icon.ico (16-256, simpler art at 32 px and below),
 app-icon-184.jpg (Steam App Icon) and mac-icon.icns. Copy icon-1024.png, the .ico and the .icns into electron/build-resources/.
 """
 import math, random, sys, os
@@ -66,21 +66,50 @@ def plane_parts(T):
 
 SIL = [FUS, LWING, mirror(LWING), TAIL_L, mirror(TAIL_L), PROP, HUB]
 
-def render(size, detail=True, rounded=True, scale=1.0):
+def star(cx, cy, r, s):
+    k = r*0.28
+    return [((cx)*s, (cy-r)*s), ((cx+k)*s, (cy-k)*s), ((cx+r)*s, (cy)*s), ((cx+k)*s, (cy+k)*s),
+            ((cx)*s, (cy+r)*s), ((cx-k)*s, (cy+k)*s), ((cx-r)*s, (cy)*s), ((cx-k)*s, (cy-k)*s)]
+
+def bezier(p0, p1, p2, n=40):
+    return [((1-t)**2*p0[0] + 2*(1-t)*t*p1[0] + t*t*p2[0], (1-t)**2*p0[1] + 2*(1-t)*t*p1[1] + t*t*p2[1])
+            for t in (i/n for i in range(n+1))]
+
+def catmull(pts, n):
+    out = []
+    for i in range(1, len(pts)-2):
+        p0, p1, p2, p3 = pts[i-1], pts[i], pts[i+1], pts[i+2]
+        for k in range(n):
+            t = k/n; t2, t3 = t*t, t*t*t
+            out.append(tuple(0.5*((2*p1[j]) + (-p0[j]+p2[j])*t + (2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2 + (-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3) for j in (0, 1)))
+    out.append(pts[-2])
+    return out
+
+def ribbon(path, w0, w1, s):
+    """tapered ribbon polygon along a path (1024 space), widths in px"""
+    L, R = [], []
+    for i, (x, y) in enumerate(path):
+        a = path[max(0, i-1)]; b = path[min(len(path)-1, i+1)]
+        dx, dy = b[0]-a[0], b[1]-a[1]; n = math.hypot(dx, dy) or 1
+        nx, ny = -dy/n, dx/n
+        w = (w0 + (w1-w0)*i/(len(path)-1))/2
+        L.append(((x+nx*w)*s, (y+ny*w)*s)); R.append(((x-nx*w)*s, (y-ny*w)*s))
+    return L + R[::-1]
+
+GOLD = hexc('#ffc93a'); GOLD_D = hexc('#e8961c'); GOLD_L = hexc('#ffe9a0')
+
+def render(size, detail=2, rounded=True, scale=1.0):
+    """detail 2: full scene; 1: plane on plain sky; 0: plane only, bigger outline"""
     S = 1024 * SS
-    k = 1.0  # all coords in 1024 space
-    img = Image.new('RGBA', (S, S), (0,0,0,0))
-    # sky gradient
-    top, bot = hexc('#9ae8ff'), hexc('#2c86e0')
+    top, bot = hexc('#8fe6ff'), hexc('#2a74d8')
     grad = Image.new('RGBA', (1, 256))
     for i in range(256): grad.putpixel((0, i), lerp(top, bot, i/255))
-    sky = grad.resize((S, S), Image.BILINEAR)
-    d = ImageDraw.Draw(sky)
+    img = grad.resize((S, S), Image.BILINEAR)
+    d = ImageDraw.Draw(img)
     rnd = random.Random(7)
-    if detail:
+    if detail >= 2:
         # low-poly sky facets
-        N = 6; step = 1024 / N
-        pts = {}
+        N = 6; step = 1024 / N; pts = {}
         for i in range(N+1):
             for j in range(N+1):
                 jx = 0 if i in (0, N) else rnd.uniform(-40, 40)
@@ -90,53 +119,90 @@ def render(size, detail=True, rounded=True, scale=1.0):
             for j in range(N):
                 for tri in ((pts[i,j], pts[i+1,j], pts[i+1,j+1]), (pts[i,j], pts[i+1,j+1], pts[i,j+1])):
                     cy = sum(p[1] for p in tri)/3/S
-                    base = lerp(top, bot, max(0, min(1, cy)))
-                    d.polygon(tri, fill=shade(base, rnd.uniform(0.95, 1.05)))
-        # clouds (faceted)
+                    d.polygon(tri, fill=shade(lerp(top, bot, max(0, min(1, cy))), rnd.uniform(0.95, 1.05)))
+        # low-poly sun with soft rays, top left
+        sx, sy, sr = 190, 190, 120
+        glow = Image.new('L', (S, S), 0); gd = ImageDraw.Draw(glow)
+        for i in range(12):
+            a0 = math.radians(i*30 + 8); a1 = math.radians(i*30 + 20)
+            gd.polygon([(sx*SS, sy*SS), ((sx+560*math.cos(a0))*SS, (sy+560*math.sin(a0))*SS),
+                        ((sx+560*math.cos(a1))*SS, (sy+560*math.sin(a1))*SS)], fill=70)
+        gd.ellipse(((sx-200)*SS, (sy-200)*SS, (sx+200)*SS, (sy+200)*SS), fill=90)
+        glow = glow.filter(ImageFilter.GaussianBlur(18*SS))
+        warm = Image.new('RGBA', (S, S), hexc('#fff3b0')); warm.putalpha(glow)
+        img = Image.alpha_composite(img, warm); d = ImageDraw.Draw(img)
+        poly = [((sx + sr*math.cos(math.radians(i*36 + 9)))*SS, (sy + sr*math.sin(math.radians(i*36 + 9)))*SS) for i in range(10)]
+        for i in range(10):
+            d.polygon([(sx*SS, sy*SS), poly[i], poly[(i+1) % 10]], fill=hexc('#ffe36a') if i % 2 else hexc('#ffd23a'))
+        # a puffy cloud, bottom right
         def cloud(cx, cy, w):
-            # puffy low-poly cloud: three faceted hexagon puffs on a flat base
-            puffs = [(-0.28, 0.06, 0.24), (0.02, -0.10, 0.32), (0.30, 0.08, 0.22)]
-            for k, (ox, oy, r) in enumerate(puffs):
+            for ox, oy, r in [(-0.28, 0.06, 0.24), (0.02, -0.10, 0.32), (0.30, 0.08, 0.22)]:
                 px, py, rr = cx + ox*w, cy + oy*w, r*w
                 hexp = [((px + rr*math.cos(math.radians(30 + 60*i)))*SS, (py + rr*math.sin(math.radians(30 + 60*i)))*SS) for i in range(6)]
-                c0 = (px*SS, py*SS)
                 for i in range(6):
-                    tri = [c0, hexp[i], hexp[(i+1) % 6]]
-                    lit = 1.0 if i in (3, 4, 5) else 0.93
-                    d.polygon(tri, fill=shade(hexc('#ffffff'), lit) if lit == 1.0 else hexc('#e6f3ff'))
-            base = [((cx - 0.5*w)*SS, (cy + 0.12*w)*SS), ((cx + 0.5*w)*SS, (cy + 0.12*w)*SS), ((cx + 0.5*w)*SS, (cy + 0.24*w)*SS), ((cx - 0.5*w)*SS, (cy + 0.24*w)*SS)]
-            d.polygon(base, fill=hexc('#e6f3ff'))
-        cloud(215, 255, 260)
-        cloud(850, 600, 200)
+                    d.polygon([(px*SS, py*SS), hexp[i], hexp[(i+1) % 6]], fill=hexc('#ffffff') if i in (3, 4, 5) else hexc('#e6f3ff'))
+            d.polygon([((cx-0.5*w)*SS, (cy+0.12*w)*SS), ((cx+0.5*w)*SS, (cy+0.12*w)*SS),
+                       ((cx+0.5*w)*SS, (cy+0.24*w)*SS), ((cx-0.5*w)*SS, (cy+0.24*w)*SS)], fill=hexc('#e6f3ff'))
+        cloud(860, 640, 190)
         # low-poly hills
-        hill = [(0,1024),(0,820),(150,760),(310,800),(470,735),(640,790),(800,720),(1024,780),(1024,1024)]
+        hill = [(0,1024),(0,850),(150,790),(310,830),(470,770),(640,820),(800,750),(1024,800),(1024,1024)]
         H = [(x*SS, y*SS) for x, y in hill]
         d.polygon(H, fill=hexc('#5cc35a'))
         for a in range(1, len(hill)-2):
-            tri = [H[a], H[a+1], ((hill[a][0]+hill[a+1][0])/2*SS, 1024*SS)]
-            d.polygon(tri, fill=hexc('#46a84a') if a % 2 else hexc('#6fd164'))
-    img = sky
-    # plane
-    cx, cy, ang = 512, 500, math.radians(45)
-    psc = 0.98 * scale
+            d.polygon([H[a], H[a+1], ((hill[a][0]+hill[a+1][0])/2*SS, 1024*SS)], fill=hexc('#46a84a') if a % 2 else hexc('#6fd164'))
+    # plane placement
+    (cx, cy), ang = ((610, 440) if detail >= 2 else (512, 500)), math.radians(45)
+    psc = (0.74 if detail >= 2 else 1.0) * scale
+    ca, sa = math.cos(ang), math.sin(ang)
+    fx, fy = sa, -ca          # flight direction (nose)
+    wx, wy = ca, sa           # wing direction
+    def W(lx, ly):            # local plane coords -> 1024 space
+        return (cx + (lx*ca - ly*sa)*psc, cy + (lx*sa + ly*ca)*psc)
     T = build(psc, cx, cy, ang, SS)
-    Ts = build(psc, cx + 34, cy + 46, ang, SS)
+    Ts = build(psc, cx + 30, cy + 42, ang, SS)
+    if detail >= 2:
+        # a looping contrail from the tail: the plane just flew a loop-the-loop
+        tx, ty = W(0, 300)
+        ctrl = [(tx + fx*20, ty + fy*20), (tx, ty), (330, 700), (200, 715), (115, 600), (140, 450),
+                (260, 395), (365, 470), (350, 620), (265, 780), (165, 945), (80, 1090), (40, 1160)]
+        path = catmull(ctrl, 14)
+        trail = Image.new('RGBA', (S, S), (0, 0, 0, 0)); td = ImageDraw.Draw(trail)
+        td.polygon(ribbon(path, 34, 14, SS), fill=(255, 255, 255, 170))
+        # low-poly smoke puffs along the trail, growing and fading as they drift
+        for i in range(3, len(path), 5):
+            k = i / len(path)
+            x, y = path[i]; r = 20 + 30*k; a = int(235 - 110*k)
+            hexp = [((x + r*math.cos(math.radians(i*17 + 60*j)))*SS, (y + r*math.sin(math.radians(i*17 + 60*j)))*SS) for j in range(6)]
+            for j in range(6):
+                td.polygon([(x*SS, y*SS), hexp[j], hexp[(j+1) % 6]], fill=(255, 255, 255, a) if j % 2 else (226, 240, 255, a))
+        img = Image.alpha_composite(img, trail); d = ImageDraw.Draw(img)
+        # gold stars to collect along the loop
+        for (x, y, r) in [(128, 520, 30), (300, 410, 26), (360, 545, 22)]:
+            d.polygon(star(x, y, r + 6, SS), fill=hexc('#1b2440'))
+            d.polygon(star(x, y, r, SS), fill=GOLD)
+            d.polygon([(x*SS, (y-r)*SS), ((x+r*0.28)*SS, (y-r*0.28)*SS), (x*SS, y*SS), ((x-r*0.28)*SS, (y-r*0.28)*SS)], fill=GOLD_L)
     # shadow
     sh = Image.new('L', (S, S), 0); sd = ImageDraw.Draw(sh)
     for p in SIL: sd.polygon(Ts(p), fill=255)
     sh = sh.filter(ImageFilter.GaussianBlur(10*SS))
     shadow = Image.new('RGBA', (S, S), (16, 40, 90, 0)); shadow.putalpha(sh.point(lambda v: int(v*0.38)))
     img = Image.alpha_composite(img, shadow)
-    # outline (dilated silhouette)
-    m = Image.new('L', (S, S), 0); md = ImageDraw.Draw(m)
-    for p in SIL: md.polygon(T(p), fill=255)
-    ow = (14 if detail else 26) * SS * (1/scale if scale > 1 else 1)
-    m = m.filter(ImageFilter.GaussianBlur(ow/2)).point(lambda v: 255 if v > 18 else 0)
-    outline = Image.new('RGBA', (S, S), hexc('#1b2440')); outline.putalpha(m)
-    img = Image.alpha_composite(img, outline)
+    ow = (14 if detail >= 2 else 24) * SS
+
+    def outlined(polys):
+        m = Image.new('L', (S, S), 0); md = ImageDraw.Draw(m)
+        for p in polys: md.polygon(p, fill=255)
+        m = m.filter(ImageFilter.GaussianBlur(ow/2)).point(lambda v: 255 if v > 18 else 0)
+        o = Image.new('RGBA', (S, S), hexc('#1b2440')); o.putalpha(m)
+        return o
+    img = Image.alpha_composite(img, outlined([T(p) for p in SIL]))
     pd = ImageDraw.Draw(img)
     for poly, col in plane_parts(T): pd.polygon(poly, fill=col)
-    # rounded corners mask
+    if detail >= 2:
+        sd2 = ImageDraw.Draw(img)
+        for (x, y, r, c) in [(830, 175, 34, '#ffffff'), (905, 300, 20, '#fff3b0'), (705, 110, 18, '#ffffff'),
+                             (150, 560, 22, '#fff3b0'), (330, 905, 16, '#ffffff'), (930, 470, 14, '#ffffff')]:
+            sd2.polygon(star(x, y, r, SS), fill=hexc(c))
     if rounded:
         mask = Image.new('L', (S, S), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, S-1, S-1), radius=190*SS, fill=255)
@@ -156,8 +222,8 @@ if __name__ == '__main__':
     sizes = [16, 24, 32, 48, 64, 128, 256]
     frames = []
     for s in sizes:
-        small = s <= 32
-        frames.append(render(s, detail=not small, scale=1.12 if small else 1.0))
+        lvl = 0 if s <= 16 else 1 if s <= 32 else 2
+        frames.append(render(s, detail=lvl, scale=1.12 if lvl == 0 else 1.0))
     frames[-1].save(f'{out}/shortcut-icon.ico', format='ICO', sizes=[(s, s) for s in sizes],
                     append_images=frames[:-1])
     # macOS: ICNS for the Steam "Mac Icon" box and the desktop build
