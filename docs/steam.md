@@ -11,7 +11,7 @@ What the desktop build does today:
   (`P` / `Esc`). In a browser they stay hidden.
 - Applies the GPU switches the Steam overlay needs, but only when Steam launches the game.
 
-What it doesn't do yet: Steamworks (achievements, cloud saves, the Steamworks API), an app icon,
+What it doesn't do yet: Steamworks (achievements, cloud saves, the Steamworks API)
 or a signed and notarized macOS app. See [Follow-ups](#follow-ups).
 
 ## Where things live
@@ -56,8 +56,19 @@ These are plain folders, not installers. Steam installs them for the player.
 **Version.** The app's version is `RELEASE_VERSION` if that is a semver (a leading `v` is dropped), otherwise
 `"version"` from the root `package.json`.
 
-**Icon.** There is no icon yet, so you get Electron's default. Drop a square 1024 px `icon.png` into
-`electron/build-resources/` (create the folder) and the next build picks it up.
+**Icon.** `electron/build-resources/` holds the app icon: `icon.png` (1024 px master, used for Linux),
+`icon.ico` (Windows, 16 to 256 px, with simplified art at 32 px and below so it still reads) and `icon.icns` (macOS).
+electron-builder picks them up on every build. `scripts/make-icon.py <out-dir>` (Python 3 + Pillow) redraws them,
+plus the Steamworks files below.
+
+**Steamworks icons** (App Admin, Assets; see Valve's
+[Community and Client Icons](https://partner.steamgames.com/doc/store/assets/community) page):
+
+| Steamworks box | File from `make-icon.py` | Rule |
+| --- | --- | --- |
+| Shortcut Icon | `shortcut-icon-512.png` (or `shortcut-icon.ico`) | 256 or 512 px, ICO or PNG |
+| App Icon | `app-icon-184.jpg` | 184 x 184 JPG, no transparency |
+| Mac Icon | `mac-icon.icns` | ICNS |
 
 ## Get it from CI or a release
 
@@ -243,7 +254,8 @@ Things Steam asks for before you can release. Check the partner site for the ful
 - [ ] A build uploaded, set live on a branch, installed and played through the Steam client on each OS.
 - [ ] Linux build tested on the Steam Linux Runtime / Steam Deck (sandbox, see above).
 - [ ] macOS build signed and notarized (or drop the macOS depot for launch).
-- [ ] An app icon (`electron/build-resources/icon.png`).
+- [x] An app icon (`electron/build-resources/`).
+- [ ] Shortcut, App and Mac icons uploaded in Steamworks (files from `scripts/make-icon.py`).
 - [ ] Store page: description, capsule images, screenshots (Photo Mode, `V` in-game, saves 1920 px+ PNGs), trailer, tags, system requirements, content survey,
       price.
 - [ ] Store page and build review by Valve, and the "coming soon" period before release.
@@ -269,7 +281,6 @@ Not done yet, in rough priority order:
 
 - **Vendor the Fredoka font** into the build so the desktop app keeps the web look (right now it falls back, because
   remote fonts are blocked).
-- **App icon.**
 - **macOS signing and notarization** in CI. Turn on electron-builder's asar integrity fuse at the same time as real
   signing.
 - **Steamworks** (achievements, overlay, the Steam API) through steamworks.js. The plan is written up at the
