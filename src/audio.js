@@ -134,6 +134,9 @@ export class Sfx {
     for (let i = 0; i < 16; i++) this.noise(0.05, { vol: 0.1, freq: 2000 + Math.random() * 2500, delay: i * 0.045 + Math.random() * 0.03 });
     this.tone(500, 0.6, { type: 'triangle', vol: 0.06, slide: 300 });
   }
+  // Menu buttons: a soft tick when one is pointed at or focused, a gentle two-note press when it's chosen.
+  hover() { this.tone(1568, 0.05, { type: 'triangle', vol: 0.025 }); }
+  press() { this.tone(784, 0.09, { type: 'triangle', vol: 0.06, slide: 200 }); this.tone(1175, 0.14, { type: 'sine', vol: 0.035, delay: 0.035 }); }
   sad() { [392, 370, 349, 330].forEach((f, i) => this.tone(f, i === 3 ? 0.7 : 0.3, { type: 'sawtooth', vol: 0.07, delay: i * 0.3, slide: i === 3 ? -40 : 0 })); }
 
   toggleMute() {

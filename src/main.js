@@ -37,7 +37,7 @@ import { StickerBook } from './stickers.js';
 import { WorldMap } from './worldmap.js';
 import { pick, T } from './texts.js';
 import { installCurvature } from './curve.js';
-import { installDesktop } from './desktop.js';
+import { installDesktop, desktop } from './desktop.js';
 import { Mutators } from './mutators.js';
 import { Aces } from './aces.js';
 import { Missiles } from './missiles.js';
@@ -194,16 +194,52 @@ fetch('VERSION.json')
   .then((v) => { if (v) $('build-info').textContent = `Build ${v.version} · ${new Date(v.builtAt).toLocaleString()}`; })
   .catch(() => {});
 
+// Sound on the menus. Browsers keep audio off until the first key, click or tap, so the title card's music and the
+// button sounds start on that first input (the desktop build may play at once, see the end of this file). The title
+// plays its own 'menu' tune; take-off hands it to the land's music (music.js setMood fades one into the other).
+let audioReady = false;
+function audioUp(menu = !G.started) {
+  G.audio.init();
+  if (audioReady || !G.audio.music) return;
+  audioReady = true;
+  if (!settings.music && G.audio.music.enabled) G.audio.music.toggle(); // a saved "music off" holds from the start
+  if (menu) G.audio.music.setMood('menu');
+}
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown']; // the inputs a browser lets start audio
+function firstInput() {
+  audioUp();
+  if (G.audio.ctx?.state === 'running') for (const ev of GESTURES) removeEventListener(ev, firstInput, true);
+}
+for (const ev of GESTURES) addEventListener(ev, firstInput, true);
+
+// Menu button sounds (title, pause and Game Over cards and their panels, all shown while paused; never mid-flight):
+// a tick when a button is pointed at or focused (keys and pads move the focus), a press when it's chosen. Capture, so
+// TAKE OFF still sounds before it unpauses.
+const MENU_BTN = 'button, [role="button"]';
+let hovered = null, pressedAt = -Infinity;
+function menuHover(b) {
+  if (b === hovered) return;
+  hovered = b;
+  if (b && !b.disabled && G.paused) G.audio.hover();
+}
+addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') menuHover(e.target?.closest?.(MENU_BTN) || null); });
+addEventListener('pointerdown', () => { pressedAt = performance.now(); }, true);
+// a tap focuses the button it presses: that's a press, not a hover
+addEventListener('focusin', (e) => { if (performance.now() - pressedAt > 600) menuHover(e.target?.closest?.(MENU_BTN) || null); });
+addEventListener('click', (e) => {
+  const b = e.target?.closest?.(MENU_BTN);
+  if (b && !b.disabled && G.paused) { hovered = b; G.audio.press(); }
+}, true);
+
 function start(daily = false) { // daily: a Daily Flight or a Boss Rush, which greet you themselves
   G.hangar.close(); G.achievements.close(); G.bossbook.close(); G.postcards.close(); G.worldmap.close(); G.stickers.close(); G.gallery.close(); G.controls.close(); G.mutators.close(); G.campaign.close(); // a pad's A or Start can take off with a panel open
   $('title').classList.add('hidden');
-  G.audio.init();
+  audioUp(false); // a pad's take-off can be the first input: no menu tune then, straight to the land's music
   G.paused = false;
   G.input.clearQueued(); // a stunt pushed on the title card doesn't fire on take-off
   if (!G.started) {
     G.mutators.arm(); // the boot run flies with the picks on the title card (a Daily Flight or a rush re-arms off)
     G.started = true;
-    if (!settings.music && G.audio.music?.enabled) G.audio.music.toggle();
     const remembered = [settings.invert && 'pitch inverted', !settings.music && 'music off', settings.muted && 'sound off'].filter(Boolean);
     if (remembered.length) G.ui.notify(`Remembered: ${remembered.join(', ')}. (I / N / M to change)`, 'info', 4, 1);
     $('relax-btn').classList.remove('hidden');
@@ -438,6 +474,7 @@ function toTitle() {
   $('relax-btn').classList.add('hidden');
   G.audio.setEngine(0, false);
   G.audio.music?.duck(false);
+  G.audio.music?.setMood('menu'); // the title card's own tune again
   G.progress.showBest();
   G.zones.showFurthest();
   G.hangar.refresh(); G.achievements.refresh(); G.bossbook.refresh(); G.rush.refresh(); G.campaign.refresh(); G.postcards.refresh(); G.daily.refresh();
@@ -464,6 +501,7 @@ $('rush-marathon').addEventListener('click', () => flyRush('marathon'));
 $('go-mode').addEventListener('click', switchMode);
 $('relax-btn').addEventListener('click', (e) => { setRelax(!G.relax); e.currentTarget.blur(); }); // blur: Space must keep shooting, not re-click
 installDesktop(); // desktop (Electron) build only: Quit and Fullscreen buttons on the title and pause cards
+if (desktop) audioUp(); // the desktop build lets audio play without a first input: the menu music starts at boot
 G.input.on('KeyR', () => setRelax(!G.relax));
 G.input.on('KeyV', () => G.photo.enter()); // leaving is photomode.js's own (it holds the keyboard)
 const flyAgainKey = () => { if (performance.now() - overAt >= KEY_LOCK_MS) flyAgain(); }; // flyAgain: only on the Game Over card
