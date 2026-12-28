@@ -207,9 +207,8 @@ Set these in GitHub, under **Settings → Secrets and variables → Actions**:
 
 | Name | Kind | What it is |
 | --- | --- | --- |
-| `STEAM_USERNAME` | secret | The builder account's user name. |
-| `STEAM_PASSWORD` | secret | The builder account's password. |
-| `STEAM_CONFIG_VDF` | secret | The builder account's Steam login file, base64 encoded (see below). |
+| `STEAMLOGINUSERNAME1` | secret | The builder account's user name. |
+| `STEAMLOGINFILE1` | secret | The builder account's Steam login file (`config.vdf`), base64 encoded (see below). |
 | `STEAM_APP_ID` | variable (or secret) | The App ID. |
 | `STEAM_DEPOT_WINDOWS` | variable (or secret) | The Windows depot ID. |
 | `STEAM_DEPOT_LINUX` | variable (or secret) | The Linux depot ID. |
@@ -233,7 +232,7 @@ Steam Guard code:
      `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\steamcmd\config\config.vdf")) | Set-Clipboard`
    - Linux: `base64 -w0 ~/Steam/config/config.vdf` (or `config/config.vdf` next to steamcmd)
    - macOS: `base64 -i ~/Library/Application\ Support/Steam/config/config.vdf`
-5. Paste it as the `STEAM_CONFIG_VDF` secret. Don't save it in a file in the repo or anywhere else: it lets anyone log
+5. Paste it as the `STEAMLOGINFILE1` secret. Don't save it in a file in the repo or anywhere else: it lets anyone log
    in as the builder account.
 
 If a run later fails asking for a new Steam Guard code, or with "License expired", log in again with steamcmd on your
