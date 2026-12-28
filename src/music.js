@@ -107,6 +107,19 @@ export const MOODS = {
   },
 };
 
+// The title card's tune: warm and unhurried, a little melody over soft chords while you choose where to fly. Not a
+// land's mood, so it's kept apart from MOODS (the moods the zones pick from); moodOf finds either.
+export const MENU_MOOD = {
+  root: 53, len: 10, bright: 1100, beat: 0.5, pluckEvery: [2, 4], scale: MAJ, home: 'motif', bass: -12,
+  tex: { motif: 3, plucks: 2, pads: 2, arp: 1 }, pads: ['home', 'warm', 'airy'],
+  progs: [
+    [[0, 4, 7, 14], [9, 12, 16, 19], [5, 9, 12, 16], [7, 11, 14, 19]],   // Fadd9 Dm7 Bbmaj7 C
+    [[5, 9, 12, 16], [4, 7, 11, 14], [2, 5, 9, 12], [7, 11, 14, 17]],    // Bbmaj7 Am7 Gm7 C7
+    [[0, 7, 11, 16], [5, 12, 16, 21], [2, 9, 12, 17], [7, 14, 16, 19]],  // Fmaj7 Bbmaj7 Gm7 C6sus
+  ],
+};
+export const moodOf = (name) => (name === 'menu' ? MENU_MOOD : MOODS[name]);
+
 // Pad colours: [oscillator, detune (cents), volume, octave offset] per layer. All soft waveforms, no saws.
 export const PADS = {
   home: [['triangle', -6, 0.035, 0], ['sine', 7, 0.045, 0]], // the original pad
@@ -143,7 +156,7 @@ function makeMotif(scale) {
 // The next section, after `prev` (or the mood's signature section if the mood just started).
 // Pure apart from the dice, so the smoke test can roll it many times.
 export function pickSection(moodName, prev) {
-  const m = MOODS[moodName], n = prev ? prev.n + 1 : 0;
+  const m = moodOf(moodName), n = prev ? prev.n + 1 : 0;
   let s;
   if (!prev || prev.mood !== moodName) s = { mood: moodName, progression: 0, texture: m.home, pad: 'home', shift: 0, bright: 1 };
   else {
@@ -201,6 +214,7 @@ export class Music {
     this.delay.connect(fb);
     fb.connect(this.delay);
     this.delay.connect(this.tone);
+    this.newBus(); // every note goes through the current bus, so a handoff can fade out what's still ringing
 
     this.moodName = 'day';
     this.mood = MOODS.day;
@@ -235,12 +249,42 @@ export class Music {
   }
 
   // The filter glides to the new colour now; the new mood's first section starts with the next chord.
+  // Into or out of the title card's 'menu' tune, the music hands off at once instead: what's still ringing fades out
+  // over a second or so (the reverb tail carries it) and the new mood's signature section starts right away.
   setMood(name) {
-    const m = MOODS[name];
+    const m = moodOf(name);
     if (!m || m === this.mood) return;
+    const handoff = (name === 'menu') !== (this.moodName === 'menu');
     this.mood = m;
     this.moodName = name;
-    this.tone.frequency.setTargetAtTime(m.bright, this.ctx.currentTime, 3);
+    this.tone.frequency.setTargetAtTime(m.bright, this.ctx.currentTime, handoff ? 1 : 3);
+    if (handoff) this.restart();
+  }
+
+  // Fresh buses for the notes to come; the old ones fade to silence and are let go.
+  newBus() {
+    const old = [this.bus, this.echo].filter(Boolean), t = this.ctx.currentTime;
+    for (const g of old) {
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + 1.2);
+      setTimeout(() => g.disconnect(), 1500);
+    }
+    this.bus = this.ctx.createGain();
+    this.bus.connect(this.tone);
+    this.echo = this.ctx.createGain();
+    this.echo.connect(this.delay);
+  }
+
+  restart() {
+    this.newBus();
+    const now = this.ctx.currentTime;
+    this.section = null;
+    this.inSection = 0;
+    this.played = [];
+    this.motifOf = null;
+    this.nextChord = now + 0.15;
+    this.nextNote = now + 1.5;
   }
 
   update() {
@@ -260,7 +304,7 @@ export class Music {
       this.inSection = 0;
       this.tone.frequency.setTargetAtTime(this.mood.bright * this.section.bright, t, 3);
     }
-    const s = this.section, m = MOODS[s.mood];
+    const s = this.section, m = moodOf(s.mood);
     const chord = m.progs[s.progression][this.inSection++];
     this.chordIndex++;
     this.played.push({ t, chord, section: s });
@@ -276,7 +320,7 @@ export class Music {
   }
 
   bassNote(s, chord) {
-    let b = s.root + chord[0] + (MOODS[s.mood].bass ?? -24);
+    let b = s.root + chord[0] + (moodOf(s.mood).bass ?? -24);
     while (b < 31) b += 12; // key changes never push the bass below a low B
     return b;
   }
@@ -291,7 +335,7 @@ export class Music {
   playNote(t) {
     const at = this.chordAt(t);
     if (!at) return 1;
-    const s = at.section, m = MOODS[s.mood], chord = at.chord;
+    const s = at.section, m = moodOf(s.mood), chord = at.chord;
     switch (s.texture) {
       case 'plucks': { // the original: random pentatonic notes over the chord root, through the echo
         const note = s.root + chord[0] + MAJ[Math.floor(Math.random() * 5)] + (Math.random() < 0.5 ? 12 : 24);
@@ -341,8 +385,8 @@ export class Music {
     g.gain.exponentialRampToValueAtTime(vol, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
     o.connect(g);
-    g.connect(this.tone);
-    if (echo) g.connect(this.delay);
+    g.connect(this.bus);
+    if (echo) g.connect(this.echo);
     o.start(t);
     o.stop(t + decay + 0.1);
   }
@@ -357,7 +401,7 @@ export class Music {
     g.gain.setValueAtTime(vol, t + hold);
     g.gain.linearRampToValueAtTime(0, t + hold + release);
     o.connect(g);
-    g.connect(this.tone);
+    g.connect(this.bus);
     o.start(t);
     o.stop(t + hold + release + 0.1);
   }

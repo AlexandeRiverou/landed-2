@@ -8741,7 +8741,8 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
     await ctx.addInitScript(() => {
       window.__steamCalls = [];
-      window.landedDesktop = { steam: { unlock: (n) => window.__steamCalls.push(n), sync: (l) => window.__steamCalls.push(`sync:${l.join('+')}`) } };
+      window.__steamStats = [];
+      window.landedDesktop = { steam: { unlock: (n) => window.__steamCalls.push(n), sync: (l) => window.__steamCalls.push(`sync:${l.join('+')}`), stats: (o) => window.__steamStats.push(o) } };
       if (localStorage.getItem('landed.achievements') === null) {
         localStorage.setItem('landed.coins', '1');
         localStorage.setItem('landed.achievements', JSON.stringify({ v: 1, won: { loop: 1764300000000, bogus: 5 }, seen: ['loop'], n: { butter: 9, kills: 0, par: 0 }, set: { stunts: [], powerups: [], bosses: [], lands: [] } }));
@@ -8753,6 +8754,15 @@ try {
     await ap.evaluate(() => { window.G.finds.off = true; });
     const btn = () => ap.evaluate(() => [...document.querySelectorAll('#title .menu-btn')].map((b) => b.textContent));
     ach.boot = await ap.evaluate(() => { const A = window.G.achievements; return { ids: A.unlockedIds().join(), total: A.total, steam: window.__steamCalls.join(), toast: A.queue.length, isNew: document.querySelector('#title .trophy-btn').classList.contains('has-new') }; });
+    // Steam stats (the desktop build under Steam): one send at boot with every stat, whole numbers; the API names fit the
+    // patterns electron/main.js accepts (ACH_..., STAT_...), and no two achievements share one.
+    ach.stats0 = await ap.evaluate(async () => {
+      const { ACHIEVEMENTS, SCORE_STATS } = await import('./src/achievements.js');
+      const names = ACHIEVEMENTS.map((a) => a.steam), stats = [...ACHIEVEMENTS.filter((a) => a.stat).map((a) => a.stat), ...SCORE_STATS.map((s) => s.stat)];
+      const last = window.__steamStats.at(-1) || {};
+      return { sends: window.__steamStats.length, last, names: names.every((n) => /^ACH_[A-Z0-9_]{1,48}$/.test(n)) && new Set(names).size === names.length,
+        statNames: stats.every((n) => /^STAT_[A-Z0-9_]{1,48}$/.test(n)), covered: stats.every((n) => Number.isInteger(last[n])) && Object.keys(last).length === new Set(stats).size };
+    });
     ach.title = await btn();
     ach.play = await ap.evaluate(() => {
       const G = window.G, A = G.achievements, p = G.player;
@@ -8769,6 +8779,7 @@ try {
       return { ids: A.unlockedIds().join(), butter: A.state.n.butter, bosses: A.state.set.bosses.join(), powerups: A.progress('candy'), queued: A.queue.length,
         toast: toast.classList.contains('show') ? toast.textContent : '', steam: window.__steamCalls.slice(1).join() };
     });
+    ach.stats1 = await ap.evaluate(() => { const before = window.__steamStats.length; window.G.achievements.check(); return { last: window.__steamStats.at(-1) || {}, again: window.__steamStats.length - before }; });
     await ap.click('#title .trophy-btn');
     ach.room = await ap.evaluate(() => {
       const el = document.getElementById('trophies'), t = [...el.querySelectorAll('.trophy')];
@@ -10547,6 +10558,9 @@ try {
     [sb.open.open && sb.open.cells === sb.boot.total && sb.open.got === 1 && sb.open.gaps === sb.boot.total - 1 && sb.open.fresh === 1 && sb.open.drone?.includes('Angry Drone') && sb.open.drone?.includes('×2') && sb.open.gap?.startsWith('?') && sb.open.gap?.includes('???') && !sb.open.dot && sb.closed.book && sb.closed.paused && sb.fromBook.open && sb.fromBook.fresh === 0 && sb.bookAfter.book && sb.bookAfter.boss && sb.reloaded.count === 1 && sb.reloaded.times === 2 && sb.reloaded.fresh === 0, `sticker book: the pause button opens the stickers with gaps for the rest and the new one peeling in once, Escape closes only the book, the Boss Book opens it too, and it survives a reload (${JSON.stringify({ open: sb.open, closed: sb.closed, fromBook: sb.fromBook, bookAfter: sb.bookAfter, reloaded: sb.reloaded })})`],
     [wm.closed.map && wm.closed.paused && wm.album.map && wm.album.here === '2' && wm.albumAfter.map && wm.albumAfter.album && wm.rush.same && wm.reloaded.count === 3 && wm.reloaded.canyon === '2/2/1/1/lavaSerpent' && wm.reloaded.last === 'Canyon Country', `world map: Escape closes only the map, the Album opens it too, a Boss Rush logs nothing, and the log survives a reload (${JSON.stringify({ closed: wm.closed, album: wm.album, albumAfter: wm.albumAfter, rush: wm.rush, reloaded: wm.reloaded })})`],
     [!ach.extra.early && ach.extra.hollow && ach.extra.meteor && !ach.extra.planesBefore && ach.extra.planes && ach.extra.bossDesc.includes('Grumbleglobe included') && ach.extra.bossDesc.includes('1/'), `achievements: Inside Job after 5 s in a hollow mountain (not sooner), Meteor Smasher, Full Hangar with every plane, and Nothing Left to Fight counts Grumbleglobe (${JSON.stringify(ach.extra)})`],
+    [ach.stats0.sends === 1 && ach.stats0.names && ach.stats0.statNames && ach.stats0.covered && ach.stats0.last.STAT_BUTTER_LANDINGS === 9 && ach.stats0.last.STAT_BOSSES === 0
+      && ach.stats1.last.STAT_BUTTER_LANDINGS === 10 && ach.stats1.last.STAT_BOSSES === 1 && ach.stats1.last.STAT_ALL_BOSSES === 1 && ach.stats1.last.STAT_POWERUPS === 1 && ach.stats1.again === 0,
+    `achievements: Steam gets every stat once at boot and again only when one moves, with valid API names (${JSON.stringify({ s0: ach.stats0, s1: ach.stats1 })})`],
     [ach.reloaded.ids === ach.play.ids && ach.reloaded.butter === 10 && ach.reloaded.sync.split('+').length === 6, `achievements: everything won survives a reload (${JSON.stringify(ach.reloaded)})`],
     [report.achMain.done > 0 && report.achMain.ids.split(',').includes('wheels_up'), `achievements: real play unlocks them (the main flight won ${JSON.stringify(report.achMain)})`],
     [report.achDev.open && report.achDev.ok, `achievements: trophies still unlock with the dev menu open (${JSON.stringify(report.achDev)})`],

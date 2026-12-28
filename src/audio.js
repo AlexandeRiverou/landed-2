@@ -3,9 +3,19 @@ import { Music } from './music.js';
 export class Sfx {
   constructor() { this.ctx = null; this.muted = false; this.nextThump = 0; this.nextTick = 0; }
 
+  // Wakes the audio inside a touch, click or key press. iPhones only let sound start in the input itself (not a moment
+  // later), so this just makes and resumes the context and plays one silent sample; init() builds the rest.
+  unlock() {
+    if (!this.ctx) try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.ctx = null; return; }
+    if (this.ctx.state === 'running') return;
+    this.ctx.resume?.();
+    try { const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start(0); } catch { /* not needed here */ }
+  }
+
   init() {
-    if (this.ctx) { this.ctx.resume?.(); return; }
-    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.ctx = null; return; }
+    if (this.master) { this.ctx.resume?.(); return; }
+    if (!this.ctx) try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.ctx = null; return; }
+    this.ctx.resume?.();
     const c = this.ctx;
     this.master = c.createGain();
     this.master.gain.value = this.muted ? 0 : 0.5; // a saved "sound off" holds from the first frame
@@ -40,7 +50,7 @@ export class Sfx {
 
   // wind01: 0 at cruise, 1 at full boost (main.js step).
   setEngine(ratio, on, wind01 = 0, windOn = on) { // windOn: the wind can blow with the engine cut (engine.js)
-    if (!this.ctx) return;
+    if (!this.master) return;
     const t = this.ctx.currentTime;
     this.eng.frequency.setTargetAtTime(50 + ratio * 30, t, 0.3);
     this.eng2.frequency.setTargetAtTime(25 + ratio * 15, t, 0.3);
@@ -50,7 +60,7 @@ export class Sfx {
   }
 
   tone(freq, dur, { type = 'sine', vol = 0.2, slide = 0, delay = 0, pan = 0 } = {}) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const c = this.ctx, t = c.currentTime + delay;
     const o = c.createOscillator(), g = c.createGain();
     o.type = type;
@@ -66,7 +76,7 @@ export class Sfx {
   }
 
   noise(dur, { vol = 0.3, freq = 1200, delay = 0 } = {}) {
-    if (!this.ctx || this.muted) return;
+    if (!this.master || this.muted) return;
     const c = this.ctx, t = c.currentTime + delay;
     const s = c.createBufferSource(); s.buffer = this.noiseBuf;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(80, t + dur);
@@ -84,13 +94,13 @@ export class Sfx {
   hit() { this.noise(0.15, { vol: 0.25, freq: 2000 }); this.tone(160, 0.15, { type: 'sawtooth', vol: 0.1, slide: -80 }); }
   // A bullet hitting the ground: a soft low thud. At most one per 70 ms, so a burst rumbles instead of clipping.
   thump() {
-    if (!this.ctx || this.ctx.currentTime < this.nextThump) return;
+    if (!this.master || this.ctx.currentTime < this.nextThump) return;
     this.nextThump = this.ctx.currentTime + 0.07;
     this.noise(0.18, { vol: 0.12, freq: 500 }); this.tone(110, 0.16, { type: 'sine', vol: 0.12, slide: -60 });
   }
   // Your bullet hitting an enemy: a bright little tick, so hitting sounds nothing like being hit. At most one per 60 ms.
   tick() {
-    if (!this.ctx || this.ctx.currentTime < this.nextTick) return;
+    if (!this.master || this.ctx.currentTime < this.nextTick) return;
     this.nextTick = this.ctx.currentTime + 0.06;
     this.tone(1800, 0.05, { type: 'triangle', vol: 0.05 }); this.tone(2400, 0.04, { type: 'sine', vol: 0.03, delay: 0.02 });
   }
@@ -134,6 +144,9 @@ export class Sfx {
     for (let i = 0; i < 16; i++) this.noise(0.05, { vol: 0.1, freq: 2000 + Math.random() * 2500, delay: i * 0.045 + Math.random() * 0.03 });
     this.tone(500, 0.6, { type: 'triangle', vol: 0.06, slide: 300 });
   }
+  // Menu buttons: a soft tick when one is pointed at or focused, a gentle two-note press when it's chosen.
+  hover() { this.tone(1568, 0.05, { type: 'triangle', vol: 0.025 }); }
+  press() { this.tone(784, 0.09, { type: 'triangle', vol: 0.06, slide: 200 }); this.tone(1175, 0.14, { type: 'sine', vol: 0.035, delay: 0.035 }); }
   sad() { [392, 370, 349, 330].forEach((f, i) => this.tone(f, i === 3 ? 0.7 : 0.3, { type: 'sawtooth', vol: 0.07, delay: i * 0.3, slide: i === 3 ? -40 : 0 })); }
 
   toggleMute() {

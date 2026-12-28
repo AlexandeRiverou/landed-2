@@ -308,6 +308,9 @@ its signature sound, then the music moves in sections of 4 chords. Every section
 mood has 3–4), a new top layer (plucks, a soft arpeggio, a little call-and-answer melody, a pulsing bass, or just
 pads), a new pad colour and a slightly different brightness. Now and then it steps to a nearby key, and the next
 section usually steps back home. So it doesn't loop, but it stays the same mood. `N` toggles the music, and the game remembers your choice.
+The title card has its own tune (`menu`, kept apart from the lands' moods), warm and unhurried, that starts on the first key, click or tap (browsers keep
+sound off until then; the desktop build plays it at once). Take-off, and the 🏠 MAIN MENU button, fade one into the
+other. Menu buttons tick softly when pointed at or focused and make a gentle press sound when chosen (`M` mutes them).
 
 **Hidden finds** (`src/finds.js`): for explorers. Every minute or two a rare find waits off your line, 400 to 600 m
 ahead and 90 to 220 m to one side: skimming the ground in a dip, tucked just behind a peak (the mountain hides it until
@@ -422,8 +425,9 @@ slides in at the top when one unlocks. The **🏆 TROPHIES** button (title and G
 a progress ring, tier counts, and every trophy on a wooden shelf with its medal, progress bar or the day it was won;
 new ones wear a NEW ribbon until you've seen them. Coins, notes and planes found before achievements existed count; hop landings (no points) don't count, and trophies
 count with the developer menu in use too.
-Saved in `localStorage` (`landed.achievements`). Each has a Steamworks API name, ready for the desktop build to hook in
-(see `docs/steam.md`). Nothing here changes gameplay.
+Saved in `localStorage` (`landed.achievements`). Each has a Steamworks API name: when Steam launches the desktop build,
+unlocks and their progress stats (plus the best scores) go to Steam too (see `docs/steam.md`). Nothing here changes
+gameplay.
 
 **Zone postcards** (`src/postcards.js`): every land has its own painted "Greetings from" postcard (canvas art from a
 small per-land recipe in `RECIPES`: sky, silhouettes, a motif, a stamp and a postmark; the same every time). The first

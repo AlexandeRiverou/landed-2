@@ -1,10 +1,12 @@
 // Achievements and the Trophy Room. 25 achievements, saved in this browser (localStorage `landed.achievements`), and a
 // Trophy Room panel off the title card (and the Game Over card) that shows every one on its shelf.
 //
-// Steam: every achievement has a fixed Steamworks API name (`steam`, e.g. ACH_BUTTER). The desktop build can hook in
-// later by exposing `window.landedDesktop.steam = { unlock(apiName), sync?(apiNames[]) }` from its preload: unlock is
-// called on every new unlock, sync once at boot with everything already won here. Counted achievements also carry
-// `stat` (the Steam stat name) and `goal`, so they can become Steam progress stats. See docs/steam.md.
+// Steam: every achievement has a fixed Steamworks API name (`steam`, e.g. ACH_BUTTER). When the desktop build runs under
+// Steam, its preload exposes `window.landedDesktop.steam = { unlock(apiName), sync(apiNames[]), stats({ name: n }) }`
+// (electron/preload.js; off Steam, and in a browser, there is no `steam` and none of this runs). unlock is called on
+// every new unlock, sync once at boot with everything already won here. Counted achievements also carry `stat` (the
+// Steam stat name) and `goal`: their counts, plus the best scores (SCORE_STATS), go to Steam through stats whenever one
+// of them moves. Every name must also be set up in Steamworks; the list is in docs/steam.md.
 //
 // How unlocks are found: `update()` runs every frame of flight (main.js, before the player's frame events are cleared)
 // and watches the player's events and a few counters; objectives.js, powerups.js and hangar.js call `objective`,
@@ -43,7 +45,7 @@ export const ACHIEVEMENTS = [
   { id: 'meteor', steam: 'ACH_METEOR', cat: 'combat', tier: 'silver', icon: '☄️', name: 'Meteor Smasher', desc: 'Shoot down a falling meteor before it lands (the Moon and Mars).' },
   { id: 'crown', steam: 'ACH_CROWN_SNATCHER', cat: 'bosses', tier: 'bronze', icon: '👑', name: 'Crown Snatcher', desc: 'Beat your first boss.' },
   { id: 'hunter', steam: 'ACH_BIG_GAME_HUNTER', stat: 'STAT_BOSSES', cat: 'bosses', tier: 'gold', icon: '🏹', name: 'Big Game Hunter', desc: 'Beat 10 different bosses.', goal: 10, count: (s) => s.set.bosses.length },
-  { id: 'every_boss', steam: 'ACH_NOTHING_LEFT', stat: 'STAT_BOSSES', cat: 'bosses', tier: 'platinum', icon: '🐉', name: 'Nothing Left to Fight', desc: `Kill every boss, all ${BOSS_IDS.length + 1} of them, Grumbleglobe included.`, goal: BOSS_IDS.length + 1, count: (s) => s.set.bosses.length + (s.won.planet ? 1 : 0) },
+  { id: 'every_boss', steam: 'ACH_NOTHING_LEFT', stat: 'STAT_ALL_BOSSES', cat: 'bosses', tier: 'platinum', icon: '🐉', name: 'Nothing Left to Fight', desc: `Kill every boss, all ${BOSS_IDS.length + 1} of them, Grumbleglobe included.`, goal: BOSS_IDS.length + 1, count: (s) => s.set.bosses.length + (s.won.planet ? 1 : 0) },
   { id: 'planet', steam: 'ACH_PLANET_POPPER', cat: 'bosses', tier: 'gold', icon: '🪐', name: 'Planet Popper', desc: 'Beat Grumbleglobe, the planet with opinions.' },
   { id: 'aboard', steam: 'ACH_WELCOME_ABOARD', cat: 'bosses', tier: 'gold', icon: '⚓', name: 'Welcome Aboard', desc: 'Land on HMS Overkill\'s flight deck, mid-fight.', secret: 'A secret. Some boats have runways.' },
   { id: 'long_haul', steam: 'ACH_LONG_HAUL', cat: 'explore', tier: 'silver', icon: '🗺️', name: 'Long Haul', desc: 'Fly through 10 lands in one flight.' },
@@ -62,6 +64,13 @@ const HOLLOW_T = 5; // s inside a hollow mountain for Inside Job (David, Nov 28:
 const HOLLOW_GAP = 1; // s out of the bore (a gap in the roof, a wobble past a wall) before that time starts over
 const TOAST_TIME = 4.2; // seconds a toast stays (real time), then the next one in the queue slides in
 const steam = () => window.landedDesktop?.steam || null;
+// Scores kept as Steam stats too (desktop build under Steam): the best run's score and level, and the best Daily Flight
+// score of the days still kept (daily.js keeps 14; Steam keeps the highest ever, so an older, higher one stays there).
+export const SCORE_STATS = [
+  { stat: 'STAT_BEST_SCORE', get: (G) => G.progress?.best?.score || 0 },
+  { stat: 'STAT_BEST_LEVEL', get: (G) => G.progress?.best?.level || 0 },
+  { stat: 'STAT_DAILY_BEST', get: (G) => Math.max(0, ...Object.values(G.daily?.days || {}).map((d) => Number(d?.best) || 0)) },
+];
 
 export class Achievements {
   constructor(G) {
@@ -78,6 +87,7 @@ export class Achievements {
     // Retroactive, quietly: coins, notes and planes found before achievements existed count.
     this.check(true);
     try { steam()?.sync?.(this.unlockedIds().map((id) => byId[id].steam)); } catch { /* bridge not ready */ }
+    this.sendStats();
     this.refresh();
   }
 
@@ -89,6 +99,25 @@ export class Achievements {
   get total() { return ACHIEVEMENTS.length; }
   onUnlock(fn) { this.listeners.push(fn); }
   progress(id) { const a = byId[id]; return a?.goal ? Math.min(a.goal, a.count(this.state, this.G)) : this.has(id) ? 1 : 0; }
+
+  // The Steam stats as they stand: { STAT_NAME: whole number }. A stat two achievements share gets the higher count.
+  steamStats() {
+    const out = {};
+    const put = (name, v) => { v = Math.max(0, Math.floor(Number(v) || 0)); out[name] = Math.max(out[name] || 0, v); };
+    for (const a of ACHIEVEMENTS) if (a.stat) put(a.stat, a.count(this.state, this.G));
+    for (const s of SCORE_STATS) put(s.stat, s.get(this.G));
+    return out;
+  }
+
+  // Sends the stats to Steam when one moved since the last send (and once at boot). Nothing without the bridge.
+  sendStats() {
+    const s = steam();
+    if (!s?.stats) return;
+    const now = this.steamStats(), key = JSON.stringify(now);
+    if (key === this.sentStats) return;
+    this.sentStats = key;
+    try { s.stats(now); } catch { /* the desktop bridge failed: the local counts still stand */ }
+  }
 
   // Unlock one (quiet: no toast, for retroactive unlocks at boot). Returns true only the first time.
   unlock(id, quiet = false) {
@@ -177,6 +206,7 @@ export class Achievements {
     for (const a of ACHIEVEMENTS) if (a.goal && !this.has(a.id) && a.count(this.state, G) >= a.goal) this.unlock(a.id, quiet);
     if ((G.finds?.coins || 0) > 0) this.unlock('coin', quiet);
     if ((G.hangar?.owned?.size || 0) > 1) this.unlock('new_wings', quiet);
+    this.sendStats();
   }
 
   // Toasts run on real time, so they also leave while the game is paused behind a card.
