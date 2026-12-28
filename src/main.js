@@ -205,12 +205,14 @@ function audioUp(menu = !G.started) {
   if (!settings.music && G.audio.music.enabled) G.audio.music.toggle(); // a saved "music off" holds from the start
   if (menu) G.audio.music.setMood('menu');
 }
-// Each runs just after the input's own handlers, still inside the moment the browser allows sound: an input that takes
-// off has already started the audio in start(), straight to the land's music, so the menu tune only plays for inputs
-// that stay on the menus.
-const GESTURES = ['click', 'keyup', 'touchend'];
+// Any touch, click or key anywhere wakes the audio right inside the input (iPhones allow nothing later). The music
+// itself is set up just after the input's own handlers, once it's over: an input that takes off has already started
+// the audio in start(), straight to the land's music, so the menu tune only plays for inputs that stay on the menus.
+const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click', 'keyup'], ENDS = ['touchend', 'click', 'keyup'];
 function firstInput(e) {
   if (!e.isTrusted) return; // a script's click is no first input
+  G.audio.unlock();
+  if (!ENDS.includes(e.type)) return;
   setTimeout(() => {
     audioUp();
     if (G.audio.ctx?.state === 'running') for (const ev of GESTURES) removeEventListener(ev, firstInput, true);
