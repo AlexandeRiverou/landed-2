@@ -203,6 +203,53 @@ steamcmd asks for the password and Steam Guard code the first time. When it's do
 **SteamPipe → Builds** in the partner site. Set it live on a branch there, then install it through the Steam client
 and play it.
 
+### 6. Upload from GitHub Actions (optional)
+
+The **Build & Release** workflow does step 5 for you. Its **Publish Release to Steam** job runs after **Publish
+release**, in the **`Steam-Dev`** GitHub Environment, so it waits until that environment's reviewer approves it in the
+run. It takes the Windows and Linux zips from the same run and uploads them with
+[game-ci/steam-deploy](https://github.com/game-ci/steam-deploy), setting the build live on the **`beta`** branch only.
+You still set a build live for players (the `default` branch) yourself in Steamworks.
+
+It doesn't use the vdf templates: the action writes its own. Until everything below is set, it skips with a notice
+and doesn't fail the run.
+
+Set these in GitHub, as secrets and variables of the `Steam-Dev` environment (**Settings → Environments →
+Steam-Dev**) or of the repository (**Settings → Secrets and variables → Actions**):
+
+| Name | Kind | What it is |
+| --- | --- | --- |
+| `STEAMLOGINUSERNAME1` | secret | The builder account's user name. |
+| `STEAMLOGINFILE1` | secret | The builder account's Steam login file (`config.vdf`), base64 encoded (see below). |
+| `STEAM_APP_ID` | variable (or secret) | The App ID. |
+| `STEAM_DEPOT_WINDOWS` | variable (or secret) | The Windows depot ID. |
+| `STEAM_DEPOT_LINUX` | variable (or secret) | The Linux depot ID. |
+| `STEAM_DEPOT_MACOS` | variable (or secret), optional | The macOS depot ID. Leave it unset until the Mac build is signed and notarized; when set, the macOS zip is uploaded if the release has one. |
+
+**Builder account.** Make a separate Steam account for uploads. In Steamworks (**Users & Permissions**) give it access
+to this app with only **Edit App Metadata** and **Publish App Changes To Steam**. Its email Steam Guard stays on.
+
+**Get the Steam login file (`config.vdf`).** You do this once, on your own computer, so GitHub can log in without a
+Steam Guard code:
+
+1. Install steamcmd: on Windows, download `steamcmd.zip` from Valve
+   (<https://developer.valvesoftware.com/wiki/SteamCMD>) and unzip it into a folder such as `C:\steamcmd`; on macOS or
+   Linux, follow the same page.
+2. Log in as the builder account: `steamcmd +login <builder-username>` (on Windows, `C:\steamcmd\steamcmd.exe ...`).
+   Type the password when asked (don't put it on the command line, where it stays in your shell history), then the
+   Steam Guard code Steam emails you. Type `quit` when it says it's logged in.
+3. Check it worked: run `steamcmd +login <builder-username> +quit` again. It should log in with no code prompt.
+4. Encode the file and copy it:
+   - Windows (PowerShell):
+     `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\steamcmd\config\config.vdf")) | Set-Clipboard`
+   - Linux: `base64 -w0 ~/Steam/config/config.vdf` (or `config/config.vdf` next to steamcmd)
+   - macOS: `base64 -i ~/Library/Application\ Support/Steam/config/config.vdf`
+5. Paste it as the `STEAMLOGINFILE1` secret. Don't save it in a file in the repo or anywhere else: it lets anyone log
+   in as the builder account.
+
+If a run later fails asking for a new Steam Guard code, or with "License expired", log in again with steamcmd on your
+computer (step 2) and replace the secret with a fresh copy (step 4).
+
 ### Testing outside Steam
 
 The game doesn't use Steamworks yet, so it runs fine without Steam. Once Steamworks is added, a `steam_appid.txt` next
