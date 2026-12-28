@@ -155,11 +155,31 @@ try {
     });
     // The release must not depend on the network (the web font is optional and has a fallback).
     await page.route('**/*', (route) => (route.request().url().startsWith(origin) ? route.continue() : route.abort()));
+    // Loads under a busy CPU can be slow: a 60 s navigation limit, so a slow runner fails on a check, not on a reload.
+    page.setDefaultNavigationTimeout(60000);
     for (const m of ['evaluate', 'waitForFunction', 'goto', 'reload', 'waitForTimeout', 'click', 'isVisible']) timed(page, m);
     return page;
   };
   PROF_FROM = +new Error().stack.match(/smoke-test\.mjs:(\d+)/)[1];
   const page = await guard(await browser.newPage({ viewport: { width: 1024, height: 640 } }));
+  // While a short-lived side context is open (a phone, the desktop bridge, the trophy room...), the main page's live
+  // frames are held: in headless Chromium every frame is drawn on the CPU (SwiftShader), and the main page drawing its
+  // flight at full speed starved the side page, so each of its loads and reloads took 16-24 s and one ran past the 30 s
+  // navigation limit (#188). Nothing touches the main page while a side context is open; its hold goes back as it was
+  // when the last one closes. A string evaluate, so it doesn't count as a check's call (no reseed shift).
+  {
+    const newContext = browser.newContext.bind(browser);
+    let open = 0, wasHeld = false;
+    browser.newContext = async (...a) => {
+      const ctx = await newContext(...a);
+      if (open++ === 0) wasHeld = await page.evaluate('(() => { const F = window.__smokeFrames, h = !!F.hold; F.hold = true; return h; })()');
+      const close = ctx.close.bind(ctx);
+      ctx.close = async (...b) => {
+        try { return await close(...b); } finally { if (--open === 0) await page.evaluate(`window.__smokeFrames.hold = ${wasHeld}`); }
+      };
+      return ctx;
+    };
+  }
 
   await page.goto(origin + '/');
   await page.waitForFunction(() => window.G && window.G.terrain.chunks.size > 20, null, { timeout: 30000 });
