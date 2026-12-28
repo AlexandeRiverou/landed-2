@@ -301,14 +301,14 @@ colours, props, sky, weather and music mood. There are 30, in order:
 The current zone and how many objectives until the next show under your rank. Random world changes still happen inside
 a zone, but can't break its identity. To add or change a zone, see [`docs/zones.md`](docs/zones.md).
 
-**Music** (`src/music.js`): a calm soundtrack synthesised live in WebAudio, no audio files. There are 10 moods:
+**Music** (`src/music.js`): a calm soundtrack synthesised live in WebAudio, no audio files. There are 9 moods:
 `day`, `dusk`, `dream` and `space`, plus `frost` (Frozen Peaks), `deep` (Crystal Caverns, Sunken Reef), `ember`
 (Volcano Land, Grumbleglobe), `retro` (Neon Grid) and `wonder` (Mushroom Forest, Candy Kingdom, Alien World). Each mood starts on
 its signature sound, then the music moves in sections of 4 chords. Every section picks a new chord progression (each
 mood has 3–4), a new top layer (plucks, a soft arpeggio, a little call-and-answer melody, a pulsing bass, or just
 pads), a new pad colour and a slightly different brightness. Now and then it steps to a nearby key, and the next
 section usually steps back home. So it doesn't loop, but it stays the same mood. `N` toggles the music, and the game remembers your choice.
-The title card has its own `menu` mood, a warm little tune that starts on the first key, click or tap (browsers keep
+The title card has its own tune (`menu`, kept apart from the lands' moods), warm and unhurried, that starts on the first key, click or tap (browsers keep
 sound off until then; the desktop build plays it at once). Take-off, and the 🏠 MAIN MENU button, fade one into the
 other. Menu buttons tick softly when pointed at or focused and make a gentle press sound when chosen (`M` mutes them).
 
