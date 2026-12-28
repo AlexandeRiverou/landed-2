@@ -205,10 +205,16 @@ function audioUp(menu = !G.started) {
   if (!settings.music && G.audio.music.enabled) G.audio.music.toggle(); // a saved "music off" holds from the start
   if (menu) G.audio.music.setMood('menu');
 }
-const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown']; // the inputs a browser lets start audio
-function firstInput() {
-  audioUp();
-  if (G.audio.ctx?.state === 'running') for (const ev of GESTURES) removeEventListener(ev, firstInput, true);
+// Each runs just after the input's own handlers, still inside the moment the browser allows sound: an input that takes
+// off has already started the audio in start(), straight to the land's music, so the menu tune only plays for inputs
+// that stay on the menus.
+const GESTURES = ['click', 'keyup', 'touchend'];
+function firstInput(e) {
+  if (!e.isTrusted) return; // a script's click is no first input
+  setTimeout(() => {
+    audioUp();
+    if (G.audio.ctx?.state === 'running') for (const ev of GESTURES) removeEventListener(ev, firstInput, true);
+  }, 0);
 }
 for (const ev of GESTURES) addEventListener(ev, firstInput, true);
 
