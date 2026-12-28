@@ -13,6 +13,8 @@
 #    attached to the run. Releases wait for Windows and Linux and attach them too: a failure on
 #    either blocks the release (GitHub Pages still deploys the web build). macOS is optional: it
 #    still runs, but if it fails, times out or is cancelled the release publishes without the macOS zip.
+#  - After the release publishes, "Publish Release to Steam" uploads the desktop builds to the Steam
+#    "beta" branch once the Steam-Dev environment's reviewer approves (see docs/steam.md).
 name: Build & Release
 
 on:
@@ -244,6 +246,103 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Landed $VERSION" \
             --generate-notes
+
+  steam:
+    # Uploads this release's desktop builds to Steam, live on the "beta" branch only. Making a
+    # build live for players (the default branch) is done by hand in Steamworks. Runs after the
+    # GitHub Release publishes, and only once the Steam-Dev environment's reviewer approves it.
+    # Until the Steam secrets and variables are set, it skips with a notice. See docs/steam.md,
+    # "Upload from GitHub Actions".
+    name: Publish Release to Steam
+    needs: [build, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.build.outputs.release == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: Steam-Dev
+    permissions:
+      contents: read
+    concurrency:
+      # One Steam upload at a time; never cancel one mid-flight.
+      group: steam-upload
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Check Steam settings
+        id: cfg
+        env:
+          STEAMLOGINUSERNAME1: ${{ secrets.STEAMLOGINUSERNAME1 }}
+          STEAMLOGINFILE1: ${{ secrets.STEAMLOGINFILE1 }}
+          STEAM_APP_ID: ${{ vars.STEAM_APP_ID || secrets.STEAM_APP_ID }}
+          STEAM_DEPOT_WINDOWS: ${{ vars.STEAM_DEPOT_WINDOWS || secrets.STEAM_DEPOT_WINDOWS }}
+          STEAM_DEPOT_LINUX: ${{ vars.STEAM_DEPOT_LINUX || secrets.STEAM_DEPOT_LINUX }}
+        run: |
+          missing=""
+          for v in STEAMLOGINUSERNAME1 STEAMLOGINFILE1 STEAM_APP_ID STEAM_DEPOT_WINDOWS STEAM_DEPOT_LINUX; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Steam upload skipped: not set up yet. Missing:$missing (see docs/steam.md, Upload from GitHub Actions)."
+            echo "Steam upload skipped. Missing:$missing" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for v in STEAM_APP_ID STEAM_DEPOT_WINDOWS STEAM_DEPOT_LINUX; do
+            [[ "${!v}" =~ ^[0-9]+$ ]] || { echo "::error::$v must be a number."; exit 1; }
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          # The desktop zips from this run (the macOS one is missing when that optional build failed).
+          pattern: landed-${{ needs.build.outputs.version }}-*
+          merge-multiple: true
+          path: zips
+
+      - name: Unpack the desktop zips
+        id: files
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          MAC_DEPOT: ${{ vars.STEAM_DEPOT_MACOS || secrets.STEAM_DEPOT_MACOS }}
+        run: |
+          mkdir -p steam
+          # Each zip holds one folder, landed-<version>-<platform>/; Steam gets that folder's contents.
+          unzip -q "zips/landed-$VERSION-windows-x64.zip" -d steam && mv "steam/landed-$VERSION-windows-x64" steam/windows
+          unzip -q "zips/landed-$VERSION-linux-x64.zip" -d steam && mv "steam/landed-$VERSION-linux-x64" steam/linux
+          mac=false
+          if [[ "$MAC_DEPOT" =~ ^[0-9]+$ ]] && [ -f "zips/landed-$VERSION-macos-universal.zip" ]; then
+            # A ditto zip: unzip keeps the .app's symlinks.
+            unzip -q "zips/landed-$VERSION-macos-universal.zip" -d steam && mv "steam/landed-$VERSION-macos-universal" steam/macos
+            mac=true
+          else
+            echo "::notice::macOS skipped (no STEAM_DEPOT_MACOS variable, or no macOS zip in this run)."
+          fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "Steam upload: $VERSION (macOS: $mac)" >> "$GITHUB_STEP_SUMMARY"
+          ls -l steam
+
+      - name: Upload to Steam
+        if: steps.cfg.outputs.ready == 'true'
+        # game-ci/steam-deploy v3.3.2, pinned by commit.
+        uses: game-ci/steam-deploy@e7611639217c867b632617692cdfe82aab92e12e
+        with:
+          username: ${{ secrets.STEAMLOGINUSERNAME1 }}
+          # The login file (base64 config.vdf) logs in without a password or Steam Guard code.
+          configVdf: ${{ secrets.STEAMLOGINFILE1 }}
+          appId: ${{ vars.STEAM_APP_ID || secrets.STEAM_APP_ID }}
+          buildDescription: Beyond Landed ${{ needs.build.outputs.version }}
+          rootPath: steam
+          depot1Path: windows
+          depot1Id: ${{ vars.STEAM_DEPOT_WINDOWS || secrets.STEAM_DEPOT_WINDOWS }}
+          depot2Path: linux
+          depot2Id: ${{ vars.STEAM_DEPOT_LINUX || secrets.STEAM_DEPOT_LINUX }}
+          depot3Path: ${{ steps.files.outputs.mac == 'true' && 'macos' || '' }}
+          depot3Id: ${{ steps.files.outputs.mac == 'true' && (vars.STEAM_DEPOT_MACOS || secrets.STEAM_DEPOT_MACOS) || '' }}
+          extraExclusions: steam_appid.txt
+          # Beta only. Never "default": players get a build only when you set it live in Steamworks.
+          releaseBranch: beta
+          cliVersion: v0.1.86
 
   pages:
     name: Deploy to GitHub Pages

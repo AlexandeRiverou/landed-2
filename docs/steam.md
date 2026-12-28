@@ -194,16 +194,17 @@ and play it.
 
 ### 6. Upload from GitHub Actions (optional)
 
-The **Steam upload** workflow (`.github/workflows/steam-upload.yml`) does step 5 for you. After **Build & Release**
-publishes a GitHub Release, it downloads that release's Windows and Linux zips and uploads them with
+The **Build & Release** workflow does step 5 for you. Its **Publish Release to Steam** job runs after **Publish
+release**, in the **`Steam-Dev`** GitHub Environment, so it waits until that environment's reviewer approves it in the
+run. It takes the Windows and Linux zips from the same run and uploads them with
 [game-ci/steam-deploy](https://github.com/game-ci/steam-deploy), setting the build live on the **`beta`** branch only.
-You still set a build live for players (the `default` branch) yourself in Steamworks. You can also run it by hand from
-the Actions tab (**Steam upload → Run workflow**), with a release tag or empty for the latest release.
+You still set a build live for players (the `default` branch) yourself in Steamworks.
 
 It doesn't use the vdf templates: the action writes its own. Until everything below is set, it skips with a notice
-and never fails other CI.
+and doesn't fail the run.
 
-Set these in GitHub, under **Settings → Secrets and variables → Actions**:
+Set these in GitHub, as secrets and variables of the `Steam-Dev` environment (**Settings → Environments →
+Steam-Dev**) or of the repository (**Settings → Secrets and variables → Actions**):
 
 | Name | Kind | What it is |
 | --- | --- | --- |
