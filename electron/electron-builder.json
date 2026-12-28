@@ -10,9 +10,16 @@
     "main.js",
     "preload.js",
     "package.json",
-    "app/**/*"
+    "app/**/*",
+    "!node_modules/@types/**",
+    "!node_modules/undici-types/**",
+    "!node_modules/steamworks.js/*.d.ts",
+    "!node_modules/steamworks.js/README.md"
   ],
   "asar": true,
+  "asarUnpack": [
+    "node_modules/steamworks.js/dist/**"
+  ],
   "npmRebuild": false,
   "publish": null,
   "electronFuses": {
@@ -32,7 +39,12 @@
         ]
       }
     ],
-    "signAndEditExecutable": true
+    "signAndEditExecutable": true,
+    "files": [
+      "!node_modules/steamworks.js/dist/linux64/**",
+      "!node_modules/steamworks.js/dist/osx/**",
+      "!node_modules/steamworks.js/dist/win64/*.lib"
+    ]
   },
   "linux": {
     "target": [
@@ -44,7 +56,11 @@
       }
     ],
     "executableName": "landed",
-    "category": "Game"
+    "category": "Game",
+    "files": [
+      "!node_modules/steamworks.js/dist/win64/**",
+      "!node_modules/steamworks.js/dist/osx/**"
+    ]
   },
   "mac": {
     "target": [
@@ -58,6 +74,11 @@
     "category": "public.app-category.games",
     "identity": "-",
     "hardenedRuntime": false,
-    "notarize": false
+    "notarize": false,
+    "files": [
+      "!node_modules/steamworks.js/dist/win64/**",
+      "!node_modules/steamworks.js/dist/linux64/**"
+    ],
+    "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/steamworks.js/dist/osx/*"
   }
 }
