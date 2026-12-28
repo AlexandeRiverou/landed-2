@@ -39,6 +39,34 @@ const SEED = process.env.SMOKE_SEED === 'random' ? (Math.random() * 2 ** 32) >>>
 console.log(`Smoke test seed: ${SEED} (replay with SMOKE_SEED=${SEED})`);
 const mix = (...xs) => { let h = 0x811c9dc5; for (const x of xs) { h = Math.imul(h ^ (x >>> 0), 0x01000193); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; } return h >>> 0; };
 let pages = 0;
+// Timings: every Playwright call a check makes (evaluate, waits, navigation, clicks) is timed and added up by the line of
+// the test that made it, so a slow or timed-out run says where its minutes went (printed at the end, pass or fail).
+const T0 = Date.now();
+const prof = new Map();
+let PROF_FROM = Infinity; // lines above the first check are the harness (seeding, guard): set where the checks start
+const callerLine = () => {
+  for (const l of new Error().stack.split('\n')) {
+    const m = l.match(/smoke-test\.mjs:(\d+):\d+/);
+    if (m && +m[1] >= PROF_FROM) return +m[1];
+  }
+  return 0;
+};
+const timed = (obj, name) => {
+  const f = obj[name].bind(obj);
+  obj[name] = async (...args) => {
+    const line = callerLine(), t = Date.now();
+    try { return await f(...args); } finally {
+      const e = prof.get(line) || { ms: 0, n: 0, name };
+      e.ms += Date.now() - t; e.n++; prof.set(line, e);
+    }
+  };
+};
+const printTimings = () => {
+  const total = Date.now() - T0, rows = [...prof].sort((a, b) => b[1].ms - a[1].ms);
+  const inCalls = rows.reduce((s, [, e]) => s + e.ms, 0);
+  console.log(`Smoke test time: ${(total / 1000).toFixed(1)} s (${(inCalls / 1000).toFixed(1)} s in page calls). Slowest lines:`);
+  for (const [line, e] of rows.slice(0, 25)) console.log(`  ${(e.ms / 1000).toFixed(1).padStart(7)} s  line ${line}  ${e.name} x${e.n}`);
+};
 const seedRandom = async (page) => {
   const pageNo = ++pages;
   await page.addInitScript((s) => {
@@ -127,8 +155,10 @@ try {
     });
     // The release must not depend on the network (the web font is optional and has a fallback).
     await page.route('**/*', (route) => (route.request().url().startsWith(origin) ? route.continue() : route.abort()));
+    for (const m of ['evaluate', 'waitForFunction', 'goto', 'reload', 'waitForTimeout', 'click', 'isVisible']) timed(page, m);
     return page;
   };
+  PROF_FROM = +new Error().stack.match(/smoke-test\.mjs:(\d+)/)[1];
   const page = await guard(await browser.newPage({ viewport: { width: 1024, height: 640 } }));
 
   await page.goto(origin + '/');
@@ -10508,6 +10538,7 @@ try {
 } catch (e) {
   errors.push(`test: ${e.stack || e.message}`);
 } finally {
+  printTimings();
   await browser.close();
   server.close();
 }
