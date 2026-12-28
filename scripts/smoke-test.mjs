@@ -169,7 +169,23 @@ try {
   };
   PROF_FROM = +new Error().stack.match(/smoke-test\.mjs:(\d+)/)[1];
   const page = await guard(await browser.newPage({ viewport: { width: 1024, height: 640 } }));
-  browser.newContext = sideBrowser.newContext.bind(sideBrowser); // every context after the main page's: see sideBrowser
+  // Every context after the main page's comes from sideBrowser (see there). While one is open, the main page's live
+  // frames are held, so how far the main flight gets in real time doesn't hang on how fast the side checks ran: the
+  // checks after them (thermals, set pieces, baby planes) were tuned on the world the main page is in, and with the
+  // side pages faster the main page flew further and they saw another one. Its hold goes back as it was when the last
+  // side context closes. A string evaluate, so it isn't a check's call and shifts no reseed.
+  {
+    let open = 0, wasHeld = false;
+    browser.newContext = async (...a) => {
+      const ctx = await sideBrowser.newContext(...a);
+      if (open++ === 0) wasHeld = await page.evaluate('(() => { const F = window.__smokeFrames, h = F.hold; F.hold = true; return h; })()');
+      const close = ctx.close.bind(ctx);
+      ctx.close = async (...b) => {
+        try { return await close(...b); } finally { if (--open === 0) await page.evaluate(`window.__smokeFrames.hold = ${wasHeld}`); }
+      };
+      return ctx;
+    };
+  }
 
   await page.goto(origin + '/');
   await page.waitForFunction(() => window.G && window.G.terrain.chunks.size > 20, null, { timeout: 30000 });
