@@ -308,6 +308,9 @@ its signature sound, then the music moves in sections of 4 chords. Every section
 mood has 3–4), a new top layer (plucks, a soft arpeggio, a little call-and-answer melody, a pulsing bass, or just
 pads), a new pad colour and a slightly different brightness. Now and then it steps to a nearby key, and the next
 section usually steps back home. So it doesn't loop, but it stays the same mood. `N` toggles the music, and the game remembers your choice.
+The title card has its own tune (`menu`, kept apart from the lands' moods), warm and unhurried, that starts on the first key, click or tap (browsers keep
+sound off until then; the desktop build plays it at once). Take-off, and the 🏠 MAIN MENU button, fade one into the
+other. Menu buttons tick softly when pointed at or focused and make a gentle press sound when chosen (`M` mutes them).
 
 **Hidden finds** (`src/finds.js`): for explorers. Every minute or two a rare find waits off your line, 400 to 600 m
 ahead and 90 to 220 m to one side: skimming the ground in a dip, tucked just behind a peak (the mountain hides it until
