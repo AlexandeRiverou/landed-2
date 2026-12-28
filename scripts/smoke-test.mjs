@@ -9394,6 +9394,38 @@ try {
     return out;
   });
 
+  // The Boost line (hangar.js UPGRADES): three steps bought in order. None fitted, boost is as before. Bigger Tank
+  // drains the tank 25% slower, Quick Refill refills it 40% faster, Afterburner raises boost speed 1.7x -> 1.85x. A step
+  // can't be bought before the one it needs (its button says which), and taking the first off takes the rest off too.
+  report.boostLine = await page.evaluate(() => {
+    const G = window.G, p = G.player, H = G.hangar, out = {};
+    const keep = { boost: p.boost, free: p.freeBoost, had: ['tank', 'refill', 'afterburner'].filter((id) => H.hasUpgrade(id)),
+      turbo: G.powerups.active.get('turbo'), empty: G.mutators?.armed?.has('empty') };
+    G.powerups.active.delete('turbo'); G.mutators?.armed?.delete('empty'); // both change boost on their own
+    const drain = () => { p.freeBoost = 0; p.boost = 1; p.throttle(0.5, { boost: true }); return 1 - p.boost; };
+    const refill = () => { p.freeBoost = 0; p.boost = 0; p.throttle(0.5, { boost: false }); return p.boost; };
+    const btn = (id) => { H.fillHangar(); return document.querySelector(`.upgrade-row[data-upgrade="${id}"] button`)?.textContent || ''; };
+    try {
+      H.devUpgrade('tank', false);
+      out.plainMul = +p.boostMul().toFixed(3); out.mods = ['boostDrain', 'boostRegen', 'boostSpeed'].map((k) => H.upgradeMod(k));
+      const d0 = drain(), r0 = refill();
+      out.buyOutOfOrder = H.buyUpgrade('refill'); out.lockedBtn = btn('refill');
+      out.wishSkips = !H.wishlist().some((u) => u.id === 'refill' || u.id === 'afterburner');
+      H.devUpgrade('tank', true); out.drainRatio = +(drain() / d0).toFixed(3); out.afterBtn = btn('afterburner');
+      H.devUpgrade('refill', true); out.refillRatio = +(refill() / r0).toFixed(3);
+      H.devUpgrade('afterburner', true); out.burnMul = +p.boostMul().toFixed(3);
+      H.devUpgrade('tank', false); out.allOff = !['tank', 'refill', 'afterburner'].some((id) => H.hasUpgrade(id));
+      H.devUpgrade('afterburner', true); out.chainOn = ['tank', 'refill', 'afterburner'].every((id) => H.hasUpgrade(id));
+    } finally {
+      H.devUpgrade('tank', false);
+      for (const id of keep.had) H.devUpgrade(id, true);
+      if (keep.turbo) G.powerups.active.set('turbo', keep.turbo);
+      if (keep.empty) G.mutators.armed.add('empty');
+      Object.assign(p, { boost: keep.boost, freeBoost: keep.free });
+    }
+    return out;
+  });
+
   // Visible damage (damage.js): a full hull trails nothing; each stage below DAMAGE.light trails smoke, heavier the
   // lower it goes, and heavy or critical damage makes the engine sputter (the prop all but stalls).
   report.damage = await page.evaluate(() => {
@@ -10020,6 +10052,8 @@ try {
     [(({ finalForm: f }) => f && f.all && f.calm && f.form === 'Emperor Drone' && f.state === 'morph' && f.aura && f.held && f.frames < 400 && f.ring >= 30 && f.grew > 1.05 && f.dev === 'The Goose Empress')(report), `boss final forms: every boss has one; at full hull nothing, under a quarter King Drone becomes Emperor Drone (aura, swell, fire held while it morphs) and then fires its Supernova Ring; the dev button transforms a boss (${JSON.stringify(report.finalForm)})`],
     [(({ escort: x }) => x && x.type === 'escort' && x.inScene && x.size >= 40 && x.barShown && x.bar.includes('Cargo Blimp') && x.spawned && x.line && x.told >= 1.2 && x.oneAtATime
       && x.reward && x.moved > 20 && x.waits && x.waitNote && x.failed && x.delivered)(report), `escort missions: a big cargo blimp with a health bar flies its route; raiders telegraph each dive (red glow and line, one at a time) and a hit costs the blimp hull; far from you it waits; zero hull fails, the drop-off ring completes it (${JSON.stringify(report.escort)})`],
+    [(({ boostLine: b }) => b && b.plainMul === 1.7 && b.mods.every((m) => m === 1) && b.buyOutOfOrder === false && b.lockedBtn.includes('FIRST') && b.wishSkips
+      && b.drainRatio === 0.75 && b.afterBtn.includes('FIRST') && b.refillRatio === 1.4 && b.burnMul > 1.84 && b.burnMul < 1.86 && b.allOff && b.chainOn)(report), `hangar boost line: nothing changes without it; Bigger Tank drains boost 25% slower, Quick Refill refills 40% faster, Afterburner boosts at 1.85x; each step needs the one before, and taking the first off takes all three off (${JSON.stringify(report.boostLine)})`],
     [(({ engine: e }) => e && e.hidden && !e.offWithout && e.shown && e.off && e.touchCut && e.noBoost && e.spin < 0.3 && e.sank > 3 && e.stalled && e.noseDrops && e.deadStick === 150 && e.coughing && e.restarted && e.spinBack && e.pauseIgnored)(report), `engine cut-off: nothing without the Hangar upgrade; fitted, G cuts the engine (prop winds down, no boost, the plane sinks while it glides, too slow it stalls and the nose drops), a landing with it off pays the dead-stick bonus, and G again restarts it after a cough (${JSON.stringify(report.engine)})`],
     [(({ missiles: m }) => m && m.hidden && !m.lockedWithout && m.firedWithout === 0 && m.shown && m.locking && m.locked && m.fired === 1 && m.charge === 0 && m.hit && m.left === 0 && m.noSecond && m.touchGray && m.reloading && m.bossDmg === 24)(report), `lock-on missiles: none until bought in the Hangar; fitted, holding F rings and then locks the enemy ahead, letting go fires one homing missile that kills it, the next waits for a slow reload, and it carries a flat 24 damage, boss or not (${JSON.stringify(report.missiles)})`],
     [(({ finds: f }) => f.first === 30 && f.cfg.every[0] === 45 && f.cfg.every[1] === 75 && f.offNone && f.spawned && f.nextIn >= 45 && f.nextIn <= 75 && f.glint.inScene && f.glint.fixedSize && f.glint.hidesBehind && f.expired)(report), `hidden finds: the first waits 30 s, then 45-75 s between finds, none while switched off; each twinkles at a fixed screen size that terrain hides, and goes after its life (${JSON.stringify(report.finds)})`],

@@ -9,7 +9,9 @@
 // pick one and it sits on top of both wings of whichever plane you fly, over any livery, and is remembered.
 // Upgrades (under the planes): extras bought once with the same coins and kept for good, on every plane. The first
 // is Lock-on Missiles (missiles.js): you have no missiles until you buy them here. The second is Engine Cut-off
-// (engine.js): an engine you can switch off mid-flight to glide.
+// (engine.js): an engine you can switch off mid-flight to glide. Then the Boost line, three steps bought in order
+// (each `needs` the one before): Bigger Tank (boost lasts longer), Quick Refill (refills faster), Afterburner (boosts
+// faster, with an orange flame). Their `mods` multiply the boost numbers in player.js (upgradeMod).
 // Lore: every note you've read, in order; the ones still out there show as "???", the last one stays sealed until
 // the other eleven are found. All in-game coins only: nothing here costs money.
 import { LORE } from './finds.js';
@@ -35,6 +37,13 @@ export const UPGRADES = [
     perks: 'Hold F (controller Y, touch 🚀) to lock on, let go to fire. 24 damage a hit (about 12 bursts of your guns); reloads in 50 s.' },
   { id: 'engine', name: 'Engine Cut-off', icon: '🔑', price: 6, look: 'An ignition key on a string. Turn it, and listen to the wind.',
     perks: 'Press G (controller B, touch 🔑) to cut the engine and glide; press again to restart. A dead-stick landing pays +150.' },
+  // The Boost line: buy in order. Mods stack on top of the plane's own (a Dart with all three refills fastest of all).
+  { id: 'tank', name: 'Bigger Tank', icon: '⛽', price: 5, mods: { boostDrain: 0.75 }, look: 'A fatter fuel tank, strapped on with confidence.',
+    perks: 'Boost 1 of 3: a full tank of boost lasts 5.3 s instead of 4 s.' },
+  { id: 'refill', name: 'Quick Refill', icon: '🔋', price: 9, needs: 'tank', mods: { boostRegen: 1.4 }, look: 'A second pump. It hums while it works.',
+    perks: 'Boost 2 of 3: an empty tank refills in 3.6 s instead of 5 s.' },
+  { id: 'afterburner', name: 'Afterburner', icon: '🔥', price: 14, needs: 'refill', mods: { boostSpeed: 1.09 }, look: 'Bolted on the tail. Leaves a long orange flame.',
+    perks: 'Boost 3 of 3: boost goes 1.85× cruise instead of 1.7×, with an orange flame behind you.' },
 ];
 const upgById = (id) => UPGRADES.find((u) => u.id === id);
 const loadIds = (key) => { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return new Set(Array.isArray(a) ? a.filter(upgById) : []); } catch { return new Set(); } };
@@ -107,7 +116,7 @@ export class Hangar {
   get wallet() { return Math.max(0, this.coins - this.spent); }
   // Planes and upgrades not owned yet, cheapest first (a coin pickup says which one it brought closer, pickupfx.js).
   wishlist() {
-    return [...PLANES.filter((p) => !this.owned.has(p.id)), ...UPGRADES.filter((u) => !this.upgrades.has(u.id))]
+    return [...PLANES.filter((p) => !this.owned.has(p.id)), ...UPGRADES.filter((u) => !this.upgrades.has(u.id) && this.canFit(u))]
       .filter((x) => x.price > 0).sort((a, b) => a.price - b.price);
   }
   get bestLevel() { return this.G.progress?.best?.level || 1; }
@@ -126,13 +135,22 @@ export class Hangar {
   }
 
   hasUpgrade(id) { return this.upgrades.has(id); }
+  // An upgrade whose step before it (`needs`) isn't fitted yet can't be bought.
+  canFit(u) { return !u.needs || this.upgrades.has(u.needs); }
+  // The fitted upgrades' multiplier on one boost number (player.js): boostDrain, boostRegen or boostSpeed. 1 with none.
+  upgradeMod(k) {
+    let m = 1;
+    for (const id of this.upgrades) m *= upgById(id)?.mods?.[k] || 1;
+    return m;
+  }
 
   buyUpgrade(id) {
     const u = upgById(id);
-    if (!u || this.upgrades.has(id) || this.wallet < u.price) return false;
+    if (!u || this.upgrades.has(id) || !this.canFit(u) || this.wallet < u.price) return false;
     this.upgrades.add(id);
     saveIds(UPG_KEY, this.upgrades);
-    this.toast(`${u.icon} ${u.name} fitted. ${id === 'missiles' ? 'Hold F (controller Y) in flight to lock on.' : id === 'engine' ? 'Press G (controller B) in flight to cut the engine.' : ''}`.trim());
+    const tip = { missiles: 'Hold F (controller Y) in flight to lock on.', engine: 'Press G (controller B) in flight to cut the engine.' }[id] || (u.mods ? 'Works on every plane, from your next boost.' : '');
+    this.toast(`${u.icon} ${u.name} fitted. ${tip}`.trim());
     this.G.missiles?.refresh?.();
     this.G.engine?.refresh?.();
     this.refresh();
@@ -141,9 +159,14 @@ export class Hangar {
 
   // Developer menu: fit an upgrade for free, or take it off (coins spent on it go back to the wallet).
   devUpgrade(id, on) {
-    if (!upgById(id)) return;
+    const u = upgById(id);
+    if (!u) return;
+    if (on && u.needs && !this.upgrades.has(u.needs)) this.devUpgrade(u.needs, true); // the steps before come too
     if (on && !this.upgrades.has(id)) { this.upgrades.add(id); this.freeUpgrades.add(id); }
-    if (!on) { this.upgrades.delete(id); this.freeUpgrades.delete(id); }
+    if (!on) {
+      this.upgrades.delete(id); this.freeUpgrades.delete(id);
+      for (const v of UPGRADES) if (v.needs === id && this.upgrades.has(v.id)) this.devUpgrade(v.id, false); // and the steps after go
+    }
     saveIds(UPG_KEY, this.upgrades);
     saveIds(UPG_FREE_KEY, this.freeUpgrades);
     this.G.missiles?.refresh?.();
@@ -356,6 +379,7 @@ export class Hangar {
       info.append(name, look, perks);
       const b = button('plane-btn', () => this.buyUpgrade(u.id));
       if (this.upgrades.has(u.id)) { b.textContent = 'FITTED'; b.disabled = true; b.classList.add('flying'); }
+      else if (!this.canFit(u)) { b.textContent = `FIT ${upgById(u.needs).icon} FIRST`; b.disabled = true; }
       else if (this.wallet >= u.price) b.textContent = 'BUY';
       else { b.textContent = `NEED ${u.price - this.wallet} MORE`; b.disabled = true; }
       row.append(info, b);

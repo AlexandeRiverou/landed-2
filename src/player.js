@@ -247,7 +247,7 @@ export class Player {
     g.scale.setScalar(THREE.MathUtils.lerp(g.scale.x, this.sizeScale, 1 - Math.exp(-dt * 4)));
     g.visible = this.invuln <= 0 || Math.floor(G.time * 12) % 2 === 0;
     this.model.prop.rotation.z += dt * (30 + this.speed * 0.5) * (this.propMul ?? 1) * (this.G.engine?.spin ?? 1); // a sputter all but stalls it (damage.js)
-    if (this.boosting && Math.random() < 0.6) G.fx.trail(_v.copy(this.pos).addScaledVector(this.forward, -6), '#7ad8ff');
+    if (this.boosting && Math.random() < 0.6) G.fx.trail(_v.copy(this.pos).addScaledVector(this.forward, -6), this.boostUp('boostSpeed') > 1 ? '#ff9a3a' : '#7ad8ff'); // Afterburner: orange
   }
 
   // Normal flight. Returns false if the plane crashed.
@@ -414,7 +414,7 @@ export class Player {
   glide(dt) {
     const G = this.G;
     this.boosting = false; this.onGlide = false; this.onChain = false;
-    this.boost = Math.min(1, this.boost + dt * BOOST_REGEN * this.stats.boostRegen);
+    this.boost = Math.min(1, this.boost + dt * BOOST_REGEN * this.stats.boostRegen * this.boostUp('boostRegen'));
     const target = this.baseSpeed * ENGINE.cruise - this.forward.y * ENGINE.dive;
     this.speed = Math.max(ENGINE.minSpeed, this.speed + (target - this.speed) * (1 - Math.exp(-dt * ENGINE.ease)));
     const stalled = this.speed < this.baseSpeed * ENGINE.stall;
@@ -436,14 +436,17 @@ export class Player {
     if (pressed && !this.pressedBoost && G.time - this.whooshAt >= WHOOSH_GAP) { this.whooshAt = G.time; G.audio.whoosh(); G.boostKick?.(); }
     this.pressedBoost = pressed;
     if (this.freeBoost > 0) this.freeBoost -= dt;
-    else if (boosting && !turbo) this.boost = Math.max(0, this.boost - dt * BOOST_DRAIN * this.stats.boostDrain);
-    else this.boost = Math.min(1, this.boost + dt * BOOST_REGEN * this.stats.boostRegen);
+    else if (boosting && !turbo) this.boost = Math.max(0, this.boost - dt * BOOST_DRAIN * this.stats.boostDrain * this.boostUp('boostDrain'));
+    else this.boost = Math.min(1, this.boost + dt * BOOST_REGEN * this.stats.boostRegen * this.boostUp('boostRegen'));
     this.boosting = boosting;
     return boosting;
   }
 
-  // Boost speed over base speed: higher while Turbo is active (only when you're actually boosting, see throttle).
-  boostMul() { return this.G.powerups.has('turbo') && this.freeBoost <= 0 ? TURBO_BOOST : BOOST_MUL; }
+  // Boost speed over base speed: higher while Turbo is active (only when you're actually boosting, see throttle), and
+  // with the Afterburner (Hangar upgrade). Turbo is already faster, so the Afterburner doesn't stack on it.
+  boostMul() { return this.G.powerups.has('turbo') && this.freeBoost <= 0 ? TURBO_BOOST : BOOST_MUL * this.boostUp('boostSpeed'); }
+  // The Hangar's Boost line (hangar.js UPGRADES: Bigger Tank, Quick Refill, Afterburner): 1 when none is fitted.
+  boostUp(k) { return this.G.hangar?.upgradeMod?.(k) ?? 1; }
 
   bank() { return Math.asin(THREE.MathUtils.clamp(-this.right.y, -1, 1)); }
 

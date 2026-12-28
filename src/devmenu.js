@@ -12,6 +12,7 @@ import { SECRETS } from './secrets.js';
 import { MUTATORS } from './mutators.js';
 
 const HOLD_MS = 3000;
+const BOOST_LINE = ['tank', 'refill', 'afterburner']; // hangar.js UPGRADES, in the order they're bought
 const ONE = ['Digit1', 'Numpad1'], ZERO = ['Digit0', 'Numpad0'];
 const CHORD_KEYS = new Set([...ONE, ...ZERO]); // the only keys the game still tracks while the menu is open
 // Touch chord: a finger in each top corner. Corner size is 15% of the width, kept between 60 and 120 px.
@@ -191,6 +192,12 @@ export class DevMenu {
     this.missileBtn = button(upg, '', () => { G.hangar.devUpgrade('missiles', !G.hangar.hasUpgrade('missiles')); this.refresh(); }, 'Fitted free here; taking it off gives back any coins spent');
     button(upg, '🚀 Reload missile now', () => { G.missiles.charge = 1; });
     this.engineBtn = button(upg, '', () => { G.hangar.devUpgrade('engine', !G.hangar.hasUpgrade('engine')); this.refresh(); }, 'Fitted free here; taking it off gives back any coins spent');
+    // The Boost line: each press fits the next step free (Bigger Tank, Quick Refill, Afterburner); after the third, all off.
+    this.boostBtn = button(upg, '', () => {
+      const next = BOOST_LINE.find((id) => !G.hangar.hasUpgrade(id));
+      if (next) G.hangar.devUpgrade(next, true); else G.hangar.devUpgrade(BOOST_LINE[0], false);
+      this.refresh();
+    }, 'Fits the next boost step free; after the third, takes all three off (coins spent come back)');
 
     // Visible damage (damage.js): set the hull to each stage's level to see its smoke and sputter. Mending waits a minute.
     const hull = section('Hull damage');
@@ -266,6 +273,9 @@ export class DevMenu {
     this.missileBtn.classList.toggle('on', G.hangar.hasUpgrade('missiles'));
     this.engineBtn.textContent = `🔑 Engine Cut-off: ${G.hangar.hasUpgrade('engine') ? 'FITTED' : 'off'}`;
     this.engineBtn.classList.toggle('on', G.hangar.hasUpgrade('engine'));
+    const steps = BOOST_LINE.filter((id) => G.hangar.hasUpgrade(id)).length;
+    this.boostBtn.textContent = `⛽ Boost upgrades: ${steps} of 3`;
+    this.boostBtn.classList.toggle('on', steps > 0);
     this.relaxBtn.textContent = `☁️ Relax Mode: ${G.relax ? 'ON' : 'off'}`;
     this.relaxBtn.classList.toggle('on', G.relax);
     for (const [id, b] of this.mutButtons || []) {
