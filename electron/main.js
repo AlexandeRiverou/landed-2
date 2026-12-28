@@ -8,6 +8,7 @@
 // Environment / command line:
 //   --windowed         start in a 1280x720 window instead of fullscreen (Steam launch option friendly)
 //   LANDED_SMOKE=1     boot test: load the game, wait for window.G, exit 0 (or 1 on error/timeout)
+//   LANDED_STEAM=1     start Steamworks outside Steam (local test, with the Steam client running and signed in)
 //   LANDED_STEAM_OVERLAY=1  force the GPU switches the Steam overlay needs (see steamOverlaySwitches)
 'use strict';
 
@@ -59,26 +60,100 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 // --- Steam ---------------------------------------------------------------------------------------
-// The Steam overlay injects into the GPU process; Chromium's out-of-process GPU and (on Windows)
-// DirectComposition stop it from drawing. These switches are what steamworks.js documents for
-// Electron. They cost a little stability/perf, so they are only applied when Steam launched us
-// (Steam sets SteamGameId / SteamAppId) or when forced with LANDED_STEAM_OVERLAY=1.
+// Steamworks (achievements and stats) through steamworks.js, a prebuilt native module kept out of app.asar
+// (electron-builder.json asarUnpack). It only starts when Steam launched the game (Steam sets SteamGameId /
+// SteamAppId), or when forced with LANDED_STEAM=1 for a local test with the Steam client running. Off Steam it is never
+// even loaded, and the page gets no `steam` bridge, so the game runs exactly as before. Never during the boot test.
+//
+// The page reaches it only through three fixed IPC channels (see the Bridge section and preload.js), with every name
+// and number checked here; the client object itself never leaves this file.
+const STEAM_APP_ID = 5991850; // Beyond Landing on Steamworks
+const UNDER_STEAM = Boolean(process.env.SteamGameId || process.env.SteamAppId);
+const WANT_STEAM = !SMOKE && (UNDER_STEAM || process.env.LANDED_STEAM === '1');
+const STEAM_ACH = /^ACH_[A-Z0-9_]{1,48}$/; // achievement API names (src/achievements.js `steam`)
+const STEAM_STAT = /^STAT_[A-Z0-9_]{1,48}$/; // stat API names (src/achievements.js `stat`, SCORE_STATS)
+const STEAM_MAX_NAMES = 64;
+const STEAM_STAT_MAX = 2 ** 31 - 1; // Steam's INT stats are 32-bit signed
+const STEAM_STORE_EVERY_MS = 10_000; // Valve asks games not to store stats more often than they need to
+
+let steamworks = null; // the module, once loaded
+let steam = null; // the client, while Steamworks runs
+
+function loadSteamworks() {
+  if (steamworks || !WANT_STEAM) return steamworks;
+  try {
+    steamworks = require('steamworks.js');
+  } catch (err) {
+    console.warn(`[steam] steamworks.js not available here: ${err && err.message}`);
+  }
+  return steamworks;
+}
+
+// The Steam overlay injects into the GPU process; Chromium's out-of-process GPU and (on Windows) DirectComposition stop
+// it from drawing. steamworks.js applies the switches it documents for Electron and keeps the window repainting so the
+// overlay updates. They cost a little stability/perf, so only under Steam (or with LANDED_STEAM_OVERLAY=1).
 function steamOverlaySwitches() {
-  const underSteam = Boolean(process.env.SteamGameId || process.env.SteamAppId);
-  if (!underSteam && process.env.LANDED_STEAM_OVERLAY !== '1') return;
+  if (!UNDER_STEAM && process.env.LANDED_STEAM_OVERLAY !== '1') return;
+  const sw = loadSteamworks();
+  if (sw) {
+    try { sw.electronEnableSteamOverlay(); return; } catch (err) { console.warn(`[steam] overlay setup failed: ${err && err.message}`); }
+  }
   app.commandLine.appendSwitch('in-process-gpu');
   if (process.platform === 'win32') app.commandLine.appendSwitch('disable-direct-composition');
 }
 steamOverlaySwitches();
 
-// STEAMWORKS HOOK (not wired up yet). When the game gets a Steam app id:
-//   1. `npm install steamworks.js@<exact>` in electron/ (native module: keep it out of app.asar with
-//      `asarUnpack`, and set `npmRebuild` accordingly in electron-builder.json).
-//   2. In app.whenReady() below: `const steam = require('steamworks.js'); const client = steam.init(APP_ID);`
-//      and `steam.electronEnableSteamOverlay()` (it applies the switches above itself).
-//   3. Expose narrow, fixed IPC channels (e.g. 'landed:achievement' with a string id validated
-//      against a known list) and add matching functions to preload.js. Never expose `client` itself.
-//   4. steam_appid.txt is for local testing only; see the notes in electron/steam/app_build.vdf.
+// Called once in app.whenReady(), before the window opens: true when Steamworks is running.
+function startSteam() {
+  const sw = loadSteamworks();
+  if (!sw) return false;
+  try {
+    steam = sw.init(STEAM_APP_ID);
+    console.log(`[steam] Steamworks started for app ${STEAM_APP_ID}`);
+    return true;
+  } catch (err) {
+    // Steam isn't running, or this account doesn't own the app: play on without it.
+    console.warn(`[steam] Steamworks did not start: ${err && err.message}`);
+    steam = null;
+    return false;
+  }
+}
+
+function steamAchievement(name) {
+  if (!steam || typeof name !== 'string' || !STEAM_ACH.test(name)) return;
+  try {
+    if (!steam.achievement.isActivated(name)) steam.achievement.activate(name);
+  } catch (err) {
+    console.warn(`[steam] achievement ${name} failed: ${err && err.message}`);
+  }
+}
+
+// Stats only go up: the game's counts and bests are lifetime ones, and a fresh install (empty local save) mustn't
+// lower what Steam already has. Unknown names are refused by Steam itself (setInt returns false).
+let storeTimer = null;
+let storeDirty = false;
+function storeSteamStats() {
+  storeTimer = null;
+  if (!steam || !storeDirty) return;
+  storeDirty = false;
+  try { steam.stats.store(); } catch (err) { console.warn(`[steam] storing stats failed: ${err && err.message}`); }
+}
+function steamStats(values) {
+  if (!steam || !values || typeof values !== 'object' || Array.isArray(values)) return;
+  const entries = Object.entries(values);
+  if (entries.length > STEAM_MAX_NAMES) return;
+  for (const [name, v] of entries) {
+    if (!STEAM_STAT.test(name) || !Number.isInteger(v) || v < 0 || v > STEAM_STAT_MAX) continue;
+    try {
+      const have = steam.stats.getInt(name);
+      if (have !== null && have >= v) continue;
+      if (steam.stats.setInt(name, v)) storeDirty = true;
+    } catch (err) {
+      console.warn(`[steam] stat ${name} failed: ${err && err.message}`);
+    }
+  }
+  if (storeDirty && !storeTimer) storeTimer = setTimeout(storeSteamStats, STEAM_STORE_EVERY_MS);
+}
 
 // Headless boot test: software WebGL, since CI machines have no GPU. Not on macOS: SwiftShader
 // runs on Vulkan there and fails to start on CI VMs, while the default Metal backend works.
@@ -220,6 +295,7 @@ function createWindow() {
       devTools: !app.isPackaged,
       backgroundThrottling: false,
       autoplayPolicy: 'no-user-gesture-required',
+      additionalArguments: steam ? ['--landed-steam'] : [], // the preload adds window.landedDesktop.steam only then
     },
   });
   win.once('ready-to-show', () => win.show());
@@ -241,12 +317,20 @@ function createWindow() {
 }
 
 // --- Bridge (see preload.js) ---------------------------------------------------------------------
-// Fixed channels only, and only from our own top-level page.
+// Fixed channels only, and only from our own page's main frame.
 function fromApp(event) {
-  return win && event.sender === win.webContents && isAppUrl(event.senderFrame && event.senderFrame.url);
+  const frame = event.senderFrame;
+  return Boolean(win && event.sender === win.webContents && frame && frame === event.sender.mainFrame && isAppUrl(frame.url));
 }
 ipcMain.on('landed:quit', (event) => { if (fromApp(event)) app.quit(); });
 ipcMain.on('landed:toggle-fullscreen', (event) => { if (fromApp(event)) toggleFullscreen(); });
+// Steam (only while Steamworks runs; the preload exposes them only then). One name, a list of names, or { name: n }.
+ipcMain.on('landed:steam-unlock', (event, name) => { if (fromApp(event)) steamAchievement(name); });
+ipcMain.on('landed:steam-sync', (event, names) => {
+  if (!fromApp(event) || !Array.isArray(names) || names.length > STEAM_MAX_NAMES) return;
+  for (const name of names) steamAchievement(name);
+});
+ipcMain.on('landed:steam-stats', (event, values) => { if (fromApp(event)) steamStats(values); });
 
 // --- Boot test (LANDED_SMOKE=1) ------------------------------------------------------------------
 function attachSmokeTest(w) {
@@ -318,6 +402,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
 
     hardenSession(session.defaultSession);
     protocol.handle(SCHEME, makeHandler(await buildCsp()));
+    startSteam();
     createWindow();
   }).catch((err) => {
     console.error(err);
@@ -326,4 +411,6 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
 
   // It's a game: closing the window quits, on macOS too.
   app.on('window-all-closed', () => app.quit());
+  // Stats still waiting for their next store go to Steam before the game closes.
+  app.on('before-quit', () => { if (storeTimer) clearTimeout(storeTimer); storeSteamStats(); });
 }

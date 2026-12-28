@@ -10,9 +10,12 @@ What the desktop build does today:
 - Adds **FULLSCREEN** and **QUIT** buttons under TAKE OFF on the title card and under RESUME on the pause card
   (`P` / `Esc`). In a browser they stay hidden.
 - Applies the GPU switches the Steam overlay needs, but only when Steam launches the game.
+- **Steam achievements and stats** when Steam launches the game: the 25 Trophy Room achievements unlock on Steam too,
+  and the counted ones and the best scores go up as Steam stats (see
+  [Achievements and stats](#achievements-and-stats)). Off Steam nothing Steam-related loads at all.
 
-What it doesn't do yet: Steamworks (achievements, cloud saves, the Steamworks API)
-or a signed and notarized macOS app. See [Follow-ups](#follow-ups).
+What it doesn't do yet: Steam Cloud saves, leaderboards, or a signed and notarized macOS app. See
+[Follow-ups](#follow-ups).
 
 ## Where things live
 
@@ -20,11 +23,12 @@ or a signed and notarized macOS app. See [Follow-ups](#follow-ups).
 | --- | --- |
 | `electron/` | A separate npm package (its own `package.json` and lockfile). Electron and electron-builder are pinned here, so the root `npm ci` never downloads them. |
 | `electron/main.js` | The main process: window, `app://` file server, CSP, offline lock, fullscreen keys, boot test. |
-| `electron/preload.js` | The bridge: exposes `window.landedDesktop` (`isDesktop`, `platform`, `quit()`, `toggleFullscreen()`) and nothing else. |
+| `electron/preload.js` | The bridge: exposes `window.landedDesktop` (`isDesktop`, `platform`, `quit()`, `toggleFullscreen()`, and `steam` only while Steamworks runs) and nothing else. |
 | `electron/electron-builder.json` | Packaging: unpacked folders for Windows x64, Linux x64 and macOS universal. |
 | `electron/steam/` | SteamPipe templates: `app_build.vdf` and `depot_build_{windows,linux,macos}.vdf`. |
 | `scripts/desktop.mjs` | `build`, `start` and `smoke` subcommands, run through the npm scripts below. |
-| `src/desktop.js` | The only game module that knows about the bridge. It shows the desktop buttons when the bridge exists. |
+| `src/desktop.js` | Shows the desktop buttons when the bridge exists. |
+| `src/achievements.js` | The achievements, their Steam API names, and the stats it sends through `landedDesktop.steam`. |
 
 `electron/app/` (the staged copy of `dist/`) and `export/` (the build output) are generated and gitignored.
 
@@ -252,14 +256,94 @@ computer (step 2) and replace the secret with a fresh copy (step 4).
 
 ### Testing outside Steam
 
-The game doesn't use Steamworks yet, so it runs fine without Steam. Once Steamworks is added, a `steam_appid.txt` next
-to the executable (holding only the numeric App ID) lets Steamworks start when you launch the game by hand. It's for
-local testing only: the depots exclude it, and Steam provides the App ID at launch.
+Steamworks only starts when Steam launches the game, so a game started by hand runs exactly as before, with its
+achievements kept on the computer only. To try the Steam achievements without going through Steam, keep the Steam
+client running and signed in with an account that owns the app, and start the game with `LANDED_STEAM=1` (for example
+`LANDED_STEAM=1 ./landed --windowed`). The App ID is built into `electron/main.js`, so no `steam_appid.txt` is needed;
+the depots exclude one anyway.
 
 **Steam overlay.** The overlay draws into the GPU process, so the app applies two Chromium switches
 (`in-process-gpu`, plus `disable-direct-composition` on Windows) when Steam launched it (Steam sets `SteamGameId` /
-`SteamAppId`). To try them outside Steam, set `LANDED_STEAM_OVERLAY=1`. The overlay itself needs Steamworks to be
-wired up before it shows in-game (see [Follow-ups](#follow-ups)).
+`SteamAppId`), through steamworks.js, which also keeps the window repainting so the overlay updates. To try them
+outside Steam, set `LANDED_STEAM_OVERLAY=1`.
+
+## Achievements and stats
+
+The desktop app talks to Steam through [steamworks.js](https://github.com/ceifa/steamworks.js) (pinned in
+`electron/package.json`, prebuilt for Windows, Linux and macOS, unpacked next to `app.asar`):
+
+- **When it runs.** Only when Steam launched the game (or with `LANDED_STEAM=1`), never in the boot test. If Steam
+  isn't running or the account doesn't own the game, it logs one line and the game plays on without it.
+- **How the page reaches it.** `electron/main.js` starts Steamworks for App ID `5991850`; the page only gets
+  `window.landedDesktop.steam` with `unlock(name)`, `sync(names)` and `stats({ name: n })`, over three fixed IPC
+  channels. Main checks every name (`ACH_...` / `STAT_...`) and number (whole, 0 to 2^31-1) and only accepts messages
+  from the game page's main frame.
+- **Achievements.** A new unlock goes to Steam at once (Steam shows its own popup). At every start, everything already
+  won on that computer is sent too, so trophies won before the Steam build count.
+- **Stats.** The counts behind the counted achievements, plus the best run's score and level and the best Daily
+  Flight score, go to Steam whenever one moves. Stats only go up: a fresh install with an empty save never lowers what
+  Steam has. They're stored at most every 10 seconds, and again when the game closes.
+
+### Set them up in Steamworks
+
+Steam ignores any achievement or stat that isn't set up for the app, so add them once in Steamworks: **App Admin →
+Stats & Achievements**. Enter the API names exactly as below. Then **Publish** the changes (Stats & Achievements
+changes need a publish, like store changes).
+
+**Stats** (Type `INT`, **Increment Only** ticked, Default `0`, Set By `Client`). The Max for a progress stat is its
+achievement's goal:
+
+| API name | Display name | Max |
+| --- | --- | --- |
+| `STAT_BUTTER_LANDINGS` | Butter landings | |
+| `STAT_STUNTS` | Stunts pulled off | 3 |
+| `STAT_UNDER_PAR` | Objectives under par | |
+| `STAT_KILLS` | Enemies shot down | |
+| `STAT_POWERUPS` | Power-ups tried | 14 |
+| `STAT_BOSSES` | Bosses beaten | |
+| `STAT_ALL_BOSSES` | Bosses beaten, Grumbleglobe included | 29 |
+| `STAT_LANDS` | Lands visited | 32 |
+| `STAT_LORE` | Lore notes read | 38 |
+| `STAT_PLANES` | Planes owned | 4 |
+| `STAT_BEST_SCORE` | Best score in one flight | |
+| `STAT_BEST_LEVEL` | Best level in one flight | |
+| `STAT_DAILY_BEST` | Best Daily Flight score | |
+
+**Achievements.** Hidden is Steam's "hidden until achieved". For the counted ones you can set **Progress Stat** to the
+stat shown, with min 0 and max the number in brackets: Steam then shows a progress bar on its own. Each achievement
+also needs two square icons (achieved, and a grey unachieved one); the upload box says which size it takes.
+
+| API name | Display name | Description | Hidden | Progress stat |
+| --- | --- | --- | --- | --- |
+| `ACH_WHEELS_UP` | Wheels Up | Finish your first objective. | No |  |
+| `ACH_BUTTER` | Butter! | Land so softly the grass doesn't notice. | No |  |
+| `ACH_DAIRY_FARMER` | Dairy Farmer | Make 10 butter landings. | No | `STAT_BUTTER_LANDINGS` (10) |
+| `ACH_LOOP` | Loop the Loop | Fly a full loop. | No |  |
+| `ACH_AIR_SHOW` | Air Show | Pull off an Immelmann, a Split-S and a barrel roll. | No | `STAT_STUNTS` (3) |
+| `ACH_UNDER_PAR` | Under Par | Beat the par time on 10 objectives. | No | `STAT_UNDER_PAR` (10) |
+| `ACH_NATURAL_TALENT` | Natural Talent | Finish 5 objectives in a row in one flight, no hints needed. | No |  |
+| `ACH_HOLLOW_MOUNTAIN` | Inside Job | Fly inside a hollow mountain (Hollow Peaks) for 5 seconds. | No |  |
+| `ACH_SPLASH_ONE` | Splash One | Shoot down your first enemy. | No |  |
+| `ACH_ACE` | Ace | Shoot down 100 enemies. | No | `STAT_KILLS` (100) |
+| `ACH_ON_A_ROLL` | On a Roll | Chain kills up to the top x3 streak. | No |  |
+| `ACH_CANDY_STORE` | Kid in a Candy Store | Try all 14 power-ups. | No | `STAT_POWERUPS` (14) |
+| `ACH_METEOR` | Meteor Smasher | Shoot down a falling meteor before it lands (the Moon and Mars). | No |  |
+| `ACH_CROWN_SNATCHER` | Crown Snatcher | Beat your first boss. | No |  |
+| `ACH_BIG_GAME_HUNTER` | Big Game Hunter | Beat 10 different bosses. | No | `STAT_BOSSES` (10) |
+| `ACH_NOTHING_LEFT` | Nothing Left to Fight | Kill every boss, all 29 of them, Grumbleglobe included. | No | `STAT_ALL_BOSSES` (29) |
+| `ACH_PLANET_POPPER` | Planet Popper | Beat Grumbleglobe, the planet with opinions. | No |  |
+| `ACH_WELCOME_ABOARD` | Welcome Aboard | Land on HMS Overkill's flight deck, mid-fight. | Yes |  |
+| `ACH_LONG_HAUL` | Long Haul | Fly through 10 lands in one flight. | No |  |
+| `ACH_GLOBETROTTER` | Globetrotter | Visit all 32 lands. | No | `STAT_LANDS` (32) |
+| `ACH_FINDERS_KEEPERS` | Finders Keepers | Find a hidden coin. | No |  |
+| `ACH_BOOKWORM` | Bookworm | Read all 38 lore notes. | No | `STAT_LORE` (38) |
+| `ACH_NEW_WINGS` | New Wings | Buy a plane in the Hangar. | No |  |
+| `ACH_FULL_HANGAR` | Full Hangar | Unlock all 4 planes in the Hangar. | No | `STAT_PLANES` (4) |
+| `ACH_FIVE_FIGURES` | Five Figures | Score 10,000 points in one flight. | No |  |
+
+The numbers in brackets follow the game (how many power-ups, bosses, lands, notes and planes there are). If a new land
+or boss changes one, change its Max in Steamworks too. The game unlocks the achievement itself, so a stale Max only
+makes Steam's progress bar wrong.
 
 ## Steam Deck and Linux
 
@@ -309,18 +393,8 @@ Things Steam asks for before you can release. Check the partner site for the ful
 
 ## Achievements
 
-The game already has 25 achievements (`src/achievements.js`, `ACHIEVEMENTS`), saved locally. Each one has a fixed
-Steamworks API name (`steam`, e.g. `ACH_BUTTER`), and the counted ones also name a stat (`stat`, e.g.
-`STAT_BUTTER_LANDINGS`) and a `goal`. To put them on Steam:
-
-1. In the Steamworks partner site (App Admin, Stats & Achievements), add one achievement per entry with exactly that
-   API name, its name, description and icons (unlocked and locked). Mark **Welcome Aboard** as hidden. Optionally add
-   the stats as INT stats and link them as progress stats.
-2. Add the Steamworks hook (see Follow-ups). The page side is already there: it looks for
-   `window.landedDesktop.steam` and calls `unlock(apiName)` on every new unlock, and `sync(apiNames)` once at boot with
-   everything already won in this install. In `preload.js`, expose those two through one narrow IPC channel each, and in
-   `main.js` check the name against the known list before calling `client.achievement.activate(name)`.
-3. Without the hook (a browser, or the desktop build today) nothing changes: the Trophy Room still works locally.
+Wired up: see [Achievements and stats](#achievements-and-stats) for how it works and the list to enter in Steamworks.
+In a browser, or the desktop build off Steam, the Trophy Room works locally as before.
 
 ## Follow-ups
 
@@ -330,9 +404,8 @@ Not done yet, in rough priority order:
   remote fonts are blocked).
 - **macOS signing and notarization** in CI. Turn on electron-builder's asar integrity fuse at the same time as real
   signing.
-- **Steamworks** (achievements, overlay, the Steam API) through steamworks.js. The plan is written up at the
-  `STEAMWORKS HOOK` comment in `electron/main.js`: a pinned native module kept out of `app.asar`, initialised in the
-  main process, and exposed to the page only through narrow, fixed IPC channels in `preload.js`. Before adding them,
-  make the IPC sender check in `main.js` also verify the message comes from the main frame.
+- **Leaderboards** (a Daily Flight board per day): steamworks.js 0.4 has no leaderboard API, so this needs another
+  binding or a small native addition. Best scores go up as stats for now.
+- **Steam Cloud** for the local saves (achievements, Hangar, bests).
 - **Gamepad polish:** a button glyph set that follows the connected controller (PlayStation, Switch), remappable
   buttons, and Steam Input action sets once Steamworks is in.
