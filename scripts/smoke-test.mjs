@@ -21,10 +21,17 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 
-const browser = await chromium.launch({
+const launch = () => chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
+const browser = await launch();
+// The short-lived side contexts (phones, the desktop bridge, the trophy room, the album...) run in a browser of their
+// own. In headless Chromium every frame is drawn on the CPU (SwiftShader) in one GPU process per browser, so while the
+// main page flew live frames each side page's boot queued its WebGL setup behind them: one 15-19 s stall per load
+// (0.7 s when the main page was held), 16-25 s per goto or reload, one past the 30 s limit on #188. A second browser
+// has its own GPU process. Contexts are separate either way (storage, clock, viewport), so the checks see the same pages.
+const sideBrowser = await launch();
 const errors = [];
 let failed = false;
 
@@ -39,6 +46,34 @@ const SEED = process.env.SMOKE_SEED === 'random' ? (Math.random() * 2 ** 32) >>>
 console.log(`Smoke test seed: ${SEED} (replay with SMOKE_SEED=${SEED})`);
 const mix = (...xs) => { let h = 0x811c9dc5; for (const x of xs) { h = Math.imul(h ^ (x >>> 0), 0x01000193); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; } return h >>> 0; };
 let pages = 0;
+// Timings: every Playwright call a check makes (evaluate, waits, navigation, clicks) is timed and added up by the line of
+// the test that made it, so a slow or timed-out run says where its minutes went (printed at the end, pass or fail).
+const T0 = Date.now();
+const prof = new Map();
+let PROF_FROM = Infinity; // lines above the first check are the harness (seeding, guard): set where the checks start
+const callerLine = () => {
+  for (const l of new Error().stack.split('\n')) {
+    const m = l.match(/smoke-test\.mjs:(\d+):\d+/);
+    if (m && +m[1] >= PROF_FROM) return +m[1];
+  }
+  return 0;
+};
+const timed = (obj, name) => {
+  const f = obj[name].bind(obj);
+  obj[name] = async (...args) => {
+    const line = callerLine(), t = Date.now();
+    try { return await f(...args); } finally {
+      const e = prof.get(line) || { ms: 0, n: 0, name };
+      e.ms += Date.now() - t; e.n++; prof.set(line, e);
+    }
+  };
+};
+const printTimings = () => {
+  const total = Date.now() - T0, rows = [...prof].sort((a, b) => b[1].ms - a[1].ms);
+  const inCalls = rows.reduce((s, [, e]) => s + e.ms, 0);
+  console.log(`Smoke test time: ${(total / 1000).toFixed(1)} s (${(inCalls / 1000).toFixed(1)} s in page calls). Slowest lines:`);
+  for (const [line, e] of rows.slice(0, 25)) console.log(`  ${(e.ms / 1000).toFixed(1).padStart(7)} s  line ${line}  ${e.name} x${e.n}`);
+};
 const seedRandom = async (page) => {
   const pageNo = ++pages;
   await page.addInitScript((s) => {
@@ -127,9 +162,35 @@ try {
     });
     // The release must not depend on the network (the web font is optional and has a fallback).
     await page.route('**/*', (route) => (route.request().url().startsWith(origin) ? route.continue() : route.abort()));
+    // Loads under a busy CPU can be slow: a 60 s navigation limit, so a slow runner fails on a check, not on a reload.
+    page.setDefaultNavigationTimeout(60000);
+    for (const m of ['evaluate', 'waitForFunction', 'goto', 'reload', 'waitForTimeout', 'click', 'isVisible']) timed(page, m);
     return page;
   };
+  PROF_FROM = +new Error().stack.match(/smoke-test\.mjs:(\d+)/)[1];
   const page = await guard(await browser.newPage({ viewport: { width: 1024, height: 640 } }));
+  // Every context after the main page's comes from sideBrowser (see there). While one is open, the main page's live
+  // frames are held, so how far the main flight gets in real time doesn't hang on how fast the side checks ran: the
+  // checks after them (thermals, set pieces, baby planes) were tuned on the world the main page is in, and with the
+  // side pages faster the main page flew further and they saw another one. Its hold goes back as it was when the last
+  // side context closes. A string evaluate, so it isn't a check's call and shifts no reseed.
+  {
+    // Neither call is waited on: the main page runs them in order after the frame it's drawing (up to 2-3 s each), the
+    // same frame either way, and no other call reaches the main page until the side context is closed.
+    let open = 0, held = Promise.resolve(false);
+    const fail = (e) => { errors.push(`test: main page frame hold: ${e.message}`); return false; };
+    browser.newContext = async (...a) => {
+      if (open++ === 0) held = page.evaluate('(() => { const F = window.__smokeFrames, h = F.hold; F.hold = true; return h; })()').catch(fail);
+      const ctx = await sideBrowser.newContext(...a);
+      const close = ctx.close.bind(ctx);
+      ctx.close = async (...b) => {
+        try { return await close(...b); } finally {
+          if (--open === 0) { const h = await held; page.evaluate(`window.__smokeFrames.hold = ${h}`).catch(fail); }
+        }
+      };
+      return ctx;
+    };
+  }
 
   await page.goto(origin + '/');
   await page.waitForFunction(() => window.G && window.G.terrain.chunks.size > 20, null, { timeout: 30000 });
@@ -10556,7 +10617,9 @@ try {
 } catch (e) {
   errors.push(`test: ${e.stack || e.message}`);
 } finally {
+  printTimings();
   await browser.close();
+  await sideBrowser.close();
   server.close();
 }
 
