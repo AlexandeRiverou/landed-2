@@ -9175,7 +9175,8 @@ try {
     return { ...out, idle: r(out.idle), dead: r(out.dead), climb: r(out.climb), bank: r(out.bank), fire: r(out.fire) };
   });
 
-  // Flight School (D16): a first-ever flight gets the lesson (three hoops, a balloon to shoot, a barrel roll) with no
+  // Flight School (D16): a first-ever flight gets the lesson (three hoops, a floating target to shoot three times with a
+  // SHOOT! sign, then roll left, roll right and loop up, each called out in the middle of the screen) with no
   // enemies, power-ups or nags; finishing pays +100 outside the objective count and saves it as seen; skipping saves
   // it too; a Daily Flight never gets it; afterwards the first real objective is still a hoop.
   const LESSON = await page.evaluate(async () => {
@@ -9210,18 +9211,37 @@ try {
       O.update(1 / 30);
       out.hops.push({ at: r.position.toArray().map((v) => +v.toFixed(1)), scale: +r.scale.x.toFixed(2), pre, progress: L.progress, shown: r.visible, cur: O.current === L });
     }
-    out.afterHoops = { beat: L.beat, balloon: !!L.balloon, say: document.getElementById('lesson-say').textContent };
-    // Shoot the balloon: a real shot, moved onto it.
-    p.fire();
-    for (const b of p.bullets) if (L.balloon) b.pos.copy(L.balloon.position);
-    O.update(1 / 30);
-    out.afterBalloon = { beat: L.beat, gone: !L.balloon };
-    // The barrel roll: done once it has played out.
+    out.afterHoops = { beat: L.beat, board: !!L.board, sign: !!L.board?.userData.sign, say: document.getElementById('lesson-say').textContent };
+    // The target floats in front of you: fly on a while and it is still about the same distance ahead.
+    for (let k = 0; k < 60; k++) { p.invuln = 99; G.step(1 / 30); }
+    if (L.board) {
+      const d = L.board.position.clone().sub(p.pos), f = p.forward.clone().setY(0).normalize();
+      out.floats = { ahead: +d.clone().setY(0).dot(f).toFixed(1), dist: +d.length().toFixed(1) };
+    }
+    // Shoot the target: real shots, moved onto it, three hits.
+    out.hitsSeen = [];
+    for (let k = 0; k < 3 && L.board; k++) {
+      while (p.bullets.length) p.removeBullet(0); // earlier shots out of the way
+      p.shootCd = 0; p.fire();
+      const b = p.bullets[p.bullets.length - 1];
+      if (b) b.pos.copy(L.board.position);
+      O.update(1 / 30);
+      out.hitsSeen.push(L.hits);
+    }
+    out.afterTarget = { beat: L.beat, gone: !L.board, cue: L.cue, stunt: L.stunt };
+    // The stunts: roll left, roll right, loop up, each counted once it has played out, each called in turn.
     const score0 = G.score;
-    p.maneuverCd = 0; p.maneuver = null; p.startManeuver('left');
-    out.rolling = !!p.maneuver?.dodge;
-    for (let k = 0; k < 60 && O.current === L; k++) { p.invuln = 99; G.step(1 / 30); }
+    out.stunts = [];
+    for (const dir of ['left', 'right', 'up']) {
+      out.stunts.push({ asked: L.stunt, cue: L.cue });
+      p.maneuverCd = 0; p.maneuver = null; p.startManeuver(dir);
+      const started = !!p.maneuver;
+      for (let k = 0; k < 120 && O.current === L && L.stunt === dir; k++) { p.invuln = 99; G.step(1 / 30); }
+      out.stunts[out.stunts.length - 1].started = started;
+    }
+    out.rolling = out.stunts.every((t) => t.started);
     out.finished = O.current !== L && !O.current;
+    out.cueGone = document.getElementById('lesson-cue').classList.contains('hidden');
     out.reward = G.score - score0;
     out.seen = localStorage.getItem('landed.lesson');
     out.cardHidden = document.getElementById('lesson').classList.contains('hidden');
@@ -10133,9 +10153,11 @@ try {
     [report.firstObjective === 'hoop', 'first objective is a hoop'],
     [LESSON.type === 'lesson' && LESSON.card && LESSON.hoops === 3 && /hoops/i.test(LESSON.say), `a first-ever flight opens Flight School with its card and three hoops (${JSON.stringify(LESSON)})`],
     [LESSON.calm && LESSON.stillLesson, 'Flight School is calm: no enemies, power-ups or nags while it runs'],
-    [LESSON.afterHoops.beat === 1 && LESSON.afterHoops.balloon && /balloon/i.test(LESSON.afterHoops.say), `three hoops lead to the balloon (${JSON.stringify({ hops: LESSON.hops, after: LESSON.afterHoops })})`],
-    [LESSON.afterBalloon.beat === 2 && LESSON.afterBalloon.gone, 'shooting the balloon leads to the barrel roll'],
-    [LESSON.rolling && LESSON.finished && LESSON.reward === 100 && LESSON.cardHidden && /GRADUATE/.test(LESSON.bannerTitle), 'a barrel roll finishes Flight School: +100, graduation banner, card gone'],
+    [LESSON.afterHoops.beat === 1 && LESSON.afterHoops.board && LESSON.afterHoops.sign && /shoot/i.test(LESSON.afterHoops.say), `three hoops lead to a target with a SHOOT! sign and a "shoot" line (${JSON.stringify({ hops: LESSON.hops, after: LESSON.afterHoops })})`],
+    [LESSON.floats && LESSON.floats.ahead > 60 && LESSON.floats.dist < 200, `the target floats in front of the plane as it flies (${JSON.stringify(LESSON.floats)})`],
+    [LESSON.hitsSeen.join() === '1,2,3' && LESSON.afterTarget.beat === 2 && LESSON.afterTarget.gone && LESSON.afterTarget.cue === 'ROLL LEFT' && LESSON.afterTarget.stunt === 'left', `three hits on the target lead to the stunts, starting with ROLL LEFT (${JSON.stringify({ hits: LESSON.hitsSeen, after: LESSON.afterTarget })})`],
+    [LESSON.stunts.map((t) => t.cue).join() === 'ROLL LEFT,ROLL RIGHT,LOOP UP' && LESSON.stunts.map((t) => t.asked).join() === 'left,right,up', `the stunts are called in turn: roll left, roll right, loop up (${JSON.stringify(LESSON.stunts)})`],
+    [LESSON.rolling && LESSON.finished && LESSON.reward === 100 && LESSON.cardHidden && LESSON.cueGone && /GRADUATE/.test(LESSON.bannerTitle), `the three stunts finish Flight School: +100, graduation banner, card and call gone (${JSON.stringify({ stunts: LESSON.stunts, finished: LESSON.finished, reward: LESSON.reward })})`],
     [LESSON.seen === '1' && LESSON.countKept && LESSON.nextType === 'hoop', 'Flight School is saved as seen, outside the objective count, and the first real objective is a hoop'],
     [LESSON.skipLocked && LESSON.skipped && LESSON.seenSkips === 'hoop', 'Enter skips Flight School (not in its first 1.5 s), saves it as seen, and it does not come back'],
     [LESSON.dailyType !== 'lesson', 'a Daily Flight never opens Flight School'],

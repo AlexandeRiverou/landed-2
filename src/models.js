@@ -2731,6 +2731,46 @@ export function makeBalloon(color, { glow = false } = {}) {
   return g;
 }
 
+// Flight School's practice target (tutorial.js): a big carnival bullseye, face toward +Z, held up by three little
+// balloons on strings, with a soft glow behind it and a "SHOOT!" sign above. userData: body (the bullseye, to wobble
+// and knock back), balloons (to bob), sign (the sprite, to pulse), halo (to breathe), radius (the face's, metres).
+export function makeLessonTarget() {
+  const g = new THREE.Group(), b = new THREE.Group();
+  const R = 7;
+  [['#ff3a4a', R], ['#ffffff', R * 0.75], ['#ff3a4a', R * 0.5], ['#ffffff', R * 0.3], ['#ffd23a', R * 0.14]].forEach(([c, r], k) =>
+    add(b, Cyl(r, r, 0.35, 20), lam(c, { emissive: c, emissiveIntensity: 0.3 }), { z: k * 0.22, rx: PI / 2 }));
+  add(b, Tor(R + 0.1, 0.55, 6, 20), lam('#7a4a22'));
+  add(b, Cyl(R + 0.1, R + 0.1, 0.6, 20), lam('#7a4a22'), { z: -0.45, rx: PI / 2 });
+  g.add(b);
+  const halo = add(g, new THREE.CircleGeometry(R * 1.7, 24), basic('#ffd23a', { transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), { z: -1.2 });
+  const balloons = ['#4dd6ff', '#ffc23a', '#7a4cff'].map((c, k) => {
+    const x = (k - 1) * 5.5, bl = new THREE.Group();
+    bl.position.set(x, R + 9 + (k === 1 ? 2 : 0), 0);
+    add(bl, Sph(2.4, 10, 8), new THREE.MeshPhongMaterial({ color: c, shininess: 80, specular: '#ffffff' }), { s: [1, 1.2, 1] });
+    add(bl, Sph(0.5, 6, 4), basic('#ffffff'), { x: -0.9, y: 1.3, z: 1.9 });
+    add(bl, Box(0.12, R + 1, 0.12), basic('#ffffff'), { y: -(R + 1) / 2 - 2.2, x: -x * 0.35, rz: x * 0.035 });
+    g.add(bl);
+    bl.userData.y0 = bl.position.y;
+    return bl;
+  });
+  // The sign: big bold letters on a canvas, always facing the camera, drawn over the haze.
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 96;
+  const c = cv.getContext('2d');
+  c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.lineJoin = 'round'; c.lineWidth = 14; c.strokeStyle = '#2a1a3a'; c.strokeText('SHOOT!', 128, 50);
+  c.fillStyle = '#ffd23a'; c.fillText('SHOOT!', 128, 50);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  sign.scale.set(22, 8.25, 1);
+  sign.position.y = -R - 6;
+  sign.renderOrder = 12;
+  g.add(sign);
+  Object.assign(g.userData, { body: b, balloons, sign, halo, radius: R });
+  return g;
+}
+
 // The Shooting Gallery's target (shoot it): a carnival bullseye on a wooden handle, face toward +Z.
 // Everything hangs off userData.body, so the gallery can wobble and knock it back while the group faces the player.
 // The face is centred at y=+1, where the gallery tests its bullets.

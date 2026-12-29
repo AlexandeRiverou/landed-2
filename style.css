@@ -1012,7 +1012,7 @@ body.photo #ui, body.photo #trophy-toast, body.photo #postcard-toast, body.photo
   .menu-row .postcard-btn.has-new::after { animation: none; }
 }
 
-/* Flight School (tutorial.js): the first-flight lesson card, bottom centre. Three pips (hoops, balloon, roll), the
+/* Flight School (tutorial.js): the first-flight lesson card, bottom centre. Three pips (hoops, target, stunts), the
    line for this step, the controls for the device in use, and a skip button. Each new step pops the card in. */
 #lesson {
   bottom: 18px; left: 50%; transform: translateX(-50%); width: min(430px, 60vw); text-align: center;
@@ -1036,7 +1036,29 @@ body.relax #lesson { display: none; }
 /* Touch: the FIRE and BOOST buttons own the bottom right, so the card moves up under the score and objective. */
 body.touch #lesson { bottom: auto; top: 64px; width: min(380px, 52vw); }
 body.touch #lesson-say { font-size: 14px; }
-@media (prefers-reduced-motion: reduce) { #lesson.next { animation: none; } }
+/* The stunt call (tutorial.js): big words in the middle of the screen, an arrow that keeps pointing the way, and a
+   pop each time a new stunt is called. Never in the way of a click. */
+#lesson-cue {
+  position: absolute; top: 24%; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 6;
+  display: flex; align-items: center; gap: 14px; white-space: nowrap;
+  font-size: clamp(30px, 6vw, 56px); font-weight: 900; letter-spacing: 2px; color: #ffd23a;
+  -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill;
+  text-shadow: 0 4px 0 var(--ink), 0 0 18px #ffc23a88;
+}
+#lesson-cue.hidden { display: none; }
+#lesson-cue.pop { animation: cue-pop 0.5s ease-out, cue-breathe 1.6s ease-in-out 0.5s infinite; }
+@keyframes cue-pop { 0% { transform: translateX(-50%) scale(0.4); opacity: 0; } 65% { transform: translateX(-50%) scale(1.12); opacity: 1; } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes cue-breathe { 50% { transform: translateX(-50%) scale(1.06); } }
+#lesson-cue-arrow { display: inline-block; font-size: 1.15em; color: #fff; }
+#lesson-cue.dir-left #lesson-cue-arrow { animation: cue-left 0.8s ease-in-out infinite; }
+#lesson-cue.dir-right #lesson-cue-arrow { order: 2; animation: cue-right 0.8s ease-in-out infinite; }
+#lesson-cue.dir-up #lesson-cue-arrow { animation: cue-up 0.8s ease-in-out infinite; }
+@keyframes cue-left { 50% { transform: translateX(-12px) rotate(-12deg); } }
+@keyframes cue-right { 50% { transform: translateX(12px) rotate(12deg); } }
+@keyframes cue-up { 50% { transform: translateY(-12px); } }
+body.relax #lesson-cue { display: none; }
+body.touch #lesson-cue { top: 34%; }
+@media (prefers-reduced-motion: reduce) { #lesson.next, #lesson-cue.pop, #lesson-cue-arrow { animation: none !important; } }
 
 /* Run mutators (src/mutators.js): the 🎲 MUTATORS menu button, its panel of chips, and the HUD pill. */
 .menu-row .mut-btn { background: linear-gradient(180deg, #f0ebff, #d6c8ff); }
