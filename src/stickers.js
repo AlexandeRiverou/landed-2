@@ -9,6 +9,7 @@
 // gets a page, with its name and a plain caption, so the book never misses one. No new title-card tile: David found the
 // main menu had too many options.
 import { TYPES } from './enemies.js';
+import { FOE_STICKERS } from './foes.js';
 
 const KEY = 'landed.stickers';
 
@@ -53,6 +54,7 @@ export const STICKERS = {
   ace: ['🎖️', 'One of three. Flew in a V. Left in a U.', 'Flies in a V with two friends.'],
   dragonling: ['🐲', 'Tiny dragon, big feelings. Took a nap.', 'Lives where the castles are.'],
   gremlin: ['🩹', 'Rubbed out your colours. Got rubbed out back.', 'Scrubs at a picture you are painting.'],
+  ...FOE_STICKERS, // the land enemies with move sets of their own (foes.js)
 };
 
 // A stable little tilt per sticker, so the page looks stuck in by hand (and never moves between visits).
