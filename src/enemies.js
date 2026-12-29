@@ -7,7 +7,7 @@
 // Dragonlings elsewhere.
 // Regular enemies spawn in a cone in front of the player (Hold The Line also sends them from the flanks and above).
 import * as THREE from 'three';
-import { makeGooseQueen, makeThunderclaus, makeBlimpBaron, makeDrone, makeMine, makeGull, makeUfo, makeStorm, makePigeon, makeGoose, makeCrown, makeBlimp, makeBee, makeJelly, makeCannon, makeRivalJet, makeOctopus, makeCrab, makePuffer, makeUmbrella, makeGrudgeRock, makePebble, makeGrumbling, makeOwl, makeKite, makeMoth, makeCarrier, makeFort, makeDeckFighter, makeEmberBat, makeMagmaSpitter, makeCometCharger, makeFlyingSquirrel, makeCrystalBat, makeHailSprite, makeGlitchBug, makeSporePopper, makeSandNoodle, makeGumdropPopper, makeIcicleLancer, makeSwordfish, makeDragonling, makeLavaSerpent, makeAuroraRay, makeSunBeetle, makeHarvestOwl, makeToadBaron, makeCastleDragon, makeIslandTurtle, makeCrystalSpider, makeBoomboxMech, makeHermitKing, makeCloudRam, makeMoonWalrus, CARRIER_HULL, CARRIER_DECK, FORT_HULL, deckSpot, disposeTree } from './models.js';
+import { makeGooseQueen, makeThunderclaus, makeBlimpBaron, makeKingDrone, makeMothership, makeWobblina, makeGaryPrime, makeBeeatrice, makeGodfeather, makeSteven, makeDrone, makeMine, makeGull, makeUfo, makeStorm, makePigeon, makeGoose, makeCrown, makeBlimp, makeBee, makeJelly, makeCannon, makeRivalJet, makeOctopus, makeCrab, makePuffer, makeUmbrella, makeGrudgeRock, makePebble, makeGrumbling, makeOwl, makeKite, makeMoth, makeCarrier, makeFort, makeDeckFighter, makeEmberBat, makeMagmaSpitter, makeCometCharger, makeFlyingSquirrel, makeCrystalBat, makeHailSprite, makeGlitchBug, makeSporePopper, makeSandNoodle, makeGumdropPopper, makeIcicleLancer, makeSwordfish, makeDragonling, makeLavaSerpent, makeAuroraRay, makeSunBeetle, makeHarvestOwl, makeToadBaron, makeCastleDragon, makeIslandTurtle, makeCrystalSpider, makeBoomboxMech, makeHermitKing, makeCloudRam, makeMoonWalrus, CARRIER_HULL, CARRIER_DECK, FORT_HULL, deckSpot, disposeTree } from './models.js';
 import { finalStep, finalHold } from './finalform.js';
 import { pick, rand, T } from './texts.js';
 import { waterLine } from './world.js';
@@ -227,7 +227,7 @@ export function makeMarker() {
 // move: its signature movement (MOVES in bossmoves.js). orbit / lead stay its fight distance (breakaway, standoff).
 export const BOSSES = {
   kingDrone: {
-    make: makeDrone, scale: 5, crownY: 3.2, crownS: 1, radius: 18, hp: 80, speed: 30, orbit: 150, dmg: 20, face: 'player',
+    make: makeKingDrone, scale: 5, crownY: 3.2, crownS: 1, radius: 18, hp: 80, speed: 30, orbit: 150, dmg: 20, face: 'player',
     name: 'King Drone the Unpleasant', short: 'King Drone', noun: 'King Drone',
     move: 'throne',
     desc: 'A giant drone with a crown and a superiority complex. Hides behind a ring of minion bodyguards. Sometimes he yells CHARGE.',
@@ -243,7 +243,7 @@ export const BOSSES = {
     rage: ['She has entered her HONK ERA.', 'Feathers are flying. Mostly hers.'],
   },
   megaUfo: {
-    make: makeUfo, scale: 4, crownY: 4.5, crownS: 1.2, radius: 30, hp: 95, speed: 26, orbit: 190, dmg: 20, face: 'spin', spin: 1.2,
+    make: makeMothership, scale: 4, crownY: 5.4, crownS: 1.2, radius: 30, hp: 95, speed: 26, orbit: 190, dmg: 20, face: 'spin', spin: 1.2,
     name: 'The Mothership (Mildly Rude)', short: 'The Mothership', noun: 'the Mothership',
     move: 'blink',
     desc: 'The UFOs called their mom. She teleports, fires orb shotguns, and has a tractor beam. Rude.',
@@ -267,7 +267,7 @@ export const BOSSES = {
     rage: ['Everything must go! Including you!', 'The Baron is having a CLEARANCE SALE on bombs.'],
   },
   jellyEmpress: {
-    make: makeJelly, scale: 4.5, crownY: 4.2, crownS: 1, radius: 22, hp: 90, speed: 18, orbit: 120, orbitRate: 0.22, dmg: 18, face: 'spin', spin: 0.3,
+    make: makeWobblina, scale: 4.5, crownY: 4.2, crownS: 1, radius: 22, hp: 90, speed: 18, orbit: 120, orbitRate: 0.22, dmg: 18, face: 'spin', spin: 0.3,
     name: 'Empress Wobblina of the Upper Jellies', short: 'Empress Wobblina', noun: 'Empress Wobblina',
     move: 'pulse',
     desc: 'A royal sky jellyfish. Swims in pulses, leaves stingers floating behind her, and fires rings of goo (fly through the middle!).',
@@ -275,7 +275,7 @@ export const BOSSES = {
     rage: ['She is wobbling at a dangerous frequency.', 'The Empress has gone full jiggle.'],
   },
   garyPrime: {
-    make: makeRivalJet, scale: 4, crownY: 2, crownS: 0.8, radius: 18, hp: 70, speed: 46, orbit: 160, orbitRate: 0.4, dmg: 22, dashDmg: 10, burstShot: [105, 5, '#ff3ad0', 0.8], face: 'vel',
+    make: makeGaryPrime, scale: 4, crownY: 2.7, crownZ: 1.6, crownS: 0.8, radius: 18, hp: 70, speed: 46, orbit: 160, orbitRate: 0.4, dmg: 22, dashDmg: 10, burstShot: [105, 5, '#ff3ad0', 0.8], face: 'vel',
     name: 'Gary Prime (Gary\'s Dad)', short: 'Gary Prime', noun: 'Gary Prime',
     move: 'wingman',
     desc: 'You kept shooting Gary. His dad flies alongside you, copies your moves, and dodges if you hold the trigger. Short bursts! Shoot the propeller!',
@@ -283,7 +283,7 @@ export const BOSSES = {
     rage: ['Gary Prime has taken off his reading glasses.', 'He is now in "dad driving" mode.'],
   },
   hiveQueen: {
-    make: makeBee, scale: 7, crownY: 1.3, crownZ: 1.6, crownS: 0.5, radius: 14, hp: 80, speed: 34, orbit: 120, orbitRate: 0.5, dmg: 18, face: 'vel',
+    make: makeBeeatrice, scale: 7, crownY: 0.75, crownZ: 0, crownS: 0.5, radius: 14, hp: 80, speed: 34, orbit: 120, orbitRate: 0.5, dmg: 18, face: 'vel',
     name: 'Queen Bee-atrice the Buzzkill', short: 'Queen Bee-atrice', noun: 'Queen Bee-atrice',
     move: 'darts',
     desc: 'The bees elected a queen. She darts around inside a ball of bodyguard bees. Pop the shell, then hit her.',
@@ -291,7 +291,7 @@ export const BOSSES = {
     rage: ['The Queen is buzzing in all caps.', 'Honey production halted. War production started.'],
   },
   pigeonDon: {
-    make: makePigeon, scale: 5.5, crownY: 4.3, crownZ: 2.2, crownS: 0.7, radius: 16, hp: 85, speed: 32, orbit: 140, orbitRate: 0.35, dmg: 18, face: 'vel',
+    make: makeGodfeather, scale: 5.5, crownY: 2.65, crownZ: 0, crownS: 0.7, radius: 16, hp: 85, speed: 32, orbit: 140, orbitRate: 0.35, dmg: 18, face: 'vel',
     name: 'Don Pigeone, the Godfeather', short: 'The Godfeather', noun: 'the Godfeather',
     move: 'perch',
     desc: 'The boss of all evil pigeons. Sits on a perch, sends "associates", and arranges special air mail. Keeps moving house.',
@@ -299,7 +299,7 @@ export const BOSSES = {
     rage: ['The Godfeather has taken this personally.', 'It\'s not business anymore. It\'s pigeon.'],
   },
   seagullSteven: {
-    make: makeGull, scale: 7, crownY: 1.4, crownZ: 2.2, crownS: 0.6, radius: 16, hp: 80, speed: 40, orbit: 150, orbitRate: 0.42, dmg: 20, face: 'vel',
+    make: makeSteven, scale: 7, crownY: 0.8, crownZ: 0, crownS: 0.6, radius: 16, hp: 80, speed: 40, orbit: 150, orbitRate: 0.42, dmg: 20, face: 'vel',
     name: 'Steven, Seagull Overlord', short: 'Steven', noun: 'Steven',
     move: 'dive',
     desc: 'He circles high, then dive-bombs. Dodge and he faceplants, wide open. If he hits you, he steals your boost. And your chips.',
