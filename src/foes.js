@@ -109,7 +109,7 @@ const news = (E, key, text, kind = 'bad', gap = 8) => {
 // band: the gust ring's speed (enemy units), reach (m), half width at the start, growth (m of width per m travelled),
 // thick (m along its travel that counts as inside); push: the sideways shove (m/s, fading at decay/s), slow: speed lost;
 // sting: s of the dart that follows, × its chase speed.
-export const WASP = { hold: 180, side: 50, up: 10, every: [3, 4.5], spin: 1.1, range: 280, band: 200, reach: 260, width: 16, grow: 0.1, thick: 12, push: 36, cap: 42, decay: 2, slow: 6, sting: 2, stingK: 1.6, stingLead: 0.4 };
+export const WASP = { hold: 180, side: 50, up: 10, every: [3, 4.5], spin: 1.1, range: 280, band: 200, reach: 260, width: 16, grow: 0.1, thick: 12, push: 36, cap: 42, decay: 2, slow: 6, sting: 2, stingK: 1.6, stingLead: 0.4, stop: 2, dazed: 1.4, bonus: 40 };
 
 function buildWasp(hat) {
   const g = new THREE.Group(), yel = lam('#ffcf1f', { emissive: '#3a2800' }), blk = lam('#2a2422'), wing = lam('#dff4ff', { transparent: true, opacity: 0.55, side: THREE.DoubleSide });
@@ -153,7 +153,21 @@ function moveWasp(E, e, toP, dist, dt, steer) {
   const G = E.G, p = G.player, d = e.def, W = WASP, u = e.mesh.userData;
   const next = (s) => { e.state = s; e.stateT = 0; };
   e.lock ||= new THREE.Vector3();
-  if (e.state === 'spin') {
+  // Hits while it spins up (stop of them) jam the pinwheel: no gust, a dizzy wobble, a bonus.
+  if (e.state === 'spin' && e.hp < (e.hp0 ?? e.hp)) e.jams = (e.jams || 0) + 1;
+  e.hp0 = e.hp;
+  if (e.state === 'spin' && e.jams >= W.stop) {
+    next('dazed'); e.jams = 0; e.jammed = (e.jammed || 0) + 1;
+    G.score += W.bonus;
+    G.fx.popText(e.pos, `Jammed! +${W.bonus}`);
+    G.fx.emit(e.pos, 16, { colors: ['#ffd23a', '#ffffff'], speed: 14, life: 0.7, size: 5 });
+    G.audio.tone(900, 0.3, { type: 'square', vol: 0.05, slide: -700 });
+  }
+  if (e.state === 'dazed') {
+    e.vel.multiplyScalar(Math.exp(-dt * 3));
+    e.vel.y -= 6 * dt;
+    if (e.stateT >= W.dazed) { next('idle'); e.cd = rand(...W.every); }
+  } else if (e.state === 'spin') {
     e.vel.multiplyScalar(Math.exp(-dt * 5));
     e.lock.copy(toP).normalize().negate(); // back to you: the pinwheel faces you
     if (Math.random() < dt * 25) G.fx.emit(_a.copy(e.pos).addScaledVector(e.lock, -4), 1, { colors: ['#ffffff', '#fff3a0', '#bfefff'], speed: 10, life: 0.5, size: 3 });
@@ -194,7 +208,7 @@ function moveWasp(E, e, toP, dist, dt, steer) {
     _a.copy(p.pos).addScaledVector(f, W.hold).addScaledVector(_c.set(-f.z, 0, f.x), sd * W.side).setY(p.pos.y + W.up + Math.sin(e.t * 1.7) * 6);
     toward(e, _a, E.keepUp(d) * 1.2, 1.4, dt);
     e.cd -= dt;
-    if (e.cd <= 0 && dist < W.range && !p.dead) { next('spin'); G.audio.tone(300, W.spin, { type: 'triangle', vol: 0.05, slide: 900 }); }
+    if (e.cd <= 0 && dist < W.range && !p.dead) { next('spin'); e.jams = 0; G.audio.tone(300, W.spin, { type: 'triangle', vol: 0.05, slide: 900 }); }
   }
 }
 
@@ -206,6 +220,7 @@ function animWasp(E, e, dt) {
   u.stinger.scale.setScalar(s === 'sting' ? 1.5 + 0.2 * Math.sin(e.t * 30) : 1);
   u.abd.rotation.x = s === 'sting' ? -0.5 : Math.sin(e.t * 3) * 0.08;
   if (s === 'spin' || s === 'gust') look(e, e.lock);
+  else if (s === 'dazed') { look(e, flat(E.G.player, _a)); e.mesh.rotateZ(Math.sin(e.stateT * 12) * 0.6); }
   else if (e.vel.lengthSq() > 1) look(e, e.vel);
   // The gust ring, out of its tail (local -z: it faces away from you).
   const r = u.ring, b = e.band;
@@ -221,9 +236,10 @@ function animWasp(E, e, dt) {
 
 // =====================================================================================================================
 // Copycat Crow. ahead: m in front of you it flies; side: its resting offset (m); mirror: m it slides per rad/s you turn
-// (the other way), up to slide m; near: closer than this it backs off; delay/gap: s before its answer and between the
+// (the other way), up to slide m, wobbling wobble m across your nose; centre: s it holds dead ahead after it shoots;
+// giveUp: s before it gets bored and flies off (leave: s it takes, then it's gone); near: closer than this it backs off; delay/gap: s before its answer and between the
 // shots; shots, speed (enemy units), dmg, cool (s before it answers again); roll: s of its copied barrel roll.
-export const CROW = { ahead: 85, side: 22, up: 5, mirror: 70, slide: 48, near: 40, delay: 0.45, gap: 0.16, shots: 2, spread: 0.06, speed: 64, dmg: 7, cool: 2.4, range: 320, roll: 0.7 };
+export const CROW = { ahead: 85, side: 6, wobble: 14, centre: 0.7, giveUp: 20, leave: 4, up: 5, mirror: 70, slide: 48, near: 40, delay: 0.45, gap: 0.16, shots: 2, spread: 0.06, speed: 64, dmg: 7, cool: 2.4, range: 320, roll: 0.7 };
 
 function buildCrow(hat) {
   const g = new THREE.Group(), feather = lam('#2a2a3a', { emissive: '#0a0a18' }), sheen = lam('#4a3a8a', { emissive: '#120a2a' }), beak = lam('#ffb020');
@@ -254,6 +270,12 @@ function buildCrow(hat) {
 
 function moveCrow(E, e, toP, dist, dt) {
   const G = E.G, p = G.player, d = e.def, C = CROW, f = flat(p, _b);
+  if (e.state === 'leave') {
+    toward(e, _a.copy(e.pos).addScaledVector(f, 200).setY(e.pos.y + 120), E.keepUp(d) * 1.5, 1, dt);
+    if (e.stateT >= C.leave) e.vanish = true;
+    return;
+  }
+  if (e.t > (e.born ??= e.t) + C.giveUp) { e.state = 'leave'; e.stateT = 0; G.audio.tone(420, 0.3, { type: 'sawtooth', vol: 0.05, slide: -200 }); return; }
   // How fast you're turning (rad/s, left positive): it slides the other way.
   const yaw = Math.atan2(f.x, f.z);
   let turn = e.yaw0 === undefined ? 0 : yaw - e.yaw0;
@@ -261,11 +283,13 @@ function moveCrow(E, e, toP, dist, dt) {
   e.yaw0 = yaw;
   const rate = dt > 0 ? turn / dt : 0;
   e.sd ??= e.seed > PI ? 1 : -1;
-  e.slide = THREE.MathUtils.clamp((e.slide ?? e.sd * C.side) + (-rate * C.mirror - (e.slide ?? 0) + e.sd * C.side) * (1 - Math.exp(-dt * 2)), -C.slide, C.slide);
+  e.held = Math.max(0, (e.held || 0) - dt);
+  const rest = e.held > 0 ? 0 : e.sd * C.side + Math.sin(e.t * 0.7 + e.seed) * C.wobble - rate * C.mirror;
+  e.slide = THREE.MathUtils.clamp((e.slide ?? 0) + (rest - (e.slide ?? 0)) * (1 - Math.exp(-dt * 2)), -C.slide, C.slide);
   const right = _c.set(-f.z, 0, f.x);
   const ahead = dist < C.near ? C.ahead * 1.6 : C.ahead;
   _a.copy(p.pos).addScaledVector(f, ahead).addScaledVector(right, -e.slide).setY(p.pos.y + C.up + Math.sin(e.t * 2.1) * 3);
-  toward(e, _a, Math.max(E.keepUp(d), p.speed * 1.25), 2.2, dt);
+  toward(e, _a, E.keepUp(d), 2.2, dt); // a boost leaves it behind
   // Your barrel roll: it rolls too, and while it rolls your bullets miss.
   e.rollT = Math.max(0, (e.rollT || 0) - dt);
   if (p.dodging && !e.rolledFor) { e.rolledFor = true; e.rollT = C.roll; e.rolls = (e.rolls || 0) + 1; G.audio.tone(500, 0.2, { type: 'triangle', vol: 0.04, slide: 300 }); }
@@ -289,7 +313,7 @@ function moveCrow(E, e, toP, dist, dt) {
     const lead = _d.copy(p.pos).addScaledVector(p.forward, p.speed * (dist / C.speed) * E.leadK()).sub(from);
     E.fireOrb(from, lead.applyAxisAngle(Y, (e.answer.n % 2 ? 1 : -1) * C.spread), C.speed, C.dmg, '#7a4aff', 0.9);
     e.answered = (e.answered || 0) + 1;
-    if (--e.answer.n <= 0) e.answer = null; else e.answer.t = C.gap;
+    if (--e.answer.n <= 0) { e.answer = null; e.held = C.centre; } else e.answer.t = C.gap;
     news(E, 'crowShoot', 'The Copycat Crow shoots back every time you shoot. Roll and it copies that too.', 'warn', 30);
   }
 }
@@ -308,7 +332,7 @@ function animCrow(E, e, dt) {
 // swells first; lunge: s of the lunge (× chase speed lungeK); merge: bunnies within `near` m of each other (at least
 // `min`, while no Dust Ball is about and none has been for `rest` s) roll together over `gather` s into a Dust Ball
 // with `hpPer` hit points a bunny (up to hpMax), its size growing with them; roll: the ball's top speed (× chase).
-export const DUST = { ahead: 75, ring: 32, every: [3.5, 6], puff: 0.35, lunge: 1.6, lungeK: 1.4, near: 70, min: 3, rest: 6, gather: 1.3, first: 2.5, hpPer: 2, hpMax: 10, rollK: 1.25 };
+export const DUST = { ahead: 75, ring: 32, every: [3.5, 6], puff: 0.5, lunge: 1.6, lungeK: 1.4, near: 70, min: 3, rest: 6, gather: 1.3, first: 5, hpPer: 2, hpMax: 10, rollK: 1.25 };
 
 function buildBunny(hat) {
   const g = new THREE.Group(), fluff = lam('#a8a4b0', { emissive: '#1a1820' }), fluff2 = lam('#8a8694');
@@ -394,8 +418,9 @@ function moveBunny(E, e, toP, dist, dt, steer) {
   const ballUp = E.list.some((x) => x.type === 'dustBall' && !x.dead);
   if (ballUp) F.ballAt = G.time;
   e.age = (e.age || 0) + dt;
-  if (!F.leader && !ballUp && G.time - (F.ballAt ?? -Infinity) > D.rest && e.age > D.first) {
-    const pack = E.list.filter((x) => x.type === 'dustBunny' && !x.dead && x.state === 'idle' && x.pos.distanceTo(e.pos) < D.near);
+  if (!F.leader && !ballUp && !e.fromSplit && G.time - (F.ballAt ?? -Infinity) > D.rest && e.age > D.first) {
+    // (Bunnies out of a Dust Ball you shot down never roll up again.)
+    const pack = E.list.filter((x) => x.type === 'dustBunny' && !x.dead && !x.fromSplit && x.state === 'idle' && x.pos.distanceTo(e.pos) < D.near);
     if (pack.length >= D.min) {
       F.leader = e;
       F.at = _a.set(0, 0, 0).clone();
@@ -434,7 +459,7 @@ function animDustBall(E, e, dt) {
 // boomerang's speed out and back (enemy units), wide (m beside you and behind it swings round), behind (m behind you);
 // turn: how hard it homes on the way back (per s); outT/backT: s on each leg at most; r: its hit radius (m); dmg;
 // regrow: s a beetle whose boomerang you broke goes without (it darts at you instead).
-export const BEETLE = { hold: 150, side: 45, up: 18, every: [2.5, 4], wind: 0.8, range: 320, out: 105, wide: 55, behind: 50, turn: 3, outT: 3.5, backT: 3, homeT: 3, backLead: 0.7, r: 5, dmg: 16, regrow: 4, dart: 1.4 };
+export const BEETLE = { hold: 150, side: 45, up: 18, every: [2.5, 4], wind: 0.8, range: 320, out: 105, wide: 55, behind: 50, turn: 1.2, outT: 3.5, backT: 3, homeT: 3, backLead: 1, r: 5, dmg: 12, regrow: 4, dart: 1.4 };
 
 function buildBeetle(hat) {
   const g = new THREE.Group(), shell = new THREE.MeshPhongMaterial({ color: '#e8b830', emissive: '#4a3000', shininess: 80, flatShading: true });
@@ -520,7 +545,8 @@ function flyBoomerang(E, s, dt) {
   const G = E.G, p = G.player, B = BEETLE, e = s.owner;
   s.legT += dt;
   s.mesh.rotation.y += dt * 22; // spinning flat
-  if (Math.random() < dt * 25) G.fx.emit(s.pos, 1, { colors: ['#ffd23a', '#ff8a3a'], speed: 3, life: 0.5, size: 4 });
+  // A bright trail on the way back (it's coming from behind you), a faint one otherwise.
+  if (Math.random() < dt * (s.leg === 'back' ? 60 : 25)) G.fx.emit(s.pos, s.leg === 'back' ? 2 : 1, { colors: s.leg === 'back' ? ['#ffffff', '#ffe14a', '#ff6a1a'] : ['#ffd23a', '#ff8a3a'], speed: 3, life: s.leg === 'back' ? 0.9 : 0.5, size: s.leg === 'back' ? 7 : 4 });
   // Your bullets break it.
   for (let b = p.bullets.length - 1; b >= 0; b--) {
     if (p.bullets[b].pos.distanceToSquared(s.pos) > (B.r + 2) ** 2) continue;
@@ -633,7 +659,7 @@ function moveCactus(E, e, toP, dist, dt) {
       const from = _c.copy(e.pos).setY(e.pos.y + 3 * (e.mesh.scale.x || 1));
       for (let n = 0; n < P.needles; n++) {
         const a = (n / P.needles) * 2 * PI + e.seed;
-        E.fireOrb(from, _a.set(Math.cos(a), -0.12, Math.sin(a)), P.speed, P.dmg, '#d8ff8a', 0.7);
+        if (dist < P.range) E.fireOrb(from, _a.set(Math.cos(a), -0.12, Math.sin(a)), P.speed, P.dmg, '#d8ff8a', 0.7);
       }
       if (dist < P.range && !p.dead) for (let n = 0; n < P.aimed; n++) {
         const lead = _a.copy(p.pos).addScaledVector(p.forward, p.speed * (dist / P.speed) * E.leadK() * (n ? P.lead : 1)).sub(from);
@@ -673,7 +699,7 @@ export const FOES = {
   dustBunny: F({ hp: 1, radius: 4, dmg: 8, speed: 46, make: own(buildBunny), move: moveBunny, anim: animBunny, score: 20, weight: 1.6, kamikaze: true, lands: ['Autumn Woods', 'Haunted Hollow'], name: 'Dust Bunnies', intro: 'Dust Bunnies! A puffed-up one is about to bump you. Leave a few alone and they roll up into something bigger.' }),
   dustBall: F({ hp: 6, radius: 6, dmg: 18, speed: 46, make: own(buildDustBall), move: moveDustBall, anim: animDustBall, score: 120, weight: 0, split: ['dustBunny', 3], lands: ['Autumn Woods', 'Haunted Hollow'], name: 'Dust Ball', quiet: true }),
   boomerangBeetle: F({ hp: 5, radius: 5, dmg: 14, speed: 46, make: own(buildBeetle), move: moveBeetle, anim: animBeetle, score: 150, weight: 1.6, max: 2, lands: ['Canyon Country', 'Lost Temple'], name: 'Boomerang Beetle', intro: 'A Boomerang Beetle! When it winds up, a boomerang is coming. It swings round behind you on the way back. Shoot it out of the air.' }),
-  pogoCactus: F({ hp: 6, radius: 7, dmg: 16, speed: 0, make: own(buildCactus), move: moveCactus, anim: animCactus, score: 140, weight: 1.6, max: 3, vent: true, hop: true, markerUp: 10, lands: ['Dune Sea', 'Salt Mirror'], name: 'Pogo Cactus', intro: 'A Pogo Cactus! It bounces up to your height and sprays needles at the top. Shoot it while it coils its spring.' }),
+  pogoCactus: F({ hp: 6, radius: 7, dmg: 16, speed: 0, make: own(buildCactus), move: moveCactus, anim: animCactus, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 10, lands: ['Dune Sea', 'Salt Mirror'], name: 'Pogo Cactus', intro: 'A Pogo Cactus! It bounces up to your height and sprays needles at the top. Shoot it while it coils its spring.' }),
 };
 // Packs (Enemies.placeGroup) and small fry (count a third toward Hold The Line's caps).
 export const FOE_SWARMS = { dustBunny: 4 };

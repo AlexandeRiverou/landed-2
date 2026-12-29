@@ -1122,6 +1122,7 @@ export class Enemies {
     for (const s of this.shots) this.G.scene.remove(s.mesh);
     this.shots.length = 0;
     this.hazards.clear(); // boss warnings vanish unfired
+    this.foeState = {}; // foes.js: a Dust Bunny pack's merge, the last Dust Ball
   }
 
   spawn(type, pos, opts = {}) {
@@ -2362,6 +2363,7 @@ export class Enemies {
       for (let k = 0; k < Math.min(n, CEILING - this.regulars().length); k++) {
         const bit = this.spawn(type, e.pos.clone().add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { quest: e.quest });
         bit.wave = e.wave; // a wave's rock: its pebbles belong to the wave too (not to its roster)
+        bit.fromSplit = true; // (Dust Bunnies out of a Dust Ball never roll up again, foes.js)
         bit.vel.set(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).setLength(rand(35, 50));
       }
     }
