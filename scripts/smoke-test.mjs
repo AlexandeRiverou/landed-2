@@ -10254,7 +10254,7 @@ try {
         let needles = 0, top = 0;
         const fireOrb = E.fireOrb;
         E.fireOrb = function (...a) { needles++; return fireOrb.apply(this, a); };
-        const r = fly('pogoCactus', () => ahead(200), 30 * 8, (e) => { top = Math.max(top, e.pos.y - Math.max(G.terrain.surfaceHeight(e.pos.x, e.pos.z), G.world.seaLevel)); });
+        const r = fly('pogoCactus', () => ahead(200), 30 * 8, (e) => { if (e.state === 'hop') top = Math.max(top, e.pos.y - Math.max(G.terrain.surfaceHeight(e.pos.x, e.pos.z), G.world.seaLevel)); });
         E.fireOrb = fireOrb;
         out.moves.pogoCactus = { states: r.states, sprays: r.e.sprays || 0, needles, top: Math.round(top) };
       }
@@ -10268,6 +10268,9 @@ try {
       return out;
     }));
     await ctx.close();
+    // Closing the last side context hands the main page its live frames back (an evaluate it isn't waited on): wait for
+    // it here, so the browser isn't closed under it. A string evaluate: it shifts no reseed (and no check comes after).
+    await page.evaluate('0');
   }
   report.foes = foes;
 
