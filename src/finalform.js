@@ -1,6 +1,6 @@
 // Boss final forms: below FINAL.at of its hull, a boss transforms once. For FINAL.morph s it holds its fire while a
-// ring of pale orbiting shards grows round it and its body swells by FINAL.grow (its own colours stay as they are: no
-// tint or glow, so a hurt boss never turns gold). Then it unleashes its signature attack (FORMS[kind].attack, one of ATTACKS), telegraphed for
+// pale aura (a faint shell, a silver ring and orbiting shards) grows round it and its body swells by FINAL.grow (its own
+// colours stay as they are: no tint or glow, so a hurt boss never turns gold). Then it unleashes its signature attack (FORMS[kind].attack, one of ATTACKS), telegraphed for
 // ATTACKS[type].tell s (the aura flickers fast and a tip names the dodge), and again every FINAL.every s after that.
 // The signature never starts while the boss is on a break, mid-move, out of reach (under the lava), dazed or puffed up,
 // nor from a lead boss still swinging back round in front of you; its regular attacks wait while it morphs and tells.
@@ -61,10 +61,13 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const Y = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
 
-// The aura round the boss, in model units under its mesh (so it follows and goes with it): a ring of pale shards, no
-// coloured shell or glow: a hurt boss never turns gold.
+// The aura round the boss, in model units under its mesh (so it follows and goes with it): a faint pale shell, a thin
+// silver ring and six pale orbiting shards. All neutral: the boss keeps its own colours and never turns gold.
 function makeAura(e) {
-  const g = new THREE.Group(), s = e.mesh.scale.x || 1, r = e.radius / s;
+  const g = new THREE.Group(), s = e.mesh.scale.x || 1, r = e.radius / s, see = { transparent: true, depthWrite: false, fog: false };
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 16, 12), new THREE.MeshBasicMaterial({ color: '#f4f4f8', opacity: 0.06, ...see }));
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(r * 1.5, r * 0.03, 6, 40), new THREE.MeshBasicMaterial({ color: '#d8dce4', opacity: 0.45, ...see }));
+  halo.rotation.x = Math.PI / 2;
   const shards = new THREE.Group(), shardGeo = new THREE.OctahedronGeometry(r * 0.12, 0);
   const shardMat = new THREE.MeshLambertMaterial({ color: '#e8e4f0', flatShading: true });
   for (let k = 0; k < 6; k++) {
@@ -73,10 +76,10 @@ function makeAura(e) {
     m.scale.set(1, 2.2, 1);
     shards.add(m);
   }
-  g.add(shards);
+  g.add(shell, halo, shards);
   g.position.y = (e.def.crownY || 0) * 0.45;
   g.scale.setScalar(0.001);
-  g.userData = { shards };
+  g.userData = { shell, halo, shards };
   e.mesh.add(g);
   return g;
 }
@@ -106,7 +109,9 @@ export function finalStep(en, e, dt, dist, move) {
   // The aura: grows in over the morph, turns, and flickers fast while a signature is told.
   const k = f.state === 'morph' ? Math.min(1, f.t / FINAL.morph) : 1, tell = f.state === 'tell';
   f.aura.scale.setScalar(Math.max(0.001, k * (1 + 0.06 * Math.sin(e.t * (tell ? FINAL.flicker : 3)))));
-  u.shards.rotation.y -= dt * (tell ? 4 : 0.8);
+  u.halo.rotation.z += dt * (tell ? 4 : 1.2);
+  u.shards.rotation.y -= dt * (tell ? 3 : 0.8);
+  u.shell.material.opacity = tell ? 0.06 + 0.08 * Math.abs(Math.sin(e.t * FINAL.flicker)) : 0.06;
   f.grow = 1 + (FINAL.grow - 1) * k;
   if (Math.random() < dt * 6) G.fx.emit(e.pos, 2, { colors: ['#ffffff', '#c8c4d0'], speed: 8, life: 1, size: 5 });
   if (f.state === 'morph') { if (f.t >= FINAL.morph) Object.assign(f, { state: 'ready', t: 0, next: 0 }); return; }
