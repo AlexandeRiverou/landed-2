@@ -3856,11 +3856,35 @@ export function makeMoonWalrus(hat) {
 // userData.anim(e, dt) (called from Enemies.animate) runs its idle life. Hit spots keep the old names, sizes and places
 // (wing, puff, fin, gondola and the weak points), so the fights play the same. +z is forward.
 
+// Their own dice: three.js rolls Math.random for every part's id, so a model with more parts than the one it replaced
+// would shift every roll after it (where enemies, finds and set pieces go, how a fight plays out). These models build
+// (and the storm flickers) with a die of their own, and the world's dice are rolled as many times as the old model
+// rolled them (the small enemy scaled up: OLD_ROLLS), so the world plays out as before.
+let ownSeed = 0x5eed1e5;
+const ownDie = () => { // mulberry32
+  ownSeed = (ownSeed + 0x6d2b79f5) | 0;
+  let t = Math.imul(ownSeed ^ (ownSeed >>> 15), 1 | ownSeed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const OLD_ROLLS = { goose: 132, storm: 152, blimp: 133 };
+function withOwnDice(rolls, build) {
+  const world = Math.random;
+  Math.random = ownDie;
+  let g;
+  try { g = build(); } finally { Math.random = world; }
+  for (let k = 0; k < rolls; k++) Math.random();
+  return g;
+}
+export const makeGooseQueen = (hat) => withOwnDice(OLD_ROLLS.goose, () => buildGooseQueen(hat));
+export const makeThunderclaus = (hat) => withOwnDice(OLD_ROLLS.storm, () => buildThunderclaus(hat));
+export const makeBlimpBaron = (hat) => withOwnDice(OLD_ROLLS.blimp, () => buildBlimpBaron(hat));
+
 // Her Royal Honkness, the Goose Queen: a big white goose in a purple velvet cape with an ermine collar and a gold
 // necklace. Her long neck sways in an S, her beak opens to honk, her wings beat slow and wide (their coverts and five
 // grey primaries ride on each wing, so a broken wing goes as one), her tail feathers flick and her orange feet trail.
 // The head is the weak point; the crown sits on it (crownOn), so it sways with her.
-export function makeGooseQueen(hat) {
+function buildGooseQueen(hat) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
   const white = lam('#f7f4ec', { emissive: '#26231c' }), shade = lam('#dcd8cc', { emissive: '#1a1814' }), grey = lam('#9aa0aa');
@@ -3896,7 +3920,7 @@ export function makeGooseQueen(hat) {
   for (let k = 0; k < 8; k++) { const a = (k / 8) * PI * 2; add(rig, Box(0.18, 0.3, 0.18), spot, { x: Math.cos(a) * 1.05, y: 1.55 + Math.sin(a) * 0.45 * 0.5, z: 3.35 + Math.sin(a) * 0.9 * 0.5 }); }
   add(rig, Tor(1.25, 0.12, 4, 18), goldM, { y: 1.3, z: 3.6, rx: PI / 2 - 0.2 }); // her necklace
   add(rig, Oct(0.5), basic('#ff3a5a'), { y: 0.55, z: 4.6, s: [1, 1.3, 0.6] }); // its ruby
-  const linkAt = [[0, 0.7, 0.35], [0, 0.75, 0.15], [0, 0.75, -0.1], [0, 0.6, 0.05], [0, 0.5, 0.35]];
+  const linkAt = [[0, 0.55, 0.45], [0, 0.6, 0.3], [0, 0.55, 0.15], [0, 0.45, 0.25], [0, 0.35, 0.45]];
   for (let k = 0; k < 5; k++) {
     add(link, Sph(0.78 - k * 0.04, 10, 6), white, { y: 0.35, s: [1, 1.2, 1] });
     neck.push(link);
@@ -3930,7 +3954,7 @@ export function makeGooseQueen(hat) {
     pivot.position.set(sd * 2.2, 1, 0.2);
     rig.add(pivot);
     const wing = new THREE.Group();
-    wing.position.x = sd * 2.4;
+    wing.position.x = sd * 0.8; // (mid-wing 3 out from her centre, where the wing hit spot always was)
     pivot.add(wing);
     add(wing, Sph(2.4, 12, 6), white, { s: [1, 0.12, 0.6] });
     for (let k = 0; k < 4; k++) add(wing, Sph(0.7, 6, 4), shade, { x: sd * (-1.5 + k * 0.9), y: 0.2, z: 0.45, s: [1, 0.3, 0.7] }); // coverts
@@ -3975,7 +3999,7 @@ export function makeGooseQueen(hat) {
 // white beard and moustache, bushy storm brows and a frown that grumbles. Lightning crackles inside it (bolts flash
 // through its puffs and the belly lights up), a curtain of rain hangs under it and its puffs churn. The five big puffs
 // are breakable and the two eyes are its weak points, where they always were. Faces you (+z).
-export function makeThunderclaus(hat) {
+function buildThunderclaus(hat) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
   const m = lam('#a9b0c2', { emissive: '#4a5068' }); // soft slate, lit from within: never a black blot overhead (first material: the smoke test reads it)
@@ -4062,7 +4086,7 @@ export function makeThunderclaus(hat) {
     beard.rotation.z = 0.05 * Math.sin(t * 1.2);
     // Lightning: a flash every second or two (often while it strikes), one or two bolts, the belly lights up.
     next -= dt;
-    if (next <= 0) { flash = 0.18; next = 0.6 + Math.random() * 1.8; bolts.forEach((b) => { b.visible = Math.random() < 0.35; }); bolts[Math.floor(Math.random() * bolts.length)].visible = true; }
+    if (next <= 0) { flash = 0.18; next = 0.6 + ownDie() * 1.8; bolts.forEach((b) => { b.visible = ownDie() < 0.35; }); bolts[Math.floor(ownDie() * bolts.length)].visible = true; }
     if (flash > 0 && (flash -= dt) <= 0) bolts.forEach((b) => { b.visible = false; });
     glow.visible = flash > 0;
     glowMat.opacity = 0.22 * (0.6 + 0.4 * Math.sin(t * 60));
@@ -4077,7 +4101,7 @@ export function makeThunderclaus(hat) {
 // puffs of exhaust, pennants along its spine, gaudy ad billboards on both flanks, and an ornate wooden gondola (the weak
 // point, as before) with lit windows, a brass loudhailer on its roof, a few bombs dangling on cords under it, and the
 // Baron himself on the front balcony: top hat, monocle, big moustache, waving his cane. +z is the nose.
-export function makeBlimpBaron(hat) {
+function buildBlimpBaron(hat) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
   const red = lam('#d8433a', { emissive: '#3a0a06' }), cream = lam('#f2e6cc', { emissive: '#2a2418' });
@@ -4107,7 +4131,7 @@ export function makeBlimpBaron(hat) {
   // Tail fins (the breakable ones), each striped, round the tail cone.
   for (const [x, y] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
     const fin = new THREE.Group();
-    fin.position.set(x * 2.5, y * 2.5, -15);
+    fin.position.set(x * 2.5, y * 2.5, -16.2);
     fin.rotation.z = Math.atan2(y, x) - PI / 2;
     rig.add(fin);
     add(fin, Box(0.35, 4.2, 4.6), red, { y: 1.4, z: -0.6 });
