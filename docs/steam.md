@@ -215,6 +215,10 @@ run. It takes the Windows and Linux zips from the same run and uploads them with
 [game-ci/steam-deploy](https://github.com/game-ci/steam-deploy), setting the build live on the **`beta`** branch only.
 You still set a build live for players (the `default` branch) yourself in Steamworks.
 
+A newer merge into `main` cancels the older run, including its Steam job, whether it is waiting for approval or
+uploading. A cut-short upload is never committed, so `beta` keeps its previous build, and the newer run asks for
+approval of its own build.
+
 It doesn't use the vdf templates: the action writes its own. Until everything below is set, it skips with a notice
 and doesn't fail the run.
 

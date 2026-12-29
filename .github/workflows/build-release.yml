@@ -29,9 +29,16 @@ permissions:
   contents: read
 
 concurrency:
-  # Releases from main run one at a time so two quick merges can't claim the same version.
-  group: build-release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # One run per workflow and branch (or tag, or PR). A newer run cancels the older one that is still
+  # in progress on the same ref, so only the latest merge builds, releases and uploads to Steam, and
+  # an older run waiting for the Steam-Dev approval no longer holds the newer one back. Runs still
+  # never overlap, so two quick merges can't claim the same version: the cancelled run's version is
+  # either unpublished (the newer run takes it) or already tagged (the newer run takes the next one).
+  # Cutting a run short is safe at every point: the release publishes as one final step (see
+  # "Create GitHub Release"), a cut Steam upload is never committed and the beta branch keeps its
+  # previous build, and the newer run redeploys GitHub Pages.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -237,15 +244,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # A newer run can cancel this one at any moment (see "concurrency" at the top). So the release
+          # is made as a draft with every zip attached, and published in one last call. A draft has no
+          # tag, so a run cut short before that call leaves only a draft, which doesn't count for the
+          # next version; the next run removes that leftover draft and publishes its own.
+          draft="$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$draft" = "false" ]; then
             echo "Release $VERSION already exists (re-run of a released commit); nothing to publish."
             exit 0
+          fi
+          if [ "$draft" = "true" ]; then
+            echo "::notice::Removing the unpublished draft $VERSION left by a cancelled run."
+            gh release delete "$VERSION" --repo "$GITHUB_REPOSITORY" --yes
           fi
           gh release create "$VERSION" release/*.zip \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Landed $VERSION" \
-            --generate-notes
+            --generate-notes \
+            --draft
+          gh release edit "$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 
   steam:
     # Uploads this release's desktop builds to Steam, live on the "beta" branch only. Making a
@@ -262,7 +280,8 @@ jobs:
     permissions:
       contents: read
     concurrency:
-      # One Steam upload at a time; never cancel one mid-flight.
+      # One Steam upload at a time across all refs. A newer run on the same branch still cancels this
+      # job through the run-level concurrency above, including while it waits for approval.
       group: steam-upload
       cancel-in-progress: false
     env:
@@ -355,7 +374,8 @@ jobs:
       pages: write
       id-token: write
     concurrency:
-      # One Pages deploy at a time; never cancel one mid-flight.
+      # One Pages deploy at a time across all refs. A newer run on main still cancels this one through
+      # the run-level concurrency above, and deploys its own build.
       group: pages
       cancel-in-progress: false
     environment:
