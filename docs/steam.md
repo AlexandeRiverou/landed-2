@@ -13,8 +13,10 @@ What the desktop build does today:
 - **Steam achievements and stats** when Steam launches the game: the 25 Trophy Room achievements unlock on Steam too,
   and the counted ones and the best scores go up as Steam stats (see
   [Achievements and stats](#achievements-and-stats)). Off Steam nothing Steam-related loads at all.
+- **Steam Cloud saves** when Steam launches the game: all progress follows the player to any computer (see
+  [Steam Cloud saves](#steam-cloud-saves)). Off Steam, and on the web build, saves stay on the device as before.
 
-What it doesn't do yet: Steam Cloud saves, leaderboards, or a signed and notarized macOS app. See
+What it doesn't do yet: leaderboards, or a signed and notarized macOS app. See
 [Follow-ups](#follow-ups).
 
 ## Where things live
@@ -23,11 +25,12 @@ What it doesn't do yet: Steam Cloud saves, leaderboards, or a signed and notariz
 | --- | --- |
 | `electron/` | A separate npm package (its own `package.json` and lockfile). Electron and electron-builder are pinned here, so the root `npm ci` never downloads them. |
 | `electron/main.js` | The main process: window, `app://` file server, CSP, offline lock, fullscreen keys, boot test. |
-| `electron/preload.js` | The bridge: exposes `window.landedDesktop` (`isDesktop`, `platform`, `quit()`, `toggleFullscreen()`, and `steam` only while Steamworks runs) and nothing else. |
+| `electron/preload.js` | The bridge: exposes `window.landedDesktop` (`isDesktop`, `platform`, `quit()`, `toggleFullscreen()`, and `steam` only while Steamworks runs, with its `cloud` save calls) and nothing else. |
 | `electron/electron-builder.json` | Packaging: unpacked folders for Windows x64, Linux x64 and macOS universal. |
 | `electron/steam/` | SteamPipe templates: `app_build.vdf` and `depot_build_{windows,linux,macos}.vdf`. |
 | `scripts/desktop.mjs` | `build`, `start` and `smoke` subcommands, run through the npm scripts below. |
 | `src/desktop.js` | Shows the desktop buttons when the bridge exists. |
+| `src/cloudsave.js` | Steam Cloud saves: puts a newer cloud save in place at boot, sends a snapshot of every save entry when one changes. |
 | `src/achievements.js` | The achievements, their Steam API names, and the stats it sends through `landedDesktop.steam`. |
 
 `electron/app/` (the staged copy of `dist/`) and `export/` (the build output) are generated and gitignored.
@@ -349,6 +352,35 @@ The numbers in brackets follow the game (how many power-ups, bosses, lands, note
 or boss changes one, change its Max in Steamworks too. The game unlocks the achievement itself, so a stale Max only
 makes Steam's progress bar wrong.
 
+## Steam Cloud saves
+
+The game keeps its progress in localStorage entries (`landed.*` and `landed-*`: coins, Hangar, campaign stars,
+achievements, lore, world map, bests, settings). Under Steam, `src/cloudsave.js` (the first module `src/main.js` loads)
+copies all of them into **one Steam Cloud file, `landed-save.json`**, through steamworks.js's cloud calls
+(`electron/main.js`, channels `landed:cloud-load` and `landed:cloud-save`):
+
+- **At boot**, before any other module reads its save, it takes the cloud copy when that copy is newer than the one this
+  computer last sent or took (someone played on another computer since). A computer that never synced but already has
+  progress keeps whichever save is bigger, and the one it replaced stays on that computer under `landed.cloud-backup`.
+- **While playing**, it sends a fresh snapshot within 5 seconds of any change, and again when the window hides or
+  closes. Steam uploads the file when the game quits.
+- The snapshot is `{ v: 1, at, keys }`, at most 512 KB (a full save is a few KB). `electron/main.js` checks the shape
+  and the size again before writing.
+- Off Steam (web build, desktop app started outside Steam) there is no `cloud` bridge and saves stay on the device.
+  If the player turns Steam Cloud off for the game, or the Steamworks settings below are missing, it is skipped.
+
+### Set it up in Steamworks
+
+In **App Admin → Steam Cloud** (Valve's [Steam Cloud](https://partner.steamgames.com/doc/features/cloud) page):
+
+1. **Byte quota per user:** `1048576` (1 MB). **Number of files allowed per user:** `10`.
+2. Turn on **Enable cloud support for developers only** while testing, then **Save** and **Publish** (Publish tab).
+   Changes can take up to 10 minutes, or a Steam restart, to reach the client.
+3. Leave **Steam Auto-Cloud** (root paths) empty: the game uses the Steam Cloud calls, not Auto-Cloud.
+4. Test: play on one computer, quit, start on another (or after deleting the local save) and check the progress is
+   there. Steam's own log is `logs/cloud_log.txt` in the Steam folder.
+5. Before launch, turn **developers only** off and publish again.
+
 ## Steam Deck and Linux
 
 - The Linux build is the one the Deck runs. It's x64, starts fullscreen, and fits the Deck's 1280x800 screen.
@@ -410,6 +442,5 @@ Not done yet, in rough priority order:
   signing.
 - **Leaderboards** (a Daily Flight board per day): steamworks.js 0.4 has no leaderboard API, so this needs another
   binding or a small native addition. Best scores go up as stats for now.
-- **Steam Cloud** for the local saves (achievements, Hangar, bests).
 - **Gamepad polish:** a button glyph set that follows the connected controller (PlayStation, Switch), remappable
   buttons, and Steam Input action sets once Steamworks is in.
