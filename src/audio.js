@@ -5,11 +5,43 @@ export class Sfx {
 
   // Wakes the audio inside a touch, click or key press. iPhones only let sound start in the input itself (not a moment
   // later), so this just makes and resumes the context and plays one silent sample; init() builds the rest.
+  // It also runs again on later inputs while the sound is stopped: iOS stops it on a call or an app switch ('interrupted').
   unlock() {
+    this.playThroughSilentSwitch();
     if (!this.ctx) try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { this.ctx = null; return; }
     if (this.ctx.state === 'running') return;
     this.ctx.resume?.();
     try { const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050); s.connect(this.ctx.destination); s.start(0); } catch { /* not needed here */ }
+  }
+
+  // iPhone and iPad: Safari plays Web Audio as "ambient" sound, which the ring / silent switch mutes, so in Safari on a
+  // phone set to silent the game had no music or sounds at all (the Claude app's preview plays them anyway). Asking for
+  // 'playback' makes the game sound like a video does. iOS 17+ has navigator.audioSession for that; an older iPhone gets
+  // the same from a silent looping <audio> element started inside the touch. Desktop browsers are left as they are.
+  playThroughSilentSwitch() {
+    if (this.sessionSet) return;
+    const nav = window.navigator;
+    if (nav.audioSession) {
+      this.sessionSet = true;
+      try { nav.audioSession.type = 'playback'; } catch { /* older Safari: no session types */ }
+      return;
+    }
+    const ios = /iP(hone|ad|od)/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+    if (!ios || typeof Audio === 'undefined') { this.sessionSet = true; return; }
+    if (!this.keepAwake) {
+      // A quarter second of 8-bit silence as a tiny WAV (44-byte header + samples at the 128 midpoint).
+      const n = 2000, b = new DataView(new ArrayBuffer(44 + n)), str = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+      str(0, 'RIFF'); b.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true);
+      b.setUint16(22, 1, true); b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true);
+      b.setUint16(34, 8, true); str(36, 'data'); b.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+      const el = new Audio(URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })));
+      el.loop = true; el.setAttribute('playsinline', ''); el.setAttribute('x-webkit-airplay', 'deny');
+      this.keepAwake = el;
+    }
+    const p = this.keepAwake.play();
+    if (p?.then) p.then(() => { this.sessionSet = true; }, () => {}); // refused: try again on the next touch
+    else this.sessionSet = true;
   }
 
   init() {

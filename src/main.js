@@ -209,16 +209,17 @@ function audioUp(menu = !G.started) {
 // itself is set up just after the input's own handlers, once it's over: an input that takes off has already started
 // the audio in start(), straight to the land's music, so the menu tune only plays for inputs that stay on the menus.
 const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click', 'keyup'], ENDS = ['touchend', 'click', 'keyup'];
+// The listeners stay on: iOS stops the sound on a phone call or an app switch, and only an input may start it again.
 function firstInput(e) {
   if (!e.isTrusted) return; // a script's click is no first input
+  if (audioReady && G.audio.ctx?.state === 'running') return;
   G.audio.unlock();
   if (!ENDS.includes(e.type)) return;
-  setTimeout(() => {
-    audioUp();
-    if (G.audio.ctx?.state === 'running') for (const ev of GESTURES) removeEventListener(ev, firstInput, true);
-  }, 0);
+  setTimeout(audioUp, 0);
 }
 for (const ev of GESTURES) addEventListener(ev, firstInput, true);
+// Coming back to the tab or the app: pick the sound up again where the browser allows it without an input.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && audioReady && G.audio.ctx?.state !== 'running') G.audio.ctx?.resume?.(); });
 
 // Menu button sounds (title, pause and Game Over cards and their panels, all shown while paused; never mid-flight):
 // a tick when a button is pointed at or focused (keys and pads move the focus), a press when it's chosen. Capture, so
