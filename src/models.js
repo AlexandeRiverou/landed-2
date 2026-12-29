@@ -3850,3 +3850,362 @@ export function makeMoonWalrus(hat) {
   if (hat) partyHat(head, 1.2);
   return g;
 }
+
+// ---------- the early bosses' own models (Dec 2026 redesign) ----------
+// The first bosses used to be their small enemies scaled up. Each now has a model of its own, rich and always moving:
+// userData.anim(e, dt) (called from Enemies.animate) runs its idle life. Hit spots keep the old names, sizes and places
+// (wing, puff, fin, gondola and the weak points), so the fights play the same. +z is forward.
+
+// Her Royal Honkness, the Goose Queen: a big white goose in a purple velvet cape with an ermine collar and a gold
+// necklace. Her long neck sways in an S, her beak opens to honk, her wings beat slow and wide (their coverts and five
+// grey primaries ride on each wing, so a broken wing goes as one), her tail feathers flick and her orange feet trail.
+// The head is the weak point; the crown sits on it (crownOn), so it sways with her.
+export function makeGooseQueen(hat) {
+  const g = new THREE.Group(), rig = new THREE.Group();
+  g.add(rig);
+  const white = lam('#f7f4ec', { emissive: '#26231c' }), shade = lam('#dcd8cc', { emissive: '#1a1814' }), grey = lam('#9aa0aa');
+  const velvet = lam('#6a2a9a', { emissive: '#1a0628' }), velvetDark = lam('#4a1a70'), ermine = lam('#fbfbf8'), spot = lam('#1d1d22');
+  const goldM = new THREE.MeshPhongMaterial({ color: '#f2c23a', emissive: '#5a3a00', shininess: 90, flatShading: true });
+  const beakM = lam('#ff8a1f', { emissive: '#3a1400' }), nail = lam('#3a2a1a');
+  add(rig, Sph(3, 16, 10), white, { s: [1, 0.85, 1.55] }); // the body
+  add(rig, Sph(2.3, 12, 8), white, { y: -0.2, z: 2.4, s: [1, 0.95, 0.9] }); // a proud puffed breast
+  add(rig, Sph(2.6, 12, 8), shade, { y: -0.9, z: -0.4, s: [1, 0.6, 1.5] }); // the soft grey belly
+  // The cape over her back: velvet, with a gold hem stripe and a fleur of gold studs.
+  add(rig, new THREE.SphereGeometry(3.12, 16, 8, 0, PI * 2, 0, PI * 0.36), velvet, { y: 0.15, z: -0.6, rx: -0.35, s: [1.04, 0.95, 1.5] });
+  add(rig, new THREE.SphereGeometry(3.14, 16, 2, 0, PI * 2, PI * 0.34, PI * 0.04), goldM, { y: 0.15, z: -0.6, rx: -0.35, s: [1.04, 0.95, 1.5] });
+  for (let k = 0; k < 6; k++) { const a = -0.9 + (k / 5) * 1.8; add(rig, Oct(0.22), goldM, { x: Math.sin(a) * 2.2, y: 1.95 + Math.cos(a) * 0.3, z: -2.2 - Math.cos(a) * 0.6 }); }
+  const tails = new THREE.Group(); // cape tails hanging off her back, with ermine tips
+  tails.position.set(0, 0.6, -4.2);
+  rig.add(tails);
+  for (const sd of [-1, 1]) {
+    add(tails, Box(1.5, 0.2, 2.4), velvetDark, { x: sd * 0.9, y: -0.3, z: -0.8, rx: -0.5, rz: sd * 0.15 });
+    add(tails, Box(1.6, 0.3, 0.5), ermine, { x: sd * 0.95, y: -0.85, z: -1.85, rx: -0.5, rz: sd * 0.15 });
+    add(tails, Box(0.2, 0.32, 0.2), spot, { x: sd * 0.95, y: -0.85, z: -1.85, rx: -0.5 });
+  }
+  // The tail: a short fan of white feathers that flicks.
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.8, -4.4);
+  rig.add(tail);
+  for (let k = 0; k < 5; k++) { const f = add(tail, Cone(0.45, 2, 4), k % 2 ? shade : white, { y: 0.2, z: -0.7, rx: -PI / 2 + 0.6, s: [1, 1, 0.35] }); f.rotation.order = 'YXZ'; f.rotation.y = (k - 2) * 0.28; }
+  // The neck: five links in an S, each a child of the one before, so a little turn at each makes it sway.
+  const neck = [];
+  let link = new THREE.Group();
+  link.position.set(0, 1.5, 3.4);
+  rig.add(link);
+  add(rig, Tor(1.05, 0.38, 6, 16), ermine, { y: 1.55, z: 3.35, rx: PI / 2 - 0.5 }); // the ermine collar round its base
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * PI * 2; add(rig, Box(0.18, 0.3, 0.18), spot, { x: Math.cos(a) * 1.05, y: 1.55 + Math.sin(a) * 0.45 * 0.5, z: 3.35 + Math.sin(a) * 0.9 * 0.5 }); }
+  add(rig, Tor(1.25, 0.12, 4, 18), goldM, { y: 1.3, z: 3.6, rx: PI / 2 - 0.2 }); // her necklace
+  add(rig, Oct(0.5), basic('#ff3a5a'), { y: 0.55, z: 4.6, s: [1, 1.3, 0.6] }); // its ruby
+  const linkAt = [[0, 0.7, 0.35], [0, 0.75, 0.15], [0, 0.75, -0.1], [0, 0.6, 0.05], [0, 0.5, 0.35]];
+  for (let k = 0; k < 5; k++) {
+    add(link, Sph(0.78 - k * 0.04, 10, 6), white, { y: 0.35, s: [1, 1.2, 1] });
+    neck.push(link);
+    const next = new THREE.Group();
+    next.position.set(...linkAt[k]);
+    link.add(next);
+    link = next;
+  }
+  // The head on the last link.
+  const head = link;
+  const skull = add(head, Sph(1.25, 12, 9), white, { y: 0.4, z: 0.25, s: [0.95, 0.95, 1.2] });
+  weak(g, skull, 1.6);
+  add(head, Sph(0.55, 8, 6), beakM, { y: 0.55, z: 1.4, s: [0.8, 0.9, 0.9] }); // the orange knob at the beak's base
+  const upper = add(head, Cone(0.48, 1.7, 6), beakM, { y: 0.25, z: 2.1, rx: PI / 2 + 0.12, s: [1, 1, 0.75] });
+  add(head, Sph(0.18, 5, 4), nail, { y: 0.1, z: 2.9 }); // the black nail at its tip
+  const jaw = new THREE.Group(); // the lower beak opens to honk
+  jaw.position.set(0, 0.05, 1.45);
+  head.add(jaw);
+  add(jaw, Cone(0.38, 1.4, 6), beakM, { y: -0.05, z: 0.65, rx: PI / 2 - 0.05, s: [1, 1, 0.5] });
+  for (const sd of [-1, 1]) {
+    add(head, Sph(0.32, 8, 6), basic('#ffffff'), { x: sd * 0.72, y: 0.75, z: 0.85 });
+    add(head, Sph(0.19, 6, 5), basic('#2a6ad8'), { x: sd * 0.86, y: 0.72, z: 1.0 }); // icy blue eyes
+    add(head, Sph(0.1, 5, 4), basic('#0a0a14'), { x: sd * 0.93, y: 0.72, z: 1.08 });
+    add(head, Box(0.75, 0.16, 0.22), spot, { x: sd * 0.62, y: 1.12, z: 0.95, rz: sd * 0.42 }); // stern brows
+  }
+  // Wings: a pivot at each shoulder; on it the wing itself (one group, the breakable part, centred mid-wing): a broad
+  // arm, two rows of coverts and five long grey primaries fanned at the tip.
+  const wingsL = [];
+  for (const sd of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sd * 2.2, 1, 0.2);
+    rig.add(pivot);
+    const wing = new THREE.Group();
+    wing.position.x = sd * 2.4;
+    pivot.add(wing);
+    add(wing, Sph(2.4, 12, 6), white, { s: [1, 0.12, 0.6] });
+    for (let k = 0; k < 4; k++) add(wing, Sph(0.7, 6, 4), shade, { x: sd * (-1.5 + k * 0.9), y: 0.2, z: 0.45, s: [1, 0.3, 0.7] }); // coverts
+    for (let k = 0; k < 5; k++) {
+      const f = add(wing, Cone(0.3, 2.3, 4), k < 2 ? white : grey, { x: sd * (2.2 + k * 0.28), z: -0.5 - k * 0.12, rz: -sd * PI / 2, s: [0.3, 1, 1] });
+      f.rotation.order = 'YXZ';
+      f.rotation.y = sd * (k * 0.2 - 0.3);
+    }
+    for (let k = 0; k < 4; k++) add(wing, Cone(0.32, 1.4, 4), shade, { x: sd * (-1.3 + k * 0.75), y: -0.05, z: -1.3, rx: -PI / 2, s: [1, 1, 0.3] }); // trailing feathers
+    breakable(g, wing, 3.2, 'wing', 3);
+    wingsL.push(pivot);
+  }
+  // Orange feet, tucked back in flight, toes paddling a little.
+  const feet = [];
+  for (const sd of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sd * 1, -2.2, -1.6);
+    rig.add(leg);
+    add(leg, Cyl(0.18, 0.22, 1.2, 5), beakM, { z: -0.5, rx: PI / 2 - 0.3 });
+    add(leg, new THREE.ConeGeometry(0.7, 0.1, 3), beakM, { y: -0.3, z: -1.2, rx: -0.2 }); // the webbed foot
+    feet.push(leg);
+  }
+  const ud = Object.assign(g.userData, { rig, head, neck, jaw, tail, tails, feet, gooseWings: wingsL, crownOn: head });
+  ud.anim = (e, dt) => {
+    const t = e.t, fast = e.mv?.charge ? 1.8 : 1;
+    const beat = Math.sin(t * 4.2 * fast);
+    wingsL.forEach((w, k) => { const sd = k ? 1 : -1; w.rotation.z = sd * (0.15 + beat * 0.55); w.rotation.y = -sd * 0.1 * Math.cos(t * 4.2 * fast); });
+    rig.position.y = -beat * 0.35; // the body rides each beat
+    rig.rotation.x = 0.04 * Math.sin(t * 1.3);
+    neck.forEach((n, k) => { n.rotation.x = 0.12 * Math.sin(t * 1.6 - k * 0.6); n.rotation.y = 0.1 * Math.sin(t * 1.1 - k * 0.5); });
+    const honk = (t % 3.4) < 0.45 || e.mv?.charge; // a honk now and then, and all through a charge
+    jaw.rotation.x += ((honk ? 0.55 : 0.02) - jaw.rotation.x) * Math.min(1, dt * 14);
+    tail.rotation.y = 0.18 * Math.sin(t * 3.1);
+    tails.rotation.x = 0.15 * Math.sin(t * 2.4);
+    feet.forEach((f, k) => { f.rotation.x = 0.25 * Math.sin(t * 2.2 + k * PI); });
+  };
+  if (hat) partyHat(head, 1.8);
+  return g;
+}
+
+// Thunderclaus, Cloud of Bad Moods: a towering thunderhead, light slate on top and darker in its belly, with a frosty
+// white beard and moustache, bushy storm brows and a frown that grumbles. Lightning crackles inside it (bolts flash
+// through its puffs and the belly lights up), a curtain of rain hangs under it and its puffs churn. The five big puffs
+// are breakable and the two eyes are its weak points, where they always were. Faces you (+z).
+export function makeThunderclaus(hat) {
+  const g = new THREE.Group(), rig = new THREE.Group();
+  g.add(rig);
+  const m = lam('#a9b0c2', { emissive: '#4a5068' }); // soft slate, lit from within: never a black blot overhead (first material: the smoke test reads it)
+  const top = lam('#d4d9e4', { emissive: '#4a5068' }), belly = lam('#7c8498', { emissive: '#2a3044' }), frost = lam('#ffffff', { emissive: '#5a6278' });
+  const browM = lam('#5a6074', { emissive: '#1a1e2a' });
+  add(rig, Ico(12, 2), m); // the core
+  add(rig, Ico(10, 1), belly, { y: -5, s: [1.35, 0.55, 1.2] }); // the dark, flat belly
+  const churn = []; // decorative puffs that churn round slowly
+  for (const [x, y, z, r, mat] of [[0, 8, -1, 7, top], [7, 8, 2, 5, top], [-7, 7.5, 1, 5.5, top], [3, 10, -5, 4.5, top], [-4, 9.5, -6, 5, top], [12, 4, -6, 6, m], [-12, 3, -6, 6, m], [0, 4, -11, 7, m], [14, -4, 0, 5, belly], [-14, -4, 1, 5, belly], [0, -6, -8, 6, belly]]) {
+    churn.push(add(rig, Ico(r, 1), mat, { x, y, z }));
+  }
+  churn.forEach((c) => { c.userData.at = c.position.clone(); });
+  const puffs = [];
+  for (const [x, y, z, r] of [[10, -2, 2, 9], [-10, -1, -1, 9], [4, 5, -3, 8], [-5, 4, 3, 8], [0, -3, 8, 7]]) {
+    const p = add(rig, Ico(r, 1), m, { x, y, z });
+    p.userData.at = p.position.clone();
+    breakable(g, p, r * 0.8, 'puff', 2);
+    puffs.push(p);
+  }
+  // The face (+z): big white eyes (the weak points) with dark pupils that roll toward you, heavy storm brows.
+  const face = new THREE.Group();
+  face.position.set(0, 2, 11.5);
+  rig.add(face);
+  const pupils = [];
+  for (const sd of [-1, 1]) {
+    const eye = add(face, Sph(2.2, 10, 8), basic('#ffffff'), { x: sd * 4 });
+    weak(g, eye, 2.4);
+    pupils.push(add(face, Sph(1, 8, 6), basic('#10121c'), { x: sd * 4, y: -0.5, z: 1.9 }));
+    add(face, Sph(0.3, 5, 4), basic('#ffffff'), { x: sd * 4 + 0.35, y: -0.1, z: 2.75 }); // a glint
+    const brow = new THREE.Group();
+    brow.position.set(sd * 4, 2.6, 1.2);
+    brow.rotation.z = -sd * 0.42;
+    face.add(brow);
+    for (let k = -1; k <= 1; k++) add(brow, Ico(1.3 - Math.abs(k) * 0.2, 0), browM, { x: k * 1.5, y: -Math.abs(k) * 0.2 });
+    face.userData[sd < 0 ? 'browL' : 'browR'] = brow;
+  }
+  // A frown that grumbles, then the frosty moustache and beard (Thunderclaus) under it.
+  const mouth = add(face, Tor(2.2, 0.45, 6, 14, PI), lam('#2a2e3e'), { y: -4.2, z: 0.6, rz: 0, s: [1, 0.7, 1] });
+  mouth.rotation.x = 0.2;
+  const tache = new THREE.Group();
+  tache.position.set(0, -2.6, 1.6);
+  face.add(tache);
+  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) add(tache, Ico(1.15 - k * 0.15, 1), frost, { x: sd * (0.9 + k * 1.25), y: -k * 0.35 + (k === 3 ? 0.5 : 0), z: -k * 0.3 });
+  const beard = new THREE.Group();
+  beard.position.set(0, -7, 9);
+  rig.add(beard);
+  for (const [x, y, z, r] of [[0, 0, 0, 3.6], [3.5, 0.8, -0.8, 3], [-3.5, 0.8, -0.8, 3], [6.2, 1.8, -2.2, 2.4], [-6.2, 1.8, -2.2, 2.4], [1.8, -3, 0, 2.6], [-1.8, -3, 0, 2.6], [0, -5.6, -0.4, 2]]) add(beard, Ico(r, 1), frost, { x, y, z });
+  // Lightning inside: jagged bolts (three zigzag links each) that flash between the puffs, and the belly lighting up.
+  const boltMat = new THREE.MeshBasicMaterial({ color: '#fff7c0', transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const bolts = [];
+  for (const [x, y, z, ry] of [[9, -6, 6, 0.4], [-8, -7, 5, -0.5], [2, -9, 3, 1.2], [-3, -8, -4, 2.4], [6, -7, -6, -2]]) {
+    const b = new THREE.Group();
+    b.position.set(x, y, z);
+    b.rotation.y = ry;
+    let at = 0, sd = 1;
+    for (let k = 0; k < 4; k++) { add(b, Box(0.35, 3.2, 0.35), boltMat, { x: sd * 0.7, y: -at - 1.4, rz: sd * 0.5 }); at += 2.8; sd = -sd; }
+    b.visible = false;
+    rig.add(b);
+    bolts.push(b);
+  }
+  const glowMat = new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const glow = add(rig, Sph(13, 12, 8), glowMat, { y: -4, s: [1.3, 0.6, 1.2] });
+  glow.visible = false;
+  // Rain: thin streaks under the belly that fall and start again.
+  const rainMat = new THREE.MeshBasicMaterial({ color: '#b8d4ff', transparent: true, opacity: 0.45, depthWrite: false, fog: false });
+  const rainGeo = Box(0.15, 2.4, 0.15), rain = [];
+  for (let k = 0; k < 36; k++) {
+    const a = k * 2.4, r = 3 + (k * 37 % 11);
+    const d = add(rig, rainGeo, rainMat, { x: Math.cos(a) * r, z: Math.sin(a) * r * 0.8 });
+    d.userData.f = (k * 0.137) % 1;
+    rain.push(d);
+  }
+  let flash = 0, next = 1.5;
+  const ud = Object.assign(g.userData, { rig, face, pupils, mouth, beard, bolts, rain, puffs, churn });
+  ud.anim = (e, dt) => {
+    const t = e.t;
+    rig.rotation.y = 0.05 * Math.sin(t * 0.4);
+    puffs.forEach((p, k) => p.position.set(p.userData.at.x + Math.sin(t * 0.7 + k) * 0.8, p.userData.at.y + Math.sin(t * 0.9 + k * 1.7) * 0.9, p.userData.at.z));
+    churn.forEach((c, k) => { c.position.set(c.userData.at.x + Math.cos(t * 0.5 + k) * 0.7, c.userData.at.y + Math.sin(t * 0.6 + k * 2.1) * 0.7, c.userData.at.z); c.rotation.y += dt * (k % 2 ? 0.2 : -0.15); });
+    const grump = Math.sin(t * 2.1);
+    mouth.scale.set(1 + 0.08 * grump, 0.7 + 0.12 * Math.abs(grump), 1); // grumbling
+    face.userData.browL.position.y = face.userData.browR.position.y = 2.6 + 0.25 * Math.sin(t * 1.7);
+    pupils.forEach((p, k) => { p.position.x = (k ? 4 : -4) + 0.5 * Math.sin(t * 0.8); });
+    beard.rotation.z = 0.05 * Math.sin(t * 1.2);
+    // Lightning: a flash every second or two (often while it strikes), one or two bolts, the belly lights up.
+    next -= dt;
+    if (next <= 0) { flash = 0.18; next = 0.6 + Math.random() * 1.8; bolts.forEach((b) => { b.visible = Math.random() < 0.35; }); bolts[Math.floor(Math.random() * bolts.length)].visible = true; }
+    if (flash > 0 && (flash -= dt) <= 0) bolts.forEach((b) => { b.visible = false; });
+    glow.visible = flash > 0;
+    glowMat.opacity = 0.22 * (0.6 + 0.4 * Math.sin(t * 60));
+    rain.forEach((d) => { d.position.y = -9 - ((d.userData.f + t * 0.9) % 1) * 14; });
+  };
+  if (hat) partyHat(rig, 14);
+  return g;
+}
+
+// Baron von Blimpenstein: a proper zeppelin with a red and cream striped envelope on brass ribs, a brass nose cap,
+// striped tail fins (breakable) and a turning tail propeller, two engine pods on struts with their own propellers and
+// puffs of exhaust, pennants along its spine, gaudy ad billboards on both flanks, and an ornate wooden gondola (the weak
+// point, as before) with lit windows, a brass loudhailer on its roof, a few bombs dangling on cords under it, and the
+// Baron himself on the front balcony: top hat, monocle, big moustache, waving his cane. +z is the nose.
+export function makeBlimpBaron(hat) {
+  const g = new THREE.Group(), rig = new THREE.Group();
+  g.add(rig);
+  const red = lam('#d8433a', { emissive: '#3a0a06' }), cream = lam('#f2e6cc', { emissive: '#2a2418' });
+  const brass = new THREE.MeshPhongMaterial({ color: '#d0a04a', emissive: '#3a2400', shininess: 80, flatShading: true });
+  const wood = lam('#6a3e28', { emissive: '#1a0a04' }), dark = lam('#2a2a32'), win = basic('#ffd890');
+  // The envelope: a lathed zeppelin profile (radius along its length), in twelve alternating gores.
+  const prof = [[0.01, -18], [2.2, -16.5], [4.6, -12], [6.6, -6], [7.2, 0], [7, 5], [6, 10], [4, 14.5], [1.6, 17.2], [0.01, 18]];
+  const pts = prof.map(([r, z]) => new THREE.Vector2(r, z));
+  const radiusAt = (z) => { for (let k = 1; k < prof.length; k++) if (z <= prof[k][1]) { const [r0, z0] = prof[k - 1], [r1, z1] = prof[k]; return r0 + ((r1 - r0) * (z - z0)) / (z1 - z0); } return 0; };
+  const GORES = 12;
+  for (let k = 0; k < GORES; k++) add(rig, new THREE.LatheGeometry(pts, 2, (k / GORES) * PI * 2, (PI * 2) / GORES), k % 2 ? cream : red, { rx: PI / 2 });
+  // Brass ribs round it, the nose cap and a mooring spike.
+  for (const z of [-11, -5, 1, 7, 12]) add(rig, Tor(radiusAt(z) + 0.05, 0.16, 4, 28), brass, { z });
+  add(rig, Sph(1.7, 10, 6), brass, { z: 17, s: [1, 1, 0.7] });
+  add(rig, Cone(0.35, 2, 6), brass, { z: 18.6, rx: PI / 2 });
+  // Pennants on little masts along the spine.
+  const flags = [];
+  for (const [z, c] of [[-10, '#ffd23a'], [-5.5, '#3ad8ff'], [7, '#ff3ad0']]) {
+    const y = radiusAt(z);
+    add(rig, Cyl(0.08, 0.08, 2.2, 4), brass, { y: y + 1, z });
+    const f = new THREE.Group();
+    f.position.set(0, y + 1.8, z);
+    rig.add(f);
+    add(f, Cone(0.5, 2.4, 3), lam(c), { z: -1.2, rx: -PI / 2, s: [0.2, 1, 1] });
+    flags.push(f);
+  }
+  // Tail fins (the breakable ones), each striped, round the tail cone.
+  for (const [x, y] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const fin = new THREE.Group();
+    fin.position.set(x * 2.5, y * 2.5, -15);
+    fin.rotation.z = Math.atan2(y, x) - PI / 2;
+    rig.add(fin);
+    add(fin, Box(0.35, 4.2, 4.6), red, { y: 1.4, z: -0.6 });
+    add(fin, Box(0.4, 0.9, 4.6), cream, { y: 2.2, z: -0.6 });
+    add(fin, Box(0.45, 0.35, 4.7), brass, { y: 3.55, z: -0.6 });
+    breakable(g, fin, 2.5, 'fin', 2);
+  }
+  // Propellers: the tail one and one on each engine pod (userData.spin turns them about z).
+  const spin = [];
+  const prop = (parent, z, s = 1) => {
+    const p = new THREE.Group();
+    p.position.z = z;
+    parent.add(p);
+    add(p, Sph(0.45 * s, 6, 4), brass);
+    for (let k = 0; k < 3; k++) add(p, Box(0.45 * s, 2.6 * s, 0.15), dark, { y: 0, rz: (k / 3) * PI * 2 }).geometry.translate(0, 1.3 * s, 0);
+    spin.push(p);
+    return p;
+  };
+  add(rig, Cyl(0.5, 0.9, 2, 8), brass, { z: -18.2, rx: PI / 2 });
+  prop(rig, -19.5, 1.1);
+  const smoke = [];
+  for (const sd of [-1, 1]) {
+    const pod = new THREE.Group();
+    pod.position.set(sd * 8.2, -3.4, -3);
+    rig.add(pod);
+    add(rig, Box(2.6, 0.3, 0.6), brass, { x: sd * 6.6, y: -3.2, z: -3, rz: sd * 0.2 }); // the strut
+    add(pod, Sph(1.2, 10, 6), red, { s: [1, 1, 2.2] });
+    add(pod, Tor(1.15, 0.12, 4, 14), brass, { z: 1.4 });
+    add(pod, Cyl(0.5, 0.3, 1, 6), dark, { z: -2.8, rx: PI / 2 }); // exhaust
+    prop(pod, 2.9, 0.8);
+    for (let k = 0; k < 3; k++) { const s = add(rig, Sph(0.8, 6, 4), new THREE.MeshLambertMaterial({ color: '#c8c4bc', transparent: true, opacity: 0.5, depthWrite: false }), { x: sd * 8.2, y: -3.4, z: -6 }); s.userData.k = k / 3; s.userData.x = sd * 8.2; smoke.push(s); }
+  }
+  // Ad billboards in brass frames on both flanks (the old blimp's slogans).
+  const tex = makeTextTexture([pick(['BUY MORE LOOPS', 'HOOPS: 50% OFF', 'VOTE GOOSE', 'TRY GROUND!', 'GARY WAS HERE', 'SKY CONDOS: NO FLOORS'])], { w: 1024, h: 256, size: 110, bg: '#ffd23a' });
+  for (const sd of [-1, 1]) {
+    const x = sd * 7.35;
+    add(rig, new THREE.PlaneGeometry(18, 4.5), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), { x, y: 0.4, ry: sd * PI / 2 });
+    for (const y of [-1.95, 2.75]) add(rig, Box(0.3, 0.3, 18.6), brass, { x, y });
+    for (const z of [-9.2, 9.2]) add(rig, Box(0.3, 5, 0.3), brass, { x, y: 0.4, z });
+  }
+  // The gondola (weak point, hp: shoot it off and the bombs stop): carved wood, lit windows, a brass rail, a balcony
+  // up front with the Baron on it, a loudhailer on the roof and bombs dangling under it.
+  const gondola = new THREE.Group();
+  gondola.position.y = -7.5;
+  rig.add(gondola);
+  for (const sd of [-1, 1]) add(rig, Box(0.15, 1.6, 0.15), dark, { x: sd * 1.3, y: -6.4, z: sd * 1.5 }); // its hangers
+  add(gondola, Box(3, 2, 6), wood);
+  add(gondola, Box(3.3, 0.35, 6.3), brass, { y: 1.1 });
+  add(gondola, Box(2.6, 0.5, 5.4), wood, { y: -1.2 });
+  add(gondola, Cone(1.45, 1.6, 4), wood, { y: -0.4, z: -3.6, rx: -PI / 2, ry: PI / 4, s: [1, 1, 0.7] }); // the tapered stern
+  for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) add(gondola, Box(0.1, 0.7, 0.8), win, { x: sd * 1.52, y: 0.2, z: -2.1 + k * 1.3 });
+  add(gondola, Box(3, 0.2, 1.6), wood, { y: -0.9, z: 3.8 }); // the balcony floor
+  for (const x of [-1.4, 0, 1.4]) add(gondola, Cyl(0.06, 0.06, 0.9, 4), brass, { x, y: -0.45, z: 4.5 });
+  add(gondola, Box(3, 0.1, 0.1), brass, { y: 0, z: 4.55 });
+  const horn = add(gondola, Cone(0.8, 1.8, 8), brass, { x: 0.8, y: 1.9, z: 1.6, rx: PI / 2 - 0.3 }); // the loudhailer (BWAAMP)
+  add(gondola, Cyl(0.12, 0.12, 0.8, 4), brass, { x: 0.8, y: 1.4, z: 1 });
+  // The Baron: red coat, white moustache, top hat, monocle, and a cane in the arm he waves.
+  const baron = new THREE.Group();
+  baron.position.set(-0.4, -0.8, 3.9);
+  gondola.add(baron);
+  add(baron, Cyl(0.45, 0.55, 1.3, 8), lam('#b01a2a'), { y: 0.65 });
+  add(baron, Box(0.2, 0.6, 0.1), lam('#f4f4f4'), { y: 0.95, z: 0.45 });
+  add(baron, Sph(0.42, 8, 6), lam(C.skin), { y: 1.6 });
+  add(baron, Cyl(0.32, 0.32, 0.8, 8), dark, { y: 2.3 });
+  add(baron, Cyl(0.55, 0.55, 0.08, 10), dark, { y: 1.92 });
+  add(baron, Box(0.66, 0.12, 0.66), lam('#d8433a'), { y: 2.0 });
+  for (const sd of [-1, 1]) add(baron, Sph(0.18, 6, 4), lam('#ffffff'), { x: sd * 0.22, y: 1.48, z: 0.38, s: [1.6, 0.6, 0.8] });
+  add(baron, Tor(0.12, 0.03, 4, 10), brass, { x: 0.16, y: 1.68, z: 0.4 }); // monocle
+  const arm = new THREE.Group();
+  arm.position.set(0.5, 1.15, 0);
+  baron.add(arm);
+  add(arm, Cyl(0.12, 0.12, 0.8, 5), lam('#b01a2a'), { y: 0.35, rz: -0.3 });
+  add(arm, Cyl(0.05, 0.05, 1.4, 4), dark, { x: 0.3, y: 1.1, rz: -0.3 });
+  add(arm, Sph(0.1, 5, 4), brass, { x: 0.5, y: 1.75 });
+  weak(g, gondola, 3.2, 2, { hp: 4, name: 'gondola' });
+  // Bombs dangling under the gondola, swinging.
+  const bombs = [];
+  for (const [x, z] of [[-0.8, -1.5], [0.8, 0], [-0.6, 1.5]]) {
+    const b = new THREE.Group();
+    b.position.set(x, -1.4, z);
+    gondola.add(b);
+    add(b, Cyl(0.03, 0.03, 1.2, 3), dark, { y: -0.6 });
+    add(b, Sph(0.45, 8, 6), dark, { y: -1.5 });
+    add(b, Cyl(0.08, 0.08, 0.3, 4), brass, { y: -1 });
+    bombs.push(b);
+  }
+  const ud = Object.assign(g.userData, { rig, gondola, baron, arm, flags, bombs, smoke, horn, spin });
+  ud.anim = (e, dt) => {
+    const t = e.t;
+    rig.rotation.x = 0.05 * Math.sin(t * 0.7);
+    rig.rotation.z = 0.04 * Math.sin(t * 0.5);
+    rig.position.y = 0.4 * Math.sin(t * 0.9);
+    flags.forEach((f, k) => { f.rotation.y = 0.35 * Math.sin(t * 6 + k); });
+    bombs.forEach((b, k) => { b.rotation.x = 0.2 * Math.sin(t * 1.8 + k); b.rotation.z = 0.15 * Math.cos(t * 1.4 + k); });
+    arm.rotation.z = -0.4 + 0.6 * Math.sin(t * 3); // waving his cane
+    baron.rotation.y = 0.4 * Math.sin(t * 0.6);
+    smoke.forEach((s) => { const f = (s.userData.k + t * 0.6) % 1; s.position.set(s.userData.x, -3.4 + f * 1.5, -6 - f * 5); s.scale.setScalar(0.6 + f * 1.6); s.material.opacity = 0.5 * (1 - f); });
+  };
+  if (hat) partyHat(rig, 8);
+  return g;
+}
