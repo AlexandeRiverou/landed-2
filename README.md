@@ -54,6 +54,10 @@ The **Build & Release** workflow (`.github/workflows/build-release.yml`) runs th
   release still publishes, without the macOS zip. Each merge bumps the patch number (`v1.0.0` → `v1.0.1` → …). For a minor or
   major release, raise `"version"` in `package.json` (e.g. to `1.1.0`) in your PR, and the merge releases exactly that
   (logic in `scripts/next-version.mjs`). Re-running the workflow on an already released commit doesn't publish twice.
+- **A newer run cancels the older one on the same branch:** when a new merge (or a new push to a PR) starts the
+  workflow while an older run on that branch is still going, the older run is cancelled, even if it is waiting for the
+  Steam-Dev approval. Only the latest merge releases and uploads to Steam. Being cut short never leaves a half-made
+  release: the release is published in one final step, and a leftover draft is cleaned up by the next run.
 - **Pushing a `v*` tag by hand** releases that tag.
 - **Every merge into `main` also goes live on GitHub Pages:** the smoke-tested `dist/` is deployed to
   **https://alexanderiverou.github.io/landed-2/**. "Run workflow" from the Actions tab on `main` redeploys it.
