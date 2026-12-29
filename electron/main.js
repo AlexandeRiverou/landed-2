@@ -155,6 +155,34 @@ function steamStats(values) {
   if (storeDirty && !storeTimer) storeTimer = setTimeout(storeSteamStats, STEAM_STORE_EVERY_MS);
 }
 
+// Steam Cloud: the whole save is one file (src/cloudsave.js builds it from the game's localStorage). Steam uploads it
+// when the game quits and downloads it before the next start, on any computer. Needs the byte quota and file count set
+// in Steamworks (App Admin, Steam Cloud); while those are unset, or the player turned Steam Cloud off, it is skipped.
+const CLOUD_FILE = 'landed-save.json';
+const CLOUD_MAX_CHARS = 512 * 1024; // the same limit as src/cloudsave.js; the Steamworks quota should be 1 MB
+function cloudOn() {
+  try { return Boolean(steam && steam.cloud.isEnabledForAccount() && steam.cloud.isEnabledForApp()); } catch { return false; }
+}
+function cloudLoad() {
+  if (!cloudOn()) return null;
+  try { return steam.cloud.fileExists(CLOUD_FILE) ? steam.cloud.readFile(CLOUD_FILE) : null; } catch (err) {
+    console.warn(`[steam] reading the cloud save failed: ${err && err.message}`);
+    return null;
+  }
+}
+// Only a snapshot shaped like the game's ({ v: 1, at, keys: {} }), within the size limit, is written.
+function cloudSave(text) {
+  if (typeof text !== 'string' || text.length > CLOUD_MAX_CHARS || !cloudOn()) return false;
+  try {
+    const s = JSON.parse(text);
+    if (!s || s.v !== 1 || !Number.isFinite(s.at) || !s.keys || typeof s.keys !== 'object' || Array.isArray(s.keys)) return false;
+  } catch { return false; }
+  try { return steam.cloud.writeFile(CLOUD_FILE, text) === true; } catch (err) {
+    console.warn(`[steam] writing the cloud save failed: ${err && err.message}`);
+    return false;
+  }
+}
+
 // Headless boot test: software WebGL, since CI machines have no GPU. Not on macOS: SwiftShader
 // runs on Vulkan there and fails to start on CI VMs, while the default Metal backend works.
 if (SMOKE && process.platform !== 'darwin') {
@@ -331,6 +359,13 @@ ipcMain.on('landed:steam-sync', (event, names) => {
   for (const name of names) steamAchievement(name);
 });
 ipcMain.on('landed:steam-stats', (event, values) => { if (fromApp(event)) steamStats(values); });
+// Steam Cloud. load is synchronous so the save is in place before the game reads it; save is synchronous only when the
+// page waits for it (closing), otherwise fire and forget.
+ipcMain.on('landed:cloud-load', (event) => { event.returnValue = fromApp(event) ? cloudLoad() : null; });
+ipcMain.on('landed:cloud-save', (event, text) => {
+  const ok = fromApp(event) && cloudSave(text);
+  event.returnValue = ok; // only read by sendSync
+});
 
 // --- Boot test (LANDED_SMOKE=1) ------------------------------------------------------------------
 function attachSmokeTest(w) {

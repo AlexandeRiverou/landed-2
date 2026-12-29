@@ -16,6 +16,17 @@ const steam = process.argv.includes('--landed-steam') ? Object.freeze({
     for (const [k, v] of Object.entries(values)) if (typeof k === 'string' && Number.isInteger(v)) clean[k] = v;
     ipcRenderer.send('landed:steam-stats', clean);
   },
+  // Steam Cloud: one save file (src/cloudsave.js). load() gives its text or null; save(text, now) writes it, waiting for
+  // the write only when `now` (the window is closing or hiding).
+  cloud: Object.freeze({
+    load: () => { const t = ipcRenderer.sendSync('landed:cloud-load'); return typeof t === 'string' ? t : null; },
+    save: (text, now) => {
+      if (typeof text !== 'string') return false;
+      if (now) return ipcRenderer.sendSync('landed:cloud-save', text) === true;
+      ipcRenderer.send('landed:cloud-save', text);
+      return true;
+    },
+  }),
 }) : undefined;
 
 contextBridge.exposeInMainWorld('landedDesktop', Object.freeze({

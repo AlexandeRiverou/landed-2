@@ -1,3 +1,5 @@
+// First: under Steam, a newer Steam Cloud save is put in place before any module below reads localStorage.
+import { cloudSave } from './cloudsave.js';
 import * as THREE from 'three';
 import { world, reseed, waterLine } from './world.js';
 import { buildProps } from './models.js';
@@ -59,6 +61,7 @@ const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.5, 90
 
 const G = { scene, camera, renderer, world, score: 0, stats: { crashes: 0, kills: 0 }, time: 0, paused: true, started: false, relax: false, gameOver: false };
 window.G = G; // handy for poking at the world from the console
+G.cloudSave = cloudSave; // Steam Cloud saves (desktop build under Steam only; cloudsave.js)
 // Comfort: when the system asks for reduced motion, no camera shake, no cinematic camera turns, softer flashes.
 G.comfort = { reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches };
 // Settings (I / N / M) survive a reload: pitch invert, music and sound.

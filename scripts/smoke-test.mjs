@@ -8039,6 +8039,40 @@ try {
     await ctx.close();
   }
 
+  // Steam Cloud saves (cloudsave.js): a fake Steam bridge with a cloud copy newer than this computer's last sync. At boot
+  // the cloud copy replaces the local save before the game reads it (coins 77, not 5; a local-only entry is dropped; a
+  // non-game entry in the file is ignored). A change is sent as a newer snapshot with every landed entry and no marker.
+  const cloud = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    await ctx.addInitScript(() => {
+      window.__cloudFile = JSON.stringify({ v: 1, at: 2000, keys: { 'landed.coins': '77', 'landed.lesson': '1', 'evil': 'x' } });
+      window.__cloudSaves = [];
+      window.landedDesktop = { isDesktop: true, platform: 'linux', quit() {}, toggleFullscreen() {}, steam: { unlock() {}, sync() {}, stats() {},
+        cloud: { load: () => window.__cloudFile, save: (t, now) => { window.__cloudSaves.push({ t, now }); return true; } } } };
+      if (localStorage.getItem('landed.cloud') === null) {
+        localStorage.setItem('landed.cloud', JSON.stringify({ at: 1000 }));
+        localStorage.setItem('landed.coins', '5');
+        localStorage.setItem('landed.only-here', '1');
+      }
+    });
+    const cp = await guard(await ctx.newPage());
+    await cp.goto(origin + '/');
+    await cp.waitForFunction(() => window.G && window.G.step && window.G.cloudSave, null, { timeout: 30000 });
+    Object.assign(cloud, await cp.evaluate(() => {
+      const C = window.G.cloudSave;
+      const boot = { on: C.on, took: C.took, coins: localStorage.getItem('landed.coins'), onlyHere: localStorage.getItem('landed.only-here'), evil: localStorage.getItem('evil'),
+        mark: JSON.parse(localStorage.getItem('landed.cloud')).at };
+      localStorage.setItem('landed.coins', '80');
+      const sentBefore = window.__cloudSaves.length, ok = C.flush(true), again = C.flush(true);
+      const last = JSON.parse(window.__cloudSaves.at(-1)?.t || 'null');
+      return { boot, ok, again, sentBefore, now: window.__cloudSaves.at(-1)?.now, v: last?.v, newer: last?.at > 2000, coins: last?.keys['landed.coins'],
+        noMark: last && !('landed.cloud' in last.keys) && !('evil' in last.keys), allLanded: last && Object.keys(last.keys).every((k) => k.startsWith('landed')),
+        mark: JSON.parse(localStorage.getItem('landed.cloud')).at === last?.at };
+    }));
+    await ctx.close();
+  }
+
   // Back to the main menu: Escape pauses, 🏠 MAIN MENU on the pause card goes back to the title card with nothing
   // running; TAKE OFF starts a fresh run; on Game Over the same button goes back to the title too. On a touchscreen the
   // ⏸ button pauses. A short-lived context of its own.
@@ -10547,6 +10581,10 @@ try {
     [browserDesktop.count === 2 && browserDesktop.shown === 0, 'desktop: in a browser (no bridge) the Quit and Fullscreen buttons stay hidden'],
     [desk.titleShown && desk.titleCalls === 'fs,quit' && desk.blurred, 'desktop: with the bridge, the title card shows Fullscreen and Quit, and they call it'],
     [desk.pauseShown && desk.pauseCalls === 'fs,quit,quit', 'desktop: with the bridge, the pause card has Quit too'],
+    [cloud.boot?.on && cloud.boot.took && cloud.boot.coins === '77' && cloud.boot.onlyHere === null && cloud.boot.evil === null && cloud.boot.mark === 2000,
+      `steam cloud: a newer cloud save replaces the local one at boot, before the game reads it (${JSON.stringify(cloud.boot)})`],
+    [cloud.ok && !cloud.again && cloud.v === 1 && cloud.newer && cloud.coins === '80' && cloud.now === true && cloud.noMark && cloud.allLanded && cloud.mark,
+      `steam cloud: a change is sent once as a newer snapshot of the landed entries (${JSON.stringify(cloud)})`],
     [home.paused.paused && home.paused.pause && home.btnShown, 'main menu: Escape pauses and the pause card shows MAIN MENU'],
     [!home.title.started && home.title.title && !home.title.pause && home.title.score === 0, 'main menu: MAIN MENU on the pause card goes back to the title card, the run gone'],
     [home.flying.started && !home.flying.paused && !home.flying.title, 'main menu: TAKE OFF from the title card flies again'],
