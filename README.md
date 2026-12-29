@@ -383,6 +383,11 @@ mid-flight. The prop winds down and the plane glides: no boost, a dive builds sp
 sinks a little (`ENGINE`). Too slow and it stalls, the nose dropping on its own. Press again to restart (a one-second
 cough). A touchdown with the engine off is a dead-stick landing, +150 on top of the grade; on the ground it rolls to a
 stop and won't take off until you restart. A respawn, a new run or the Prism Vault always has it running.
+Then the **Boost line**, three steps bought in order (each `needs` the one before; a later step reads "FIT ⛽ FIRST"):
+**Bigger Tank** (5 coins, a full tank lasts 5.3 s instead of 4 s), **Quick Refill** (9 coins, an empty tank refills in
+3.6 s instead of 5 s) and **Afterburner** (14 coins, boost goes 1.85× cruise instead of 1.7×, with an orange trail). Their
+`mods` stack on the plane's own (`Hangar.upgradeMod`, read by `Player.boostUp`); Turbo stays at its own speed. The
+developer menu's "⛽ Boost upgrades" button fits the next step free, and after the third takes all three off.
 Saved in `localStorage` (`landed.hangar`, `landed.plane`, `landed.paint`, `landed.upgrades`).
 
 **Boss Book** (`src/bossbook.js`): Boss Rush's buttons on top (kept off the title card), then a page per boss in `BOSSES`, each a locked "???" (with only a vague hint: the
