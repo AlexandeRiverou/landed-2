@@ -14,11 +14,7 @@ const server = createServer(async (req, res) => {
   if (!path.startsWith(dist)) { res.writeHead(403).end(); return; }
   if (path.endsWith('/')) path = join(path, 'index.html');
   try {
-    let body = await readFile(path);
-    // three.js names every object, material and geometry with a UUID rolled from Math.random. Served here, those rolls
-    // come from a stream of their own (window.__smokeUuid, below), so a model with more or fewer parts doesn't shift
-    // the seeded rolls that the checks play out (a new boss look used to move set pieces, zones and fights).
-    if (path.endsWith('three.module.js')) body = body.toString().replace(/(function generateUUID\(\) \{[\s\S]*?)(const uuid)/, (m, head, tail) => head.replaceAll('Math.random()', '(window.__smokeUuid || Math.random)()') + tail);
+    const body = await readFile(path);
     res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream' }).end(body);
   } catch { res.writeHead(404).end(); }
 });
@@ -114,7 +110,6 @@ const seedRandom = async (page) => {
     Object.defineProperty(window, '__smokeAside', {
       value: (obj, name) => { const f = obj[name], gen = keyed(name); obj[name] = function (...args) { return asideCall(f, this, args, gen); }; },
     });
-    Object.defineProperty(window, '__smokeUuid', { value: keyed('generateUUID') }); // three.js's object ids (see the server)
     // Timers fire on real time too (a boss's follow-up orbs, firework bursts, the opening tips): they roll aside.
     const setT = window.setTimeout.bind(window);
     const timerGen = keyed('setTimeout');
