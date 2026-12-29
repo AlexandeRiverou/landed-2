@@ -4267,8 +4267,8 @@ function buildKingDrone(hat) {
   for (const [x, z] of [[4, 4], [-4, 4], [4, -4], [-4, -4]]) {
     add(rig, Box(Math.hypot(x, z) * 0.75, 0.45, 0.55), goldM, { x: x / 2, y: 0.4, z: z / 2, ry: Math.atan2(-z, x) });
     add(rig, Cyl(0.5, 0.6, 0.8, 8), gunMetal, { x, y: 0.2, z }); // the motor
-    add(rig, Tor(2, 0.14, 4, 20), red, { x, y: 0.6, z, rx: PI / 2 }); // the guard
-    rotors.push(add(rig, Cyl(1.8, 1.8, 0.15, 12), lam('#e0e4ec', { transparent: true, opacity: 0.55 }), { x, y: 0.75, z }));
+    add(rig, Tor(2, 0.14, 4, 20), red, { x, y: 0.45, z, rx: PI / 2 }); // the guard
+    rotors.push(add(rig, Cyl(1.8, 1.8, 0.15, 12), lam('#e0e4ec', { transparent: true, opacity: 0.55 }), { x, y: 0.6, z }));
     blinks.push(add(rig, Sph(0.28, 6, 4), basic(z > 0 ? '#3aff6a' : '#ff3a3a'), { x: x * 1.18, y: 0.6, z: z * 1.18 }));
   }
   for (const r of rotors) breakable(g, r, 1.9, 'rotor', 1);
@@ -4289,9 +4289,6 @@ function buildKingDrone(hat) {
   const ud = Object.assign(g.userData, { rig, rotors, eye, iris, scepter });
   ud.anim = (e, dt) => {
     const t = e.t;
-    rig.rotation.x = 0.06 * Math.sin(t * 1.4);
-    rig.rotation.z = 0.08 * Math.sin(t * 0.9);
-    rig.position.y = 0.3 * Math.sin(t * 2);
     iris.scale.set(1 + 0.15 * Math.sin(t * 2.6), 1 + 0.15 * Math.sin(t * 2.6), 0.5);
     brow.rotation.z = 0.22 + 0.06 * Math.sin(t * 3.3);
     blinks.forEach((b, k) => { b.visible = Math.floor(t * 3 + k * 0.5) % 2 === 0; });
@@ -4335,7 +4332,7 @@ function buildMothership(hat) {
   add(rig, new THREE.SphereGeometry(4.2, 14, 8, 0, PI * 2, 0, PI / 2), new THREE.MeshPhongMaterial({ color: '#7affd8', transparent: true, opacity: 0.45, shininess: 120, depthWrite: false }), { y: 2.2 });
   add(rig, Tor(4.2, 0.25, 4, 28), silver, { y: 2.25, rx: PI / 2 });
   const pilot = new THREE.Group();
-  pilot.position.y = 2.4;
+  pilot.position.y = 1.65; // (his head, the weak point, where the old pilot's was)
   rig.add(pilot);
   const head = add(pilot, Sph(1.4, 10, 8), lam('#5aff5a', { emissive: '#0a3a0a' }), { y: 1, s: [1, 1.15, 1] });
   weak(g, head, 2.6);
@@ -4353,8 +4350,6 @@ function buildMothership(hat) {
   const ud = Object.assign(g.userData, { rig, turrets, pilot, rim, emitter });
   ud.anim = (e, dt) => {
     const t = e.t;
-    rig.rotation.x = 0.05 * Math.sin(t * 0.8);
-    rig.rotation.z = 0.05 * Math.cos(t * 0.7);
     const lead = Math.floor(t * 10) % rim.length;
     rim.forEach((l, k) => { l.visible = (k - lead + rim.length) % rim.length < 6; });
     top.rotation.y -= dt * 3;
@@ -4481,8 +4476,6 @@ function buildGaryPrime(hat) {
   const ud = Object.assign(g.userData, { rig, spin: [prop], dad: dadG, scarf, puffs });
   ud.anim = (e, dt) => {
     const t = e.t;
-    rig.rotation.z = 0.06 * Math.sin(t * 1.1);
-    rig.position.y = 0.15 * Math.sin(t * 1.7);
     scarf.rotation.y = 0.4 * Math.sin(t * 9);
     scarf.rotation.x = 0.15 * Math.sin(t * 7);
     dadG.rotation.y = 0.5 * Math.sin(t * 0.7);
@@ -4494,7 +4487,7 @@ function buildGaryPrime(hat) {
 
 // Queen Bee-atrice the Buzzkill: a regal queen bee. A long striped abdomen with a stinger, a fuzzy golden thorax, a
 // lace ruff, a head with big dark compound eyes and curled antennae, four see-through wings that buzz, six legs, one
-// pair holding a honey-dipper scepter that drips. Her crown sits on her head.
+// pair holding a honey-dipper scepter that drips. Her crown floats over her head, where it always was.
 function buildBeeatrice(hat) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
@@ -4543,7 +4536,7 @@ function buildBeeatrice(hat) {
   add(scepter, Cyl(0.05, 0.05, 1.8, 4), lam('#a0602a'), { y: -0.3, rx: 0.6 });
   for (let k = 0; k < 3; k++) add(scepter, Cyl(0.22, 0.22, 0.12, 8), lam('#d0902a'), { y: -1.05 - k * 0.15, z: -0.55 - k * 0.09, rx: 0.6 });
   const drip = add(scepter, Sph(0.1, 5, 4), basic('#ffb020'), { y: -1.5, z: -0.7 });
-  const ud = Object.assign(g.userData, { rig, head, abdomen, buzz, scepter, crownOn: head });
+  const ud = Object.assign(g.userData, { rig, head, abdomen, buzz, scepter });
   ud.anim = (e, dt) => {
     const t = e.t;
     buzz.forEach((w, k) => { w.rotation.z = w.userData.sd * (0.3 + 0.45 * Math.sin(t * 60 + k)); });
@@ -4564,7 +4557,7 @@ function buildBeeatrice(hat) {
 // Don Pigeone, the Godfeather: a plump, slick city pigeon in a pinstriped waistcoat with a red rose in its buttonhole,
 // an iridescent green and purple neck, a black fedora with a white band, heavy-lidded red eyes and a gold chain. His
 // wings beat slowly (faster when he flies hard), his head bobs like a pigeon's and his tail fan tilts. The crown
-// sits on his fedora.
+// sits on his fedora, where it always was.
 function buildGodfeather(hat) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
@@ -4612,7 +4605,7 @@ function buildGodfeather(hat) {
   rig.add(tail);
   for (let k = 0; k < 5; k++) { const f = add(tail, Cone(0.4, 1.8, 4), k === 2 ? black : greyDark, { z: -0.7, rx: -PI / 2 + 0.3, s: [1, 1, 0.3] }); f.rotation.order = 'YXZ'; f.rotation.y = (k - 2) * 0.25; }
   for (const sd of [-1, 1]) add(rig, Cyl(0.12, 0.12, 0.9, 4), lam('#e07a7a'), { x: sd * 0.7, y: -2, z: -0.8, rx: 0.8 });
-  const ud = Object.assign(g.userData, { rig, head, tail, pigeonWings: wingsP, crownOn: head });
+  const ud = Object.assign(g.userData, { rig, head, tail, pigeonWings: wingsP });
   ud.anim = (e, dt) => {
     const t = e.t, fast = Math.min(1.6, 0.6 + (e.vel?.length?.() || 0) / 40);
     const beat = Math.sin(t * 6 * fast);
@@ -4671,7 +4664,7 @@ function buildSteven(hat) {
   add(bag, Box(0.6, 0.8, 0.4), lam('#e8302a'), { y: -0.4 });
   add(bag, Box(0.62, 0.2, 0.42), lam('#ffd23a'), { y: -0.3 });
   for (const x of [-0.15, 0.05, 0.2]) add(bag, Box(0.1, 0.5, 0.1), lam('#ffd86a'), { x, y: 0.1, rz: x });
-  const ud = Object.assign(g.userData, { rig, head, wingsG, tail, bag, fry, crownOn: head });
+  const ud = Object.assign(g.userData, { rig, head, wingsG, tail, bag, fry });
   ud.anim = (e, dt) => {
     const t = e.t, cyc = t % 4, flap = cyc < 1.4 ? Math.sin(cyc * 9) : 0; // a few beats, then a long glide
     wingsG.forEach(({ pivot, hand }, k) => { const sd = k ? 1 : -1; pivot.rotation.z = sd * (0.12 + flap * 0.5); hand.rotation.z = sd * (0.08 - flap * 0.25); });
