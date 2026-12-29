@@ -1,6 +1,6 @@
 // Boss final forms: below FINAL.at of its hull, a boss transforms once. For FINAL.morph s it holds its fire while a
-// glowing aura (a pulsing shell, a halo and orbiting shards) grows round it, its body swells by FINAL.grow and lights up
-// in its form's colour. Then it unleashes its signature attack (FORMS[kind].attack, one of ATTACKS), telegraphed for
+// ring of pale orbiting shards grows round it and its body swells by FINAL.grow (its own colours stay as they are: no
+// tint or glow, so a hurt boss never turns gold). Then it unleashes its signature attack (FORMS[kind].attack, one of ATTACKS), telegraphed for
 // ATTACKS[type].tell s (the aura flickers fast and a tip names the dodge), and again every FINAL.every s after that.
 // The signature never starts while the boss is on a break, mid-move, out of reach (under the lava), dazed or puffed up,
 // nor from a lead boss still swinging back round in front of you; its regular attacks wait while it morphs and tells.
@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { pick } from './texts.js';
 
-export const FINAL = { at: 0.25, morph: 1.6, every: 15, grow: 1.12, glow: 0.35, flicker: 14 };
+export const FINAL = { at: 0.25, morph: 1.6, every: 15, grow: 1.12, flicker: 14 };
 
 // What each signature attack does (speeds enemy-unit m/s, damage per orb):
 // nova: a level ring of `n` orbs out from the boss (a second ring half a step round `gap` s later): climb or dive out.
@@ -24,7 +24,7 @@ export const ATTACKS = {
   barrage: { tell: 1, burst: 16, burstSpeed: 95, burstDmg: 8, fan: 4, spread: 0.12, speed: 70, dmg: 9, size: 1.2, name: 'Final Barrage', tip: 'Jink side to side!' },
 };
 
-// Every boss's final form: its name, signature attack and colour.
+// Every boss's final form: its name, signature attack and its orbs' colour (the boss itself keeps its own colours).
 export const FORMS = {
   kingDrone: { name: 'Emperor Drone', attack: 'nova', color: '#ffd23a' },
   gooseQueen: { name: 'The Goose Empress', attack: 'rain', color: '#fff3a0' },
@@ -61,43 +61,33 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const Y = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
 
-// The aura round the boss, in model units under its mesh (so it follows and goes with it).
-function makeAura(e, color) {
-  const g = new THREE.Group(), s = e.mesh.scale.x || 1, r = e.radius / s, add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 16, 12), new THREE.MeshBasicMaterial({ color, opacity: 0.16, ...add }));
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(r * 1.5, r * 0.05, 6, 40), new THREE.MeshBasicMaterial({ color, opacity: 0.7, ...add }));
-  halo.rotation.x = Math.PI / 2;
-  const shards = new THREE.Group(), shardGeo = new THREE.OctahedronGeometry(r * 0.14, 0), shardMat = new THREE.MeshBasicMaterial({ color: '#ffffff', opacity: 0.9, ...add });
+// The aura round the boss, in model units under its mesh (so it follows and goes with it): a ring of pale shards, no
+// coloured shell or glow: a hurt boss never turns gold.
+function makeAura(e) {
+  const g = new THREE.Group(), s = e.mesh.scale.x || 1, r = e.radius / s;
+  const shards = new THREE.Group(), shardGeo = new THREE.OctahedronGeometry(r * 0.12, 0);
+  const shardMat = new THREE.MeshLambertMaterial({ color: '#e8e4f0', flatShading: true });
   for (let k = 0; k < 6; k++) {
-    const m = new THREE.Mesh(shardGeo, k % 2 ? shardMat : halo.material);
-    m.position.set(Math.cos((k / 6) * TAU) * r * 1.7, 0, Math.sin((k / 6) * TAU) * r * 1.7);
+    const m = new THREE.Mesh(shardGeo, shardMat);
+    m.position.set(Math.cos((k / 6) * TAU) * r * 1.6, 0, Math.sin((k / 6) * TAU) * r * 1.6);
     m.scale.set(1, 2.2, 1);
     shards.add(m);
   }
-  g.add(shell, halo, shards);
+  g.add(shards);
   g.position.y = (e.def.crownY || 0) * 0.45;
   g.scale.setScalar(0.001);
-  g.userData = { shell, halo, shards };
+  g.userData = { shards };
   e.mesh.add(g);
   return g;
 }
 
-// The body's own materials (each boss builds its own) take on a glow of the form's colour.
-function lightUp(e, color) {
-  const c = new THREE.Color(color).multiplyScalar(FINAL.glow);
-  e.mesh.children[0]?.traverse((o) => {
-    for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) if (m.emissive) m.emissive.add(c);
-  });
-}
-
 function start(en, e) {
   const G = en.G, form = FORMS[e.kind];
-  e.final = { form, type: ATTACKS[form.attack], state: 'morph', t: 0, next: 0, fired: 0, grow: 1, aura: makeAura(e, form.color) };
-  lightUp(e, form.color);
+  e.final = { form, type: ATTACKS[form.attack], state: 'morph', t: 0, next: 0, fired: 0, grow: 1, aura: makeAura(e) };
   G.ui.notify(`FINAL FORM! ${e.short} becomes ${form.name}! ${pick(LINES)}`, 'bad', 4.5, 2);
   G.audio.tone(90, 1.4, { type: 'sawtooth', vol: 0.09, slide: 260 });
   G.audio.noise(1.2, { vol: 0.12, freq: 500 });
-  G.fx.emit(e.pos, 60, { colors: [form.color, '#ffffff'], speed: 40, life: 1.4, size: 7 });
+  G.fx.emit(e.pos, 60, { colors: ['#ffffff', '#c8c4d0'], speed: 40, life: 1.4, size: 7 });
 }
 
 // Can the signature start now? Same holds as its regular attacks, plus out of reach, dazed or puffed up.
@@ -116,11 +106,9 @@ export function finalStep(en, e, dt, dist, move) {
   // The aura: grows in over the morph, turns, and flickers fast while a signature is told.
   const k = f.state === 'morph' ? Math.min(1, f.t / FINAL.morph) : 1, tell = f.state === 'tell';
   f.aura.scale.setScalar(Math.max(0.001, k * (1 + 0.06 * Math.sin(e.t * (tell ? FINAL.flicker : 3)))));
-  u.halo.rotation.z += dt * (tell ? 4 : 1.2);
-  u.shards.rotation.y -= dt * (tell ? 3 : 0.8);
-  u.shell.material.opacity = tell ? 0.18 + 0.14 * Math.abs(Math.sin(e.t * FINAL.flicker)) : 0.16;
+  u.shards.rotation.y -= dt * (tell ? 4 : 0.8);
   f.grow = 1 + (FINAL.grow - 1) * k;
-  if (Math.random() < dt * 6) G.fx.emit(e.pos, 2, { colors: [f.form.color, '#ffffff'], speed: 8, life: 1, size: 5 });
+  if (Math.random() < dt * 6) G.fx.emit(e.pos, 2, { colors: ['#ffffff', '#c8c4d0'], speed: 8, life: 1, size: 5 });
   if (f.state === 'morph') { if (f.t >= FINAL.morph) Object.assign(f, { state: 'ready', t: 0, next: 0 }); return; }
   if (f.state === 'ready') {
     f.next -= dt;
