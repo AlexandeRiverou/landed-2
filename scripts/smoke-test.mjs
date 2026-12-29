@@ -175,13 +175,18 @@ try {
   // side pages faster the main page flew further and they saw another one. Its hold goes back as it was when the last
   // side context closes. A string evaluate, so it isn't a check's call and shifts no reseed.
   {
-    let open = 0, wasHeld = false;
+    // Neither call is waited on: the main page runs them in order after the frame it's drawing (up to 2-3 s each), the
+    // same frame either way, and no other call reaches the main page until the side context is closed.
+    let open = 0, held = Promise.resolve(false);
+    const fail = (e) => { errors.push(`test: main page frame hold: ${e.message}`); return false; };
     browser.newContext = async (...a) => {
+      if (open++ === 0) held = page.evaluate('(() => { const F = window.__smokeFrames, h = F.hold; F.hold = true; return h; })()').catch(fail);
       const ctx = await sideBrowser.newContext(...a);
-      if (open++ === 0) wasHeld = await page.evaluate('(() => { const F = window.__smokeFrames, h = F.hold; F.hold = true; return h; })()');
       const close = ctx.close.bind(ctx);
       ctx.close = async (...b) => {
-        try { return await close(...b); } finally { if (--open === 0) await page.evaluate(`window.__smokeFrames.hold = ${wasHeld}`); }
+        try { return await close(...b); } finally {
+          if (--open === 0) { const h = await held; page.evaluate(`window.__smokeFrames.hold = ${h}`).catch(fail); }
+        }
       };
       return ctx;
     };
