@@ -15,7 +15,7 @@ import { MEGA, TINY } from './powerups.js';
 import { MOVES as BOSS_MOVES, Hazards, guardStep, animateBoss, endMoves, dropBoss, daze } from './bossmoves.js';
 import { SWARM } from './mutators.js';
 import { makeAce, flyAce } from './aces.js';
-import { FOES, FOE_SWARMS, FOE_SMALL, foeDice, foeTick, foeClear } from './foes.js';
+import { FOES, FOE_SWARMS, FOE_SMALL, foeDice, foeTick, foeClear, foeFront } from './foes.js';
 
 export const TYPES = {
   drone: { hp: 2, radius: 5, dmg: 18, speed: 38, make: makeDrone, score: 50, minScore: 0, weight: 3, kamikaze: true, name: 'Angry Drone' },
@@ -1617,7 +1617,7 @@ export class Enemies {
     const G = this.G, p = G.player, d = e.def;
     const steer = (desired, k = 2) => e.vel.lerp(desired, 1 - Math.exp(-dt * k));
     // Land enemies share three moves (TYPES `act`): swoop (Ember Bats), ambush (Magma Spitters), charge (Comet Chargers).
-    if (d.move) return foeDice(() => d.move(this, e, toP, dist, dt, steer)); // foes.js: a move of its own, on its own dice
+    if (d.move) return foeDice(() => { d.move(this, e, toP, dist, dt, steer); foeFront(this, e, toP, dist, dt); }); // foes.js: a move of its own, on its own dice; kept where you can shoot it
     if (d.act === 'swoop') return this.emberBat(e, toP, dist, dt, steer);
     if (d.act === 'ambush') return this.magmaSpitter(e, dist, dt);
     if (d.act === 'charge') return this.cometCharger(e, toP, dist, dt, steer);
