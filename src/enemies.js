@@ -15,6 +15,7 @@ import { MEGA, TINY } from './powerups.js';
 import { MOVES as BOSS_MOVES, Hazards, guardStep, animateBoss, endMoves, dropBoss, daze } from './bossmoves.js';
 import { SWARM } from './mutators.js';
 import { makeAce, flyAce } from './aces.js';
+import { FOES, FOE_SWARMS, FOE_SMALL, foeDice } from './foes.js';
 
 export const TYPES = {
   drone: { hp: 2, radius: 5, dmg: 18, speed: 38, make: makeDrone, score: 50, minScore: 0, weight: 3, kamikaze: true, name: 'Angry Drone' },
@@ -60,8 +61,11 @@ export const TYPES = {
   // ace: only the Sour Kestrels (aces.js) fly these: three named aces in a V who come hunting every few lands.
   ace: { hp: 5, radius: 6, dmg: 12, speed: 64, make: makeAce, score: 200, minScore: Infinity, weight: 0, kamikaze: false, quiet: true, name: 'Kestrel Ace' },
   dragonling: { hp: 5, radius: 6, dmg: 24, speed: 50, make: makeDragonling, score: 150, minScore: 0, weight: 1.8, kamikaze: false, act: 'charge', max: 2, trail: ['#ffd23a', '#ff6a1a', '#ff9ad0'], lands: ['Princess Kingdom', 'Cloud Kingdom', 'Sky Islands'], name: 'Dragonling', intro: 'A Dragonling! Tiny, pink and furious. When its mouth glows it charges. It thinks it\'s a big dragon. Do not tell it.' },
+  // Land enemies with move sets of their own (foes.js: Pinwheel Wasps, Copycat Crows, Dust Bunnies, ...). `foe`: rolls
+  // its own dice, and stays out of the sky while Enemies.foesOff (the smoke test, see there).
+  ...FOES,
 };
-const SWARMS = { gull: 4, bee: 6, emberBat: 3, flyingSquirrel: 4, hailSprite: 4, crystalBat: 3, glitchBug: 4 };
+const SWARMS = { gull: 4, bee: 6, emberBat: 3, flyingSquirrel: 4, hailSprite: 4, crystalBat: 3, glitchBug: 4, ...FOE_SWARMS };
 // Hold The Line ("The Rush"): mkSurvive (challenges.js) sets `frenzy` and runs five waves; these tables drive them.
 // frenzy: { wave: 1..5, phase ('count' before a wave, 'wave', 'result' after one, 'down' while you're shot down),
 // easier, burst, first, spent, score, push }. Nothing spawns outside the 'wave' phase.
@@ -107,7 +111,7 @@ const INTRO_GAP = 4, INTRO_MAX = 4;
 // Never more regular (non-quest) enemies than this at once, whatever spawns them. Small fry count a third each
 // toward a wave's cap.
 export const CEILING = 18;
-const SMALL = { gull: 1 / 3, bee: 1 / 3, pebble: 1 / 3, emberBat: 1 / 3, flyingSquirrel: 1 / 3, hailSprite: 1 / 3, crystalBat: 1 / 3, glitchBug: 1 / 3 };
+const SMALL = { gull: 1 / 3, bee: 1 / 3, pebble: 1 / 3, emberBat: 1 / 3, flyingSquirrel: 1 / 3, hailSprite: 1 / 3, crystalBat: 1 / 3, glitchBug: 1 / 3, ...FOE_SMALL };
 // Frenzy spawn distances (m): ahead, from a flank, from above (that many m over you).
 // Ahead they come in closer to your line (±RUSH_SPREAD m to the side, ±RUSH_RISE m up or down), so you meet them.
 const RUSH_AHEAD = [180, 320], RUSH_SPREAD = 25, RUSH_RISE = 8, RUSH_FLANK = [240, 320], FLANK_YAW = (70 * Math.PI) / 180, RUSH_ABOVE = 70;
@@ -601,6 +605,7 @@ export class Enemies {
     this.calmTimer = 0;
     this.frenzy = null; // Hold The Line: { wave, phase, easier, burst, first, spent, score } (see WAVES)
     this.hats = false;
+    this.foesOff = !!globalThis.__smokeNoFoes; // foes.js kinds never spawn on their own (the smoke test, while other systems are measured)
     this.orbGeo = new THREE.SphereGeometry(1.6, 8, 6);
     this.orbMat = new THREE.MeshBasicMaterial({ color: '#7aff5a' });
     this.introduced = new Set();
@@ -1117,6 +1122,7 @@ export class Enemies {
     for (const s of this.shots) this.G.scene.remove(s.mesh);
     this.shots.length = 0;
     this.hazards.clear(); // boss warnings vanish unfired
+    this.foeState = {}; // foes.js: a Dust Bunny pack's merge, the last Dust Ball
   }
 
   spawn(type, pos, opts = {}) {
@@ -1274,7 +1280,7 @@ export class Enemies {
   // unlocked yet.
   pickType(only = null) {
     const G = this.G, gate = this.frenzy ? 0.4 : 1, score = G.score + (G.campaign?.tough?.unlock || 0); // hard mode: the tougher types early
-    const ok = ([k, d], g) => d.weight > 0 && score >= d.minScore * (this.frenzy && RUSH_FREE.includes(k) ? 0 : g) && G.zones.allowsEnemy(d) && (!d.lands || d.lands.includes(G.zones.current.name)) && (!only || only.includes(k)) && !(d.max && this.count(k) >= d.max);
+    const ok = ([k, d], g) => d.weight > 0 && !(d.foe && this.foesOff) && score >= d.minScore * (this.frenzy && RUSH_FREE.includes(k) ? 0 : g) && G.zones.allowsEnemy(d) && (!d.lands || d.lands.includes(G.zones.current.name)) && (!only || only.includes(k)) && !(d.max && this.count(k) >= d.max);
     let avail = Object.entries(TYPES).filter((t) => ok(t, gate));
     if (!avail.length && only) avail = Object.entries(TYPES).filter((t) => ok(t, 0));
     if (!avail.length) return null;
@@ -1399,6 +1405,7 @@ export class Enemies {
       } else if (e.steer) e.steer(e, dt); // an objective runs this one's move (escort.js raiders)
       else if (e.boss) this.bossBehave(e, toP, dist, dt);
       else this.behave(e, toP, dist, dt);
+      if (e.vanish) { this.remove(i); continue; } // gone into something else (Dust Bunnies rolling into a Dust Ball)
       if (e.boom) { this.mineBlast(e); this.kill(i, false); continue; }
 
       e.pos.addScaledVector(e.vel, dt);
@@ -1609,6 +1616,7 @@ export class Enemies {
     const G = this.G, p = G.player, d = e.def;
     const steer = (desired, k = 2) => e.vel.lerp(desired, 1 - Math.exp(-dt * k));
     // Land enemies share three moves (TYPES `act`): swoop (Ember Bats), ambush (Magma Spitters), charge (Comet Chargers).
+    if (d.move) return foeDice(() => d.move(this, e, toP, dist, dt, steer)); // foes.js: a move of its own, on its own dice
     if (d.act === 'swoop') return this.emberBat(e, toP, dist, dt, steer);
     if (d.act === 'ambush') return this.magmaSpitter(e, dist, dt);
     if (d.act === 'charge') return this.cometCharger(e, toP, dist, dt, steer);
@@ -2218,6 +2226,7 @@ export class Enemies {
       return;
     }
     // After the move (and the ground and roof clamps): strings, aiming lines and a moth stuck to your wing follow.
+    if (e.def.foe) { foeDice(() => e.def.anim?.(this, e, dt)); if (e.def.ownFace) return; } // foes.js: its own animation and facing
     if (e.pair?.kites[0] === e) this.drawString(e.pair);
     if (e.beam?.visible) this.drawBeam(e);
     if (e.latched && this.calmTimer > 0 && !e.quest) this.unlatch(e, false); // calmed down, it lets go
@@ -2237,6 +2246,10 @@ export class Enemies {
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const s = this.shots[i];
       s.life -= dt;
+      if (s.fly) { // a shot with a flight of its own (foes.js: a Boomerang Beetle's boomerang); life 0: it's done
+        foeDice(() => s.fly(s, dt));
+        if (s.life <= 0) { this.G.scene.remove(s.mesh); this.shots.splice(i, 1); continue; }
+      }
       if (s.g) s.vel.y -= s.g * dt; // dropped bombs and eggs fall
       s.pos.addScaledVector(s.vel, dt);
       const d2 = s.pos.distanceToSquared(p.pos), hit = !p.dead && d2 < s.r2 * p.sizeScale * p.sizeScale;
@@ -2267,7 +2280,7 @@ export class Enemies {
         if (d2 < (r + NEAR.pad) ** 2) s.nearBy = true;
         else if (s.nearBy && d2 > (r + NEAR.pad * 2) ** 2) { s.nearBy = false; s.nearPaid = this.nearMiss(); }
       }
-      const ground = !hit && s.pos.y < this.G.terrain.surfaceHeight(s.pos.x, s.pos.z, s.pos.y);
+      const ground = !hit && !s.noGround && s.pos.y < this.G.terrain.surfaceHeight(s.pos.x, s.pos.z, s.pos.y);
       if (ground && s.fake) this.G.fx.emit(s.pos, 6, { colors: ['#ffe8a0', '#bfefff'], speed: 12, life: 0.5, size: 4 }); // no crater
       else if (ground) {
         // Orbs that miss blow holes in the landscape.
@@ -2350,6 +2363,7 @@ export class Enemies {
       for (let k = 0; k < Math.min(n, CEILING - this.regulars().length); k++) {
         const bit = this.spawn(type, e.pos.clone().add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { quest: e.quest });
         bit.wave = e.wave; // a wave's rock: its pebbles belong to the wave too (not to its roster)
+        bit.fromSplit = true; // (Dust Bunnies out of a Dust Ball never roll up again, foes.js)
         bit.vel.set(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).setLength(rand(35, 50));
       }
     }

@@ -3,6 +3,7 @@
 import { ZONES } from './zones.js';
 import { TRIALS } from './portals.js';
 import { BOSSES, BOSS_MODS } from './enemies.js';
+import { FOES, FOE_SWARMS, FOE_STICKERS } from './foes.js';
 import { OBJECTIVE_TYPES, findOpenSea } from './objectives.js';
 import { POWERUPS } from './powerups.js';
 import { SERPENT } from './bossmoves.js';
@@ -176,6 +177,10 @@ export class DevMenu {
       c.credits();
     }, 'Mid chapter 8: skips the planet and plays the flight home, the credits and THE END');
     button(camp, '📖 Forget the campaign', () => { G.campaign.save.finished = false; G.campaign.save.played = {}; campSave({}, 'Campaign stars and the ending forgotten.'); G.hangar?.refresh?.(); }, 'Back to chapter 1 only (and the Rainbow Restorer paint locked again)');
+
+    // The land enemies with move sets of their own (foes.js): one (or its pack) 140 m ahead of you, in any land.
+    const foes = section('New enemies');
+    for (const [type, def] of Object.entries(FOES)) button(foes, `${FOE_STICKERS[type]?.[0] || ''} ${def.name}`, () => this.spawnFoe(type), `${def.name}, 140 m ahead (it lives in ${def.lands.join(', ')})`).dataset.foe = type;
 
     const objectives = section('Objectives');
     for (const type of OBJECTIVE_TYPES) {
@@ -449,6 +454,22 @@ export class DevMenu {
   }
 
   // Everything hostile goes, except what an objective needs (bosses, hunt targets...).
+  // One of the foes.js kinds (its whole pack for Dust Bunnies) 140 m ahead, at your height (a Pogo Cactus on the ground).
+  spawnFoe(type) {
+    const G = this.G, E = G.enemies, p = G.player, def = FOES[type];
+    if (!G.started || p.dead) { G.ui.notify('Take off first.', 'warn', 2, 2); return; }
+    const f = p.forward.clone().setY(0);
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    const at = p.pos.clone().addScaledVector(f, 140);
+    const g = Math.max(G.terrain.surfaceHeight(at.x, at.z), G.world.underwater ? -Infinity : G.world.seaLevel);
+    at.y = def.vent ? g : Math.max(p.pos.y, g + 30);
+    const n = FOE_SWARMS[type] || 1;
+    for (let k = 0; k < n; k++) E.spawn(type, at.clone().add(f.clone().set(-f.z, 0, f.x).multiplyScalar((k - (n - 1) / 2) * 12)));
+    this.close();
+    G.ui.notify(`${def.name} ahead.`, 'info', 2, 2);
+  }
+
   clearEnemies() {
     const G = this.G, E = G.enemies;
     E.list.filter((e) => !e.quest).forEach((e) => E.removeEnemy(e));

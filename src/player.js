@@ -732,6 +732,7 @@ export class Player {
       const vel = this.forward.clone().applyAxisAngle(this.up, -spread).multiplyScalar(this.speed + BULLET_SPEED);
       this.bullets.push({ mesh: m, pos: p, vel, life: BULLET_LIFE, dmg: this.stats.damage * (G.mutators?.has('glass') ? GLASS.shot : 1), homing });
     }
+    this.fired = (this.fired || 0) + 1; // volleys fired (a Copycat Crow answers each one, foes.js)
     G.audio.shoot();
   }
 

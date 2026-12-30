@@ -147,11 +147,11 @@ try {
   // Every page records page and console errors, and gets no network beyond the local server.
   const guard = async (page) => {
     await seedRandom(page);
-    // Sky traffic (traffic.js), wind rivers (windrivers.js) and switch gates (switchgates.js) roam every land: off while other systems are measured;
+    // Sky traffic (traffic.js), wind rivers (windrivers.js), switch gates (switchgates.js) and the foes.js enemies roam every land (or theirs): off while other systems are measured;
     // their own checks turn them on. Boot on a plain day: on Dec 24-26 the Christmas snow day (secrets.js) changed the
     // first flight's weather, and every check after it flew another world. The date checks pass their own dates, and the
     // reload check below (sessionStorage smokeRealDate) boots on the page clock's date.
-    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; window.__smokeNoGates = true; window.__smokeNoBabies = true;
+    await page.addInitScript(() => { window.__smokeNoTraffic = true; window.__smokeNoRivers = true; window.__smokeNoGates = true; window.__smokeNoBabies = true; window.__smokeNoFoes = true;
       try { if (!sessionStorage.getItem('smokeRealDate')) window.__smokeBootDate = '2026-07-14T12:00:00'; } catch { /* no storage */ } });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
@@ -5998,7 +5998,7 @@ try {
       for (const t of out.perLand[z.name]) if (!TYPES[t].lands.includes(z.name)) out.stray.push(`${t}@${z.name}`);
     }
     out.moves = {};
-    for (const t of own.filter((k) => !LAND.includes(k))) {
+    for (const t of own.filter((k) => !LAND.includes(k) && TYPES[k].act)) {
       const d = TYPES[t];
       into(d.lands[0]);
       p.pos.y = Math.min(Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z), G.world.seaLevel) + 90, G.terrain.ceilingHeight(p.pos.x, p.pos.z) - 30);
@@ -10140,9 +10140,150 @@ try {
     return out;
   });
 
+  // New land enemies with move sets of their own (foes.js): a fresh context, the last page this test opens (a page
+  // opened later would roll from another seed). Off in every other check (Enemies.foesOff); here they're let in: each
+  // spawns in its own lands only, and each goes through its move. A Pinwheel Wasp spins up, fans a gust ring that
+  // shoves you, and stings; a Copycat Crow shoots back when you shoot and rolls when you roll (bullets miss it then);
+  // Dust Bunnies puff up, lunge and roll into a Dust Ball that bursts back into bunnies when shot down; a Boomerang
+  // Beetle's boomerang flies out, comes back round and goes home (or breaks when shot); a Pogo Cactus coils, bounces and
+  // sprays needles at the top. Every kind has a sticker and a dev menu button.
+  const foes = {};
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const fp = await guard(await ctx.newPage());
+    await fp.goto(origin + '/');
+    await fp.waitForFunction(() => window.G && window.G.step && window.G.stickers, null, { timeout: 30000 });
+    await fp.evaluate(() => document.getElementById('start').click());
+    Object.assign(foes, await fp.evaluate(async () => {
+      const G = window.G, E = G.enemies, p = G.player, out = { moves: {} };
+      const { FOES } = await import('./src/foes.js'), { STICKERS } = await import('./src/stickers.js'), { ZONES } = await import('./src/zones.js');
+      const kinds = Object.keys(FOES), zi = (n) => ZONES.findIndex((z) => z.name === n);
+      p.lives = 1e6; p.god = true; E.spawnTimer = 1e9; G.finds.off = true; G.powerups.active.clear();
+      const hits = [];
+      p.damage = (n) => { hits.push(n); };
+      const clear = () => { E.list.slice().forEach((x) => E.removeEnemy(x)); E.shots.splice(0).forEach((x) => G.scene.remove(x.mesh)); };
+      const into = (name) => { G.zones.enter(zi(name)); G.objectives.cooldown = 1e9; clear(); };
+      const lift = () => { p.invuln = 0; const g = Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z), G.world.seaLevel); p.pos.y = Math.min(Math.max(p.pos.y, g + 90), G.terrain.ceilingHeight(p.pos.x, p.pos.z) - 30); };
+      const ahead = (d, up = 0) => { const f = p.forward.clone().setY(0).normalize(); return p.pos.clone().addScaledVector(f, d).setY(p.pos.y + up); };
+      const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(k); lift(); G.step(1 / 30); } };
+      out.offInTests = E.foesOff === true;
+      into('Meadowlands');
+      { const seen = new Set(); for (let k = 0; k < 600; k++) seen.add(E.pickType()); out.offPicks = kinds.filter((t) => seen.has(t)); }
+      // Let in: each spawns in its own lands, never outside them.
+      E.foesOff = false;
+      out.perLand = {}; out.stray = [];
+      for (const z of ZONES) {
+        if (z.siege) continue;
+        const i0 = G.zones.index, seen = new Set();
+        G.zones.index = ZONES.indexOf(z);
+        try { for (let k = 0; k < 400; k++) seen.add(E.pickType()); } finally { G.zones.index = i0; }
+        const mine = kinds.filter((t) => seen.has(t));
+        if (mine.length) out.perLand[z.name] = mine;
+        for (const t of mine) if (!FOES[t].lands.includes(z.name)) out.stray.push(`${t}@${z.name}`);
+      }
+      out.unpicked = kinds.filter((t) => FOES[t].weight > 0 && !Object.values(out.perLand).some((l) => l.includes(t)));
+      E.foesOff = true;
+      const fly = (t, at, frames, each) => {
+        into(FOES[t].lands[0]); lift();
+        hits.length = 0;
+        const e = E.spawn(t, at()), seen = new Set();
+        e.cd = 0;
+        step(frames, (k) => { each?.(e, k); seen.add(e.state); });
+        return { e, states: [...seen], hits: hits.slice() };
+      };
+      // Pinwheel Wasp: spins up, gusts (a shove), stings.
+      {
+        let shoved = 0;
+        const r = fly('pinwheelWasp', () => ahead(150, 10), 30 * 9, () => { if (p.gust.lengthSq() > 25) shoved++; });
+        out.moves.pinwheelWasp = { states: r.states, shoved, shoves: r.e.shoves || 0, dead: r.e.dead };
+      }
+      clear();
+      // Copycat Crow: you shoot, it shoots back; you roll, it rolls (and is out of reach meanwhile).
+      {
+        let shots = 0, rollShield = null;
+        const fireOrb = E.fireOrb;
+        E.fireOrb = function (...a) { shots++; return fireOrb.apply(this, a); };
+        const r = fly('copycatCrow', () => ahead(80, 5), 30 * 8, (e, k) => {
+          if (k % 30 === 0) p.fired = (p.fired || 0) + 1;
+          if (k === 120) p.startManeuver('left'); // a barrel roll
+          if (k === 126) rollShield = e.shield;
+        });
+        E.fireOrb = fireOrb;
+        out.moves.copycatCrow = { answered: r.e.answered || 0, shots, rolls: r.e.rolls || 0, rollShield, near: r.e.dead ? null : Math.round(r.e.pos.distanceTo(p.pos)) };
+      }
+      clear();
+      // Dust Bunnies: a pack puffs and lunges, then rolls into a Dust Ball; shooting the ball bursts it into bunnies.
+      {
+        into('Autumn Woods'); lift();
+        const pack = [0, 1, 2, 3].map((k) => E.spawn('dustBunny', ahead(160, 0).add(new p.pos.constructor(k * 6 - 9, 0, 0))));
+        for (const b of pack) b.cd = 1e9; // no lunges this time: the merge is what's measured
+        const seen = new Set();
+        let ball = null, at = null;
+        for (let k = 0; k < 30 * 12 && !ball; k++) { for (const b of pack) if (!b.dead) seen.add(b.state); lift(); G.step(1 / 30); ball = E.list.find((x) => x.type === 'dustBall'); }
+        out.moves.dustBunny = { states: [...seen], ball: !!ball, ballHp: ball?.hp ?? null };
+        if (ball) {
+          at = ball.pos.clone();
+          step(30 * 2);
+          E.kill(E.list.indexOf(ball), true);
+          out.moves.dustBunny.after = E.list.filter((x) => x.type === 'dustBunny').length;
+          out.moves.dustBunny.stickerBall = G.stickers.has('dustBall');
+        }
+      }
+      clear();
+      // Boomerang Beetle: winds up and throws; its boomerang goes out, comes back round, goes home. Then one shot down.
+      {
+        const legs = new Set();
+        const r = fly('boomerangBeetle', () => ahead(150, 18), 30 * 10, () => { for (const s of E.shots) if (s.boomerang) legs.add(s.leg); });
+        out.moves.boomerangBeetle = { states: r.states, throws: r.e.throws || 0, legs: [...legs], catches: r.e.catches || 0, hits: r.hits.length };
+        // A bullet on the boomerang breaks it, and the beetle goes without for a while.
+        const b = r.e.dead ? null : r.e;
+        if (b) {
+          for (let k = 0; k < 30 * 5 && !E.shots.some((s) => s.boomerang); k++) { b.cd = 0; lift(); G.step(1 / 30); }
+          const s = E.shots.find((x) => x.boomerang);
+          if (s) {
+            p.fire();
+            const shot = p.bullets.at(-1); shot.pos.copy(s.pos); shot.vel.set(0, 0, 0);
+            G.step(1 / 30);
+            out.moves.boomerangBeetle.broke = !E.shots.includes(s) && b.regrow > 0;
+          }
+        }
+      }
+      clear();
+      // Pogo Cactus: sits (coils), hops towards your path, sprays needles at the top, lands.
+      {
+        let needles = 0, top = 0;
+        const fireOrb = E.fireOrb;
+        E.fireOrb = function (...a) { needles++; return fireOrb.apply(this, a); };
+        const r = fly('pogoCactus', () => ahead(200), 30 * 8, (e) => { if (e.state === 'hop') top = Math.max(top, e.pos.y - Math.max(G.terrain.surfaceHeight(e.pos.x, e.pos.z), G.world.seaLevel)); });
+        E.fireOrb = fireOrb;
+        out.moves.pogoCactus = { states: r.states, sprays: r.e.sprays || 0, needles, top: Math.round(top) };
+      }
+      clear();
+      // Shot down, each earns its sticker; each has a sticker page and a dev menu button.
+      for (const t of kinds) { into(FOES[t].lands[0]); lift(); const e = E.spawn(t, ahead(120)); E.kill(E.list.indexOf(e), true); }
+      out.stickers = kinds.filter((t) => G.stickers.has(t) && STICKERS[t]?.length === 3).length;
+      out.devButtons = kinds.filter((t) => document.querySelector(`#devmenu [data-foe="${t}"]`)).length;
+      out.kinds = kinds.length;
+      clear();
+      return out;
+    }));
+    await ctx.close();
+    // Closing the last side context hands the main page its live frames back (an evaluate it isn't waited on): wait for
+    // it here, so the browser isn't closed under it. A string evaluate: it shifts no reseed (and no check comes after).
+    await page.evaluate('0');
+  }
+  report.foes = foes;
+
   console.log(JSON.stringify(report, null, 2));
 
   const checks = [
+    [(({ foes: q }) => q.offInTests && q.offPicks.length === 0 && q.stray.length === 0 && q.unpicked.length === 0 && q.perLand['Meadowlands']?.includes('pinwheelWasp') && q.perLand['Dune Sea']?.includes('pogoCactus'))(report), `new enemies (foes.js): none in the sky while other checks run; let in, each spawns in its own lands only (${JSON.stringify(report.foes && { off: report.foes.offPicks, perLand: report.foes.perLand, stray: report.foes.stray, unpicked: report.foes.unpicked })})`],
+    [(({ foes: { moves: { pinwheelWasp: w } } }) => ['spin', 'gust', 'sting'].every((s) => w.states.includes(s)) && w.shoves >= 1 && w.shoved > 0)(report), `new enemies: a Pinwheel Wasp spins up, its gust ring shoves you off course, then it stings (${JSON.stringify(report.foes?.moves?.pinwheelWasp)})`],
+    [(({ foes: { moves: { copycatCrow: c } } }) => c.answered >= 2 && c.shots >= c.answered && c.rolls >= 1 && c.rollShield === 0)(report), `new enemies: a Copycat Crow shoots back when you shoot, and rolls when you roll, out of reach mid-roll (${JSON.stringify(report.foes?.moves?.copycatCrow)})`],
+    [(({ foes: { moves: { dustBunny: b } } }) => b.ball && b.ballHp >= 6 && b.after >= 3 && b.stickerBall)(report), `new enemies: Dust Bunnies roll together into a Dust Ball, which bursts back into bunnies when shot down (${JSON.stringify(report.foes?.moves?.dustBunny)})`],
+    [(({ foes: { moves: { boomerangBeetle: b } } }) => b.states.includes('wind') && b.throws >= 1 && ['out', 'back', 'home'].every((l) => b.legs.includes(l)) && b.broke)(report), `new enemies: a Boomerang Beetle winds up and throws, the boomerang sails out, comes back round and heads home, and a bullet breaks it (${JSON.stringify(report.foes?.moves?.boomerangBeetle)})`],
+    [(({ foes: { moves: { pogoCactus: c } } }) => c.states.includes('sit') && c.states.includes('hop') && c.sprays >= 1 && c.needles >= 10 && c.top >= 25)(report), `new enemies: a Pogo Cactus coils, bounces up high and sprays a ring of needles at the top (${JSON.stringify(report.foes?.moves?.pogoCactus)})`],
+    [(({ foes: q }) => q.stickers === q.kinds && q.devButtons === q.kinds && q.kinds >= 6)(report), `new enemies: each earns its sticker when shot down, and each has a dev menu button (${JSON.stringify(report.foes && { stickers: report.foes.stickers, devButtons: report.foes.devButtons, kinds: report.foes.kinds })})`],
     [(({ babies: q }) => q && q.offInTests === true && q.hidesItself && Math.abs(q.onGround - 1.6) < 1 && q.alive && q.joined === 'following' && q.joinPts >= 20 && q.nest >= 950 && q.mamaFlies && q.keepsUp > 0 && q.keepsUp < 40 && q.lost === 'lost' && q.chipLost && q.back === 'following' && q.home === 'home' && q.homePts >= 150 && q.coin === 1 && q.flewOff && q.second?.[0] === 'home' && q.second?.[1] === 1 && q.third?.[0] === 'home' && q.third?.[1] === 0 && q.flightCoins === 2 && q.spaceFloats && q.zoneTakes && q.reset)(report), `lost baby planes: one hides by itself in a land (on the ground, or floating where there's no ground), alive while it waits; flying close makes it join (+20) and puts its nest about 1000+ m off with mama circling; it flies beside you at cruise (within 40 m), gets lost when you boost far away and rejoins when you go back; at the nest it pays +150 and a hangar coin, at most 2 coins a flight, then the family flies off; a land change takes it away (${JSON.stringify(report.babies)})`],
     [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.iris > 20 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); braziers flicker and the switch's gem breathes and glints (no light column); rock and the shut door are solid; shooting the hidden switch pays +15, shakes the ground and spirals the round door open, and the hall, the rings and the coin light up; the secret path pays +10 a ring and +50, and the coin pays a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],
     [(({ rivers: q }) => q && q.offInTests === true && q.cave === 'none:0' && q.reef === 'none:0' && q.space === 'space:1' && q.meadow === 'sky:1' && q.clear > 15 && q.animated && q.full > 45 && q.gain > 1.2 && q.pull > 1.5 && q.pull < 8 && q.score1s === 0 && q.score === 5 && q.again === 5 && q.against < 0.5 && q.beside < 0.5 && q.end < q.full * 0.4 && q.gone)(report), `wind rivers: every open-sky land has streams of fast air (solar wind in space, none in the caves or on the reef), well clear of the ground and always flowing; heading down one carries you along hard, gently pulling you toward its middle, nothing against it, beside it or near its ends; +5 once per river after 1.5 s riding; it fades and goes (${JSON.stringify(report.rivers)})`],
