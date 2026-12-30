@@ -2263,7 +2263,7 @@ export class Enemies {
       } else if (hit) {
         const h0 = p.health;
         p.damage(s.dmg);
-        if (s.onHit && !p.dodging) foeDice(() => s.onHit(s)); // foes.js: a Bubble Frog's bubble holds you
+        if (s.onHit && !p.dodging) foeDice(() => s.onHit(s, p.health < h0 || p.god)); // foes.js: a Bubble Frog's bubble holds you (if it hurt)
         // Glacierra's shards also frost part of your boost tank (only when they actually hurt).
         if (s.frost && p.health < h0) {
           p.boost = Math.max(0, p.boost - s.frost);

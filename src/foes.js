@@ -712,7 +712,7 @@ const mat = (key, make) => (MATS[key] ||= make());
 // size, up to hpMax hit points); ahead: s of your flight it rolls to meet; near/high: it leaps once you're within near
 // m and no more than high m above it; crouch: s it squashes first (a crunch: here it comes); air: s of the leap,
 // gravity g; rest: s before the next leap.
-export const SNOW = { roll: [38, 58], grow: 8, big: 1.8, hpMax: 9, ahead: 2.5, near: 220, high: 120, crouch: 0.55, air: 1.6, g: 40, lead: 0.9, rest: 2 };
+export const SNOW = { roll: [38, 58], grow: 8, big: 1.8, hpMax: 9, ahead: 2.5, near: 220, high: 120, crouch: 0.7, air: 1.6, g: 40, lead: 0.9, rest: 2 };
 
 function buildSnowball(hat) {
   const g = new THREE.Group(), snow = lam('#f4f8ff', { emissive: '#1a2230' }), snow2 = lam('#dce6f4'), coal = lam('#1a1a1e');
@@ -777,14 +777,15 @@ function moveSnowball(E, e, toP, dist, dt) {
   e.mesh.scale.setScalar(e.size);
   const aim = _a.copy(p.pos).addScaledVector(flat(p, _b), p.speed * S.ahead).sub(e.pos).setY(0);
   const sp = S.roll[0] + (S.roll[1] - S.roll[0]) * grown;
-  if (aim.lengthSq() > 1) e.pos.addScaledVector(aim.normalize(), sp * dt);
+  // (A plane on the ground is left be: it stops short of you.)
+  if (aim.lengthSq() > 1 && !(p.landed && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) < 40)) e.pos.addScaledVector(aim.normalize(), sp * dt);
   (e.dir ||= new THREE.Vector3(0, 0, 1)).lerp(aim, 1 - Math.exp(-dt * 4)).normalize();
   e.spin = (e.spin || 0) + (sp * dt) / (3 * e.size);
   e.pos.y = ground(G, e.pos.x, e.pos.z) + r();
   if (Math.random() < dt * 20) G.fx.emit(_c.copy(e.pos).setY(e.pos.y - r()), 1, { colors: ['#ffffff', '#e8f2ff'], speed: 6, life: 0.8, size: 6, up: 4 });
   e.restT = Math.max(0, (e.restT || 0) - dt);
   const up = p.pos.y - e.pos.y, flatD = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-  if (e.restT <= 0 && !p.dead && flatD < S.near && up > -10 && up < S.high) { next('crouch'); G.audio.noise(0.4, { vol: 0.07, freq: 600 }); news(E, 'snow', 'A Snowball Rumbler! When it crouches and crunches, it\'s about to leap. The longer it rolls, the bigger it gets.', 'warn', 30); }
+  if (e.restT <= 0 && !p.dead && !p.landed && flatD < S.near && up > -10 && up < S.high) { next('crouch'); G.audio.noise(0.4, { vol: 0.07, freq: 600 }); news(E, 'snow', 'A Snowball Rumbler! When it crouches and crunches, it\'s about to leap. The longer it rolls, the bigger it gets.', 'warn', 30); }
 }
 function animSnowball(E, e, dt) {
   const u = e.mesh.userData;
@@ -803,7 +804,7 @@ function animSnowball(E, e, dt) {
 // when you're this far off (m, flat), so it crosses your height as you arrive; wind: s it spins up first (a glow, a
 // whirr); down/up2: s of the drop and the climb; glob: its web glob at the bottom (speed, dmg); snip: m from the
 // thread a bullet cuts it, +points.
-export const YOYO = { ahead: 220, side: 10, up: 80, behind: 30, swing: 1.6, hang: 25, drop: 35, trigger: 55, wind: 0.6, down: 0.9, up2: 1.1, every: [1.2, 2.2], glob: 55, globDmg: 7, snip: 2.6, points: 25 };
+export const YOYO = { ahead: 220, side: 6, sway: 3, up: 80, behind: 30, swing: 1.6, hang: 25, drop: 35, trigger: 55, wind: 0.6, down: 0.9, up2: 1.1, every: [1.2, 2.2], glob: 55, globDmg: 7, snip: 2.6, points: 25 };
 
 function buildSpider(hat) {
   const g = new THREE.Group(), shell = lam('#5a3aa8', { emissive: '#1a0a3a' }), gem = lam('#9af4ff', { emissive: '#2a8a9a' }), leg = lam('#2a1a4a');
@@ -872,7 +873,7 @@ function moveSpider(E, e, toP, dist, dt) {
     const flatD = Math.hypot(p.pos.x - e.anchor.x, p.pos.z - e.anchor.z);
     if (e.cd <= 0 && flatD < Y2.trigger && !p.dead) { next('wind'); e.drops = (e.drops || 0) + 1; G.audio.tone(500, Y2.wind, { type: 'triangle', vol: 0.04, slide: 600 }); }
   }
-  e.pos.set(e.anchor.x, y, e.anchor.z);
+  e.pos.set(e.anchor.x + Math.sin(e.t * 1.3 + e.seed) * Y2.sway, y, e.anchor.z + Math.cos(e.t * 1.1 + e.seed) * Y2.sway); // a gentle sway on its thread
   // Your bullets cut the thread (anywhere along it but on the spider itself): it drops, +points.
   _c.subVectors(e.anchor, e.pos);
   const len = _c.length();
@@ -963,6 +964,7 @@ function moveBlobling(E, e, toP, dist, dt, steer) {
       const blob = E.spawn('lavaBlob', F.lavaAt.clone(), { quest: e.quest });
       blob.hp = Math.min(LAVA.hpPer * pack.length, FOES.lavaBlob.hp);
       blob.splitGen = (e.splitGen || 1);
+      blob.score = Math.round(FOES.lavaBlob.score / 2); // a second go pays half
       blob.wave = e.wave;
       F.lavaMerges = (F.lavaMerges || 0) + 1;
       G.fx.emit(blob.pos, 30, { colors: ['#ff5a2a', '#ffb03a', '#ffe14a'], speed: 22, life: 0.8, size: 7 });
@@ -1061,7 +1063,7 @@ function animFrog(E, e, dt) {
 // holds you for BUBBLE.trap s.
 function blowBubble(E, e, from, dir) {
   const G = E.G, B = BUBBLE;
-  const m = new THREE.Mesh(mat('bubbleGeo', () => new THREE.SphereGeometry(3, 12, 8)), mat('bubble', () => new THREE.MeshLambertMaterial({ color: '#cfefff', emissive: '#4a8aff', transparent: true, opacity: 0.45, depthWrite: false })));
+  const m = new THREE.Mesh(mat('bubbleGeo', () => new THREE.SphereGeometry(3, 12, 8)), mat('bubble', () => new THREE.MeshLambertMaterial({ color: '#cfefff', emissive: '#4a8aff', transparent: true, opacity: 0.6, depthWrite: false })));
   m.userData.keep = true;
   m.position.copy(from);
   G.scene.add(m);
@@ -1070,6 +1072,8 @@ function blowBubble(E, e, from, dir) {
     const p = G.player;
     sh.vel.lerp(_a.subVectors(p.pos, sh.pos).normalize().multiplyScalar(B.speed), 1 - Math.exp(-dt * B.homing));
     sh.mesh.scale.setScalar(1 + Math.sin(sh.life * 6) * 0.06);
+    // While a bubble holds you, the others pop harmlessly on it.
+    if (E.foeState?.trap && sh.pos.distanceToSquared(p.pos) < (B.r + 6) ** 2) { sh.life = 0; G.fx.emit(sh.pos, 10, { colors: ['#ffffff', '#cfefff'], speed: 14, life: 0.4, size: 4 }); return; }
     for (let b = p.bullets.length - 1; b >= 0; b--) {
       if (p.bullets[b].pos.distanceToSquared(sh.pos) > (B.r - 1) ** 2) continue;
       p.removeBullet(b);
@@ -1080,15 +1084,15 @@ function blowBubble(E, e, from, dir) {
       return;
     }
   };
-  s.onHit = () => trapInBubble(E);
+  s.onHit = (sh, hurt) => { if (hurt) trapInBubble(E); };
   E.shots.push(s);
   return s;
 }
 // Held in a bubble: slow and floating up a little, a bubble round your plane, until it pops (time, or a roll).
 function trapInBubble(E) {
   const G = E.G, p = G.player, B = BUBBLE, F = (E.foeState ||= {});
-  if (F.trap) { F.trap.t = B.trap; return; }
-  const m = new THREE.Mesh(mat('bubbleGeo', () => new THREE.SphereGeometry(3, 12, 8)), mat('bubble', () => new THREE.MeshLambertMaterial({ color: '#cfefff', emissive: '#4a8aff', transparent: true, opacity: 0.45, depthWrite: false })));
+  if (F.trap) return; // held already: no longer
+  const m = new THREE.Mesh(mat('bubbleGeo', () => new THREE.SphereGeometry(3, 12, 8)), mat('bubble', () => new THREE.MeshLambertMaterial({ color: '#cfefff', emissive: '#4a8aff', transparent: true, opacity: 0.6, depthWrite: false })));
   m.userData.keep = true;
   m.scale.setScalar(2.4 * (p.sizeScale || 1));
   G.scene.add(m);
@@ -1116,10 +1120,11 @@ export function foeTick(E, dt) {
   if (F?.ink) inkTick(E, dt);
 }
 
-// Ink Squid. ahead/ring: where it darts about; near: closer than this and it squirts (once per `every` s) and jets off
+// Ink Squid. ahead/ring: where it darts about; near: closer than this and it swells (swell s: here it comes), squirts
+// (once per `every` s) and jets off
 // (jet: s at × jetK its speed); cloud: the ink cloud's radius (m) and life (s); splat: s the ink stays on your view;
 // darts: ink darts it fires back once it's clear (speed, dmg, gap s).
-export const INK = { ahead: 120, ring: 40, near: 90, every: 5, jet: 1.1, jetK: 2.4, cloud: 22, cloudLife: 4, splat: 2.6, darts: 3, dartSpeed: 70, dartDmg: 7, gap: 0.2 };
+export const INK = { ahead: 120, ring: 40, near: 90, every: 7, swell: 0.4, jet: 1.1, jetK: 2.4, cloud: 22, cloudLife: 4, splat: 2, darts: 3, dartSpeed: 70, dartDmg: 7, gap: 0.2 };
 
 function buildSquid(hat) {
   const g = new THREE.Group(), skin = lam('#c85ad8', { emissive: '#3a0a4a' }), spot = lam('#ff9af0'), dark = lam('#7a2a8a');
@@ -1163,7 +1168,14 @@ function moveSquid(E, e, toP, dist, dt, steer) {
     e.shot = (e.shot || 0) + 1;
     if (--e.darts.n <= 0) e.darts = null; else e.darts.t = I.gap;
   }
-  if (dist < I.near && e.inkCd <= 0 && !p.dead) {
+  if (e.state === 'swell') {
+    e.vel.multiplyScalar(Math.exp(-dt * 4));
+    if (e.stateT < I.swell) return;
+  } else {
+    if (dist < I.near && e.inkCd <= 0 && !p.dead) { next('swell'); G.audio.tone(250, I.swell, { type: 'sine', vol: 0.05, slide: -120 }); }
+    return;
+  }
+  {
     // Squirt: an ink cloud where it is, then off it jets, away from you and up.
     squirtInk(E, e.pos);
     e.inkCd = I.every;
@@ -1227,8 +1239,8 @@ function animSquid(E, e, dt) {
   const u = e.mesh.userData, pp = E.G.player.pos;
   if (e.state === 'jet' && e.jetDir) look(e, _a.copy(e.jetDir).negate()); // tentacles first, away from you
   else e.mesh.lookAt(pp.x, pp.y, pp.z);
-  const k = Math.max(0, Math.sin((e.pulse || 0) * 3));
-  u.mantle.scale.set(1 - k * 0.15, 1 - k * 0.15, 1 + k * 0.2);
+  const k = Math.max(0, Math.sin((e.pulse || 0) * 3)), sw = e.state === 'swell' ? Math.min(1, e.stateT / INK.swell) : 0;
+  u.mantle.scale.set(1 - k * 0.15 + sw * 0.5, 1 - k * 0.15 + sw * 0.5, 1 + k * 0.2 - sw * 0.2);
   u.arms.forEach((a, i) => { a.rotation.x = Math.sin(e.t * 4 + i) * 0.4 + (e.state === 'jet' ? 0.6 : 0); a.rotation.y = Math.cos(e.t * 3 + i) * 0.3; });
 }
 
@@ -1254,7 +1266,7 @@ export const FOES = {
   boomerangBeetle: F({ hp: 5, radius: 5, dmg: 14, speed: 46, make: own(buildBeetle), move: moveBeetle, anim: animBeetle, score: 150, weight: 1.6, max: 2, lands: ['Canyon Country', 'Lost Temple'], name: 'Boomerang Beetle', intro: 'A Boomerang Beetle! When it winds up, a boomerang is coming. It swings round behind you on the way back. Shoot it out of the air.' }),
   pogoCactus: F({ hp: 6, radius: 7, dmg: 16, speed: 0, make: own(buildCactus), move: moveCactus, anim: animCactus, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 10, lands: ['Dune Sea', 'Salt Mirror'], name: 'Pogo Cactus', intro: 'A Pogo Cactus! It bounces up to your height and sprays needles at the top. Shoot it while it coils its spring.' }),
   snowballRumbler: F({ hp: 4, radius: 5, dmg: 16, speed: 0, make: own(buildSnowball), move: moveSnowball, anim: animSnowball, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 9, lands: ['Frozen Peaks', 'Hollow Peaks'], name: 'Snowball Rumbler', intro: 'A Snowball Rumbler! It gets bigger the longer it rolls. When it crouches and crunches, it leaps at you.' }),
-  yoyoSpider: F({ hp: 4, radius: 5, dmg: 15, speed: 40, make: own(buildSpider), move: moveSpider, anim: animSpider, score: 140, weight: 1.6, max: 2, lands: ['Crystal Caverns', 'Lost Temple'], name: 'Yo-Yo Spider', intro: 'A Yo-Yo Spider! It spins, then drops across your path on its thread. Shoot the thread and down it goes.' }),
+  yoyoSpider: F({ hp: 5, radius: 5, dmg: 15, speed: 40, make: own(buildSpider), move: moveSpider, anim: animSpider, score: 140, weight: 1.6, max: 2, lands: ['Crystal Caverns', 'Lost Temple'], name: 'Yo-Yo Spider', intro: 'A Yo-Yo Spider! It spins, then drops across your path on its thread. Shoot the thread and down it goes.' }),
   lavaBlob: F({ hp: 6, radius: 6, dmg: 14, speed: 38, make: own(buildLavaBlob), move: moveLavaBlob, anim: animLavaBlob, score: 110, weight: 1.6, max: 2, split: ['lavaBlobling', 3], lands: ['Volcano Land'], name: 'Lava Lamp Blob', intro: 'A Lava Lamp Blob! It lobs lava, and bursts into little blobs. Leave them alone and they flow back together.' }),
   lavaBlobling: F({ hp: 1, radius: 3, dmg: 8, speed: 44, make: own((h) => buildLavaBlob(h, true)), move: moveBlobling, anim: animLavaBlob, score: 15, weight: 0, kamikaze: true, quiet: true, lands: ['Volcano Land'], name: 'Lava Blobling' }),
   bubbleFrog: F({ hp: 4, radius: 5, dmg: 12, speed: 46, make: own(buildFrog), move: moveFrog, anim: animFrog, score: 130, weight: 1.5, max: 2, lands: ['Tropical Archipelago', 'Sunken Reef'], name: 'Bubble Frog', intro: 'A Bubble Frog! When its cheeks puff up, bubbles are coming. One that catches you holds you still. Roll to pop out.' }),
