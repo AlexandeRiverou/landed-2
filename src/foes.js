@@ -2177,7 +2177,7 @@ export const FOE_STICKERS = {
   marbleRoller: ['🎱', 'Bounced once too often.', 'Rolls about where everything is a block.'],
   pongPaddles: ['🏓', 'Game, set, match.', 'Rallies across the sky where everything glows.'],
   magnetBot: ['🧲', 'Pulled itself to pieces.', 'Hums over tall towers and blocky streets.'],
-  alarmClock: ['⏰', 'Snoozed for good.', 'Rings over busy cities and high, thin air.'],
+  alarmClock: ['⏰️', 'Snoozed for good.', 'Rings over busy cities and high, thin air.'],
   peekabooGhost: ['👻', 'Peekaboo. Found you.', 'Hides when you look, where the trees are spooky.'],
   pumpkinHopper: ['🎃', 'Lid off. Lights out.', 'Hops about where the leaves turn orange.'],
 };
