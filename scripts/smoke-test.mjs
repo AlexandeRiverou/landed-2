@@ -10146,7 +10146,9 @@ try {
   // shoves you, and stings; a Copycat Crow shoots back when you shoot and rolls when you roll (bullets miss it then);
   // Dust Bunnies puff up, lunge and roll into a Dust Ball that bursts back into bunnies when shot down; a Boomerang
   // Beetle's boomerang flies out, comes back round and goes home (or breaks when shot); a Pogo Cactus coils, bounces and
-  // sprays needles at the top. Every kind has a sticker and a dev menu button.
+  // sprays needles at the top. Batch 4: Pong Paddles rally faster and fall with both paddles; a Magnet Bot pulls you in; an
+  // Alarm Clock Bomber's bells burst (unless snoozed); a Peekaboo Ghost hides when seen and BOOs from behind; a Pumpkin
+  // Hopper lobs seeds and gets cross when hurt. Every kind has a sticker and a dev menu button.
   const foes = {};
   {
     const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
@@ -10405,6 +10407,63 @@ try {
         out.moves.marbleRoller = { states: r.states, kicks: r.e.kicks || 0, bounces: r.e.bounces || 0 };
       }
       clear();
+      // A real bullet on a spot (the way the boomerang test does it): it hits whatever's there this step.
+      const shootAt = (pos) => { p.fire(); const b = p.bullets.at(-1); b.pos.copy(pos); b.vel.set(0, 0, 0); G.step(1 / 30); };
+      // Pong Paddles: they rally the ball faster each hit, zip on ahead once you're past, and go down with both paddles.
+      {
+        let top = 0;
+        const r = fly('pongPaddles', () => ahead(240), 30 * 8, (e) => { top = Math.max(top, e.court?.speed || 0); });
+        const m = out.moves.pongPaddles = { rallies: r.e.rallies || 0, zips: r.e.zips || 0, faster: top > 60 };
+        if (!r.e.dead) {
+          const parts = r.e.mesh.userData.parts, at = new p.pos.constructor();
+          for (const part of parts) for (let k = 0; k < 12 && !part.broken && !r.e.dead; k++) { r.e.mesh.updateMatrixWorld(true); shootAt(part.obj.getWorldPosition(at)); }
+          step(2);
+          m.oneDown = parts.filter((x) => x.broken).length; m.dead = r.e.dead;
+        }
+      }
+      clear();
+      // Magnet Bot: charges its magnet, then pulls you in; its magnet is a weak spot only while lit.
+      {
+        let pulled = 0, lit = false, unlit = false;
+        const r = fly('magnetBot', () => ahead(110, 4), 30 * 10, (e) => {
+          if (e.state === 'pull' && p.gust.lengthSq() > 4) pulled++;
+          if (e.state === 'pull') lit ||= !e.mesh.userData.part.broken;
+          if (e.state === 'idle') unlit ||= e.mesh.userData.part.broken;
+        });
+        out.moves.magnetBot = { states: r.states, pulls: r.e.pulls || 0, pulled, lit, unlit };
+      }
+      clear();
+      // Alarm Clock Bomber: rings, then drops ticking bells that burst; two hits while it rings snooze it (no bells).
+      {
+        E.foeBursts = 0;
+        const r = fly('alarmClock', () => ahead(70, 45), 30 * 10);
+        const m = out.moves.alarmClock = { states: r.states, drops: r.e.drops || 0, bursts: E.foeBursts || 0 };
+        clear();
+        const e = E.spawn('alarmClock', ahead(70, 45));
+        Object.assign(e, { state: 'ring', stateT: 0, snoozes: 0, hp0: e.hp, cd: 1e9 });
+        const bells = () => E.shots.filter((x) => x.bell).length;
+        for (let k = 0; k < 30 * 2 && e.state === 'ring' && !e.dead; k++) { if (k % 10 === 5) { e.mesh.updateMatrixWorld(true); shootAt(e.pos); } else { lift(); G.step(1 / 30); } }
+        step(30 * 2);
+        Object.assign(m, { snoozed: e.snoozed || 0, afterSnooze: bells(), snoozeDrops: e.drops || 0 });
+      }
+      clear();
+      // Peekaboo Ghost: dead ahead (in your sights) it fades and drifts off; behind you, it creeps up and pops out: BOO.
+      {
+        let faint = 1;
+        const r = fly('peekabooGhost', () => ahead(140, 5), 30 * 3, (e) => { if (e.state === 'shy') faint = Math.min(faint, e.alpha); });
+        const m = out.moves.peekabooGhost = { shyStates: r.states, faint: +faint.toFixed(2), shyBoos: r.e.boos || 0 };
+        clear();
+        const b = fly('peekabooGhost', () => ahead(-110, 5), 30 * 8);
+        Object.assign(m, { states: b.states, boos: b.e.boos || 0, hits: b.hits.length });
+      }
+      clear();
+      // Pumpkin Hopper: hops along the ground, lobs seeds; hurt, its lid pops off and it hops faster.
+      {
+        const r = fly('pumpkinHopper', () => ahead(160), 30 * 10);
+        const m = out.moves.pumpkinHopper = { states: r.states, hops: r.e.hops || 0, lobs: r.e.lobs || 0 };
+        if (!r.e.dead) { r.e.hp = 3; step(5); m.crossed = !!r.e.crossed; m.lidUp = r.e.mesh.userData.lid.position.y > 3; }
+      }
+      clear();
       // Shot down, each earns its sticker; each has a sticker page and a dev menu button.
       for (const t of kinds) { into(FOES[t].lands[0]); lift(); const e = E.spawn(t, ahead(120)); E.kill(E.list.indexOf(e), true); }
       out.stickers = kinds.filter((t) => G.stickers.has(t) && STICKERS[t]?.length === 3).length;
@@ -10439,6 +10498,11 @@ try {
     [(({ foes: { moves: { ribbonSerpent: r } } }) => r.states.includes('rear') && r.states.includes('dive') && r.headFirst?.hp >= 900 && !r.headFirst.dead && r.segsBroken === 7 && r.bare?.flag && r.bare.hp <= 4)(report), `new enemies: a Ribbon Serpent weaves and dives, and its head opens up only once every ribbon segment is shot off (${JSON.stringify(report.foes?.moves?.ribbonSerpent)})`],
     [(({ foes: { moves: { gumballGatling: g } } }) => ['run', 'crank', 'fire'].every((s) => g.states.includes(s)) && g.fired >= 6 && g.bounced >= 1)(report), `new enemies: a Gumball Gatling runs, cranks and sprays gumballs that bounce off the ground (${JSON.stringify(report.foes?.moves?.gumballGatling)})`],
     [(({ foes: { moves: { marbleRoller: m } } }) => m.states.includes('roll') && m.states.includes('air') && m.kicks >= 1 && m.bounces >= 1)(report), `new enemies: a Marble Roller rolls, bounces and kicks itself up at you (${JSON.stringify(report.foes?.moves?.marbleRoller)})`],
+    [(({ foes: { moves: { pongPaddles: g } } }) => g.rallies >= 3 && g.faster && g.zips >= 1 && g.oneDown === 2 && g.dead)(report), `new enemies: Pong Paddles rally a ball across your path faster each hit, zip on ahead once you're past, and go down with both paddles (${JSON.stringify(report.foes?.moves?.pongPaddles)})`],
+    [(({ foes: { moves: { magnetBot: m } } }) => m.states.includes('charge') && m.states.includes('pull') && m.pulls >= 1 && m.pulled >= 10 && m.lit && m.unlit)(report), `new enemies: a Magnet Bot charges its magnet and pulls you in, its magnet a weak spot only while lit (${JSON.stringify(report.foes?.moves?.magnetBot)})`],
+    [(({ foes: { moves: { alarmClock: c } } }) => c.states.includes('ring') && c.drops >= 1 && c.bursts >= 1 && c.snoozed >= 1 && c.snoozeDrops === 0 && c.afterSnooze === 0)(report), `new enemies: an Alarm Clock Bomber rings, then drops ticking bells that burst; two hits while it rings snooze it (${JSON.stringify(report.foes?.moves?.alarmClock)})`],
+    [(({ foes: { moves: { peekabooGhost: g } } }) => g.shyStates.includes('shy') && g.faint < 0.4 && g.shyBoos === 0 && g.states.includes('creep') && g.boos >= 1)(report), `new enemies: a Peekaboo Ghost fades when you look at it, and creeps up from behind to pop out (${JSON.stringify(report.foes?.moves?.peekabooGhost)})`],
+    [(({ foes: { moves: { pumpkinHopper: h } } }) => h.states.includes('sit') && h.states.includes('hop') && h.hops >= 3 && h.lobs >= 1 && h.crossed && h.lidUp)(report), `new enemies: a Pumpkin Hopper hops along the ground and lobs seeds; hurt, its lid pops off and it gets cross (${JSON.stringify(report.foes?.moves?.pumpkinHopper)})`],
     [(({ foes: q }) => q.stickers === q.kinds && q.devButtons === q.kinds && q.kinds >= 6)(report), `new enemies: each earns its sticker when shot down, and each has a dev menu button (${JSON.stringify(report.foes && { stickers: report.foes.stickers, devButtons: report.foes.devButtons, kinds: report.foes.kinds })})`],
     [(({ babies: q }) => q && q.offInTests === true && q.hidesItself && Math.abs(q.onGround - 1.6) < 1 && q.alive && q.joined === 'following' && q.joinPts >= 20 && q.nest >= 950 && q.mamaFlies && q.keepsUp > 0 && q.keepsUp < 40 && q.lost === 'lost' && q.chipLost && q.back === 'following' && q.home === 'home' && q.homePts >= 150 && q.coin === 1 && q.flewOff && q.second?.[0] === 'home' && q.second?.[1] === 1 && q.third?.[0] === 'home' && q.third?.[1] === 0 && q.flightCoins === 2 && q.spaceFloats && q.zoneTakes && q.reset)(report), `lost baby planes: one hides by itself in a land (on the ground, or floating where there's no ground), alive while it waits; flying close makes it join (+20) and puts its nest about 1000+ m off with mama circling; it flies beside you at cruise (within 40 m), gets lost when you boost far away and rejoins when you go back; at the nest it pays +150 and a hangar coin, at most 2 coins a flight, then the family flies off; a land change takes it away (${JSON.stringify(report.babies)})`],
     [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.iris > 20 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); braziers flicker and the switch's gem breathes and glints (no light column); rock and the shut door are solid; shooting the hidden switch pays +15, shakes the ground and spirals the round door open, and the hall, the rings and the coin light up; the secret path pays +10 a ring and +50, and the coin pays a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],

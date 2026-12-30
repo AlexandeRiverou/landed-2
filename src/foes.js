@@ -1699,6 +1699,412 @@ export function foeClear(E) {
 }
 
 // =====================================================================================================================
+// Batch 4.
+// - Pong Paddles (Neon Grid): two neon paddles stand across your path ahead and bat a glowing ball back and forth,
+//   faster each hit. Fly through between hits, or shoot both paddles down.
+// - Magnet Bot (Metropolis, Blockland): a boxy robot that charges its horseshoe magnet, then pulls your plane towards
+//   its spiky self. Its magnet glows while it pulls: that's its weak spot. Boost or turn away.
+// - Alarm Clock Bomber (Metropolis, Stratosphere): flies above you ringing louder and louder, then drops ticking bells
+//   that burst. Two hits while it rings snooze it.
+// - Peekaboo Ghost (Haunted Hollow): fades when you look at it and drifts off; turn away and it creeps up, then pops
+//   up beside you with a "Boo!".
+// - Pumpkin Hopper (Haunted Hollow, Autumn Woods): a jack-o'-lantern on vine legs that hops along the ground and lobs
+//   glowing seeds at where you'll be. Hurt it and its lid pops off: it gets cross and faster.
+
+// Pong Paddles. ahead: m in front of you the court stands (across your path, width wide m), behind: once you're this
+// far past it, it zips on ahead (zip s); speed: the ball's speed (enemy units) to start, up by faster each hit (to
+// top); r: m round the ball that hits you, dmg; paddleHp: hits to break a paddle (both: it's beaten).
+export const PONG = { ahead: 240, wide: 70, behind: 30, zip: 1.6, speed: 60, faster: 10, top: 130, r: 5, dmg: 14, paddleHp: 3 };
+
+function buildPong(hat) {
+  const g = new THREE.Group(), neonA = basic('#ff3ad0'), neonB = basic('#3af4ff'), frame = lam('#1a1a3a', { emissive: '#0a0a2a' });
+  const paddles = [-1, 1].map((sd) => {
+    const p = new THREE.Group(); p.position.x = sd * PONG.wide / 2; g.add(p);
+    add(p, Box(2, 14, 2), frame);
+    add(p, Box(2.3, 13, 0.5), sd < 0 ? neonA : neonB, { z: 1.1 });
+    add(p, Box(2.3, 13, 0.5), sd < 0 ? neonA : neonB, { z: -1.1 });
+    eyes(p, 0.5, 4.5, 1.4, 0.4, '#ffffff', '#1a1a3a');
+    brows(p, 0.5, 5.2, 1.5, 0.5, 0.5, '#ffffff');
+    return p;
+  });
+  const ball = add(g, Box(2.6, 2.6, 2.6), basic('#ffffff'));
+  const glow = add(ball, Sph(2.6, 8, 6), basic('#fff6a0', { transparent: true, opacity: 0.35, depthWrite: false }));
+  // A dashed net line between them, faint.
+  for (let k = 0; k < 7; k++) add(g, Box(0.4, 0.4, 3), basic('#6a6aff', { transparent: true, opacity: 0.4 }), { y: -9, z: (k - 3) * 5 });
+  g.userData.parts = paddles.map((pd, k) => ({ obj: pd, r: 6, mult: 1, hp: PONG.paddleHp, name: 'paddle' }));
+  Object.assign(g.userData, { paddles, ball, glow });
+  if (hat) partyHat(paddles[0], 7.6);
+  return g;
+}
+function movePong(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, P = PONG, u = e.mesh.userData;
+  const f = flat(p, _b);
+  e.vel.set(0, 0, 0);
+  const spot = () => _a.copy(p.pos).addScaledVector(f, P.ahead).setY(p.pos.y);
+  if (!e.court) { e.court = { across: new THREE.Vector3(-f.z, 0, f.x), at: e.pos.clone(), x: 0, dir: 1, speed: P.speed, y: 0 }; }
+  const C = e.court;
+  // Past it: it zips on ahead (and turns across your new heading).
+  const ahead = _c.subVectors(e.pos, p.pos).dot(f);
+  if ((ahead < -P.behind || dist > 520) && !e.zipT) { e.zipT = P.zip; C.to = spot().clone(); C.across.set(-f.z, 0, f.x); e.zips = (e.zips || 0) + 1; G.audio.tone(800, 0.3, { type: 'square', vol: 0.04, slide: 600 }); }
+  if (e.zipT > 0) { e.zipT -= dt; C.at.lerp(C.to, 1 - Math.exp(-dt * 3)); if (e.zipT <= 0) e.zipT = 0; }
+  e.pos.copy(C.at);
+  const left = u.parts.filter((x) => !x.broken).length;
+  if (left === 0) { e.hp = 0; return; } // both paddles down: beaten
+  e.hp = 999;
+  // The ball: back and forth between the paddles (across your path), at about your height, faster each hit.
+  const half = P.wide / 2 - 2;
+  C.x += C.dir * C.speed * dt;
+  if (Math.abs(C.x) >= half) {
+    C.x = Math.sign(C.x) * half;
+    const side = C.x > 0 ? 0 : 1, paddle = u.parts[side];
+    if (!paddle.broken) { C.dir = -C.dir; C.speed = Math.min(P.top, C.speed + P.faster); e.rallies = (e.rallies || 0) + 1; G.audio.tone(side ? 660 : 440, 0.06, { type: 'square', vol: 0.05 }); }
+    else { C.x = 0; C.dir = -C.dir; } // that side's paddle is gone: a fresh serve from the middle
+  }
+  C.y += ((p.pos.y - e.pos.y) * 0.9 - C.y) * (1 - Math.exp(-dt * 1.5)); // the rally drifts to your height
+  e.ball = _d.copy(e.pos).addScaledVector(C.across, C.x).setY(e.pos.y + C.y).clone();
+  // The ball gets you (once a pass).
+  e.ballCd = Math.max(0, (e.ballCd || 0) - dt);
+  if (e.ballCd <= 0 && !p.dead && e.ball.distanceTo(p.pos) < P.r + 4 * (p.sizeScale || 1)) {
+    e.ballCd = 1; e.hits = (e.hits || 0) + 1;
+    p.damage(P.dmg);
+    G.fx.emit(e.ball, 20, { colors: ['#ffffff', '#ff3ad0', '#3af4ff'], speed: 25, life: 0.5, size: 5 });
+    news(E, 'pong', 'Pong! Time your pass between hits, or shoot both paddles.', 'bad', 20);
+  }
+  e.contactCd = Infinity; // its middle is empty air: only the ball (and the paddles' edges) hurt
+}
+function animPong(E, e, dt) {
+  const u = e.mesh.userData, C = e.court;
+  if (!C) return;
+  e.mesh.lookAt(_a.copy(e.pos).add(_b.set(C.across.z, 0, -C.across.x))); // its x axis across your path
+  // Paddles follow the ball up and down a little; the ball is drawn in the court's own space.
+  const ballY = C.y / (e.mesh.scale.x || 1);
+  u.paddles.forEach((pd, k) => { pd.position.y += (ballY * 0.8 - pd.position.y) * (1 - Math.exp(-dt * 4)); pd.rotation.z = Math.sin(e.t * 3 + k) * 0.05; });
+  u.ball.position.set(-C.x / (e.mesh.scale.x || 1), ballY, 0);
+  u.ball.rotation.x += dt * 5; u.ball.rotation.y += dt * 7;
+  u.glow.scale.setScalar(1 + (C.speed - PONG.speed) / 80);
+  if (Math.random() < dt * 30) { e.mesh.updateMatrixWorld(); E.G.fx.emit(u.ball.getWorldPosition(_a), 1, { colors: ['#ffffff', '#fff6a0'], speed: 2, life: 0.4, size: 4 }); }
+}
+
+// Magnet Bot. hold/side: where it hovers (it charges once it's ready m ahead of you); charge: s its magnet charges (crackles, glows); pull: s it pulls you (m/s
+// towards it, capped at cap), zapping you (zap) if it reels you in within zapR m; every: s between pulls; magnetMult: damage on its magnet while it's lit.
+export const MAGNET = { hold: 95, side: 40, up: 4, ready: 35, slowK: 0.5, zapR: 24, zap: 12, every: [3.5, 5], charge: 1, pull: 2.2, force: 22, cap: 30, range: 220, magnetMult: 2 };
+
+function buildMagnet(hat) {
+  const g = new THREE.Group(), steel = new THREE.MeshPhongMaterial({ color: '#8a96a8', emissive: '#181c24', shininess: 70, flatShading: true }), dark = lam('#2a2e38');
+  add(g, Box(4, 4, 4), steel);
+  for (const [x, y, z] of [[2, 2, 2], [-2, 2, 2], [2, -2, 2], [-2, -2, 2], [2, 2, -2], [-2, 2, -2], [2, -2, -2], [-2, -2, -2]]) add(g, Cone(0.4, 1.4, 4), dark, { x: x * 1.1, y: y * 1.1, z: z * 1.1, rx: Math.atan2(z, y), rz: -Math.atan2(x, y) }); // spikes
+  const visor = add(g, Box(3, 1, 0.3), basic('#3af4ff'), { y: 0.6, z: 2.1 });
+  for (const x of [-0.7, 0.7]) add(g, Box(0.5, 0.5, 0.2), basic('#ffffff'), { x, y: 0.6, z: 2.3 });
+  add(g, Box(1.5, 0.25, 0.2), dark, { y: -0.8, z: 2.15 });
+  const antenna = add(g, Cyl(0.08, 0.08, 2, 4), dark, { y: 3 });
+  const tip = add(antenna, Sph(0.35, 5, 4), basic('#ff3b30'), { y: 1 });
+  // Little jet feet, and the big horseshoe magnet out front (red and silver poles).
+  for (const x of [-1.2, 1.2]) add(g, Cyl(0.5, 0.7, 1, 6), dark, { x, y: -2.4 });
+  const magnet = new THREE.Group(); magnet.position.set(0, -0.5, 3.6); g.add(magnet);
+  const red = lam('#e0453a', { emissive: '#3a0a08' });
+  add(magnet, Tor(1.6, 0.6, 6, 12), red, { rz: PI / 2 });
+  for (const sd of [-1, 1]) add(magnet, Box(1.3, 1.3, 1), lam('#e8ecf4'), { x: sd * 1.6, y: -0.2, z: 0.3 });
+  const glow = add(magnet, Sph(2.4, 10, 8), basic('#9ad8ff', { transparent: true, opacity: 0, depthWrite: false }));
+  const part = { obj: magnet, r: 2.2, mult: MAGNET.magnetMult, hp: Infinity, broken: true };
+  g.userData.parts = [part];
+  Object.assign(g.userData, { magnet, glow, visor, tip, part });
+  if (hat) partyHat(g, 3.4);
+  return g;
+}
+function moveMagnet(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, M = MAGNET, d = e.def, u = e.mesh.userData;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  const f = flat(p, _b), along = _d.subVectors(e.pos, p.pos).dot(f);
+  // Charging and pulling, it keeps ahead of you, but lets you gain on it (slowK of your speed): so the pull reels you in.
+  const pace = () => e.vel.lerp(_c.copy(f).multiplyScalar(p.speed * M.slowK), 1 - Math.exp(-dt * 4));
+  if (e.state === 'charge') {
+    pace();
+    if (Math.random() < dt * 20) G.fx.emit(_a.copy(e.pos).addScaledVector(toP, 4 / Math.max(dist, 1)), 1, { colors: ['#9ad8ff', '#ffffff'], speed: 12, life: 0.3, size: 3 });
+    if (e.stateT >= M.charge) { next('pull'); e.pulls = (e.pulls || 0) + 1; G.audio.tone(90, M.pull, { type: 'sawtooth', vol: 0.05, slide: 40 }); news(E, 'magnet', 'A Magnet Bot is pulling you in! Boost away, or hit its glowing magnet.', 'bad', 20); }
+  } else if (e.state === 'pull') {
+    pace();
+    // Towards it (never into a hill or a wall), while you're in range.
+    if (!p.dead && dist < M.range && dist > 8) { if (shove(G, _a.copy(toP).negate().normalize().multiplyScalar(M.force * dt * 4), M.cap, 1.5)) e.pulled = (e.pulled || 0) + 1; }
+    if (Math.random() < dt * 40) G.fx.emit(_a.copy(e.pos).addScaledVector(toP, Math.random()), 1, { colors: ['#9ad8ff', '#3af4ff', '#ffffff'], speed: 6, life: 0.4, size: 3 });
+    // Reeled in close: its spikes crackle and zap you (once a pull).
+    if (!e.zapped && dist < M.zapR && !p.dead) { e.zapped = true; e.zaps = (e.zaps || 0) + 1; p.damage(M.zap); G.fx.emit(p.pos, 20, { colors: ['#9ad8ff', '#ffffff'], speed: 30, life: 0.4, size: 4 }); G.audio.tone(1200, 0.2, { type: 'sawtooth', vol: 0.06, slide: -900 }); }
+    if (e.stateT >= M.pull || along < -10) { next('idle'); e.cd = rand(...M.every); }
+  } else {
+    const sd = e.seed > PI ? 1 : -1;
+    _a.copy(p.pos).addScaledVector(f, M.hold).addScaledVector(_c.set(-f.z, 0, f.x), sd * M.side).setY(p.pos.y + M.up + Math.sin(e.t * 1.6) * 5);
+    toward(e, _a, Math.max(E.keepUp(d) * 1.2, p.speed * 2), 1.3, dt);
+    e.cd -= dt;
+    if (e.cd <= 0 && dist < M.range && along > M.ready && !p.dead) { next('charge'); e.zapped = false; G.audio.tone(400, M.charge, { type: 'square', vol: 0.03, slide: 800 }); }
+  }
+  u.part.broken = !(e.state === 'charge' || e.state === 'pull'); // the magnet is a weak spot only while it's lit
+}
+function animMagnet(E, e, dt) {
+  const u = e.mesh.userData, pp = E.G.player.pos, lit = e.state === 'charge' ? e.stateT / MAGNET.charge : e.state === 'pull' ? 1 : 0;
+  e.mesh.lookAt(pp.x, pp.y, pp.z);
+  u.glow.material.opacity = lit * (0.35 + Math.sin(e.t * 30) * 0.1);
+  u.glow.scale.setScalar(1 + lit * 0.4);
+  u.magnet.rotation.z = e.state === 'pull' ? Math.sin(e.t * 40) * 0.05 : 0;
+  u.tip.scale.setScalar(Math.floor(e.t * 4) % 2 ? 1.4 : 0.8);
+}
+
+// Alarm Clock Bomber. up/ahead: where it flies (m above you, m ahead); ring: s it rings, louder and louder; bells:
+// ticking bells it drops then (they fall at g to your height, spread m/s apart, and burst there: blast m, dmg); snooze: hits while it rings that snooze it (+bonus); every.
+export const CLOCK = { up: 45, ahead: 70, ring: 3, bells: 3, g: 25, spread: 9, fuse: 1, blast: 16, dmg: 14, snooze: 2, bonus: 40, every: [3, 5], range: 260, wobble: 30 };
+
+function buildClock(hat) {
+  const g = new THREE.Group(), case_ = lam('#ff5a4a', { emissive: '#3a0a08' }), brass = new THREE.MeshPhongMaterial({ color: '#ffcf3a', emissive: '#4a3000', shininess: 90, flatShading: true });
+  add(g, Cyl(2.8, 2.8, 1.8, 16), case_, { rx: PI / 2 });
+  add(g, Cyl(2.4, 2.4, 0.2, 16), lam('#fff8e8'), { z: 1, rx: PI / 2 }); // the face
+  for (let k = 0; k < 12; k++) add(g, Box(0.18, 0.5, 0.1), lam('#2a2a2a'), { x: Math.sin(k * PI / 6) * 1.9, y: Math.cos(k * PI / 6) * 1.9, z: 1.15, rz: -k * PI / 6 });
+  const hands = [add(g, Box(0.2, 1.6, 0.1), lam('#1a1a1a'), { z: 1.2 }), add(g, Box(0.15, 2.1, 0.1), lam('#1a1a1a'), { z: 1.25 })];
+  hands.forEach((h) => { h.geometry.translate(0, 0.8, 0); });
+  eyes(g, 0.8, 0.5, 1.3, 0.35, '#ffffff', '#c01818');
+  brows(g, 0.8, 1.15, 1.35, 0.6, 0.5);
+  const bells = [-1, 1].map((sd) => {
+    const b = new THREE.Group(); b.position.set(sd * 1.7, 2.6, 0); b.rotation.z = -sd * 0.5; g.add(b);
+    add(b, Sph(1.2, 10, 6), brass, { s: [1, 0.7, 1] });
+    return b;
+  });
+  const hammer = add(g, Box(0.25, 1.4, 0.25), brass, { y: 3.2 });
+  for (const sd of [-1, 1]) add(g, Cyl(0.15, 0.25, 1.4, 4), brass, { x: sd * 1.9, y: -2.8, rz: sd * 0.4 }); // little legs
+  g.userData.wings = [-1, 1].map((sd) => {
+    const w = new THREE.Group(); w.position.set(sd * 2.6, 0.5, -0.6); g.add(w);
+    add(w, Sph(1, 6, 4), lam('#ffffff', { transparent: true, opacity: 0.8 }), { x: sd * 1.4, s: [1.5, 0.15, 0.8] });
+    return w;
+  });
+  Object.assign(g.userData, { bells, hammer, hands });
+  if (hat) partyHat(g, 4.2);
+  return g;
+}
+function moveClock(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, K = CLOCK, d = e.def;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  const f = flat(p, _b);
+  _a.copy(p.pos).addScaledVector(f, K.ahead).addScaledVector(_c.set(-f.z, 0, f.x), Math.sin(e.t * 0.9 + e.seed) * K.wobble).setY(p.pos.y + K.up + Math.sin(e.t * 2) * 4);
+  _a.y = Math.min(_a.y, G.terrain.ceilingHeight(_a.x, _a.z, p.pos.y) - 12);
+  toward(e, _a, Math.max(E.keepUp(d), p.speed * 1.2), 1.5, dt);
+  if (e.state === 'ring') {
+    if (e.hp < (e.hp0 ?? e.hp)) e.snoozes = (e.snoozes || 0) + 1;
+    e.hp0 = e.hp;
+    const k = e.stateT / K.ring;
+    if (Math.floor(e.stateT * (6 + 20 * k)) !== Math.floor((e.stateT - dt) * (6 + 20 * k))) G.audio.tone(1400 + 600 * k, 0.04, { type: 'square', vol: 0.02 + 0.05 * k });
+    if (e.snoozes >= K.snooze) {
+      next('snooze'); e.snoozed = (e.snoozed || 0) + 1;
+      G.score += K.bonus; G.fx.popText(e.pos, `Snooze! +${K.bonus}`);
+      G.audio.tone(300, 0.6, { type: 'sine', vol: 0.05, slide: -150 });
+      news(E, 'snooze', 'Snoozed it! Hit an Alarm Clock Bomber while it rings and it drops nothing.', 'good', 30);
+    } else if (e.stateT >= K.ring) {
+      next('idle'); e.cd = rand(...K.every);
+      for (let n = 0; n < K.bells; n++) dropBell(E, e, n);
+      e.drops = (e.drops || 0) + 1;
+    }
+  } else if (e.state === 'snooze') {
+    if (Math.random() < dt * 3) G.fx.popText(_a.copy(e.pos).setY(e.pos.y + 4), 'z');
+    if (e.stateT >= 2.5) { next('idle'); e.cd = rand(...K.every); }
+  } else {
+    e.hp0 = e.hp;
+    e.cd -= dt;
+    if (e.cd <= 0 && dist < K.range && !p.dead) { next('ring'); e.snoozes = 0; news(E, 'clock', 'An Alarm Clock Bomber! When it rings, ticking bells are coming. Hit it twice while it rings to snooze it.', 'warn', 30); }
+  }
+}
+// A ticking bell: falls (and drifts the way you fly), ticks, and bursts after its fuse or on the ground.
+function dropBell(E, e, n) {
+  const G = E.G, p = G.player, K = CLOCK;
+  const m = new THREE.Mesh(mat('bellGeo', () => new THREE.SphereGeometry(1.4, 8, 6)), mat('bell', () => new THREE.MeshLambertMaterial({ color: '#ffcf3a', emissive: '#5a3a00' })));
+  m.userData.keep = true;
+  m.position.copy(e.pos).add(_a.set((n - 1) * 6, -2, 0));
+  G.scene.add(m);
+  // It falls (g) to your height in T s: it drifts forward just enough to meet you there, the three spread across.
+  const f = flat(p, new THREE.Vector3()), drop = Math.max(8, m.position.y - p.pos.y), T = Math.sqrt((2 * drop) / K.g);
+  const ahead = _a.subVectors(m.position, p.pos).dot(f);
+  const v = f.clone().multiplyScalar((p.speed * T - ahead) / T).addScaledVector(_b.set(-f.z, 0, f.x), (n - 1) * K.spread);
+  const s = { mesh: m, pos: m.position, vel: v, life: T + K.fuse, dmg: 8, r2: 16, g: K.g, noGround: true, bell: true, low: p.pos.y + 1 };
+  s.fly = (sh, dt) => {
+    sh.tick = (sh.tick || 0) + dt;
+    sh.mesh.scale.setScalar(1 + (Math.floor(sh.tick * (4 + sh.tick * 8)) % 2) * 0.2);
+    if (Math.floor(sh.tick * (4 + sh.tick * 8)) !== Math.floor((sh.tick - dt) * (4 + sh.tick * 8))) G.audio.tone(2000, 0.02, { type: 'square', vol: 0.02 });
+    const g = ground(G, sh.pos.x, sh.pos.z, sh.pos.y) + 1;
+    if (sh.life <= dt * 1.5 || sh.pos.y < g || (sh.vel.y < 0 && sh.pos.y < sh.low)) {
+      sh.life = 0;
+      G.fx.explosion(sh.pos);
+      G.fx.emit(sh.pos, 30, { colors: ['#ffcf3a', '#ffffff', '#ff6a1a'], speed: 40, life: 0.5, size: 6, ring: true });
+      const dd = sh.pos.distanceTo(p.pos);
+      if (dd < K.blast && !p.dead) { p.damage(K.dmg * (1 - 0.5 * dd / K.blast)); E.foeBlasts = (E.foeBlasts || 0) + 1; }
+      E.foeBursts = (E.foeBursts || 0) + 1;
+    }
+  };
+  E.shots.push(s);
+}
+function animClock(E, e, dt) {
+  const u = e.mesh.userData, ring = e.state === 'ring' ? e.stateT / CLOCK.ring : 0, pp = E.G.player.pos;
+  e.mesh.lookAt(pp.x, pp.y, pp.z);
+  e.mesh.rotateZ(ring > 0 ? Math.sin(e.stateT * (20 + 40 * ring)) * (0.05 + 0.2 * ring) : e.state === 'snooze' ? 0.3 : 0);
+  u.hammer.rotation.z = ring > 0 ? Math.sin(e.stateT * 60) * 0.8 : 0;
+  u.hands[0].rotation.z = -e.t * 0.5; u.hands[1].rotation.z = -e.t * 6;
+  u.bells.forEach((b, k) => b.scale.setScalar(1 + ring * 0.3 * Math.abs(Math.sin(e.stateT * 50 + k))));
+}
+
+// Peekaboo Ghost. look: how directly you face it (cos of the angle) to make it shy; shy: it fades to fade and drifts
+// off (shyK × its speed); creep: × its speed (or yours, if faster) when you look away; boo: m off it pops up (beside or behind you), a
+// shock of dmg within booR m; after: s it takes to slink back out ahead (hold m).
+export const GHOST = { look: Math.cos((32 * PI) / 180), fade: 0.18, shyK: 0.6, creep: 1.5, boo: 22, booR: 28, dmg: 14, after: 4, hold: 160, side: 70 };
+
+function buildGhost(hat) {
+  const g = new THREE.Group(), sheet = lam('#f4f0ff', { emissive: '#4a4060', transparent: true, opacity: 0.9 }), dark = basic('#1a1028', { transparent: true, opacity: 0.95 });
+  const body = new THREE.Group(); g.add(body);
+  add(body, Sph(3, 12, 10), sheet, { y: 1.5, s: [1, 1.1, 1] });
+  add(body, Cyl(3, 3.6, 4, 12, 1), sheet, { y: -1 });
+  const hem = [];
+  for (let k = 0; k < 8; k++) hem.push(add(body, Cone(0.9, 1.8, 5), sheet, { x: Math.cos(k * PI / 4) * 3.2, y: -3.6, z: Math.sin(k * PI / 4) * 3.2, rx: PI }));
+  const eyesG = [-1, 1].map((sd) => add(body, Sph(0.6, 8, 6), dark, { x: sd * 1.1, y: 2, z: 2.6, s: [1, 1.4, 0.6] }));
+  const mouth = add(body, Sph(0.7, 8, 6), dark, { y: 0.4, z: 2.8, s: [1, 0.5, 0.5] });
+  const arms = [-1, 1].map((sd) => add(body, Sph(0.9, 6, 5), sheet, { x: sd * 3, y: 0, z: 0.6, s: [0.7, 1.4, 0.7] }));
+  Object.assign(g.userData, { body, hem, eyesG, mouth, arms, mats: [sheet, dark] });
+  if (hat) partyHat(body, 4.6);
+  return g;
+}
+function moveGhost(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, H = GHOST, d = e.def;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  const facing = -toP.dot(p.forward) / Math.max(dist, 1); // 1: dead ahead of your nose
+  e.alpha ??= 1;
+  const f = flat(p, _b), sd = e.seed > PI ? 1 : -1;
+  const hold = () => _a.copy(p.pos).addScaledVector(f, H.hold).addScaledVector(_c.set(-f.z, 0, f.x), sd * H.side).setY(p.pos.y + 10);
+  if (e.state === 'boo') {
+    // After its BOO it slinks back out ahead of you, giggling, before it tries again.
+    if (e.stateT < 0.5) e.vel.multiplyScalar(Math.exp(-dt * 3)); else toward(e, hold(), p.speed * 2, 1.5, dt);
+    e.alpha = e.stateT < 0.5 ? 1 : 0.85;
+    if (e.stateT >= H.after) next('idle');
+    return;
+  }
+  if (facing > H.look && dist < 400) {
+    // Seen: it goes shy, fading and drifting off.
+    e.state = 'shy';
+    e.alpha += (H.fade - e.alpha) * (1 - Math.exp(-dt * 6));
+    e.vel.lerp(_a.copy(toP).normalize().multiplyScalar(-E.chase(d) * H.shyK).setY(2), 1 - Math.exp(-dt * 2));
+    e.shyT = (e.shyT || 0) + dt;
+  } else if (dist < 320) {
+    // Unseen: it creeps up on you, then BOO.
+    e.state = 'creep';
+    e.alpha += (0.55 - e.alpha) * (1 - Math.exp(-dt * 3));
+    e.vel.lerp(_a.copy(toP).normalize().multiplyScalar(Math.max(E.chase(d), p.speed) * H.creep), 1 - Math.exp(-dt * 2));
+    if (dist < H.boo && !p.dead) {
+      next('boo'); e.boos = (e.boos || 0) + 1; e.alpha = 1;
+      G.audio.tone(180, 0.6, { type: 'sawtooth', vol: 0.08, slide: 400 });
+      G.shake?.(0.5, 0.3);
+      G.fx.emit(e.pos, 30, { colors: ['#f4f0ff', '#c8b0ff', '#ffffff'], speed: 30, life: 0.6, size: 7, ring: true });
+      G.fx.popText(_a.copy(e.pos).setY(e.pos.y + 5), 'BOO!');
+      if (dist < H.booR) p.damage(H.dmg);
+      e.vel.copy(toP).normalize().multiplyScalar(-40).setY(15);
+      news(E, 'ghost', 'A Peekaboo Ghost! It hides when you look at it and sneaks up when you don\'t. Keep it in your sights.', 'bad', 30);
+    }
+  } else {
+    // Far off: it drifts out ahead of you, to one side.
+    e.state = 'idle';
+    e.alpha += (0.85 - e.alpha) * (1 - Math.exp(-dt * 2));
+    toward(e, hold(), Math.max(E.keepUp(d) * 1.3, p.speed * 1.3), 1.2, dt);
+  }
+}
+function animGhost(E, e, dt) {
+  const u = e.mesh.userData, pp = E.G.player.pos;
+  e.mesh.lookAt(pp.x, pp.y, pp.z);
+  u.mats[0].opacity = 0.9 * (e.alpha ?? 1); u.mats[1].opacity = 0.95 * (e.alpha ?? 1);
+  u.body.position.y = Math.sin(e.t * 2) * 0.8;
+  u.hem.forEach((h, k) => { h.rotation.z = Math.sin(e.t * 4 + k) * 0.3; });
+  const boo = e.state === 'boo' ? Math.max(0, 1 - e.stateT / 0.5) : 0;
+  u.body.scale.setScalar(1 + boo * 0.5);
+  u.mouth.scale.set(1 + boo, 0.5 + boo * 1.5, 0.5);
+  u.arms.forEach((a, k) => { a.rotation.z = (k ? -1 : 1) * (boo > 0 ? 1.4 : 0.2 + Math.sin(e.t * 3) * 0.2); });
+  // Shy: its eyes squeeze shut.
+  u.eyesG.forEach((o) => o.scale.set(1, e.state === 'shy' ? 0.3 : 1.4, 0.6));
+}
+
+// Pumpkin Hopper. ahead: s of your flight it hops to meet; hop: m a hop covers at most (s of it, how high); lob: every
+// so many hops it lobs seeds (seeds of them at speed, dmg, gravity); cross: its hit points below this and its lid pops
+// (faster hops, more seeds).
+export const PUMPKIN = { ahead: 2.2, hop: 40, hopT: 0.55, high: 7, sit: 0.35, lob: 2, seeds: 3, seedSpeed: 60, seedDmg: 9, g: 30, spread: 0.12, cross: 3, crossK: 0.7, crossSeeds: 5, mid: 4 };
+
+function buildPumpkin(hat) {
+  const g = new THREE.Group(), orange = lam('#ff8a1f', { emissive: '#3a1a00' }), orange2 = lam('#e86a0a'), glowM = basic('#ffd23a'), vine = lam('#3a8a2a');
+  const rig = new THREE.Group(); rig.position.y = -PUMPKIN.mid; g.add(rig);
+  const body = new THREE.Group(); body.position.y = 4.4; rig.add(body);
+  for (let k = 0; k < 8; k++) add(body, Sph(2, 8, 6), k % 2 ? orange : orange2, { x: Math.cos(k * PI / 4) * 1.2, z: Math.sin(k * PI / 4) * 1.2, s: [0.8, 1.1, 0.8] }); // ribs
+  // The carved face, glowing from inside.
+  for (const sd of [-1, 1]) add(body, Cone(0.55, 0.9, 3), glowM, { x: sd * 0.9, y: 0.6, z: 2.25, rx: -PI / 2 });
+  add(body, Box(1.8, 0.4, 0.2), glowM, { y: -0.7, z: 2.3 });
+  for (let k = 0; k < 3; k++) add(body, Box(0.35, 0.35, 0.2), orange, { x: (k - 1) * 0.6, y: -0.55, z: 2.4 }); // teeth
+  brows(body, 0.9, 1.3, 2.3, 0.8, 0.5, '#5a2a00');
+  const lid = new THREE.Group(); lid.position.y = 2; body.add(lid);
+  add(lid, Sph(1.2, 7, 5), orange, { s: [1, 0.4, 1] });
+  add(lid, Cyl(0.25, 0.35, 1.2, 5), lam('#5a3a1a'), { y: 0.6 });
+  const light = add(body, Sph(1.3, 8, 6), basic('#ffb03a', { transparent: true, opacity: 0.5, depthWrite: false }));
+  const legs = [-1, 1].map((sd) => {
+    const l = new THREE.Group(); l.position.set(sd * 1, 2.8, 0); rig.add(l);
+    add(l, Cyl(0.25, 0.25, 3, 5), vine, { y: -1.4, rz: sd * 0.2 });
+    add(l, Sph(0.55, 5, 4), vine, { x: sd * 0.3, y: -2.9, s: [1.2, 0.5, 1.6] });
+    return l;
+  });
+  for (let k = 0; k < 3; k++) add(body, Sph(0.35, 4, 3), vine, { x: Math.cos(k * 2) * 1.6, y: 1.8, z: Math.sin(k * 2) * 1.6 }); // leaves
+  Object.assign(g.userData, { body, lid, light, legs });
+  if (hat) partyHat(body, 3.2);
+  return g;
+}
+function movePumpkin(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, K = PUMPKIN;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  e.vel.set(0, 0, 0);
+  const sc = e.mesh.scale.x || 1, cross = e.hp <= K.cross;
+  if (cross && !e.crossed) { e.crossed = true; G.audio.tone(140, 0.4, { type: 'sawtooth', vol: 0.06, slide: -60 }); G.fx.emit(e.pos, 20, { colors: ['#ffd23a', '#ff8a1f'], speed: 20, life: 0.6, size: 6 }); }
+  const sit = K.sit * (cross ? K.crossK : 1), hopT = K.hopT * (cross ? K.crossK : 1);
+  if (e.state === 'hop') {
+    const k = Math.min(1, e.stateT / hopT);
+    e.pos.lerpVectors(e.hopA, e.hopB, k);
+    e.pos.y += 4 * K.high * k * (1 - k);
+    if (k >= 1) {
+      next('sit');
+      e.hops = (e.hops || 0) + 1;
+      G.fx.emit(_a.copy(e.pos).setY(e.pos.y - K.mid * sc), 6, { colors: ['#8a6a4a', '#5a8a3a'], speed: 8, life: 0.5, size: 5, up: 5 });
+      // Every few hops (each while it's cross) it lobs seeds.
+      if ((cross || e.hops % K.lob === 0) && !p.dead && dist < 300) lobSeeds(E, e, cross ? K.crossSeeds : K.seeds, dist);
+    }
+    return;
+  }
+  e.state = 'sit';
+  e.pos.y = ground(G, e.pos.x, e.pos.z) - 0.3 + K.mid * sc;
+  if (e.stateT >= sit) {
+    const to = _a.copy(p.pos).addScaledVector(flat(p, _b), p.speed * K.ahead).sub(e.pos).setY(0).clampLength(0, K.hop).add(e.pos);
+    e.hopA = e.pos.clone(); e.hopB = to.clone().setY(ground(G, to.x, to.z) - 0.3 + K.mid * sc);
+    next('hop');
+    G.audio.tone(cross ? 300 : 220, 0.08, { type: 'triangle', vol: 0.03, slide: 200 });
+  }
+}
+function lobSeeds(E, e, n, dist) {
+  const G = E.G, p = G.player, K = PUMPKIN;
+  const from = _c.copy(e.pos).setY(e.pos.y + 2);
+  const t = Math.max(0.6, dist / K.seedSpeed), aim = _a.copy(p.pos).addScaledVector(p.forward, p.speed * t * Math.min(1, E.leadK() + 0.4)).sub(from).multiplyScalar(1 / t);
+  aim.y += 0.5 * K.g * t;
+  for (let k = 0; k < n; k++) {
+    const dir = _d.copy(aim).applyAxisAngle(Y, (k - (n - 1) / 2) * K.spread);
+    const s = E.fireOrb(from, dir, dir.length(), K.seedDmg, '#ffd23a', 0.8);
+    s.g = K.g;
+  }
+  e.lobs = (e.lobs || 0) + 1;
+  G.audio.tone(500, 0.15, { type: 'square', vol: 0.04, slide: -300 });
+  news(E, 'pumpkin', 'A Pumpkin Hopper is lobbing seeds! Hurt it and it gets cross: faster, and more seeds.', 'warn', 30);
+}
+function animPumpkin(E, e, dt) {
+  const u = e.mesh.userData, K = PUMPKIN, pp = E.G.player.pos;
+  e.mesh.lookAt(pp.x, e.pos.y, pp.z);
+  const squash = e.state === 'sit' ? 1 - 0.2 * Math.sin(Math.min(1, e.stateT / K.sit) * PI) : 1.1;
+  u.body.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+  u.legs.forEach((l, k) => { l.rotation.x = e.state === 'hop' ? (k ? 0.5 : -0.5) : 0; });
+  // Cross: its lid's off, floating above, and it glows hot.
+  u.lid.position.y = e.crossed ? 4 + Math.sin(e.t * 5) * 0.5 : 2;
+  u.lid.rotation.z = e.crossed ? Math.sin(e.t * 3) * 0.6 : 0;
+  u.light.material.opacity = 0.35 + Math.sin(e.t * (e.crossed ? 14 : 4)) * 0.15 + (e.crossed ? 0.3 : 0);
+}
+
+// =====================================================================================================================
 // The TYPES entries (enemies.js spreads them in). foe: one of these (own dice, own move, off in the smoke test); move /
 // anim: see above; ownFace: its anim turns it (Enemies.animate leaves it be).
 const F = (o) => ({ minScore: 0, foe: true, ownFace: true, kamikaze: false, ...o });
@@ -1720,6 +2126,11 @@ export const FOES = {
   ribbonSerpent: F({ hp: 999, radius: 4, dmg: 16, speed: 52, make: own(buildRibbon), move: moveRibbon, anim: animRibbon, score: 220, weight: 1.1, max: 1, reach: 90, scale: 1, lands: ['Princess Kingdom', 'Sky Islands'], name: 'Ribbon Serpent', intro: 'A Ribbon Serpent! Its head can\'t be hurt until you\'ve shot off all the ribbon behind it.' }),
   gumballGatling: F({ hp: 7, radius: 5, dmg: 14, speed: 0, make: own(buildGumball), move: moveGumball, anim: animGumball, score: 150, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 8, lands: ['Candy Kingdom'], name: 'Gumball Gatling', intro: 'A Gumball Gatling! When it cranks its handle, it sprays bouncy gumballs. Very sweet. Very rude.' }),
   marbleRoller: F({ hp: 6, radius: 5, dmg: 20, speed: 0, make: own(buildMarble), move: moveMarble, anim: animMarble, score: 150, weight: 1.6, max: 2, vent: true, hop: true, lands: ['Blockland'], name: 'Marble Roller', intro: 'A Marble Roller! It bounces off everything and kicks itself up at you. Pinball, but you are the ball. Wait, no, it is.' }),
+  pongPaddles: F({ hp: 999, radius: 4, dmg: 14, speed: 0, make: own(buildPong), move: movePong, anim: animPong, score: 160, weight: 1.5, max: 1, hop: true, reach: 50, scale: 1, lands: ['Neon Grid'], name: 'Pong Paddles', intro: 'Pong Paddles! They bat a glowing ball across your path, faster each hit. Time your pass, or shoot both paddles down.' }),
+  magnetBot: F({ hp: 6, radius: 5, dmg: 16, speed: 46, make: own(buildMagnet), move: moveMagnet, anim: animMagnet, score: 150, weight: 1.5, max: 2, lands: ['Metropolis', 'Blockland'], name: 'Magnet Bot', intro: 'A Magnet Bot! When its magnet glows, it pulls you in towards its spikes. Boost away, or hit the glowing magnet for double damage.' }),
+  alarmClock: F({ hp: 6, radius: 5, dmg: 12, speed: 50, make: own(buildClock), move: moveClock, anim: animClock, score: 150, weight: 1.5, max: 2, lands: ['Metropolis', 'Stratosphere'], name: 'Alarm Clock Bomber', intro: 'An Alarm Clock Bomber! When it rings, ticking bells are coming. Hit it twice while it rings to snooze it.' }),
+  peekabooGhost: F({ hp: 5, radius: 5, dmg: 12, speed: 44, make: own(buildGhost), move: moveGhost, anim: animGhost, score: 150, weight: 1.6, max: 2, lands: ['Haunted Hollow'], name: 'Peekaboo Ghost', intro: 'A Peekaboo Ghost! It hides when you look at it and sneaks up when you don\'t. Keep it in your sights.' }),
+  pumpkinHopper: F({ hp: 6, radius: 5, dmg: 14, speed: 0, make: own(buildPumpkin), move: movePumpkin, anim: animPumpkin, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 9, lands: ['Haunted Hollow', 'Autumn Woods'], name: 'Pumpkin Hopper', intro: 'A Pumpkin Hopper! It hops along the ground lobbing glowing seeds. Hurt it and its lid pops: it gets cross, and faster.' }),
 };
 // Packs (Enemies.placeGroup) and small fry (count a third toward Hold The Line's caps).
 export const FOE_SWARMS = { dustBunny: 4 };
@@ -1743,4 +2154,9 @@ export const FOE_STICKERS = {
   ribbonSerpent: ['🎀', 'All tied up in knots.', 'Weaves through pink skies and floating islands.'],
   gumballGatling: ['🍭', 'Out of gumballs. Out of luck.', 'Runs about somewhere sugary on funny legs.'],
   marbleRoller: ['🎱', 'Bounced once too often.', 'Rolls about where everything is a block.'],
+  pongPaddles: ['🏓', 'Game, set, match.', 'Rallies across the sky where everything glows.'],
+  magnetBot: ['🧲', 'Pulled itself to pieces.', 'Hums over tall towers and blocky streets.'],
+  alarmClock: ['⏰', 'Snoozed for good.', 'Rings over busy cities and high, thin air.'],
+  peekabooGhost: ['👻', 'Peekaboo. Found you.', 'Hides when you look, where the trees are spooky.'],
+  pumpkinHopper: ['🎃', 'Lid off. Lights out.', 'Hops about where the leaves turn orange.'],
 };
