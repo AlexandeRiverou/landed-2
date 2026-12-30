@@ -289,7 +289,9 @@ try {
     logo.click();
     return six;
   });
-  await page.evaluate(() => 0); // (the call the seventh click had: each call's seed comes from its number, see above)
+  // (Two spare calls: the clicks were three calls before, and each call's seed comes from its number, see above.)
+  await page.evaluate(() => 0);
+  await page.evaluate(() => 0);
   secretsReport.title = await page.evaluate(() => ({
     found: window.G.secrets.found.has('tinkerer'), rolled: document.getElementById('logo').classList.contains('roll'),
     toast: document.getElementById('secret-toast').classList.contains('show') && document.getElementById('secret-toast').textContent,
