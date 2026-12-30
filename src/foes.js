@@ -2416,7 +2416,8 @@ function moveHummer(E, e, toP, dist, dt) {
   }
   if (pt) {
     const by = _a.copy(pt.pos).add(_c.set(Math.sin(e.t * 3) * H.by, 3 + Math.sin(e.t * 5) * 1.5, Math.cos(e.t * 3) * H.by));
-    toward(e, by, Math.max(90, pt.vel.length() * 1.5, (p.speed / PACE) * 2), 3, dt); // fast enough to catch a patient on the move
+    // It matches its patient's own speed and closes in on top (a patient on the move can't leave it trailing).
+    e.vel.lerp(_c.copy(by).sub(e.pos).multiplyScalar(1.5).add(pt.vel).clampLength(0, Math.max(90, pt.vel.length() * 1.5, (p.speed / PACE) * 2)), 1 - Math.exp(-dt * 3));
     if (e.pos.distanceTo(pt.pos) < H.by * 1.8) {
       if (e.state !== 'patch') next('patch');
       e.patchT = (e.patchT || 0) + dt;
