@@ -1385,8 +1385,9 @@ function moveJack(E, e, toP, dist, dt) {
   const ahead = _c.subVectors(e.pos, p.pos).dot(f);
   const past = ahead < -J.behind || dist > 500;
   // Once you're past it, it floats on ahead: up and over you (harmless on the way), then down to its new spot.
-  if (past && (e.state === 'idle' || e.state === 'back') && !e.moving) { e.spot.copy(spot()); e.moving = true; e.moves = (e.moves || 0) + 1; }
+  if (past && (e.state === 'idle' || e.state === 'back') && (!e.moving || e.moveT > 6)) { e.spot.copy(spot()); e.moving = true; e.moveT = 0; e.moves = (e.moves || 0) + 1; }
   if (e.moving) {
+    e.moveT += dt;
     e.contactCd = Infinity;
     if (ahead > 20 && e.pos.distanceTo(e.spot) < 40) { e.moving = false; e.contactCd = 0; }
   }
@@ -1448,7 +1449,7 @@ function animJack(E, e, dt) {
 // Ribbon Serpent. segs: ribbon segments behind its head (each takes segHp hits); gap: s of its path between them;
 // orbit: m round you it weaves at (ahead m in front), weave: how wide its wiggle; speed as × your speed; dive: every s it
 // lunges through your path; headHp: the head's hit points once every segment is gone.
-export const RIBBON = { segs: 7, segHp: 2, gap: 0.12, ahead: 90, orbit: 70, weave: 25, dive: [4, 6], rear: 0.5, diveT: 1.4, headHp: 4 };
+export const RIBBON = { segs: 7, segHp: 2, gap: 0.12, ahead: 90, orbit: 70, weave: 25, dive: [5, 7], rear: 0.5, diveT: 1.4, headHp: 4 };
 
 function buildRibbon(hat) {
   const g = new THREE.Group(), silk = ['#ff6ad0', '#ffd23a', '#7ad8ff', '#a87aff'];
