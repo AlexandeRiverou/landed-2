@@ -1244,6 +1244,430 @@ function animSquid(E, e, dt) {
   u.arms.forEach((a, i) => { a.rotation.x = Math.sin(e.t * 4 + i) * 0.4 + (e.state === 'jet' ? 0.6 : 0); a.rotation.y = Math.cos(e.t * 3 + i) * 0.3; });
 }
 
+// =====================================================================================================================
+// Batch 3.
+// - Wind-Up Knight (Princess Kingdom, Cloud Kingdom): a flying tin knight. It winds its key (faster and faster
+//   ticks), jousts straight at you lance first, then runs down and wobbles. Its front is tin: bullets from the front
+//   plink off. The key on its back is its weak spot.
+// - Jack-in-the-Cloud (Cloud Kingdom, Sky Islands): a gift box on a little cloud that waits in your path. Fly close
+//   and it rattles, then springs out on a coil to punch you. Its head, out on the spring, is its weak spot.
+// - Ribbon Serpent (Princess Kingdom, Sky Islands): a long silk ribbon dragon that weaves round you. Its head can't be
+//   hurt until you've shot off every ribbon segment behind it.
+// - Gumball Gatling (Candy Kingdom): a gumball machine on chicken legs that runs along the ground, cranks up, and sprays
+//   bouncing gumballs at you.
+// - Marble Roller (Blockland): a big glass marble that rolls, bounces off the ground and the blocks like a pinball, and
+//   kicks itself up at you.
+
+// Wind-Up Knight. hold/side/up: where it waits ahead of you; wind: s winding its key; joust: its charge (s, speed in
+// enemy units, at where you'll be); run: s it runs down after (wobbling, slow, its key unwinding); every: s between
+// jousts.
+export const KNIGHT = { hold: 160, side: 60, up: 12, wind: 1.2, joust: 1.6, speed: 150, run: 1.4, every: [2.5, 4], range: 340, keyMult: 2.5 };
+
+function buildKnight(hat) {
+  const g = new THREE.Group(), tin = new THREE.MeshPhongMaterial({ color: '#c8ccd8', emissive: '#22242c', shininess: 90, flatShading: true });
+  const tin2 = new THREE.MeshPhongMaterial({ color: '#9aa0b0', emissive: '#16181e', shininess: 60, flatShading: true }), red = lam('#d83a4a'), gold = lam('#ffd23a', { emissive: '#4a3a00' });
+  add(g, Cyl(1.6, 1.8, 3.2, 8), tin, { rx: PI / 2 }); // the tin body, lying along its flight
+  add(g, Sph(1.5, 10, 8), tin, { z: 2.2, y: 0.6 }); // helmet
+  add(g, Box(1.8, 0.35, 0.3), basic('#1a1a1e'), { y: 0.7, z: 3.6 }); // visor slit
+  for (let k = 0; k < 4; k++) add(g, Box(0.15, 0.6, 0.15), tin2, { x: (k - 1.5) * 0.4, y: 0.25, z: 3.6 });
+  const plume = add(g, Cone(0.5, 2.4, 6), red, { y: 2.4, z: 1.6, rx: -0.6 }); // a red plume
+  add(g, Cyl(1.9, 1.9, 0.3, 10), red, { z: -0.4, rx: PI / 2 }); // a sash
+  for (const z of [0.8, -0.8]) add(g, Tor(1.75, 0.12, 4, 14), gold, { z }); // rivet bands
+  // The lance, out front, and a round shield on its arm.
+  const lance = new THREE.Group(); lance.position.set(1.3, -0.2, 1); g.add(lance);
+  add(lance, Cone(0.55, 7, 8), tin2, { z: 3.5, rx: PI / 2 });
+  add(lance, Cyl(0.9, 0.9, 0.3, 10), gold, { z: 0.2, rx: PI / 2 });
+  add(g, Cyl(1.4, 1.4, 0.3, 10), red, { x: -1.9, z: 0.6, rz: PI / 2 });
+  add(g, Cyl(0.6, 0.6, 0.32, 10), gold, { x: -2, z: 0.6, rz: PI / 2 });
+  // Little tin wings, and the big wind-up key on its back (the weak spot).
+  g.userData.wings = [-1, 1].map((sd) => {
+    const w = new THREE.Group(); w.position.set(sd * 1.5, 0.9, -0.4); g.add(w);
+    add(w, Box(2.6, 0.12, 1.2), tin2, { x: sd * 1.3 });
+    return w;
+  });
+  const key = new THREE.Group(); key.position.set(0, 1.9, -1); g.add(key);
+  add(key, Cyl(0.18, 0.18, 1.2, 5), gold, { y: -0.3 });
+  for (const sd of [-1, 1]) add(key, Tor(0.55, 0.16, 5, 10), gold, { x: sd * 0.6, y: 0.5, ry: PI / 2 });
+  g.userData.parts = [{ obj: key, r: 1.2, mult: KNIGHT.keyMult, hp: Infinity }];
+  Object.assign(g.userData, { key, lance, plume });
+  if (hat) partyHat(g, 3.2);
+  return g;
+}
+function moveKnight(E, e, toP, dist, dt, steer) {
+  const G = E.G, p = G.player, K = KNIGHT, d = e.def;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  e.look ||= new THREE.Vector3(0, 0, 1);
+  if (e.state === 'wind') {
+    e.vel.multiplyScalar(Math.exp(-dt * 4));
+    e.look.lerp(_a.copy(toP).normalize(), 1 - Math.exp(-dt * 6)).normalize();
+    // Ticks, faster and faster.
+    const rate = 4 + 14 * (e.stateT / K.wind);
+    if (Math.floor(e.stateT * rate) !== Math.floor((e.stateT - dt) * rate)) G.audio.tone(1800, 0.03, { type: 'square', vol: 0.03 });
+    if (e.stateT >= K.wind) {
+      e.look.copy(_a.copy(p.pos).addScaledVector(p.forward, p.speed * (dist / K.speed) * E.leadK()).sub(e.pos).normalize());
+      e.vel.copy(e.look).multiplyScalar(K.speed);
+      e.jousts = (e.jousts || 0) + 1;
+      next('joust');
+      G.audio.tone(220, 0.5, { type: 'sawtooth', vol: 0.06, slide: 300 });
+    }
+  } else if (e.state === 'joust') {
+    if (Math.random() < dt * 30) G.fx.emit(e.pos, 1, { colors: ['#ffffff', '#d8dce8', '#ffd23a'], speed: 4, life: 0.6, size: 5 });
+    if (e.stateT >= K.joust || (e.contactCd || 0) > 1) next('run');
+  } else if (e.state === 'run') {
+    e.vel.multiplyScalar(Math.exp(-dt * 2));
+    e.vel.y -= 8 * dt;
+    if (e.stateT >= K.run) { next('idle'); e.cd = rand(...K.every); }
+  } else {
+    const f = flat(p, _b), sd = e.seed > PI ? 1 : -1;
+    _a.copy(p.pos).addScaledVector(f, K.hold).addScaledVector(_c.set(-f.z, 0, f.x), sd * K.side).setY(p.pos.y + K.up + Math.sin(e.t * 1.2) * 6);
+    toward(e, _a, E.keepUp(d) * 1.2, 1.3, dt);
+    if (e.vel.lengthSq() > 1) e.look.lerp(_c.copy(e.vel).normalize(), 1 - Math.exp(-dt * 3)).normalize();
+    e.cd -= dt;
+    if (e.cd <= 0 && dist < K.range && !p.dead) { next('wind'); news(E, 'knight', 'A Wind-Up Knight! Its front is tin: bullets bounce off. Hit the key on its back, or dodge the joust and get behind it.', 'warn', 30); }
+  }
+  // Its tin front turns bullets (Enemies.guarded); running down, it's wide open.
+  e.face = e.state === 'run' ? null : e.look;
+}
+function animKnight(E, e, dt) {
+  const u = e.mesh.userData, K = KNIGHT;
+  const spin = e.state === 'wind' ? 4 + 30 * (e.stateT / K.wind) : e.state === 'run' ? -6 : 2;
+  u.key.rotation.y += spin * dt;
+  u.plume.rotation.x = -0.6 + Math.sin(e.t * 6) * 0.15;
+  look(e, e.look || e.vel, e.state === 'run' ? Math.sin(e.stateT * 9) * 0.4 : e.state === 'wind' ? Math.sin(e.stateT * 40) * 0.05 : 0);
+}
+
+// Jack-in-the-Cloud. It waits at a spot ahead m in front of you (side m off your line, up m over your height) and
+// drifts there; once you're past it, it floats on ahead. near: m (flat) and high m it pops at; rattle: s it shakes
+// first (a wind-up ditty); reach: m its spring shoots out to, at you, out/back s; dmg of the punch (glove within hit m).
+export const JACK = { ahead: 230, side: 12, up: 0, behind: 30, drift: 2, near: 75, high: 45, rattle: 0.7, reach: 45, out: 0.35, hold: 0.4, back: 0.6, hit: 7, dmg: 18, rest: 1.5, headMult: 2 };
+
+function buildJack(hat) {
+  const g = new THREE.Group(), puff = lam('#ffffff', { emissive: '#3a3a44' }), box = lam('#ff4a8a', { emissive: '#3a0a1a' }), ribbon = lam('#ffd23a', { emissive: '#3a2a00' });
+  for (let k = 0; k < 7; k++) add(g, Sph(2.2 + (k % 3) * 0.5, 7, 5), puff, { x: Math.cos(k * 0.9) * 3, y: -3 + Math.sin(k * 2.1) * 0.5, z: Math.sin(k * 0.9) * 3 }); // its little cloud
+  const crate = new THREE.Group(); g.add(crate);
+  add(crate, Box(4, 4, 4), box);
+  add(crate, Box(4.1, 4.1, 0.8), ribbon);
+  add(crate, Box(0.8, 4.1, 4.1), ribbon);
+  for (let k = 0; k < 6; k++) add(crate, Sph(0.35, 5, 4), lam(['#3ab0ff', '#7ad84a', '#ffffff'][k % 3]), { x: -1.8 + (k % 3) * 1.8, y: (k < 3 ? 1 : -1) * 1.2, z: 2.05 }); // polka dots
+  const lid = new THREE.Group(); lid.position.set(0, 2, -2); crate.add(lid);
+  add(lid, Box(4.3, 0.5, 4.3), box, { z: 2 });
+  add(lid, Sph(0.8, 6, 4), ribbon, { y: 0.6, z: 2, s: [1.6, 0.6, 1] }); // the bow
+  // The jack: a coil spring and a grinning head with a boxing glove, tucked inside until it pops.
+  const jack = new THREE.Group(); jack.position.y = 1.5; g.add(jack);
+  const coils = [];
+  for (let k = 0; k < 8; k++) coils.push(add(jack, Tor(0.9, 0.18, 5, 12), lam('#c8ccd8'), { rx: PI / 2 }));
+  const head = new THREE.Group(); jack.add(head);
+  const face = new THREE.Group(); face.rotation.x = -PI / 2; head.add(face); // its face and glove look along the spring
+  add(face, Sph(1.6, 10, 8), lam('#ffe0c0'));
+  add(face, Cone(1.4, 2.4, 8), lam('#7a4aff'), { y: 1.8, rz: 0.3 }); // jester hat
+  add(face, Sph(0.4, 5, 4), ribbon, { x: -0.5, y: 3, rz: 0.3 });
+  eyes(face, 0.55, 0.4, 1.4, 0.35);
+  brows(face, 0.55, 0.95, 1.55, 0.6, 0.5);
+  add(face, Box(1.4, 0.3, 0.3), basic('#c01818'), { y: -0.6, z: 1.45 }); // a wide grin
+  const glove = add(face, Sph(1.3, 8, 6), lam('#e0453a'), { z: 2.4, s: [1, 0.9, 1.2] });
+  const part = { obj: head, r: 1.8, mult: JACK.headMult, hp: Infinity, broken: true }; // (only while it's out)
+  g.userData.parts = [part];
+  Object.assign(g.userData, { crate, lid, jack, coils, head, glove, part });
+  if (hat) partyHat(g, 3);
+  return g;
+}
+function moveJack(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, J = JACK, u = e.mesh.userData;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  const f = flat(p, _b);
+  const spot = () => _a.copy(p.pos).addScaledVector(f, J.ahead).addScaledVector(_c.set(-f.z, 0, f.x), rand(-J.side, J.side)).setY(p.pos.y + J.up);
+  if (!e.spot) e.spot = e.pos.clone(); // where it turned up (in front of you), till you're past it
+  const past = _c.subVectors(e.pos, p.pos).dot(f) < -J.behind || dist > 500;
+  if (past && (e.state === 'idle' || e.state === 'back')) { e.spot.copy(spot()); e.moves = (e.moves || 0) + 1; }
+  toward(e, e.spot, Math.max(E.keepUp(e.def), p.speed * 1.4), J.drift, dt);
+  if (e.state === 'idle') e.vel.multiplyScalar(1);
+  else e.vel.multiplyScalar(Math.exp(-dt * 6)); // holds still while it pops
+  e.ext ??= 0;
+  const flatD = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z), up = Math.abs(p.pos.y - e.pos.y);
+  if (e.state === 'idle') {
+    e.ext = 0;
+    e.restT = Math.max(0, (e.restT || 0) - dt);
+    if (e.restT <= 0 && !p.dead && flatD < J.near && up < J.high && _c.subVectors(e.pos, p.pos).dot(f) > 0) {
+      next('rattle');
+      // A little wind-up ditty, climbing.
+      [523, 587, 659, 784].forEach((hz, k) => G.audio.tone(hz, 0.12, { type: 'triangle', vol: 0.04, delay: k * 0.15 }));
+    }
+  } else if (e.state === 'rattle') {
+    if (e.stateT >= J.rattle) {
+      next('out');
+      e.aim = _a.copy(p.pos).addScaledVector(p.forward, p.speed * J.out * 0.8).sub(e.pos).normalize().clone();
+      e.pops = (e.pops || 0) + 1; e.landed = false;
+      G.audio.tone(300, 0.25, { type: 'square', vol: 0.06, slide: 900 }); // boing!
+      news(E, 'jack', 'Jack-in-the-Cloud! A rattling box is about to pop. Its head on the spring takes double damage.', 'warn', 30);
+    }
+  } else if (e.state === 'out') {
+    e.ext = Math.min(1, e.stateT / J.out);
+    if (e.stateT >= J.out + J.hold) next('back');
+  } else if (e.state === 'back') {
+    e.ext = Math.max(0, 1 - e.stateT / J.back);
+    if (e.stateT >= J.back) { next('idle'); e.restT = J.rest; }
+  }
+  u.part.broken = e.ext < 0.3; // its head is a weak spot only out of the box
+  // The punch: the glove's reach along its aim.
+  if ((e.state === 'out') && !e.landed && !p.dead) {
+    const glove = _a.copy(e.pos).addScaledVector(e.aim, J.reach * e.ext * (e.mesh.scale.x || 1));
+    if (glove.distanceTo(p.pos) < J.hit * (p.sizeScale || 1)) {
+      e.landed = true; e.punches = (e.punches || 0) + 1;
+      p.damage(J.dmg);
+      shove(G, _b.copy(e.aim).setY(0).multiplyScalar(30), 35, 2.5);
+      G.shake?.(0.4, 0.2);
+      G.fx.emit(glove, 20, { colors: ['#ffd23a', '#ffffff', '#e0453a'], speed: 25, life: 0.5, size: 6 });
+    }
+  }
+}
+function animJack(E, e, dt) {
+  const u = e.mesh.userData, J = JACK, ext = e.ext || 0, sc = e.mesh.scale.x || 1;
+  const pp = E.G.player.pos;
+  e.mesh.rotation.set(0, 0, 0); // the cloud and its spring stay unturned; the box turns to you
+  u.crate.rotation.set(0, Math.atan2(pp.x - e.pos.x, pp.z - e.pos.z), e.state === 'rattle' ? Math.sin(e.stateT * 50) * 0.12 : 0);
+  u.lid.rotation.x = -ext * 2 - (e.state === 'rattle' ? Math.abs(Math.sin(e.stateT * 30)) * 0.15 : 0);
+  // The spring out along its aim (in the box's own space), the coils spread along it, the head at its end.
+  const len = J.reach * ext / sc;
+  if (e.aim && ext > 0) u.jack.quaternion.setFromUnitVectors(Y, e.aim);
+  u.coils.forEach((c, k) => { c.position.set(0, (len * k) / u.coils.length, 0); c.visible = ext > 0.05; });
+  u.head.position.set(0, ext > 0.05 ? 0.6 + len : 0, 0);
+  u.head.visible = ext > 0.05;
+}
+
+// Ribbon Serpent. segs: ribbon segments behind its head (each takes segHp hits); gap: s of its path between them;
+// orbit: m round you it weaves at (ahead m in front), weave: how wide its wiggle; speed as × your speed; dive: every s it
+// lunges through your path; headHp: the head's hit points once every segment is gone.
+export const RIBBON = { segs: 7, segHp: 2, gap: 0.12, ahead: 90, orbit: 70, weave: 25, dive: [4, 6], diveT: 1.4, headHp: 4 };
+
+function buildRibbon(hat) {
+  const g = new THREE.Group(), silk = ['#ff6ad0', '#ffd23a', '#7ad8ff', '#a87aff'];
+  const head = new THREE.Group(); g.add(head);
+  add(head, Sph(1.8, 10, 8), lam('#ff4a8a', { emissive: '#3a0a1a' }), { s: [1, 0.85, 1.3] });
+  add(head, Cone(0.9, 2, 6), lam('#ff4a8a'), { z: 1.9, rx: PI / 2, s: [1.2, 1, 0.6] }); // snout
+  eyes(head, 0.7, 0.7, 1.4, 0.4, '#fff6d8');
+  brows(head, 0.7, 1.25, 1.55, 0.6, 0.45);
+  for (const sd of [-1, 1]) {
+    add(head, Cone(0.25, 1.8, 5), lam('#ffd23a'), { x: sd * 0.7, y: 1.4, z: -0.6, rx: -0.8 }); // antlers
+    add(head, Cyl(0.06, 0.06, 2.2, 3), lam('#ffd23a'), { x: sd * 0.9, y: -0.2, z: 2.2, rz: sd * 1.2 }); // whiskers
+  }
+  const segs = [];
+  g.userData.parts = [];
+  for (let k = 0; k < RIBBON.segs; k++) {
+    const s = new THREE.Group(); g.add(s);
+    add(s, Box(3.4 - k * 0.2, 0.25, 2), lam(silk[k % 4], { side: THREE.DoubleSide, emissive: silk[k % 4], emissiveIntensity: 0.15 }));
+    add(s, Sph(0.6, 6, 4), lam('#ffffff'), {});
+    segs.push(s);
+    g.userData.parts.push({ obj: s, r: 2, mult: 1, hp: RIBBON.segHp, name: 'ribbon' });
+  }
+  Object.assign(g.userData, { head, segs });
+  if (hat) partyHat(head, 2);
+  return g;
+}
+function moveRibbon(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, R = RIBBON, d = e.def, u = e.mesh.userData;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  e.trail ||= [];
+  const left = u.parts.filter((x) => !x.broken).length;
+  // The head can't be hurt while ribbon is left behind it.
+  if (left > 0) { e.hp = 999; e.shield = 0; } else if (!e.bare) { e.bare = true; e.hp = R.headHp; e.shield = 1; news(E, 'ribbonBare', 'All the ribbon\'s gone! Now the Ribbon Serpent\'s head can be hit.', 'good', 30); }
+  const f = flat(p, _b);
+  if (e.state === 'dive') {
+    toward(e, _a.copy(p.pos).addScaledVector(p.forward, p.speed * 0.5), E.chase(d) * 1.7, 3, dt);
+    if (e.stateT >= R.diveT) { next('idle'); e.cd = rand(...R.dive); }
+  } else {
+    const a = e.t * 0.9 + e.seed;
+    _a.copy(p.pos).addScaledVector(f, R.ahead).add(_c.set(Math.cos(a) * R.orbit, Math.sin(a * 2) * R.weave * 0.5, Math.sin(a) * R.orbit * 0.6));
+    toward(e, _a, E.keepUp(d) * 1.3, 1.6, dt);
+    e.cd -= dt;
+    if (e.cd <= 0 && dist < 300 && !p.dead) { next('dive'); e.dives = (e.dives || 0) + 1; G.audio.tone(600, 0.4, { type: 'sine', vol: 0.05, slide: -300 }); }
+  }
+  // Its path, for the ribbon to follow.
+  e.trail.unshift(e.pos.clone());
+  const keep = Math.ceil((R.segs + 1) * R.gap / Math.max(dt, 1 / 120)) + 2;
+  if (e.trail.length > keep) e.trail.length = keep;
+  e.trailDt = dt;
+}
+function animRibbon(E, e, dt) {
+  const u = e.mesh.userData, R = RIBBON, tr = e.trail || [], step = Math.max(1, Math.round(R.gap / Math.max(e.trailDt || dt, 1e-3)));
+  e.mesh.rotation.set(0, 0, 0);
+  e.mesh.updateMatrixWorld();
+  const sc = e.mesh.scale.x || 1;
+  if (e.vel.lengthSq() > 1) u.head.lookAt(_a.copy(e.pos).add(e.vel));
+  u.segs.forEach((s, k) => {
+    const at = tr[Math.min(tr.length - 1, (k + 1) * step)] || e.pos;
+    s.position.copy(at).sub(e.pos).divideScalar(sc);
+    const prev = k ? u.segs[k - 1].position : u.head.position;
+    s.lookAt(_b.copy(prev).multiplyScalar(sc).add(e.pos));
+    s.rotateZ(Math.sin(e.t * 6 + k * 0.8) * 0.6);
+  });
+}
+
+// Gumball Gatling. ahead: m in front of you it runs to (on the ground); crank: s it cranks (clicks, its globe
+// glows); burst of shots gumballs gap s apart (speed, spread, dmg, bouncing bounces times off the ground); every.
+export const GUMBALL = { ahead: 140, run: 52, crank: 1, shots: 6, gap: 0.12, speed: 75, spread: 0.08, dmg: 7, g: 22, bounces: 2, every: [2.5, 3.5], range: 330 };
+
+const GUMBALL_MID = 5; // its middle (the enemy's position) over its feet
+function buildGumball(hat) {
+  const g = new THREE.Group(), red = lam('#e0453a', { emissive: '#3a0a08' }), gold = lam('#ffd23a', { emissive: '#3a2a00' });
+  const body = new THREE.Group(); body.position.y = 6; g.add(body);
+  add(body, Cyl(1.8, 2.3, 3, 8), red); // the stand
+  add(body, Cyl(0.7, 0.7, 0.6, 8), gold, { y: 0.2, z: 2.1, rx: PI / 2 }); // the coin slot plate
+  const crank = new THREE.Group(); crank.position.set(2.1, 0.4, 0); body.add(crank);
+  add(crank, Box(0.25, 1.6, 0.25), gold, { y: 0.6 });
+  add(crank, Sph(0.35, 5, 4), lam('#ffffff'), { y: 1.4 });
+  const globe = new THREE.Group(); globe.position.y = 3.6; body.add(globe);
+  const glass = add(globe, Sph(2.6, 12, 10), lam('#dff4ff', { transparent: true, opacity: 0.35, depthWrite: false }));
+  const balls = [];
+  for (let k = 0; k < 14; k++) balls.push(add(globe, Sph(0.55, 6, 5), lam(['#ff4a8a', '#3ab0ff', '#7ad84a', '#ffd23a', '#a87aff'][k % 5]), { x: Math.cos(k * 2.3) * 1.5, y: -1 + (k % 4) * 0.6, z: Math.sin(k * 2.3) * 1.5 }));
+  add(globe, Cyl(1, 1.2, 0.6, 8), red, { y: 2.6 }); // the cap
+  const barrel = add(globe, Cyl(0.5, 0.6, 2, 8), gold, { z: 2.6, rx: PI / 2 }); // the spout it fires from
+  eyes(body, 0.8, 1.2, 1.9, 0.42);
+  brows(body, 0.8, 1.75, 2, 0.7, 0.5);
+  // Chicken legs.
+  const legs = [-1, 1].map((sd) => {
+    const l = new THREE.Group(); l.position.set(sd * 1, 4.6, 0); g.add(l);
+    add(l, Cyl(0.25, 0.2, 4.5, 5), lam('#ffb03a'), { y: -2.2 });
+    for (const a of [-0.5, 0, 0.5]) add(l, Box(0.2, 0.2, 1.2), lam('#ffb03a'), { y: -4.5, z: 0.5, ry: a });
+    return l;
+  });
+  if (hat) partyHat(body, 6.6);
+  const rig = new THREE.Group(); rig.position.y = -GUMBALL_MID;
+  rig.add(...g.children); g.add(rig);
+  Object.assign(g.userData, { body, crank, globe, glass, balls, barrel, legs });
+  return g;
+}
+function moveGumball(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, M = GUMBALL;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  e.vel.set(0, 0, 0);
+  const f = flat(p, _b);
+  if (e.state === 'crank') {
+    if (Math.floor(e.stateT * 10) !== Math.floor((e.stateT - dt) * 10)) G.audio.tone(1300, 0.03, { type: 'square', vol: 0.03 });
+    if (e.stateT >= M.crank) { next('fire'); e.left = M.shots; e.gapT = 0; }
+  } else if (e.state === 'fire') {
+    e.gapT -= dt;
+    if (e.gapT <= 0 && e.left > 0) {
+      e.gapT = M.gap; e.left--;
+      e.mesh.updateMatrixWorld(true);
+      const from = e.mesh.userData.barrel.getWorldPosition(new THREE.Vector3());
+      const t = dist / M.speed, aim = _a.copy(p.pos).addScaledVector(p.forward, p.speed * t * 0.7).sub(from).normalize().applyAxisAngle(Y, rand(-M.spread, M.spread));
+      aim.y += M.g * t * 0.5 / M.speed;
+      const s = E.fireOrb(from, aim, M.speed, M.dmg, ['#ff4a8a', '#3ab0ff', '#7ad84a', '#ffd23a', '#a87aff'][e.left % 5], 0.8);
+      s.g = M.g; s.noGround = true; s.bounces = 0;
+      s.fly = (sh) => {
+        const g = ground(G, sh.pos.x, sh.pos.z, sh.pos.y) + 1;
+        if (sh.pos.y < g && sh.vel.y < 0) {
+          sh.pos.y = g; sh.vel.y = -sh.vel.y * 0.65; sh.vel.x *= 0.85; sh.vel.z *= 0.85;
+          if (++sh.bounces > M.bounces) sh.life = 0;
+          else G.audio.tone(900 + sh.bounces * 200, 0.05, { type: 'triangle', vol: 0.03 });
+        }
+      };
+      e.fired = (e.fired || 0) + 1;
+      G.audio.tone(500, 0.06, { type: 'square', vol: 0.04, slide: -200 });
+    }
+    if (e.left <= 0 && e.gapT <= 0) { next('run'); e.cd = rand(...M.every); }
+  } else {
+    // Running along the ground to stay ahead of you (on its chicken legs).
+    e.state = 'run';
+    const at = _a.copy(p.pos).addScaledVector(f, M.ahead).sub(e.pos).setY(0);
+    if (at.lengthSq() > 25) { e.pos.addScaledVector(at.normalize(), M.run * dt); (e.dir ||= new THREE.Vector3(0, 0, 1)).lerp(at, 1 - Math.exp(-dt * 4)).normalize(); }
+    e.cd = (e.cd ?? 1) - dt;
+    if (e.cd <= 0 && dist < M.range && !p.dead) { next('crank'); news(E, 'gumball', 'A Gumball Gatling! When it cranks its handle, a burst of bouncy gumballs is coming.', 'warn', 30); }
+  }
+  e.pos.y = ground(G, e.pos.x, e.pos.z) - 0.3 + GUMBALL_MID * (e.mesh.scale.x || 1);
+}
+function animGumball(E, e, dt) {
+  const u = e.mesh.userData, pp = E.G.player.pos;
+  if (e.dir) e.mesh.lookAt(_a.copy(e.pos).add(e.dir));
+  // The globe turns to you (in the body's frame).
+  e.mesh.updateMatrixWorld(true);
+  const local = u.body.worldToLocal(_b.copy(pp));
+  u.globe.rotation.y = Math.atan2(local.x, local.z);
+  u.globe.rotation.x = -Math.atan2(local.y - 3.6, Math.hypot(local.x, local.z)) * 0.6;
+  const running = e.state === 'run';
+  u.legs.forEach((l, k) => { l.rotation.x = running ? Math.sin(e.t * 14 + k * PI) * 0.7 : 0; });
+  u.body.position.y = 6 + (running ? Math.abs(Math.sin(e.t * 14)) * 0.5 : 0);
+  if (e.state === 'crank') u.crank.rotation.x -= dt * 14;
+  u.glass.material.opacity = e.state === 'crank' || e.state === 'fire' ? 0.55 + Math.sin(e.t * 30) * 0.1 : 0.35;
+  u.balls.forEach((b, k) => { if (e.state === 'fire') b.position.y = -1 + (k % 4) * 0.6 + Math.sin(e.t * 25 + k) * 0.3; });
+}
+
+// Marble Roller. roll: its top speed over the ground (enemy units), rollK: how fast it gets there; g: gravity;
+// bounce: what's left of a bounce (× its speed into the ground); wall: m a rise in the ground in front counts as a
+// wall it bounces off; kick: every s (and when you're within near m ahead) it kicks itself up at you (air s).
+export const MARBLE = { roll: 62, rollK: 1.2, g: 45, bounce: 0.72, wall: 4, kick: [2.5, 4], near: 230, air: 1.5, lead: 0.9, ahead: 1.5 };
+
+function buildMarble(hat) {
+  const g = new THREE.Group();
+  const ball = new THREE.Group(); g.add(ball);
+  add(ball, Sph(4, 14, 12), new THREE.MeshPhongMaterial({ color: '#bfe8ff', emissive: '#0a2a3a', shininess: 120, transparent: true, opacity: 0.55, depthWrite: false }));
+  // The swirl inside.
+  for (let k = 0; k < 3; k++) {
+    const sw = add(ball, Tor(2.2 - k * 0.5, 0.35, 5, 20), lam(['#ff4a6a', '#ffd23a', '#3ab0ff'][k], { emissive: ['#5a0a1a', '#5a3a00', '#0a2a5a'][k] }), { rx: k * 1.1, ry: k * 0.7 });
+    sw.scale.set(1, 1, 0.5);
+  }
+  add(ball, Sph(0.9, 8, 6), lam('#ffffff', { emissive: '#666666' }), { x: 1.6, y: 2.2, z: 2.2 }); // a shine
+  const face = new THREE.Group(); g.add(face);
+  eyes(face, 1.2, 0.8, 3.7, 0.6);
+  brows(face, 1.2, 1.8, 3.9, 1, 0.45);
+  Object.assign(g.userData, { ball, face });
+  if (hat) partyHat(g, 4.5);
+  return g;
+}
+function moveMarble(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, M = MARBLE, d = e.def;
+  e.vel.set(0, 0, 0);
+  e.mv2 ||= new THREE.Vector3();
+  const v = e.mv2, r = d.radius * (e.mesh.scale.x || 1) * 0.8;
+  const f = flat(p, _b);
+  const g0 = ground(G, e.pos.x, e.pos.z, e.pos.y) + r;
+  const onGround = e.pos.y <= g0 + 0.5;
+  if (onGround) {
+    // Rolling at where you'll be.
+    const at = _a.copy(p.pos).addScaledVector(f, p.speed * M.ahead).sub(e.pos).setY(0);
+    if (at.lengthSq() > 1) { at.setLength(M.roll); v.x += (at.x - v.x) * (1 - Math.exp(-dt * M.rollK)); v.z += (at.z - v.z) * (1 - Math.exp(-dt * M.rollK)); }
+  }
+  // A kick up at you, off the ground (rolling or mid-bounce).
+  const kick = () => {
+    const flatD = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+    if (e.cd > 0 || flatD > M.near || p.dead || p.pos.y < e.pos.y - 5) return false;
+    e.cd = rand(...M.kick);
+    const T = M.air, tgt = _a.copy(p.pos).addScaledVector(p.forward, p.speed * T * M.lead);
+    v.subVectors(tgt, e.pos).multiplyScalar(1 / T); v.y += 0.5 * M.g * T;
+    e.kicks = (e.kicks || 0) + 1;
+    G.audio.tone(260, 0.3, { type: 'square', vol: 0.05, slide: 500 });
+    G.fx.emit(e.pos, 16, { colors: ['#bfe8ff', '#ffffff', '#ffd23a'], speed: 18, life: 0.5, size: 5 });
+    news(E, 'marble', 'A Marble Roller! It bounces like a pinball, and kicks itself up at you. Glass, but tough glass.', 'warn', 30);
+    return true;
+  };
+  e.cd = (e.cd ?? 1.5) - dt;
+  if (onGround) kick();
+  v.y -= M.g * dt;
+  // A wall in front (a block, a step): it bounces back off it.
+  _c.copy(v).setY(0);
+  if (_c.lengthSq() > 1) {
+    _c.normalize().multiplyScalar(r + 2).add(e.pos);
+    if (ground(G, _c.x, _c.z, e.pos.y) > e.pos.y - r + M.wall) { v.x *= -M.bounce; v.z *= -M.bounce; e.walls = (e.walls || 0) + 1; G.audio.tone(1400, 0.05, { type: 'triangle', vol: 0.04 }); }
+  }
+  e.pos.addScaledVector(v, dt);
+  const g1 = ground(G, e.pos.x, e.pos.z, e.pos.y) + r;
+  if (e.pos.y < g1) {
+    e.pos.y = g1;
+    if (kick()) { /* off it goes, at you */ } else if (v.y < -8) { v.y = -v.y * M.bounce; e.bounces = (e.bounces || 0) + 1; G.audio.tone(1000, 0.06, { type: 'triangle', vol: 0.04 }); G.fx.emit(_a.copy(e.pos).setY(e.pos.y - r), 8, { colors: ['#ffffff', '#bfe8ff'], speed: 10, life: 0.4, size: 4 }); }
+    else v.y = 0;
+  }
+  const roof = G.terrain.ceilingHeight(e.pos.x, e.pos.z, e.pos.y) - r;
+  if (e.pos.y > roof) { e.pos.y = roof; if (v.y > 0) v.y = -v.y * M.bounce; }
+  e.spin = (e.spin || 0) + Math.hypot(v.x, v.z) * dt / r;
+  e.state = e.pos.y <= ground(G, e.pos.x, e.pos.z, e.pos.y) + r + 0.5 ? 'roll' : 'air';
+}
+function animMarble(E, e, dt) {
+  const u = e.mesh.userData, v = e.mv2;
+  if (v && (v.x * v.x + v.z * v.z) > 1) e.mesh.lookAt(_a.copy(e.pos).add(_b.set(v.x, 0, v.z)));
+  u.ball.rotation.x = e.spin || 0;
+}
+
+
 // The sky is swept (Enemies.clearAll): the bubble you're held in, the ink clouds and the ink on your view go too.
 export function foeClear(E) {
   const G = E.G, F = E.foeState;
@@ -1271,6 +1695,11 @@ export const FOES = {
   lavaBlobling: F({ hp: 1, radius: 3, dmg: 8, speed: 44, make: own((h) => buildLavaBlob(h, true)), move: moveBlobling, anim: animLavaBlob, score: 15, weight: 0, kamikaze: true, quiet: true, lands: ['Volcano Land'], name: 'Lava Blobling' }),
   bubbleFrog: F({ hp: 4, radius: 5, dmg: 12, speed: 46, make: own(buildFrog), move: moveFrog, anim: animFrog, score: 130, weight: 1.5, max: 2, lands: ['Tropical Archipelago', 'Sunken Reef'], name: 'Bubble Frog', intro: 'A Bubble Frog! When its cheeks puff up, bubbles are coming. One that catches you holds you still. Roll to pop out.' }),
   inkSquid: F({ hp: 4, radius: 5, dmg: 12, speed: 50, make: own(buildSquid), move: moveSquid, anim: animSquid, score: 140, weight: 1.5, max: 2, lands: ['Sunken Reef', 'Gas Giant'], name: 'Ink Squid', intro: 'An Ink Squid! Get close and it squirts ink and jets off. Fly through the cloud and you\'ll see spots.' }),
+  windupKnight: F({ hp: 6, radius: 5, dmg: 20, speed: 48, make: own(buildKnight), move: moveKnight, anim: animKnight, score: 160, weight: 1.5, max: 2, lands: ['Princess Kingdom', 'Cloud Kingdom'], name: 'Wind-Up Knight', intro: 'A Wind-Up Knight! When its key spins up and ticks, it jousts. Its tin front bounces bullets: get behind it, or hit it while it runs down.' }),
+  jackCloud: F({ hp: 5, radius: 5, dmg: 12, speed: 40, make: own(buildJack), move: moveJack, anim: animJack, score: 150, weight: 1.5, max: 2, lands: ['Cloud Kingdom', 'Sky Islands'], name: 'Jack-in-the-Cloud', intro: 'A Jack-in-the-Cloud! A rattling box is about to spring a punch. Its head takes double damage while it\'s out.' }),
+  ribbonSerpent: F({ hp: 999, radius: 4, dmg: 16, speed: 52, make: own(buildRibbon), move: moveRibbon, anim: animRibbon, score: 220, weight: 1.1, max: 1, reach: 70, scale: 1, lands: ['Princess Kingdom', 'Sky Islands'], name: 'Ribbon Serpent', intro: 'A Ribbon Serpent! Its head can\'t be hurt until you\'ve shot off all the ribbon behind it.' }),
+  gumballGatling: F({ hp: 7, radius: 5, dmg: 14, speed: 0, make: own(buildGumball), move: moveGumball, anim: animGumball, score: 150, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 8, lands: ['Candy Kingdom'], name: 'Gumball Gatling', intro: 'A Gumball Gatling! When it cranks its handle, it sprays bouncy gumballs. Very sweet. Very rude.' }),
+  marbleRoller: F({ hp: 6, radius: 5, dmg: 20, speed: 0, make: own(buildMarble), move: moveMarble, anim: animMarble, score: 150, weight: 1.6, max: 2, vent: true, hop: true, lands: ['Blockland'], name: 'Marble Roller', intro: 'A Marble Roller! It bounces off everything and kicks itself up at you. Pinball, but you are the ball. Wait, no, it is.' }),
 };
 // Packs (Enemies.placeGroup) and small fry (count a third toward Hold The Line's caps).
 export const FOE_SWARMS = { dustBunny: 4 };
@@ -1289,4 +1718,9 @@ export const FOE_STICKERS = {
   lavaBlobling: ['🟠', 'A little blob that never got its big blob back.', 'Comes out of something bigger and gooier.'],
   bubbleFrog: ['🐸', 'Blew its last bubble. Pop.', 'Bobs about warm islands and under the sea.'],
   inkSquid: ['🦑', 'Inked you. Got inked back.', 'Darts about deep water and stripy clouds.'],
+  windupKnight: ['🛡️', 'Wound up. Ran down. Fell over.', 'Jousts in the skies over castles.'],
+  jackCloud: ['🎁', 'Surprise! Oh. It was you.', 'Waits on a little cloud, wrapped up.'],
+  ribbonSerpent: ['🎀', 'All tied up in knots.', 'Weaves through pink skies and floating islands.'],
+  gumballGatling: ['🍭', 'Out of gumballs. Out of luck.', 'Runs about somewhere sugary on funny legs.'],
+  marbleRoller: ['🎱', 'Bounced once too often.', 'Rolls about where everything is a block.'],
 };

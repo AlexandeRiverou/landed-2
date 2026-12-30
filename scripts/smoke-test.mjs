@@ -10344,6 +10344,53 @@ try {
         out.moves.inkSquid = I;
       }
       clear();
+      // Wind-Up Knight: winds its key, jousts, runs down; bullets from the front plink off its tin, from behind they don't.
+      {
+        const r = fly('windupKnight', () => ahead(160, 10), 30 * 8);
+        const K = { states: r.states, jousts: r.e.jousts || 0 };
+        if (!r.e.dead) {
+          const k = r.e; k.state = 'idle'; k.look = p.forward.clone(); k.face = k.look;
+          K.front = E.guarded(k, { vel: p.forward.clone().multiplyScalar(-300) }, k.pos.clone());
+          K.back = E.guarded(k, { vel: p.forward.clone().multiplyScalar(300) }, k.pos.clone());
+          K.keyWeak = (k.mesh.userData.parts?.[0]?.mult || 1) > 1;
+        }
+        out.moves.windupKnight = K;
+      }
+      clear();
+      // Jack-in-the-Cloud: waits in your path; close in and it rattles, springs out (its head a weak spot only then), back.
+      {
+        let weakOut = false, weakIn = true;
+        const r = fly('jackCloud', () => ahead(160, 0), 30 * 7, (e) => { const pt = e.mesh.userData.part; if (e.state === 'out' && e.ext > 0.5 && !pt.broken) weakOut = true; if (e.state === 'idle' && !pt.broken) weakIn = false; });
+        out.moves.jackCloud = { states: r.states, pops: r.e.pops || 0, punches: r.e.punches || 0, weakOut, weakIn };
+      }
+      clear();
+      // Ribbon Serpent: weaves and dives; its head can't be hurt till every ribbon segment is shot off.
+      {
+        const r = fly('ribbonSerpent', () => ahead(100, 0), 30 * 6);
+        const R = { states: r.states, dives: r.e.dives || 0 };
+        if (!r.e.dead) {
+          const e = r.e;
+          R.guarded = { shield: e.shield, hp: e.hp };
+          for (const part of e.mesh.userData.parts) E.damagePart(e, part, 99, part.obj.getWorldPosition(new p.pos.constructor()));
+          step(2);
+          R.bare = { shield: e.shield, hp: e.hp, flag: !!e.bare };
+        }
+        out.moves.ribbonSerpent = R;
+      }
+      clear();
+      // Gumball Gatling: runs along the ground, cranks, sprays a burst of gumballs that bounce off the ground.
+      {
+        let bounced = 0;
+        const r = fly('gumballGatling', () => ahead(160), 30 * 8, () => { for (const s of E.shots) bounced = Math.max(bounced, s.bounces || 0); });
+        out.moves.gumballGatling = { states: r.states, fired: r.e.fired || 0, bounced };
+      }
+      clear();
+      // Marble Roller: rolls, bounces and kicks itself up at you.
+      {
+        const r = fly('marbleRoller', () => ahead(170), 30 * 10);
+        out.moves.marbleRoller = { states: r.states, kicks: r.e.kicks || 0, bounces: r.e.bounces || 0 };
+      }
+      clear();
       // Shot down, each earns its sticker; each has a sticker page and a dev menu button.
       for (const t of kinds) { into(FOES[t].lands[0]); lift(); const e = E.spawn(t, ahead(120)); E.kill(E.list.indexOf(e), true); }
       out.stickers = kinds.filter((t) => G.stickers.has(t) && STICKERS[t]?.length === 3).length;
@@ -10373,6 +10420,11 @@ try {
     [(({ foes: { moves: { lavaBlob: l } } }) => l.lobs >= 1 && l.split === 3 && l.merged && l.mergedGen === 1 && l.split2 === 3 && l.again === 0)(report), `new enemies: a Lava Lamp Blob lobs lava, bursts into three blobs that flow back into one, and only once (${JSON.stringify(report.foes?.moves?.lavaBlob)})`],
     [(({ foes: { moves: { bubbleFrog: b } } }) => b.states.includes('puff') && b.blown >= 1 && b.trapped >= 1 && b.slow <= 0.5 && b.popped && b.rolledOut >= 1)(report), `new enemies: a Bubble Frog puffs and blows bubbles; one holds you slow until a barrel roll pops it (${JSON.stringify(report.foes?.moves?.bubbleFrog)})`],
     [(({ foes: { moves: { inkSquid: i } } }) => i.states.includes('jet') && i.squirts >= 1 && i.darts >= 1 && i.splat >= 1 && i.inkOn > 0.5 && i.inkOff === 0)(report), `new enemies: an Ink Squid squirts ink and jets off, fires ink darts, and its cloud splats ink over your view that wipes off (${JSON.stringify(report.foes?.moves?.inkSquid)})`],
+    [(({ foes: { moves: { windupKnight: k } } }) => ['wind', 'joust', 'run'].every((s) => k.states.includes(s)) && k.jousts >= 1 && k.front === true && k.back === false && k.keyWeak)(report), `new enemies: a Wind-Up Knight winds up, jousts and runs down; its tin front turns bullets, its back and key don't (${JSON.stringify(report.foes?.moves?.windupKnight)})`],
+    [(({ foes: { moves: { jackCloud: j } } }) => ['rattle', 'out', 'back'].every((s) => j.states.includes(s)) && j.pops >= 1 && j.weakOut && j.weakIn)(report), `new enemies: a Jack-in-the-Cloud rattles, springs out and back, its head a weak spot only while out (${JSON.stringify(report.foes?.moves?.jackCloud)})`],
+    [(({ foes: { moves: { ribbonSerpent: r } } }) => r.states.includes('dive') && r.guarded?.shield === 0 && r.bare?.flag && r.bare.shield === 1 && r.bare.hp <= 4)(report), `new enemies: a Ribbon Serpent weaves and dives, and its head opens up only once every ribbon segment is shot off (${JSON.stringify(report.foes?.moves?.ribbonSerpent)})`],
+    [(({ foes: { moves: { gumballGatling: g } } }) => ['run', 'crank', 'fire'].every((s) => g.states.includes(s)) && g.fired >= 6 && g.bounced >= 1)(report), `new enemies: a Gumball Gatling runs, cranks and sprays gumballs that bounce off the ground (${JSON.stringify(report.foes?.moves?.gumballGatling)})`],
+    [(({ foes: { moves: { marbleRoller: m } } }) => m.states.includes('roll') && m.states.includes('air') && m.kicks >= 1 && m.bounces >= 1)(report), `new enemies: a Marble Roller rolls, bounces and kicks itself up at you (${JSON.stringify(report.foes?.moves?.marbleRoller)})`],
     [(({ foes: q }) => q.stickers === q.kinds && q.devButtons === q.kinds && q.kinds >= 6)(report), `new enemies: each earns its sticker when shot down, and each has a dev menu button (${JSON.stringify(report.foes && { stickers: report.foes.stickers, devButtons: report.foes.devButtons, kinds: report.foes.kinds })})`],
     [(({ babies: q }) => q && q.offInTests === true && q.hidesItself && Math.abs(q.onGround - 1.6) < 1 && q.alive && q.joined === 'following' && q.joinPts >= 20 && q.nest >= 950 && q.mamaFlies && q.keepsUp > 0 && q.keepsUp < 40 && q.lost === 'lost' && q.chipLost && q.back === 'following' && q.home === 'home' && q.homePts >= 150 && q.coin === 1 && q.flewOff && q.second?.[0] === 'home' && q.second?.[1] === 1 && q.third?.[0] === 'home' && q.third?.[1] === 0 && q.flightCoins === 2 && q.spaceFloats && q.zoneTakes && q.reset)(report), `lost baby planes: one hides by itself in a land (on the ground, or floating where there's no ground), alive while it waits; flying close makes it join (+20) and puts its nest about 1000+ m off with mama circling; it flies beside you at cruise (within 40 m), gets lost when you boost far away and rejoins when you go back; at the nest it pays +150 and a hangar coin, at most 2 coins a flight, then the family flies off; a land change takes it away (${JSON.stringify(report.babies)})`],
     [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.iris > 20 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); braziers flicker and the switch's gem breathes and glints (no light column); rock and the shut door are solid; shooting the hidden switch pays +15, shakes the ground and spirals the round door open, and the hall, the rings and the coin light up; the secret path pays +10 a ring and +50, and the coin pays a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],
