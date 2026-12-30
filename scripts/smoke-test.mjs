@@ -10359,9 +10359,18 @@ try {
       clear();
       // Jack-in-the-Cloud: waits in your path; close in and it rattles, springs out (its head a weak spot only then), back.
       {
-        let weakOut = false, weakIn = true;
-        const r = fly('jackCloud', () => ahead(160, 0), 30 * 7, (e) => { const pt = e.mesh.userData.part; if (e.state === 'out' && e.ext > 0.5 && !pt.broken) weakOut = true; if (e.state === 'idle' && !pt.broken) weakIn = false; });
-        out.moves.jackCloud = { states: r.states, pops: r.e.pops || 0, punches: r.e.punches || 0, weakOut, weakIn };
+        let weakOut = false, weakIn = true, headHit = null, shot = null;
+        const r = fly('jackCloud', () => ahead(160, 0), 30 * 7, (e) => {
+          const pt = e.mesh.userData.part;
+          if (shot && headHit === null) headHit = +(shot.hp - e.hp).toFixed(2);
+          if (e.state === 'out' && e.ext > 0.5 && !pt.broken) {
+            weakOut = true;
+            // A real bullet on its head, out on the spring: double damage.
+            if (!shot && e.ext >= 0.99) { e.mesh.updateMatrixWorld(true); const n0 = p.bullets.length; p.fire(); for (const b of p.bullets.slice(n0, n0 + 1)) { b.pos.copy(e.mesh.userData.head.getWorldPosition(new p.pos.constructor())); b.vel.set(0, 0, 0); } p.bullets.slice(n0 + 1).forEach((b) => { b.life = 0; b.pos.y += 1e4; }); shot = { hp: e.hp, dmg: p.bullets[n0]?.dmg || 1 }; }
+          }
+          if (e.state === 'idle' && !pt.broken) weakIn = false;
+        });
+        out.moves.jackCloud = { states: r.states, pops: r.e.pops || 0, punches: r.e.punches || 0, weakOut, weakIn, headHit, dmg: shot?.dmg ?? null };
       }
       clear();
       // Ribbon Serpent: weaves and dives; its head can't be hurt till every ribbon segment is shot off.
@@ -10370,10 +10379,15 @@ try {
         const R = { states: r.states, dives: r.e.dives || 0 };
         if (!r.e.dead) {
           const e = r.e;
-          R.guarded = { shield: e.shield, hp: e.hp };
-          for (const part of e.mesh.userData.parts) E.damagePart(e, part, 99, part.obj.getWorldPosition(new p.pos.constructor()));
+          // Real bullets: one on the head bounces off (no hurt while ribbon is left), then each segment is shot off.
+          const at = (o) => { e.mesh.updateMatrixWorld(true); return o.getWorldPosition(new p.pos.constructor()); };
+          const shoot = (o) => { const n0 = p.bullets.length; p.fire(); for (const b of p.bullets.slice(n0)) { b.pos.copy(at(o)); b.vel.set(0, 0, 0); } G.step(1 / 30); };
+          shoot(e.mesh.userData.head);
+          R.headFirst = { hp: e.hp, dead: e.dead };
+          for (const part of e.mesh.userData.parts) for (let k = 0; k < 6 && !part.broken && !e.dead; k++) shoot(part.obj);
+          R.segsBroken = e.mesh.userData.parts.filter((x) => x.broken).length;
           step(2);
-          R.bare = { shield: e.shield, hp: e.hp, flag: !!e.bare };
+          R.bare = { hp: e.hp, flag: !!e.bare };
         }
         out.moves.ribbonSerpent = R;
       }
@@ -10421,8 +10435,8 @@ try {
     [(({ foes: { moves: { bubbleFrog: b } } }) => b.states.includes('puff') && b.blown >= 1 && b.trapped >= 1 && b.slow <= 0.5 && b.popped && b.rolledOut >= 1)(report), `new enemies: a Bubble Frog puffs and blows bubbles; one holds you slow until a barrel roll pops it (${JSON.stringify(report.foes?.moves?.bubbleFrog)})`],
     [(({ foes: { moves: { inkSquid: i } } }) => i.states.includes('jet') && i.squirts >= 1 && i.darts >= 1 && i.splat >= 1 && i.inkOn > 0.5 && i.inkOff === 0)(report), `new enemies: an Ink Squid squirts ink and jets off, fires ink darts, and its cloud splats ink over your view that wipes off (${JSON.stringify(report.foes?.moves?.inkSquid)})`],
     [(({ foes: { moves: { windupKnight: k } } }) => ['wind', 'joust', 'run'].every((s) => k.states.includes(s)) && k.jousts >= 1 && k.front === true && k.back === false && k.keyWeak)(report), `new enemies: a Wind-Up Knight winds up, jousts and runs down; its tin front turns bullets, its back and key don't (${JSON.stringify(report.foes?.moves?.windupKnight)})`],
-    [(({ foes: { moves: { jackCloud: j } } }) => ['rattle', 'out', 'back'].every((s) => j.states.includes(s)) && j.pops >= 1 && j.weakOut && j.weakIn)(report), `new enemies: a Jack-in-the-Cloud rattles, springs out and back, its head a weak spot only while out (${JSON.stringify(report.foes?.moves?.jackCloud)})`],
-    [(({ foes: { moves: { ribbonSerpent: r } } }) => r.states.includes('dive') && r.guarded?.shield === 0 && r.bare?.flag && r.bare.shield === 1 && r.bare.hp <= 4)(report), `new enemies: a Ribbon Serpent weaves and dives, and its head opens up only once every ribbon segment is shot off (${JSON.stringify(report.foes?.moves?.ribbonSerpent)})`],
+    [(({ foes: { moves: { jackCloud: j } } }) => ['rattle', 'out', 'back'].every((s) => j.states.includes(s)) && j.pops >= 1 && j.weakOut && j.weakIn && j.headHit >= 1.9 * j.dmg)(report), `new enemies: a Jack-in-the-Cloud rattles, springs out and back, its head a weak spot only while out (${JSON.stringify(report.foes?.moves?.jackCloud)})`],
+    [(({ foes: { moves: { ribbonSerpent: r } } }) => r.states.includes('rear') && r.states.includes('dive') && r.headFirst?.hp >= 900 && !r.headFirst.dead && r.segsBroken === 7 && r.bare?.flag && r.bare.hp <= 4)(report), `new enemies: a Ribbon Serpent weaves and dives, and its head opens up only once every ribbon segment is shot off (${JSON.stringify(report.foes?.moves?.ribbonSerpent)})`],
     [(({ foes: { moves: { gumballGatling: g } } }) => ['run', 'crank', 'fire'].every((s) => g.states.includes(s)) && g.fired >= 6 && g.bounced >= 1)(report), `new enemies: a Gumball Gatling runs, cranks and sprays gumballs that bounce off the ground (${JSON.stringify(report.foes?.moves?.gumballGatling)})`],
     [(({ foes: { moves: { marbleRoller: m } } }) => m.states.includes('roll') && m.states.includes('air') && m.kicks >= 1 && m.bounces >= 1)(report), `new enemies: a Marble Roller rolls, bounces and kicks itself up at you (${JSON.stringify(report.foes?.moves?.marbleRoller)})`],
     [(({ foes: q }) => q.stickers === q.kinds && q.devButtons === q.kinds && q.kinds >= 6)(report), `new enemies: each earns its sticker when shot down, and each has a dev menu button (${JSON.stringify(report.foes && { stickers: report.foes.stickers, devButtons: report.foes.devButtons, kinds: report.foes.kinds })})`],

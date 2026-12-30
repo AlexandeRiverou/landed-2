@@ -1261,7 +1261,7 @@ function animSquid(E, e, dt) {
 // Wind-Up Knight. hold/side/up: where it waits ahead of you; wind: s winding its key; joust: its charge (s, speed in
 // enemy units, at where you'll be); run: s it runs down after (wobbling, slow, its key unwinding); every: s between
 // jousts.
-export const KNIGHT = { hold: 160, side: 60, up: 12, wind: 1.2, joust: 1.6, speed: 150, run: 1.4, every: [2.5, 4], range: 340, keyMult: 2.5 };
+export const KNIGHT = { hold: 160, side: 60, up: 12, wind: 1.4, joust: 1.6, speed: 150, run: 1.4, every: [2.5, 4], range: 340, keyMult: 2.5 };
 
 function buildKnight(hat) {
   const g = new THREE.Group(), tin = new THREE.MeshPhongMaterial({ color: '#c8ccd8', emissive: '#22242c', shininess: 90, flatShading: true });
@@ -1333,6 +1333,11 @@ function animKnight(E, e, dt) {
   const spin = e.state === 'wind' ? 4 + 30 * (e.stateT / K.wind) : e.state === 'run' ? -6 : 2;
   u.key.rotation.y += spin * dt;
   u.plume.rotation.x = -0.6 + Math.sin(e.t * 6) * 0.15;
+  // The last moments of the wind-up: its lance glints and its plume flares.
+  const glint = e.state === 'wind' && e.stateT > K.wind - 0.45;
+  u.lance.scale.setScalar(glint ? 1.25 + Math.sin(e.stateT * 50) * 0.1 : 1);
+  u.plume.scale.setScalar(glint ? 1.6 : 1);
+  if (glint && Math.random() < dt * 40) { e.mesh.updateMatrixWorld(); E.G.fx.emit(u.lance.localToWorld(_b.set(0, 0, 7)), 1, { colors: ['#ffffff', '#fff3a0'], speed: 6, life: 0.3, size: 5 }); }
   look(e, e.look || e.vel, e.state === 'run' ? Math.sin(e.stateT * 9) * 0.4 : e.state === 'wind' ? Math.sin(e.stateT * 40) * 0.05 : 0);
 }
 
@@ -1377,17 +1382,23 @@ function moveJack(E, e, toP, dist, dt) {
   const f = flat(p, _b);
   const spot = () => _a.copy(p.pos).addScaledVector(f, J.ahead).addScaledVector(_c.set(-f.z, 0, f.x), rand(-J.side, J.side)).setY(p.pos.y + J.up);
   if (!e.spot) e.spot = e.pos.clone(); // where it turned up (in front of you), till you're past it
-  const past = _c.subVectors(e.pos, p.pos).dot(f) < -J.behind || dist > 500;
-  if (past && (e.state === 'idle' || e.state === 'back')) { e.spot.copy(spot()); e.moves = (e.moves || 0) + 1; }
-  toward(e, e.spot, Math.max(E.keepUp(e.def), p.speed * 1.4), J.drift, dt);
-  if (e.state === 'idle') e.vel.multiplyScalar(1);
-  else e.vel.multiplyScalar(Math.exp(-dt * 6)); // holds still while it pops
+  const ahead = _c.subVectors(e.pos, p.pos).dot(f);
+  const past = ahead < -J.behind || dist > 500;
+  // Once you're past it, it floats on ahead: up and over you (harmless on the way), then down to its new spot.
+  if (past && (e.state === 'idle' || e.state === 'back') && !e.moving) { e.spot.copy(spot()); e.moving = true; e.moves = (e.moves || 0) + 1; }
+  if (e.moving) {
+    e.contactCd = Infinity;
+    if (ahead > 20 && e.pos.distanceTo(e.spot) < 40) { e.moving = false; e.contactCd = 0; }
+  }
+  const to = e.moving && ahead < 20 ? _d.copy(e.spot).setY(Math.max(e.spot.y, p.pos.y + 30)) : e.spot;
+  toward(e, to, Math.max(E.keepUp(e.def), p.speed * 1.4), J.drift, dt);
+  if (e.state !== 'idle') e.vel.multiplyScalar(Math.exp(-dt * 6)); // holds still while it pops
   e.ext ??= 0;
   const flatD = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z), up = Math.abs(p.pos.y - e.pos.y);
   if (e.state === 'idle') {
     e.ext = 0;
     e.restT = Math.max(0, (e.restT || 0) - dt);
-    if (e.restT <= 0 && !p.dead && flatD < J.near && up < J.high && _c.subVectors(e.pos, p.pos).dot(f) > 0) {
+    if (e.restT <= 0 && !p.dead && !e.moving && flatD < J.near && up < J.high && _c.subVectors(e.pos, p.pos).dot(f) > 0) {
       next('rattle');
       // A little wind-up ditty, climbing.
       [523, 587, 659, 784].forEach((hz, k) => G.audio.tone(hz, 0.12, { type: 'triangle', vol: 0.04, delay: k * 0.15 }));
@@ -1410,7 +1421,7 @@ function moveJack(E, e, toP, dist, dt) {
   u.part.broken = e.ext < 0.3; // its head is a weak spot only out of the box
   // The punch: the glove's reach along its aim.
   if ((e.state === 'out') && !e.landed && !p.dead) {
-    const glove = _a.copy(e.pos).addScaledVector(e.aim, J.reach * e.ext * (e.mesh.scale.x || 1));
+    const glove = _a.copy(e.pos).addScaledVector(e.aim, J.reach * e.ext); // (the spring is drawn this long, whatever its size)
     if (glove.distanceTo(p.pos) < J.hit * (p.sizeScale || 1)) {
       e.landed = true; e.punches = (e.punches || 0) + 1;
       p.damage(J.dmg);
@@ -1437,7 +1448,7 @@ function animJack(E, e, dt) {
 // Ribbon Serpent. segs: ribbon segments behind its head (each takes segHp hits); gap: s of its path between them;
 // orbit: m round you it weaves at (ahead m in front), weave: how wide its wiggle; speed as × your speed; dive: every s it
 // lunges through your path; headHp: the head's hit points once every segment is gone.
-export const RIBBON = { segs: 7, segHp: 2, gap: 0.12, ahead: 90, orbit: 70, weave: 25, dive: [4, 6], diveT: 1.4, headHp: 4 };
+export const RIBBON = { segs: 7, segHp: 2, gap: 0.12, ahead: 90, orbit: 70, weave: 25, dive: [4, 6], rear: 0.5, diveT: 1.4, headHp: 4 };
 
 function buildRibbon(hat) {
   const g = new THREE.Group(), silk = ['#ff6ad0', '#ffd23a', '#7ad8ff', '#a87aff'];
@@ -1468,10 +1479,15 @@ function moveRibbon(E, e, toP, dist, dt) {
   const next = (s) => { e.state = s; e.stateT = 0; };
   e.trail ||= [];
   const left = u.parts.filter((x) => !x.broken).length;
-  // The head can't be hurt while ribbon is left behind it.
-  if (left > 0) { e.hp = 999; e.shield = 0; } else if (!e.bare) { e.bare = true; e.hp = R.headHp; e.shield = 1; news(E, 'ribbonBare', 'All the ribbon\'s gone! Now the Ribbon Serpent\'s head can be hit.', 'good', 30); }
+  // The head can't be hurt while ribbon is left behind it (it shrugs hits off; the ribbon takes them).
+  if (left > 0) e.hp = 999; else if (!e.bare) { e.bare = true; e.hp = R.headHp; news(E, 'ribbonBare', 'All the ribbon\'s gone! Now the Ribbon Serpent\'s head can be hit.', 'good', 30); }
   const f = flat(p, _b);
-  if (e.state === 'dive') {
+  if (e.state === 'rear') {
+    // Rearing back, glowing: it's about to lunge.
+    e.vel.multiplyScalar(Math.exp(-dt * 5));
+    if (Math.random() < dt * 30) G.fx.emit(e.pos, 1, { colors: ['#ffffff', '#ff9ad0', '#ffd23a'], speed: 8, life: 0.4, size: 5 });
+    if (e.stateT >= R.rear) { next('dive'); G.audio.tone(600, 0.4, { type: 'sine', vol: 0.05, slide: -300 }); }
+  } else if (e.state === 'dive') {
     toward(e, _a.copy(p.pos).addScaledVector(p.forward, p.speed * 0.5), E.chase(d) * 1.7, 3, dt);
     if (e.stateT >= R.diveT) { next('idle'); e.cd = rand(...R.dive); }
   } else {
@@ -1479,7 +1495,7 @@ function moveRibbon(E, e, toP, dist, dt) {
     _a.copy(p.pos).addScaledVector(f, R.ahead).add(_c.set(Math.cos(a) * R.orbit, Math.sin(a * 2) * R.weave * 0.5, Math.sin(a) * R.orbit * 0.6));
     toward(e, _a, E.keepUp(d) * 1.3, 1.6, dt);
     e.cd -= dt;
-    if (e.cd <= 0 && dist < 300 && !p.dead) { next('dive'); e.dives = (e.dives || 0) + 1; G.audio.tone(600, 0.4, { type: 'sine', vol: 0.05, slide: -300 }); }
+    if (e.cd <= 0 && dist < 300 && !p.dead) { next('rear'); e.dives = (e.dives || 0) + 1; G.audio.tone(900, R.rear, { type: 'triangle', vol: 0.04, slide: 400 }); }
   }
   // Its path, for the ribbon to follow.
   e.trail.unshift(e.pos.clone());
@@ -1492,7 +1508,9 @@ function animRibbon(E, e, dt) {
   e.mesh.rotation.set(0, 0, 0);
   e.mesh.updateMatrixWorld();
   const sc = e.mesh.scale.x || 1;
-  if (e.vel.lengthSq() > 1) u.head.lookAt(_a.copy(e.pos).add(e.vel));
+  if (e.state === 'rear') u.head.lookAt(E.G.player.pos);
+  else if (e.vel.lengthSq() > 1) u.head.lookAt(_a.copy(e.pos).add(e.vel));
+  u.head.scale.setScalar(e.state === 'rear' ? 1.2 + Math.sin(e.stateT * 40) * 0.05 : 1);
   u.segs.forEach((s, k) => {
     const at = tr[Math.min(tr.length - 1, (k + 1) * step)] || e.pos;
     s.position.copy(at).sub(e.pos).divideScalar(sc);
@@ -1504,7 +1522,7 @@ function animRibbon(E, e, dt) {
 
 // Gumball Gatling. ahead: m in front of you it runs to (on the ground); crank: s it cranks (clicks, its globe
 // glows); burst of shots gumballs gap s apart (speed, spread, dmg, bouncing bounces times off the ground); every.
-export const GUMBALL = { ahead: 140, run: 52, crank: 1, shots: 6, gap: 0.12, speed: 75, spread: 0.08, dmg: 7, g: 22, bounces: 2, every: [2.5, 3.5], range: 330 };
+export const GUMBALL = { ahead: 140, run: 52, crank: 1, shots: 6, gap: 0.12, speed: 75, spread: 0.08, dmg: 5, g: 22, bounces: 2, every: [2.5, 3.5], range: 330 };
 
 const GUMBALL_MID = 5; // its middle (the enemy's position) over its feet
 function buildGumball(hat) {
@@ -1550,7 +1568,7 @@ function moveGumball(E, e, toP, dist, dt) {
       e.gapT = M.gap; e.left--;
       e.mesh.updateMatrixWorld(true);
       const from = e.mesh.userData.barrel.getWorldPosition(new THREE.Vector3());
-      const t = dist / M.speed, aim = _a.copy(p.pos).addScaledVector(p.forward, p.speed * t * 0.7).sub(from).normalize().applyAxisAngle(Y, rand(-M.spread, M.spread));
+      const t = dist / M.speed, aim = _a.copy(p.pos).addScaledVector(p.forward, p.speed * t * E.leadK()).sub(from).normalize().applyAxisAngle(Y, rand(-M.spread, M.spread));
       aim.y += M.g * t * 0.5 / M.speed;
       const s = E.fireOrb(from, aim, M.speed, M.dmg, ['#ff4a8a', '#3ab0ff', '#7ad84a', '#ffd23a', '#a87aff'][e.left % 5], 0.8);
       s.g = M.g; s.noGround = true; s.bounces = 0;
@@ -1572,7 +1590,7 @@ function moveGumball(E, e, toP, dist, dt) {
     const at = _a.copy(p.pos).addScaledVector(f, M.ahead).sub(e.pos).setY(0);
     if (at.lengthSq() > 25) { e.pos.addScaledVector(at.normalize(), M.run * dt); (e.dir ||= new THREE.Vector3(0, 0, 1)).lerp(at, 1 - Math.exp(-dt * 4)).normalize(); }
     e.cd = (e.cd ?? 1) - dt;
-    if (e.cd <= 0 && dist < M.range && !p.dead) { next('crank'); news(E, 'gumball', 'A Gumball Gatling! When it cranks its handle, a burst of bouncy gumballs is coming.', 'warn', 30); }
+    if (e.cd <= 0 && dist < M.range && !p.dead && _c.subVectors(e.pos, p.pos).dot(f) > 0) { next('crank'); news(E, 'gumball', 'A Gumball Gatling! When it cranks its handle, a burst of bouncy gumballs is coming.', 'warn', 30); }
   }
   e.pos.y = ground(G, e.pos.x, e.pos.z) - 0.3 + GUMBALL_MID * (e.mesh.scale.x || 1);
 }
@@ -1630,7 +1648,8 @@ function moveMarble(E, e, toP, dist, dt) {
   // A kick up at you, off the ground (rolling or mid-bounce).
   const kick = () => {
     const flatD = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-    if (e.cd > 0 || flatD > M.near || p.dead || p.pos.y < e.pos.y - 5) return false;
+    if (e.cd > 0 || flatD > M.near || p.dead || p.pos.y < e.pos.y - 5 || p.pos.y > e.pos.y + 120) return false;
+    if (_c.subVectors(e.pos, p.pos).dot(flat(p, _d)) < 0) return false; // never at your back
     e.cd = rand(...M.kick);
     const T = M.air, tgt = _a.copy(p.pos).addScaledVector(p.forward, p.speed * T * M.lead);
     v.subVectors(tgt, e.pos).multiplyScalar(1 / T); v.y += 0.5 * M.g * T;
@@ -1696,8 +1715,8 @@ export const FOES = {
   bubbleFrog: F({ hp: 4, radius: 5, dmg: 12, speed: 46, make: own(buildFrog), move: moveFrog, anim: animFrog, score: 130, weight: 1.5, max: 2, lands: ['Tropical Archipelago', 'Sunken Reef'], name: 'Bubble Frog', intro: 'A Bubble Frog! When its cheeks puff up, bubbles are coming. One that catches you holds you still. Roll to pop out.' }),
   inkSquid: F({ hp: 4, radius: 5, dmg: 12, speed: 50, make: own(buildSquid), move: moveSquid, anim: animSquid, score: 140, weight: 1.5, max: 2, lands: ['Sunken Reef', 'Gas Giant'], name: 'Ink Squid', intro: 'An Ink Squid! Get close and it squirts ink and jets off. Fly through the cloud and you\'ll see spots.' }),
   windupKnight: F({ hp: 6, radius: 5, dmg: 20, speed: 48, make: own(buildKnight), move: moveKnight, anim: animKnight, score: 160, weight: 1.5, max: 2, lands: ['Princess Kingdom', 'Cloud Kingdom'], name: 'Wind-Up Knight', intro: 'A Wind-Up Knight! When its key spins up and ticks, it jousts. Its tin front bounces bullets: get behind it, or hit it while it runs down.' }),
-  jackCloud: F({ hp: 5, radius: 5, dmg: 12, speed: 40, make: own(buildJack), move: moveJack, anim: animJack, score: 150, weight: 1.5, max: 2, lands: ['Cloud Kingdom', 'Sky Islands'], name: 'Jack-in-the-Cloud', intro: 'A Jack-in-the-Cloud! A rattling box is about to spring a punch. Its head takes double damage while it\'s out.' }),
-  ribbonSerpent: F({ hp: 999, radius: 4, dmg: 16, speed: 52, make: own(buildRibbon), move: moveRibbon, anim: animRibbon, score: 220, weight: 1.1, max: 1, reach: 70, scale: 1, lands: ['Princess Kingdom', 'Sky Islands'], name: 'Ribbon Serpent', intro: 'A Ribbon Serpent! Its head can\'t be hurt until you\'ve shot off all the ribbon behind it.' }),
+  jackCloud: F({ hp: 5, radius: 5, dmg: 12, speed: 40, make: own(buildJack), move: moveJack, anim: animJack, score: 150, weight: 1.5, max: 2, reach: 55, scale: 1, lands: ['Cloud Kingdom', 'Sky Islands'], name: 'Jack-in-the-Cloud', intro: 'A Jack-in-the-Cloud! A rattling box is about to spring a punch. Its head takes double damage while it\'s out.' }),
+  ribbonSerpent: F({ hp: 999, radius: 4, dmg: 16, speed: 52, make: own(buildRibbon), move: moveRibbon, anim: animRibbon, score: 220, weight: 1.1, max: 1, reach: 90, scale: 1, lands: ['Princess Kingdom', 'Sky Islands'], name: 'Ribbon Serpent', intro: 'A Ribbon Serpent! Its head can\'t be hurt until you\'ve shot off all the ribbon behind it.' }),
   gumballGatling: F({ hp: 7, radius: 5, dmg: 14, speed: 0, make: own(buildGumball), move: moveGumball, anim: animGumball, score: 150, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 8, lands: ['Candy Kingdom'], name: 'Gumball Gatling', intro: 'A Gumball Gatling! When it cranks its handle, it sprays bouncy gumballs. Very sweet. Very rude.' }),
   marbleRoller: F({ hp: 6, radius: 5, dmg: 20, speed: 0, make: own(buildMarble), move: moveMarble, anim: animMarble, score: 150, weight: 1.6, max: 2, vent: true, hop: true, lands: ['Blockland'], name: 'Marble Roller', intro: 'A Marble Roller! It bounces off everything and kicks itself up at you. Pinball, but you are the ball. Wait, no, it is.' }),
 };
