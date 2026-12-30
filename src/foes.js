@@ -1707,8 +1707,6 @@ export function foeClear(E) {
 
 // =====================================================================================================================
 // Batch 4.
-// - Pong Paddles (Neon Grid): two neon paddles stand across your path ahead and bat a glowing ball back and forth,
-//   faster each hit. Fly through between hits, or shoot both paddles down.
 // - Magnet Bot (Metropolis, Blockland): a boxy robot that charges its horseshoe magnet, then pulls your plane towards
 //   its spiky self. Its magnet glows while it pulls: that's its weak spot. Boost or turn away.
 // - Alarm Clock Bomber (Metropolis, Stratosphere): flies above you ringing louder and louder, then drops ticking bells
@@ -1717,82 +1715,6 @@ export function foeClear(E) {
 //   up beside you with a "Boo!".
 // - Pumpkin Hopper (Haunted Hollow, Autumn Woods): a jack-o'-lantern on vine legs that hops along the ground and lobs
 //   glowing seeds at where you'll be. Hurt it and its lid pops off: it gets cross and faster.
-
-// Pong Paddles. ahead: m in front of you the court stands (across your path, width wide m), behind: once you're this
-// far past it, it zips on ahead (zip s); speed: the ball's speed (enemy units) to start, up by faster each hit (to
-// top); r: m round the ball that hits you, dmg; paddleHp: hits to break a paddle (both: it's beaten).
-export const PONG = { ahead: 240, wide: 70, behind: 30, zip: 1.6, speed: 60, faster: 10, top: 130, r: 5, dmg: 14, paddleHp: 3 };
-
-function buildPong(hat) {
-  const g = new THREE.Group(), neonA = basic('#ff3ad0'), neonB = basic('#3af4ff'), frame = lam('#1a1a3a', { emissive: '#0a0a2a' });
-  const paddles = [-1, 1].map((sd) => {
-    const p = new THREE.Group(); p.position.x = sd * PONG.wide / 2; g.add(p);
-    add(p, Box(2, 14, 2), frame);
-    add(p, Box(2.3, 13, 0.5), sd < 0 ? neonA : neonB, { z: 1.1 });
-    add(p, Box(2.3, 13, 0.5), sd < 0 ? neonA : neonB, { z: -1.1 });
-    eyes(p, 0.5, 4.5, 1.4, 0.4, '#ffffff', '#1a1a3a');
-    brows(p, 0.5, 5.2, 1.5, 0.5, 0.5, '#ffffff');
-    return p;
-  });
-  const ball = add(g, Box(2.6, 2.6, 2.6), basic('#ffffff'));
-  const glow = add(ball, Sph(2.6, 8, 6), basic('#fff6a0', { transparent: true, opacity: 0.35, depthWrite: false }));
-  // A dashed net line between them, faint.
-  for (let k = 0; k < 7; k++) add(g, Box(0.4, 0.4, 3), basic('#6a6aff', { transparent: true, opacity: 0.4 }), { y: -9, z: (k - 3) * 5 });
-  g.userData.parts = paddles.map((pd, k) => ({ obj: pd, r: 6, mult: 1, hp: PONG.paddleHp, name: 'paddle' }));
-  Object.assign(g.userData, { paddles, ball, glow });
-  if (hat) partyHat(paddles[0], 7.6);
-  return g;
-}
-function movePong(E, e, toP, dist, dt) {
-  const G = E.G, p = G.player, P = PONG, u = e.mesh.userData;
-  const f = flat(p, _b);
-  e.vel.set(0, 0, 0);
-  const spot = () => _a.copy(p.pos).addScaledVector(f, P.ahead).setY(p.pos.y);
-  if (!e.court) { e.court = { across: new THREE.Vector3(-f.z, 0, f.x), at: e.pos.clone(), x: 0, dir: 1, speed: P.speed, y: 0 }; }
-  const C = e.court;
-  // Past it: it zips on ahead (and turns across your new heading).
-  const ahead = _c.subVectors(e.pos, p.pos).dot(f);
-  if ((ahead < -P.behind || dist > 520) && !e.zipT) { e.zipT = P.zip; C.to = spot().clone(); C.across.set(-f.z, 0, f.x); e.zips = (e.zips || 0) + 1; G.audio.tone(800, 0.3, { type: 'square', vol: 0.04, slide: 600 }); }
-  if (e.zipT > 0) { e.zipT -= dt; C.at.lerp(C.to, 1 - Math.exp(-dt * 3)); if (e.zipT <= 0) e.zipT = 0; }
-  C.at.y = Math.max(C.at.y, ground(G, C.at.x, C.at.z, C.at.y) + 12); // never in a hill
-  e.pos.copy(C.at);
-  const left = u.parts.filter((x) => !x.broken).length;
-  if (left === 0) { e.hp = 0; return; } // both paddles down: beaten
-  e.hp = 999;
-  // The ball: back and forth between the paddles (across your path), at about your height, faster each hit.
-  const half = P.wide / 2 - 2;
-  C.x += C.dir * C.speed * dt;
-  if (Math.abs(C.x) >= half) {
-    C.x = Math.sign(C.x) * half;
-    const side = C.x > 0 ? 1 : 0, paddle = u.parts[side];
-    if (!paddle.broken) { C.dir = -C.dir; C.speed = Math.min(P.top, C.speed + P.faster); e.rallies = (e.rallies || 0) + 1; G.audio.tone(side ? 660 : 440, 0.06, { type: 'square', vol: 0.05 }); }
-    else { C.x = 0; C.dir = -C.dir; } // that side's paddle is gone: a fresh serve from the middle
-  }
-  C.y += ((p.pos.y - e.pos.y) * 0.9 - C.y) * (1 - Math.exp(-dt * 1.5)); // the rally drifts to your height
-  (e.ball ||= new THREE.Vector3()).copy(e.pos).addScaledVector(C.across, C.x).setY(e.pos.y + C.y);
-  // The ball gets you (once a pass).
-  e.ballCd = Math.max(0, (e.ballCd || 0) - dt);
-  if (e.ballCd <= 0 && !p.dead && e.ball.distanceTo(p.pos) < P.r + 4 * (p.sizeScale || 1)) {
-    e.ballCd = 1; e.hits = (e.hits || 0) + 1;
-    p.damage(P.dmg);
-    G.fx.emit(e.ball, 20, { colors: ['#ffffff', '#ff3ad0', '#3af4ff'], speed: 25, life: 0.5, size: 5 });
-    news(E, 'pong', 'Pong! Time your pass between hits, or shoot both paddles.', 'bad', 20);
-  }
-  e.contactCd = Infinity; // its middle is empty air: only the ball hurts
-}
-function animPong(E, e, dt) {
-  const u = e.mesh.userData, C = e.court;
-  if (!C) return;
-  e.mesh.lookAt(_a.copy(e.pos).add(_b.set(C.across.z, 0, -C.across.x)));
-  e.mesh.rotateY(PI); // faces you, its x axis along across
-  // Paddles follow the ball up and down a little; the ball is drawn in the court's own space.
-  const ballY = C.y / (e.mesh.scale.x || 1);
-  u.paddles.forEach((pd, k) => { pd.position.y += (ballY * 0.8 - pd.position.y) * (1 - Math.exp(-dt * 4)); pd.rotation.z = Math.sin(e.t * 3 + k) * 0.05; });
-  u.ball.position.set(C.x / (e.mesh.scale.x || 1), ballY, 0);
-  u.ball.rotation.x += dt * 5; u.ball.rotation.y += dt * 7;
-  u.glow.scale.setScalar(1 + (C.speed - PONG.speed) / 80);
-  if (Math.random() < dt * 30) { e.mesh.updateMatrixWorld(); E.G.fx.emit(u.ball.getWorldPosition(_a), 1, { colors: ['#ffffff', '#fff6a0'], speed: 2, life: 0.4, size: 4 }); }
-}
 
 // Magnet Bot. hold/side: where it hovers (it charges once it's ready m ahead of you); charge: s its magnet charges (crackles, glows); pull: s it pulls you (m/s
 // towards it, capped at cap), zapping you (zap) if it reels you in within zapR m; every: s between pulls; magnetMult: damage on its magnet while it's lit.
@@ -2552,7 +2474,7 @@ function animImp(E, e, dt) {
 // ground foe left behind holds its fire, and once it's far behind (gone m) or has been behind for giveUp s, it
 // quietly goes (new ones come up ahead).
 // def.tail: its own tail s (the Peekaboo Ghost's creep from behind is the point of it, up to a limit); def.selfFront:
-// one that puts itself back in front on its own (Pong Paddles, Hiccup Imp, Moon Mole, Yo-Yo Spider).
+// one that puts itself back in front on its own (Hiccup Imp, Moon Mole, Yo-Yo Spider).
 export const FRONT = { tail: 3, swing: 8, ahead: 130, side: 35, up: 8, fastK: 2.4, ahead2: 0.35, gone: 350, giveUp: 8 };
 export function foeFront(E, e, toP, dist, dt) {
   const G = E.G, p = G.player, F = FRONT, d = e.def;
@@ -2601,7 +2523,6 @@ export const FOES = {
   ribbonSerpent: F({ hp: 999, radius: 4, dmg: 16, speed: 52, make: own(buildRibbon), move: moveRibbon, anim: animRibbon, score: 220, weight: 1.1, max: 1, reach: 90, scale: 1, lands: ['Princess Kingdom', 'Sky Islands'], name: 'Ribbon Serpent', intro: 'A Ribbon Serpent! Its head can\'t be hurt until you\'ve shot off all the ribbon behind it.' }),
   gumballGatling: F({ hp: 7, radius: 5, dmg: 14, speed: 0, make: own(buildGumball), move: moveGumball, anim: animGumball, score: 150, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 8, lands: ['Candy Kingdom'], name: 'Gumball Gatling', intro: 'A Gumball Gatling! When it cranks its handle, it sprays bouncy gumballs. Very sweet. Very rude.' }),
   marbleRoller: F({ hp: 6, radius: 5, dmg: 20, speed: 0, make: own(buildMarble), move: moveMarble, anim: animMarble, score: 150, weight: 1.6, max: 2, vent: true, hop: true, lands: ['Blockland'], name: 'Marble Roller', intro: 'A Marble Roller! It bounces off everything and kicks itself up at you. Pinball, but you are the ball. Wait, no, it is.' }),
-  pongPaddles: F({ hp: 999, radius: 4, dmg: 14, speed: 0, make: own(buildPong), move: movePong, anim: animPong, selfFront: true, score: 160, weight: 1.5, max: 1, hop: true, reach: 50, scale: 1, lands: ['Neon Grid'], name: 'Pong Paddles', intro: 'Pong Paddles! They bat a glowing ball across your path, faster each hit. Time your pass, or shoot both paddles down.' }),
   magnetBot: F({ hp: 6, radius: 5, dmg: 16, speed: 46, make: own(buildMagnet), move: moveMagnet, anim: animMagnet, score: 150, weight: 1.5, max: 2, lands: ['Metropolis', 'Blockland'], name: 'Magnet Bot', intro: 'A Magnet Bot! When its magnet glows, it pulls you in towards its spikes. Turn away, or hit the glowing magnet for double damage.' }),
   alarmClock: F({ hp: 6, radius: 5, dmg: 12, speed: 50, make: own(buildClock), move: moveClock, anim: animClock, score: 150, weight: 1.5, max: 2, lands: ['Metropolis', 'Stratosphere'], name: 'Alarm Clock Bomber', intro: 'An Alarm Clock Bomber! When it rings, ticking bells are coming. Hit it twice while it rings to snooze it.' }),
   peekabooGhost: F({ hp: 5, radius: 5, dmg: 12, speed: 44, make: own(buildGhost), move: moveGhost, anim: animGhost, tail: 7, score: 150, weight: 1.6, max: 2, lands: ['Haunted Hollow'], name: 'Peekaboo Ghost', intro: 'A Peekaboo Ghost! It hides when you look at it and sneaks up when you don\'t. Keep it in your sights.' }),
@@ -2633,7 +2554,6 @@ export const FOE_STICKERS = {
   ribbonSerpent: ['🎀', 'All tied up in knots.', 'Weaves through pink skies and floating islands.'],
   gumballGatling: ['🍭', 'Out of gumballs. Out of luck.', 'Runs about somewhere sugary on funny legs.'],
   marbleRoller: ['🎱', 'Bounced once too often.', 'Rolls about where everything is a block.'],
-  pongPaddles: ['🏓', 'Game, set, match.', 'Rallies across the sky where everything glows.'],
   magnetBot: ['🧲', 'Pulled itself to pieces.', 'Hums over tall towers and blocky streets.'],
   alarmClock: ['⏰️', 'Snoozed for good.', 'Rings over busy cities and high, thin air.'],
   peekabooGhost: ['👻', 'Peekaboo. Found you.', 'Hides when you look, where the trees are spooky.'],
