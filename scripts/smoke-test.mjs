@@ -10338,6 +10338,7 @@ try {
         let c = E.foeState?.ink?.[0];
         if (!c && !r.e.dead) { r.e.inkCd = 0; for (let k = 0; k < 60 && !(c = E.foeState?.ink?.[0]); k++) { r.e.pos.copy(ahead(40)); lift(); G.step(1 / 30); } }
         if (c) {
+          c.hit = false; // (you may have flown through this one already, above: this time it's the splat that's measured)
           p.pos.copy(c.at);
           G.step(1 / 30);
           const el = document.getElementById('foe-ink');
