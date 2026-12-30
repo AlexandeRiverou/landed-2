@@ -15,7 +15,7 @@ import { MEGA, TINY } from './powerups.js';
 import { MOVES as BOSS_MOVES, Hazards, guardStep, animateBoss, endMoves, dropBoss, daze } from './bossmoves.js';
 import { SWARM } from './mutators.js';
 import { makeAce, flyAce } from './aces.js';
-import { FOES, FOE_SWARMS, FOE_SMALL, foeDice } from './foes.js';
+import { FOES, FOE_SWARMS, FOE_SMALL, foeDice, foeTick, foeClear } from './foes.js';
 
 export const TYPES = {
   drone: { hp: 2, radius: 5, dmg: 18, speed: 38, make: makeDrone, score: 50, minScore: 0, weight: 3, kamikaze: true, name: 'Angry Drone' },
@@ -1122,7 +1122,7 @@ export class Enemies {
     for (const s of this.shots) this.G.scene.remove(s.mesh);
     this.shots.length = 0;
     this.hazards.clear(); // boss warnings vanish unfired
-    this.foeState = {}; // foes.js: a Dust Bunny pack's merge, the last Dust Ball
+    foeClear(this); // foes.js: a pack's merge, a bubble you're held in, ink clouds (and the ink on your view)
   }
 
   spawn(type, pos, opts = {}) {
@@ -1494,6 +1494,7 @@ export class Enemies {
     // Faster mending only while it has lost you or is coming back: shadowing you from its standoff isn't a rest.
     this.breather = bosses.length > 0 && bosses.every((e) => (e.planet ? e.planet.far : e.chase === 'loose' || e.chase === 'catch')); // a planet: you're out of its range
     this.updateShots(dt);
+    if (this.foeState) foeDice(() => foeTick(this, dt)); // foes.js: a Bubble Frog's bubble round you, Ink Squid clouds
     this.hazards.update(dt);
   }
 
@@ -2262,6 +2263,7 @@ export class Enemies {
       } else if (hit) {
         const h0 = p.health;
         p.damage(s.dmg);
+        if (s.onHit && !p.dodging) foeDice(() => s.onHit(s, p.health < h0 || p.god)); // foes.js: a Bubble Frog's bubble holds you (if it hurt)
         // Glacierra's shards also frost part of your boost tank (only when they actually hurt).
         if (s.frost && p.health < h0) {
           p.boost = Math.max(0, p.boost - s.frost);
@@ -2364,6 +2366,7 @@ export class Enemies {
         const bit = this.spawn(type, e.pos.clone().add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { quest: e.quest });
         bit.wave = e.wave; // a wave's rock: its pebbles belong to the wave too (not to its roster)
         bit.fromSplit = true; // (Dust Bunnies out of a Dust Ball never roll up again, foes.js)
+        bit.splitGen = (e.splitGen || 0) + 1; // (Lava Blobs merge back once, foes.js)
         bit.vel.set(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).setLength(rand(35, 50));
       }
     }
