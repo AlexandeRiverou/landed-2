@@ -10148,7 +10148,9 @@ try {
   // Beetle's boomerang flies out, comes back round and goes home (or breaks when shot); a Pogo Cactus coils, bounces and
   // sprays needles at the top. Batch 4: Pong Paddles rally faster and fall with both paddles; a Magnet Bot pulls you in; an
   // Alarm Clock Bomber's bells burst (unless snoozed); a Peekaboo Ghost hides when seen and BOOs from behind; a Pumpkin
-  // Hopper lobs seeds and gets cross when hurt. Every kind has a sticker and a dev menu button.
+  // Hopper lobs seeds and gets cross when hurt. Batch 5: a Moon Mole digs, rumbles and bursts up; a Gravity Hopper's
+  // tongue reels you in (a roll frees you); a Patch-Up Hummingbird heals the hurt; a Hiccup Imp teleports and sparks.
+  // None stays on your tail (FRONT in foes.js). Every kind has a sticker and a dev menu button.
   const foes = {};
   {
     const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
@@ -10462,7 +10464,62 @@ try {
       {
         const r = fly('pumpkinHopper', () => ahead(160), 30 * 10);
         const m = out.moves.pumpkinHopper = { states: r.states, hops: r.e.hops || 0, lobs: r.e.lobs || 0 };
-        if (!r.e.dead) { r.e.hp = 3; step(5); m.crossed = !!r.e.crossed; m.lidUp = r.e.mesh.userData.lid.position.y > 3; }
+        clear();
+        const h = E.spawn('pumpkinHopper', ahead(120)); h.hp = 3; step(5);
+        m.crossed = !!h.crossed; m.lidUp = h.mesh.userData.lid.position.y > 3;
+      }
+      clear();
+      // Moon Mole: digs after your shadow (out of reach), rumbles, bursts up throwing rocks, falls back, digs in again.
+      {
+        let hidden = false, rocks = 0;
+        const fireOrb = E.fireOrb;
+        E.fireOrb = function (...a) { rocks++; return fireOrb.apply(this, a); };
+        const r = fly('moonMole', () => ahead(120), 30 * 10, (e) => { if (e.state === 'dig') hidden ||= e.shield === 0 && !e.mesh.userData.body.visible; });
+        E.fireOrb = fireOrb;
+        out.moves.moonMole = { states: r.states, bursts: r.e.bursts || 0, rocks, hidden };
+      }
+      clear();
+      // Gravity Hopper: hops about, its throat glows, its tongue shoots and catches you and reels you in; a roll frees you.
+      {
+        let pulled = 0, rolled = false;
+        const r = fly('gravityHopper', () => ahead(80), 30 * 10, (e) => {
+          if (e.state === 'grab') { if (p.gust.lengthSq() > 4) pulled++; if (e.stateT > 0.6 && !rolled) { rolled = true; p.startManeuver('left'); } }
+        });
+        out.moves.gravityHopper = { states: r.states, grabs: r.e.grabs || 0, pulled, breaks: r.e.breaks || 0 };
+      }
+      clear();
+      // Patch-Up Hummingbird: finds a hurt enemy and patches it back up.
+      {
+        into('Meadowlands'); lift();
+        const w = E.spawn('pinwheelWasp', ahead(160, 10)); w.hp = 1; w.cd = 1e9;
+        const h = E.spawn('patchHummer', ahead(110));
+        const seen = new Set();
+        let top = 1;
+        step(30 * 8, () => { seen.add(h.state); if (!w.dead) top = Math.max(top, w.hp); });
+        out.moves.patchHummer = { states: [...seen], patches: h.patches || 0, waspHp: top, full: FOES.pinwheelWasp.hp };
+      }
+      clear();
+      // Hiccup Imp: a smoke puff shows where it pops up; it vanishes, pops out there (hic!) and fires a spark.
+      {
+        let puffShown = false, gone = false;
+        const r = fly('hiccupImp', () => ahead(90), 30 * 8, (e) => {
+          if (e.state === 'puff') puffShown ||= e.mesh.userData.puff.visible;
+          if (e.state === 'gone') gone ||= !e.mesh.userData.body.visible && e.shield === 0;
+        });
+        out.moves.hiccupImp = { states: r.states, hops: r.e.hops || 0, fired: r.e.fired || 0, puffShown, gone };
+      }
+      clear();
+      // Never stuck on your tail (your guns only fire forward): a flyer left behind you swings back out in front; a
+      // ground one left behind gives up and goes.
+      {
+        into('Meadowlands'); lift();
+        const w = E.spawn('pinwheelWasp', ahead(-140, 10)); w.cd = 1e9;
+        let inFront = false;
+        step(30 * 9, () => { const d = w.pos.clone().sub(p.pos); inFront ||= d.dot(p.forward) / d.length() > 0.5; });
+        into('Autumn Woods'); lift();
+        const h = E.spawn('pumpkinHopper', ahead(-150));
+        step(30 * 11);
+        out.front = { swings: w.swings || 0, inFront, groundGone: !E.list.includes(h) };
       }
       clear();
       // Shot down, each earns its sticker; each has a sticker page and a dev menu button.
@@ -10504,6 +10561,11 @@ try {
     [(({ foes: { moves: { alarmClock: c } } }) => c.states.includes('ring') && c.drops >= 1 && c.bursts >= 1 && c.snoozed >= 1 && c.snoozeDrops === 0 && c.afterSnooze === 0)(report), `new enemies: an Alarm Clock Bomber rings, then drops ticking bells that burst; two hits while it rings snooze it (${JSON.stringify(report.foes?.moves?.alarmClock)})`],
     [(({ foes: { moves: { peekabooGhost: g } } }) => g.shyStates.includes('shy') && g.faint < 0.5 && g.shyBoos === 0 && g.states.includes('creep') && g.states.includes('peek') && g.boos >= 1)(report), `new enemies: a Peekaboo Ghost fades when you look at it, and creeps up from behind, giggles, then pops out (${JSON.stringify(report.foes?.moves?.peekabooGhost)})`],
     [(({ foes: { moves: { pumpkinHopper: h } } }) => h.states.includes('sit') && h.states.includes('hop') && h.hops >= 3 && h.lobs >= 1 && h.crossed && h.lidUp)(report), `new enemies: a Pumpkin Hopper hops along the ground and lobs seeds; hurt, its lid pops off and it gets cross (${JSON.stringify(report.foes?.moves?.pumpkinHopper)})`],
+    [(({ foes: { moves: { moonMole: m } } }) => ['dig', 'rumble', 'rise', 'fall'].every((s) => m.states.includes(s)) && m.bursts >= 1 && m.rocks >= 8 && m.hidden)(report), `new enemies: a Moon Mole digs after your shadow out of reach, rumbles, bursts up throwing rocks and falls back (${JSON.stringify(report.foes?.moves?.moonMole)})`],
+    [(({ foes: { moves: { gravityHopper: h } } }) => ['throat', 'tongue', 'grab'].every((s) => h.states.includes(s)) && h.grabs >= 1 && h.pulled >= 5 && h.breaks >= 1)(report), `new enemies: a Gravity Hopper's throat glows, its tongue catches you and reels you in, and a roll breaks free (${JSON.stringify(report.foes?.moves?.gravityHopper)})`],
+    [(({ foes: { moves: { patchHummer: h } } }) => h.states.includes('patch') && h.patches >= 1 && h.waspHp >= 3 && h.waspHp <= h.full)(report), `new enemies: a Patch-Up Hummingbird flies to a hurt enemy and patches it up, never past full (${JSON.stringify(report.foes?.moves?.patchHummer)})`],
+    [(({ foes: { moves: { hiccupImp: i } } }) => ['puff', 'gone', 'pop'].every((s) => i.states.includes(s)) && i.hops >= 2 && i.fired >= 2 && i.puffShown && i.gone)(report), `new enemies: a Hiccup Imp shows a puff where it'll pop up, vanishes, pops out and sparks (${JSON.stringify(report.foes?.moves?.hiccupImp)})`],
+    [(({ foes: { front: f } }) => f.swings >= 1 && f.inFront && f.groundGone)(report), `new enemies: none sits on your tail where your guns can't reach: a flyer behind you swings back out in front, a ground one gives up (${JSON.stringify(report.foes?.front)})`],
     [(({ foes: q }) => q.stickers === q.kinds && q.devButtons === q.kinds && q.kinds >= 6)(report), `new enemies: each earns its sticker when shot down, and each has a dev menu button (${JSON.stringify(report.foes && { stickers: report.foes.stickers, devButtons: report.foes.devButtons, kinds: report.foes.kinds })})`],
     [(({ babies: q }) => q && q.offInTests === true && q.hidesItself && Math.abs(q.onGround - 1.6) < 1 && q.alive && q.joined === 'following' && q.joinPts >= 20 && q.nest >= 950 && q.mamaFlies && q.keepsUp > 0 && q.keepsUp < 40 && q.lost === 'lost' && q.chipLost && q.back === 'following' && q.home === 'home' && q.homePts >= 150 && q.coin === 1 && q.flewOff && q.second?.[0] === 'home' && q.second?.[1] === 1 && q.third?.[0] === 'home' && q.third?.[1] === 0 && q.flightCoins === 2 && q.spaceFloats && q.zoneTakes && q.reset)(report), `lost baby planes: one hides by itself in a land (on the ground, or floating where there's no ground), alive while it waits; flying close makes it join (+20) and puts its nest about 1000+ m off with mama circling; it flies beside you at cruise (within 40 m), gets lost when you boost far away and rejoins when you go back; at the nest it pays +150 and a hangar coin, at most 2 coins a flight, then the family flies off; a land change takes it away (${JSON.stringify(report.babies)})`],
     [(({ gates: q }) => q && q.offInTests === true && q.cave === false && q.reef === false && q.space === false && q.meadow === true && q.placed && q.faces > 300 && q.animated && q.doorsHold > 0 && q.rockHolds && q.flipped === 'opening' && q.switchPts === 15 && q.shook && q.state === 'open' && q.iris > 20 && q.lit && q.path === 80 && q.coin === 1 && q.again === 0 && q.coinAgain === 1 && q.skipped?.[0] === 70 && q.skipped?.[1] === 0 && q.second?.[0] === 80 && q.second?.[1] === 1 && q.third?.[0] === 80 && q.third?.[1] === 0 && q.flightCoins === 2 && q.gone && q.reset)(report), `switch gates: a big stone bastion with a sealed gate appears ahead in lands with ground (none in the caves, on the reef or in space); braziers flicker and the switch's gem breathes and glints (no light column); rock and the shut door are solid; shooting the hidden switch pays +15, shakes the ground and spirals the round door open, and the hall, the rings and the coin light up; the secret path pays +10 a ring and +50, and the coin pays a hangar coin only with every ring threaded, once per gate and at most 2 coins a flight; far behind, it goes (${JSON.stringify(report.gates)})`],

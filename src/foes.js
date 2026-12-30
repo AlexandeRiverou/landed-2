@@ -40,6 +40,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
 const PI = Math.PI;
+const PACE = 0.85; // enemies.js PACE: enemies (and their timers) run this fast to your 1
 const flat = (p, out) => { out.copy(p.forward).setY(0); if (out.lengthSq() < 1e-6) out.set(0, 0, -1); return out.normalize(); };
 const ground = (G, x, z, y) => Math.max(G.terrain.surfaceHeight(x, z, y), waterLine());
 
@@ -594,10 +595,11 @@ function animBeetle(E, e, dt) {
 }
 
 // =====================================================================================================================
-// Pogo Cactus. sit: s it coils its spring (it shakes: here it comes); hop: s in the air; reach: m it hops at most (to
+// Pogo Cactus (it hops only while it's in front of you, front: cosine off your nose, to land ahead m beyond where
+// you'll be; sitting on its coiled spring it takes coilK × damage). sit: s it coils its spring (it shakes: here it comes); hop: s in the air; reach: m it hops at most (to
 // where you'll be over the ground); high: its bounce's height range (m over the ground; it aims at your height);
 // needles: in the ring at the top, at speed (enemy units) and dmg, aimed: extra ones at you; range: m it bothers.
-export const POGO = { mid: 6, sit: 0.9, hop: 2, reach: 140, high: [30, 90], needles: 10, aimed: 2, speed: 60, dmg: 9, range: 380, lead: 1.2 };
+export const POGO = { mid: 6, sit: 0.9, hop: 2, reach: 190, ahead: 50, front: 0.3, coilK: 2, high: [30, 90], needles: 10, aimed: 2, speed: 60, dmg: 9, range: 380, lead: 1.2 };
 
 function buildCactus(hat) {
   const g = new THREE.Group(), green = lam('#3aa84a', { emissive: '#08240c' }), green2 = lam('#2a8a3a'), spine = lam('#fff6d8');
@@ -638,14 +640,18 @@ function moveCactus(E, e, toP, dist, dt) {
   if (e.state === 'idle') { next('sit'); e.from = e.pos.clone(); }
   if (e.state === 'sit') {
     e.pos.y = ground(G, e.pos.x, e.pos.z) - 0.3 + P.mid * (e.mesh.scale.x || 1);
-    if (e.stateT >= P.sit && dist < P.range && !p.dead) {
-      // Hop at where you'll be (over the ground), as high as you fly (within its range).
-      const from = e.pos.clone(), lead = _a.copy(p.pos).addScaledVector(flat(p, _b), p.speed * P.hop * 0.6).sub(from).setY(0);
+    e.vulnerable = P.coilK; // coiling its spring, it's a soft target
+    const front = -toP.dot(p.forward) / Math.max(dist, 1);
+    if (e.stateT >= P.sit && dist < P.range && !p.dead && !e.quietBehind && front > P.front) {
+      // Hop out ahead of where you'll be when it lands (over the ground), as high as you fly (within its range): it
+      // stays in front of you, where your guns are, and never comes down on your tail.
+      const from = e.pos.clone(), lead = _a.copy(p.pos).addScaledVector(flat(p, _b), (p.speed / PACE) * P.hop + P.ahead).sub(from).setY(0);
       const to = from.clone().add(lead.clampLength(0, P.reach));
       const g0 = ground(G, from.x, from.z), g1 = ground(G, to.x, to.z);
       e.hopA = from; e.hopB = to.setY(g1 - 0.3 + P.mid * (e.mesh.scale.x || 1));
       e.hopH = THREE.MathUtils.clamp(p.pos.y - Math.max(g0, g1) - P.mid, P.high[0], P.high[1]);
       e.sprayed = false;
+      e.vulnerable = 1;
       next('hop');
       G.audio.tone(200, 0.35, { type: 'square', vol: 0.05, slide: 500 }); // boing
       G.fx.emit(from, 10, { colors: ['#e8c47a', '#c49a5a'], speed: 14, life: 0.7, size: 6, up: 10 });
@@ -785,7 +791,7 @@ function moveSnowball(E, e, toP, dist, dt) {
   if (Math.random() < dt * 20) G.fx.emit(_c.copy(e.pos).setY(e.pos.y - r()), 1, { colors: ['#ffffff', '#e8f2ff'], speed: 6, life: 0.8, size: 6, up: 4 });
   e.restT = Math.max(0, (e.restT || 0) - dt);
   const up = p.pos.y - e.pos.y, flatD = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-  if (e.restT <= 0 && !p.dead && !p.landed && flatD < S.near && up > -10 && up < S.high) { next('crouch'); G.audio.noise(0.4, { vol: 0.07, freq: 600 }); news(E, 'snow', 'A Snowball Rumbler! When it crouches and crunches, it\'s about to leap. The longer it rolls, the bigger it gets.', 'warn', 30); }
+  if (e.restT <= 0 && !p.dead && !p.landed && !e.quietBehind && flatD < S.near && up > -10 && up < S.high) { next('crouch'); G.audio.noise(0.4, { vol: 0.07, freq: 600 }); news(E, 'snow', 'A Snowball Rumbler! When it crouches and crunches, it\'s about to leap. The longer it rolls, the bigger it gets.', 'warn', 30); }
 }
 function animSnowball(E, e, dt) {
   const u = e.mesh.userData;
@@ -1950,7 +1956,7 @@ function animClock(E, e, dt) {
 // barrel roll dodges it). look: how directly you face it (cos of the angle) to make it shy; shy: it fades to fade and drifts
 // off (shyK × its speed); creep: × its speed (or yours, if faster) when you look away; boo: m off it pops up (beside or behind you), a
 // shock of dmg within booR m; after: s it takes to slink back out ahead (hold m).
-export const GHOST = { look: Math.cos((32 * PI) / 180), fade: 0.4, shyK: 0.6, creep: 1.3, peekR: 45, peek: 0.7, lunge: 45, boo: 22, booR: 28, dmg: 14, after: 6, hold: 160, side: 70 };
+export const GHOST = { look: Math.cos((32 * PI) / 180), fade: 0.4, shyK: 0.6, creep: 1.35, peekR: 45, peek: 0.7, lunge: 45, boo: 22, booR: 28, dmg: 14, after: 6, hold: 160, side: 70 };
 
 function buildGhost(hat) {
   const g = new THREE.Group(), sheet = lam('#f4f0ff', { emissive: '#4a4060', transparent: true, opacity: 0.9 }), dark = basic('#1a1028', { transparent: true, opacity: 0.95 });
@@ -2005,7 +2011,7 @@ function moveGhost(E, e, toP, dist, dt) {
     // Unseen: it creeps up on you, then BOO.
     e.state = 'creep';
     e.alpha += (0.55 - e.alpha) * (1 - Math.exp(-dt * 3));
-    e.vel.lerp(_a.copy(toP).normalize().multiplyScalar(Math.max(E.chase(d), p.baseSpeed) * H.creep), 1 - Math.exp(-dt * 2));
+    e.vel.lerp(_a.copy(toP).normalize().multiplyScalar(Math.max(E.chase(d), p.baseSpeed / PACE) * H.creep), 1 - Math.exp(-dt * 2));
     // Close: it giggles and shows itself (the tell), then BOOs.
     if (dist < H.peekR && !p.dead) {
       next('peek'); e.peeks = (e.peeks || 0) + 1; e.alpha = 1;
@@ -2082,7 +2088,7 @@ function movePumpkin(E, e, toP, dist, dt) {
       e.hops = (e.hops || 0) + 1;
       G.fx.emit(_a.copy(e.pos).setY(e.pos.y - K.mid * sc), 6, { colors: ['#8a6a4a', '#5a8a3a'], speed: 8, life: 0.5, size: 5, up: 5 });
       // Every few hops (each while it's cross) it lobs seeds.
-      if ((cross || e.hops % K.lob === 0) && !p.dead && dist < 300) lobSeeds(E, e, cross ? K.crossSeeds : K.seeds, dist);
+      if ((cross || e.hops % K.lob === 0) && !p.dead && !e.quietBehind && dist < 300) lobSeeds(E, e, cross ? K.crossSeeds : K.seeds, dist);
     }
     return;
   }
@@ -2126,6 +2132,452 @@ function animPumpkin(E, e, dt) {
 }
 
 // =====================================================================================================================
+// Batch 5.
+// - Moon Mole (The Moon, Mars, Planet Pebble): digs along under the dust after your shadow (a mound you can see),
+//   rumbles, then bursts up out of the ground at you in its fishbowl helmet, throwing up a ring of moon rocks at the top.
+// - Gravity Hopper (Low Orbit, Meteor Belt, Ringworld, Alien World): a six-eyed alien frog riding a floating rock. It
+//   hops about ahead of you; when its throat glows, its tongue shoots out, and if it catches you it reels you in. Roll
+//   or shoot it twice to break free.
+// - Patch-Up Hummingbird (rare, every land): zips from one hurt enemy to the next, patching them up. Shoot it first.
+//   With no one to patch, it darts in and pecks.
+// - Hiccup Imp (Mushroom Forest, Alien World): a purple puff that teleports in short hiccuping hops. A smoke puff shows
+//   where it'll pop up next; it fires a spark after each hop.
+
+// Moon Mole. dig: × your speed it digs after your shadow (lag s behind it), under the ground by deep m; rumble: s its
+// mound rumbles (the tell) where your shadow will be once it's up (past m on); rise: m/s it bursts up, to your height (if you're within
+// high m of the ground); rocks: thrown in a ring at the top, aimed of them at you (speed, dmg); fall: gravity back down; rest: s dug in.
+export const MOLE = { dig: 1.15, lag: 1.1, deep: 3, every: [2.5, 4], rumble: 0.9, rise: 110, past: 22, high: 110, top: 4, rocks: 8, aimed: 2, rockSpeed: 45, rockDmg: 9, g: 45, rest: 1.5, mid: 3 };
+
+function buildMole(hat) {
+  const g = new THREE.Group(), fur = lam('#8a6a5a'), pink = lam('#ffa0b4'), glass = new THREE.MeshPhongMaterial({ color: '#cfeaff', transparent: true, opacity: 0.35, shininess: 120, depthWrite: false });
+  const body = new THREE.Group(); g.add(body);
+  add(body, Sph(2.2, 10, 8), fur, { s: [1, 1.25, 1] });
+  add(body, Sph(1.4, 8, 6), lam('#b8968a'), { y: -0.4, z: 1.2, s: [1, 1.1, 0.6] }); // tummy
+  add(body, Sph(0.55, 6, 5), pink, { y: 1, z: 2.1 }); // nose
+  for (const sd of [-1, 1]) {
+    add(body, Sph(0.25, 5, 4), lam('#1a1a1a'), { x: sd * 0.7, y: 1.6, z: 1.8 });
+    add(body, Box(0.05, 0.05, 1.2), lam('#2a2a2a'), { x: sd * 0.8, y: 0.9, z: 2.2, ry: sd * 0.5 }); // whiskers
+  }
+  const paws = [-1, 1].map((sd) => add(body, Sph(0.8, 6, 4), pink, { x: sd * 1.9, y: 0.6, z: 1, s: [1.2, 0.5, 1] }));
+  add(body, Sph(3.1, 12, 10), glass, { y: 0.8 }); // the fishbowl helmet
+  add(body, Tor(2.3, 0.3, 6, 14), lam('#e0e4ec'), { y: -1.2, rx: PI / 2 });
+  const mound = new THREE.Group(); g.add(mound);
+  const dirt = lam('#c9a878'); // warm dug-up dirt, so it shows on grey moon dust
+  add(mound, Sph(3, 8, 5), dirt, { s: [1.3, 0.45, 1.3] });
+  for (let k = 0; k < 5; k++) add(mound, Sph(0.7, 4, 3), dirt, { x: Math.cos(k * 1.3) * 2.6, y: 0.2, z: Math.sin(k * 1.3) * 2.6 });
+  const ring = add(mound, Tor(6, 0.5, 5, 18), basic('#ffd23a', { transparent: true, opacity: 0 }), { y: 0.3, rx: PI / 2 }); // pulses while it rumbles
+  Object.assign(g.userData, { body, paws, mound, ring });
+  if (hat) partyHat(body, 3.4);
+  return g;
+}
+function moveMole(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, M = MOLE, sc = e.mesh.scale.x || 1;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  e.vel.set(0, 0, 0);
+  const floor = ground(G, e.pos.x, e.pos.z, e.pos.y);
+  e.floor = floor;
+  // Under the dust it can't bump you or be shot (bullets just kick up dirt).
+  const under = e.state === 'dig' || e.state === 'rumble' || e.state === 'idle';
+  e.shield = under ? 0 : 1;
+  if (under) e.contactCd = Math.max(e.contactCd || 0, 0.1);
+  if (e.state === 'rise') {
+    e.pos.y += M.rise * dt;
+    if (e.pos.y >= e.topY) {
+      next('fall'); e.fallV = 0;
+      e.bursts = (e.bursts || 0) + 1;
+      for (let k = 0; k < M.rocks; k++) {
+        const a = (k / M.rocks) * PI * 2 + e.seed;
+        E.fireOrb(e.pos, _a.set(Math.cos(a), 0.15, Math.sin(a)), M.rockSpeed, M.rockDmg, '#b8b8c0', 1);
+      }
+      // And a couple flung right at where you're going.
+      for (let k = 0; k < M.aimed; k++) E.fireOrb(e.pos, _a.copy(p.pos).addScaledVector(p.forward, (p.speed * dist / M.rockSpeed) * E.leadK()).sub(e.pos).applyAxisAngle(Y, (k - 0.5) * 0.12), M.rockSpeed, M.rockDmg, '#d8d8e0', 1.2);
+      G.audio.tone(160, 0.3, { type: 'square', vol: 0.05, slide: -80 });
+    }
+    return;
+  }
+  if (e.state === 'fall') {
+    e.fallV += M.g * dt;
+    e.pos.y -= e.fallV * dt;
+    if (e.pos.y <= floor + M.mid * sc) { next('rest'); G.fx.emit(_a.copy(e.pos).setY(floor), 14, { colors: ['#c8c8c8', '#8a8a8a'], speed: 18, life: 0.6, size: 7, up: 8 }); }
+    return;
+  }
+  if (e.state === 'rest') {
+    e.pos.y = floor + M.mid * sc;
+    if (e.stateT >= M.rest) { next('dig'); e.cd = rand(...M.every); }
+    return;
+  }
+  if (e.state === 'rumble') {
+    e.pos.y = floor - M.deep * sc;
+    if (Math.random() < dt * 50) G.fx.emit(_a.copy(e.pos).setY(floor + 1), 1, { colors: ['#c9a878', '#ffd23a', '#ffffff'], speed: 10, life: 0.8, size: 6, up: 60 });
+    if (e.stateT >= M.rumble) {
+      next('rise');
+      e.topY = Math.max(floor + 12, p.pos.y + M.top);
+      G.audio.tone(80, 0.5, { type: 'sawtooth', vol: 0.07, slide: 120 });
+      G.fx.emit(_a.copy(e.pos).setY(floor + 1), 30, { colors: ['#d8d8d8', '#9a9a9a', '#ffffff'], speed: 35, life: 0.8, size: 8, up: 25 });
+      news(E, 'mole', 'A Moon Mole! When the dust rumbles under you, move: it bursts up throwing rocks.', 'bad', 30);
+    }
+    return;
+  }
+  // Digging (idle too): after your shadow, a little behind it, under the dust.
+  e.state = 'dig';
+  const f = flat(p, _b), shadow = _a.copy(p.pos).addScaledVector(f, -p.speed * M.lag * 0.3).setY(0);
+  const to = _c.copy(shadow).sub(_d.copy(e.pos).setY(0));
+  const step = Math.min(to.length(), Math.max(p.speed * M.dig, 40) * dt);
+  if (to.lengthSq() > 1e-6) e.pos.addScaledVector(to.normalize(), step);
+  e.pos.y = ground(G, e.pos.x, e.pos.z, e.pos.y) - M.deep * sc;
+  e.cd -= dt;
+  const above = p.pos.y - floor;
+  if (e.cd <= 0 && above < M.high && !p.dead && dist < 260) {
+    // It pops up where your shadow will be when it's done rumbling.
+    const at = _a.copy(p.pos).addScaledVector(f, (p.speed / PACE) * (M.rumble + (above + M.deep) / M.rise) + M.past); // enemy seconds are slower
+    e.pos.x = at.x; e.pos.z = at.z;
+    next('rumble');
+  }
+}
+function animMole(E, e, dt) {
+  const u = e.mesh.userData, sc = e.mesh.scale.x || 1, pp = E.G.player.pos;
+  const under = e.state === 'dig' || e.state === 'rumble';
+  u.body.visible = !under;
+  u.mound.visible = under;
+  u.mound.position.y = ((e.floor ?? e.pos.y) - e.pos.y) / sc;
+  u.mound.scale.setScalar(e.state === 'rumble' ? 1.2 + Math.sin(e.t * 40) * 0.15 : 1);
+  u.mound.rotation.y += dt * (e.state === 'rumble' ? 8 : 1);
+  u.ring.material.opacity = e.state === 'rumble' ? 0.5 + Math.sin(e.t * 18) * 0.4 : 0;
+  u.ring.scale.setScalar(e.state === 'rumble' ? 1 + (e.stateT / MOLE.rumble) * 0.6 : 1);
+  if (e.state === 'dig' && Math.random() < dt * 5) E.G.fx.emit(_a.copy(e.pos).setY(e.floor ?? e.pos.y), 2, { colors: ['#c9a878', '#9a8a6a'], speed: 5, life: 0.6, size: 4, up: 4 }); // a dust trail
+  if (!under) {
+    e.mesh.lookAt(pp.x, e.pos.y, pp.z);
+    u.body.rotation.x = e.state === 'rise' ? -0.4 : e.state === 'fall' ? 0.3 : 0;
+    u.paws.forEach((w, k) => { w.rotation.z = Math.sin(e.t * 12 + k * PI) * (e.state === 'rest' ? 0.2 : 0.7); });
+  }
+}
+
+// Gravity Hopper. hold/side: where it floats ahead of you; hop: every so many s it hops to a new spot (hopT s);
+// throat: s its throat glows (the tell) before the tongue shoots (tongue m/s, reach m); a catch (within catchR m)
+// reels you in (pull m/s, cap) for hold s, nibbling dmg every bite s; a roll, or two hits on it, breaks free.
+export const HOPPER = { hold: 110, side: 35, up: 0, hop: [2.2, 3.4], hopT: 0.7, range: 100, throat: 0.7, tongue: 140, reach: 100, catchR: 8, pull: 30, cap: 34, hold2: 2.6, bite: 0.9, dmg: 5, free: 2, every: [4, 6] };
+
+function buildHopper(hat) {
+  const g = new THREE.Group(), skin = lam('#7aef5a', { emissive: '#103a08' }), belly = lam('#e8ffb0'), rockM = lam('#7a6a9a');
+  const frog = new THREE.Group(); g.add(frog);
+  add(frog, Sph(2.2, 10, 8), skin, { y: 1, s: [1.2, 0.9, 1.1] });
+  add(frog, Sph(1.6, 8, 6), belly, { y: 0.6, z: 0.9, s: [1, 0.8, 0.6] });
+  const throat = add(frog, Sph(1, 8, 6), basic('#ff6af0', { transparent: true, opacity: 0.0 }), { y: 0.3, z: 1.6 });
+  // Six eyes on stalks.
+  const stalks = [];
+  for (let k = 0; k < 6; k++) {
+    const a = (k - 2.5) * 0.45, st = new THREE.Group(); stalks.push(st); st.userData.z0 = -a * 0.6; st.position.set(Math.sin(a) * 1.4, 2.2, Math.cos(a) * 0.6); st.rotation.z = -a * 0.6; frog.add(st);
+    add(st, Cyl(0.12, 0.15, 0.8, 4), skin, { y: 0.4 });
+    add(st, Sph(0.35, 6, 5), lam('#ffffff'), { y: 0.9 });
+    add(st, Sph(0.16, 4, 3), lam('#2a003a'), { y: 0.95, z: 0.28 });
+  }
+  const legs = [-1, 1].map((sd) => add(frog, Sph(0.9, 6, 4), skin, { x: sd * 1.9, y: 0, z: -0.6, s: [0.7, 0.6, 1.5] }));
+  // Its tongue: a pink rope along +z from the mouth (scale.z = its length), with a sticky tip.
+  const tongue = new THREE.Group(); tongue.position.set(0, 0.8, 2.1); frog.add(tongue);
+  const ropeGeo = Cyl(0.25, 0.25, 1, 5); ropeGeo.rotateX(PI / 2); ropeGeo.translate(0, 0, 0.5);
+  const rope = add(tongue, ropeGeo, basic('#ff6aa0'));
+  const tip = add(g, Sph(0.9, 6, 5), basic('#ff3a8a'));
+  tongue.visible = false; tip.visible = false;
+  // The rock it rides, with little craters.
+  const rock = add(g, Sph(3, 7, 5), rockM, { y: -1.8, s: [1.4, 0.55, 1.2] });
+  for (let k = 0; k < 4; k++) add(rock, Sph(0.5, 4, 3), lam('#5a4a7a'), { x: Math.cos(k * 1.7) * 2, y: 0.8, z: Math.sin(k * 1.7) * 2 });
+  Object.assign(g.userData, { frog, throat, legs, tongue, rope, tip, rock, stalks });
+  if (hat) partyHat(frog, 3.2);
+  return g;
+}
+function moveHopper(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, H = HOPPER, d = e.def;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  const f = flat(p, _b), sd = e.seed > PI ? 1 : -1;
+  const spot = () => _a.copy(p.pos).addScaledVector(f, H.hold).addScaledVector(_c.set(-f.z, 0, f.x), sd * H.side * Math.sin(e.t * 0.4 + e.seed)).setY(p.pos.y + H.up);
+  e.hpWas ??= e.hp;
+  if (e.state === 'grab' || e.state === 'reel') e.contactCd = Math.max(e.contactCd || 0, 0.3); // its tongue does the hurting, not a bump
+  if (e.state === 'grab') {
+    e.vel.multiplyScalar(Math.exp(-dt * 3));
+    e.tongueLen = dist;
+    const hurt = e.hp < e.hpWas; e.hpWas = e.hp;
+    if (hurt) e.freeHits = (e.freeHits || 0) + 1;
+    if (p.dodging || e.freeHits >= H.free || e.stateT >= H.hold2 || p.dead) {
+      if (p.dodging || e.freeHits >= H.free) { e.breaks = (e.breaks || 0) + 1; news(E, 'hopperFree', 'Free! A roll, or two hits on it, breaks a Gravity Hopper\'s tongue.', 'good', 30); }
+      next('reel'); e.cd = rand(...H.every);
+      return;
+    }
+    shove(G, _c.copy(toP).negate().normalize().multiplyScalar(H.pull * dt * 4), H.cap, 1.5);
+    e.biteT = (e.biteT || 0) - dt;
+    if (e.biteT <= 0) { e.biteT = H.bite; p.damage(H.dmg); G.audio.tone(260, 0.08, { type: 'square', vol: 0.05 }); }
+    return;
+  }
+  e.hpWas = e.hp;
+  if (e.state === 'tongue') {
+    e.vel.multiplyScalar(Math.exp(-dt * 3));
+    e.tongueLen = Math.min(H.reach, (e.tongueLen || 0) + H.tongue * dt);
+    e.mesh.updateMatrixWorld(true);
+    const tipAt = e.mesh.userData.tip.getWorldPosition(_d);
+    if (tipAt.distanceTo(p.pos) < H.catchR + 4 * (p.sizeScale || 1) && !p.dodging && !p.dead) {
+      next('grab'); e.grabs = (e.grabs || 0) + 1; e.freeHits = 0; e.biteT = 0;
+      G.audio.tone(500, 0.3, { type: 'sine', vol: 0.06, slide: -300 });
+      news(E, 'hopper', 'A Gravity Hopper\'s got you by the tongue! Roll, or hit it twice, to break free.', 'bad', 30);
+      return;
+    }
+    if (e.tongueLen >= H.reach || e.stateT > 1.2) next('reel');
+    return;
+  }
+  if (e.state === 'reel') {
+    e.tongueLen = Math.max(0, (e.tongueLen || 0) - H.tongue * 1.5 * dt);
+    if (e.tongueLen <= 0) next('idle');
+    toward(e, spot(), Math.max(E.keepUp(d), p.speed * 1.4), 1.2, dt);
+    return;
+  }
+  if (e.state === 'throat') {
+    e.vel.multiplyScalar(Math.exp(-dt * 3));
+    if (e.stateT >= H.throat) { next('tongue'); e.tongueLen = 0; e.aim = _d.copy(p.pos).addScaledVector(p.forward, p.speed * 0.4).clone(); G.audio.tone(900, 0.15, { type: 'triangle', vol: 0.05, slide: -500 }); }
+    return;
+  }
+  if (e.state === 'hop') {
+    const k = Math.min(1, e.stateT / H.hopT);
+    e.vel.set(0, 0, 0);
+    e.pos.lerpVectors(e.hopA, e.hopB, k);
+    e.pos.y += Math.sin(k * PI) * 12;
+    if (k >= 1) next('idle');
+    return;
+  }
+  // Idle: float on its rock about ahead of you; hop to a new rock now and then; tongue when you're close and ahead.
+  toward(e, spot(), Math.max(E.keepUp(d) * 1.2, p.speed * 1.5), 1.2, dt);
+  e.cd -= dt;
+  e.hopCd = (e.hopCd ?? rand(...H.hop)) - dt;
+  const front = -toP.dot(p.forward) / Math.max(dist, 1);
+  if (e.cd <= 0 && dist < H.range && front > 0.5 && !p.dead) { next('throat'); G.audio.tone(200, H.throat, { type: 'sine', vol: 0.04, slide: 300 }); return; }
+  if (e.hopCd <= 0) {
+    e.hopCd = rand(...H.hop); e.hops = (e.hops || 0) + 1;
+    e.hopA = e.pos.clone(); e.hopB = spot().clone().add(_c.set(rand(-20, 20), rand(-8, 8), rand(-10, 10)));
+    next('hop'); G.audio.tone(330, 0.12, { type: 'triangle', vol: 0.03, slide: 300 });
+  }
+}
+function animHopper(E, e, dt) {
+  const u = e.mesh.userData, pp = E.G.player.pos, sc = e.mesh.scale.x || 1;
+  const aim = e.state === 'tongue' && e.aim ? e.aim : pp;
+  e.mesh.lookAt(aim.x, aim.y, aim.z);
+  const len = e.tongueLen || 0, out = len > 0.5;
+  u.tongue.visible = out; u.tip.visible = out;
+  u.rope.scale.set(1, 1, len / sc);
+  u.tip.position.set(0, 0.8 * 1, 2.1 + len / sc);
+  u.throat.material.opacity = e.state === 'throat' ? 0.4 + 0.5 * (e.stateT / HOPPER.throat) : 0;
+  u.throat.scale.setScalar(e.state === 'throat' ? 1 + e.stateT : 1);
+  const hop = e.state === 'hop';
+  u.frog.position.y = hop ? 2 : Math.sin(e.t * 3) * 0.2;
+  u.legs.forEach((l) => { l.scale.z = hop ? 2.4 : 1.5; });
+  u.rock.rotation.y += dt * 0.5;
+  u.stalks.forEach((st, k) => { st.rotation.z = st.userData.z0 + Math.sin(e.t * 4 + k) * 0.2; });
+}
+
+// Patch-Up Hummingbird. near: m it looks for hurt enemies in; patch: hp it gives back each patch (each patchT s while
+// hovering by its patient), never past the patient's own full hp; with no one to patch: it darts in and pecks (every
+// s, a windup s tell, then dart s straight at × its speed, dmg).
+export const HUMMER = { near: 260, patch: 2, patchT: 1.2, by: 9, hold: 90, side: 30, every: [4.5, 6], windup: 0.45, dart: 0.9, dartK: 1.8, peck: 8 };
+
+function buildHummer(hat) {
+  const g = new THREE.Group(), green = lam('#2ae0a0', { emissive: '#063a2a' }), throat = lam('#ff3a6a');
+  const body = new THREE.Group(); g.add(body);
+  add(body, Sph(1, 8, 6), green, { s: [0.8, 0.8, 1.5] });
+  add(body, Sph(0.6, 6, 5), throat, { y: -0.2, z: 0.9 });
+  add(body, Sph(0.7, 8, 6), green, { y: 0.4, z: 1.4 }); // head
+  add(body, Cone(0.12, 2, 4), lam('#2a2a2a'), { y: 0.35, z: 2.9, rx: PI / 2 }); // beak
+  eyes(body, 0.35, 0.6, 1.9, 0.18);
+  add(body, Cone(0.5, 1.6, 4), green, { z: -1.8, rx: -PI / 2, s: [1.4, 1, 0.3] }); // tail
+  // The bandage bag on a strap, with a little red cross.
+  const bag = add(body, Box(1, 0.8, 0.7), lam('#ffffff'), { x: 0.9, y: -0.7, z: 0 });
+  add(bag, Box(0.5, 0.15, 0.05), basic('#ff2a2a'), { z: 0.37 });
+  add(bag, Box(0.15, 0.5, 0.05), basic('#ff2a2a'), { z: 0.37 });
+  const wings = [-1, 1].map((sd) => {
+    const w = new THREE.Group(); w.position.set(sd * 0.7, 0.4, 0.2); body.add(w);
+    add(w, Sph(1, 6, 4), lam('#b8fff0', { transparent: true, opacity: 0.6 }), { x: sd * 1.3, s: [1.4, 0.08, 0.6] });
+    return w;
+  });
+  const glow = add(g, Sph(1.6, 8, 6), basic('#8aff8a', { transparent: true, opacity: 0, depthWrite: false }), { z: 2.6 });
+  Object.assign(g.userData, { body, wings, glow });
+  if (hat) partyHat(body, 1.6);
+  return g;
+}
+const fullHp = (x) => x.maxHp || x.hpMax || x.def.hp;
+function moveHummer(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, H = HUMMER, d = e.def;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  // Its patient: the nearest hurt enemy (no bosses, none that can't be patched).
+  let pt = e.patient;
+  if (!pt || pt.dead || pt.state === 'falling' || pt.hp >= fullHp(pt) || !E.list.includes(pt)) {
+    pt = e.patient = null;
+    let bd = H.near;
+    for (const x of E.list) {
+      if (x === e || x.dead || x.boss || x.def.hp >= 900 || x.type === e.type || x.state === 'falling' || x.hp >= fullHp(x)) continue;
+      const dd = x.pos.distanceTo(e.pos);
+      if (dd < bd) { bd = dd; pt = x; }
+    }
+    if (pt) { e.patient = pt; if (e.state !== 'patch') next('fly'); }
+  }
+  if (pt) {
+    const by = _a.copy(pt.pos).add(_c.set(Math.sin(e.t * 3) * H.by, 3 + Math.sin(e.t * 5) * 1.5, Math.cos(e.t * 3) * H.by));
+    toward(e, by, Math.max(80, p.speed * 1.6), 3, dt);
+    if (e.pos.distanceTo(pt.pos) < H.by * 1.8) {
+      if (e.state !== 'patch') next('patch');
+      e.patchT = (e.patchT || 0) + dt;
+      if (e.patchT >= H.patchT) {
+        e.patchT = 0;
+        pt.hp = Math.min(fullHp(pt), pt.hp + H.patch);
+        e.patches = (e.patches || 0) + 1;
+        G.fx.emit(pt.pos, 14, { colors: ['#8aff8a', '#ffffff'], speed: 12, life: 0.6, size: 5, up: 8 });
+        G.fx.popText(_c.copy(pt.pos).setY(pt.pos.y + 5), `+${H.patch}`);
+        G.audio.tone(1300, 0.1, { type: 'sine', vol: 0.04, slide: 400 });
+        news(E, 'hummer', 'A Patch-Up Hummingbird is fixing up the others! Shoot it first.', 'warn', 30);
+      }
+    } else if (e.state === 'patch') next('fly');
+    return;
+  }
+  // No one to patch: buzz about ahead of you, darting in to peck now and then.
+  if (e.state === 'windup') {
+    // The tell: it backs off a little, glows red and points its beak at you; then it darts, straight (no homing).
+    e.vel.lerp(_a.copy(toP).normalize().multiplyScalar(-10), 1 - Math.exp(-dt * 4));
+    if (e.stateT >= H.windup) { next('dart'); e.dartDir = toP.clone().normalize(); G.audio.tone(2000, 0.15, { type: 'triangle', vol: 0.04, slide: -800 }); }
+    return;
+  }
+  if (e.state === 'dart') {
+    e.vel.copy(e.dartDir).multiplyScalar(Math.max(E.chase(d), p.speed / PACE) * H.dartK);
+    if (e.stateT >= H.dart || dist < 6) { next('idle'); e.cd = rand(...H.every); }
+    return;
+  }
+  e.state = e.state === 'fly' || e.state === 'patch' ? 'idle' : e.state;
+  const f = flat(p, _b), sd = e.seed > PI ? 1 : -1;
+  toward(e, _a.copy(p.pos).addScaledVector(f, H.hold).add(_c.set(-f.z * sd * H.side + Math.sin(e.t * 4) * 8, 6 + Math.sin(e.t * 3) * 6, f.x * sd * H.side)), Math.max(E.keepUp(d) * 1.4, p.speed * 1.6), 2, dt);
+  e.cd -= dt;
+  if (e.cd <= 0 && dist < 140 && !p.dead) { next('windup'); G.audio.tone(900, H.windup, { type: 'sine', vol: 0.03, slide: 600 }); }
+}
+function animHummer(E, e, dt) {
+  const u = e.mesh.userData, pp = E.G.player.pos;
+  const at = e.patient && !e.patient.dead ? e.patient.pos : pp; // it hovers facing you (hummingbirds can fly backwards)
+  e.mesh.lookAt(at.x, at.y, at.z);
+  u.wings.forEach((w, k) => { w.rotation.z = Math.sin(e.t * 90 + k * PI) * 0.9; });
+  u.body.position.y = Math.sin(e.t * 9) * 0.25;
+  const wind = e.state === 'windup';
+  u.glow.material.color.set(wind ? '#ff5a5a' : '#8aff8a');
+  u.glow.material.opacity = e.state === 'patch' ? 0.3 + Math.sin(e.t * 12) * 0.2 : wind ? 0.4 + Math.sin(e.t * 30) * 0.2 : 0;
+}
+
+// Hiccup Imp. puff: s a smoke puff shows where it'll pop up next (a short hop, near..far m round a spot ahead of
+// you); gone: s it's away between; spark after each hop (speed, dmg); every: s it sits between hiccups.
+export const IMP = { ahead: 80, near: 25, far: 60, puff: 0.6, gone: 0.2, sit: [1.3, 2], spark: 75, sparkDmg: 8, sparks: 1, gap: 0.12 };
+
+function buildImp(hat) {
+  const g = new THREE.Group(), purple = lam('#a85aff', { emissive: '#2a0a4a' });
+  const body = new THREE.Group(); g.add(body);
+  for (let k = 0; k < 7; k++) add(body, Sph(1.3 + (k % 3) * 0.3, 7, 5), purple, { x: Math.cos(k) * 1.3, y: Math.sin(k * 2) * 0.8, z: Math.sin(k) * 1.1 }); // a puffy cloud
+  eyes(body, 0.6, 0.5, 1.7, 0.4, '#ffffff', '#2a0a4a');
+  const mouth = add(body, Sph(0.5, 6, 5), lam('#2a0a4a'), { y: -0.6, z: 1.8, s: [1, 0.6, 0.4] });
+  for (const sd of [-1, 1]) add(body, Cone(0.35, 1.2, 4), lam('#ffd23a'), { x: sd * 0.9, y: 2, z: 0.4, rz: -sd * 0.4 }); // little horns
+  add(body, Cone(0.3, 1.4, 4), purple, { y: -0.5, z: -2.2, rx: -PI / 2 - 0.4 }); // a pointy tail
+  const puff = new THREE.Group(); puff.visible = false; g.add(puff); // where it'll pop up next (placed in world terms by animImp)
+  for (let k = 0; k < 5; k++) add(puff, Sph(1.2, 6, 5), lam('#d8c8ff', { transparent: true, opacity: 0.7 }), { x: Math.cos(k * 1.3) * 1.4, y: Math.sin(k) * 0.6, z: Math.sin(k * 1.3) * 1.4 });
+  Object.assign(g.userData, { body, mouth, puff });
+  if (hat) partyHat(body, 2.8);
+  return g;
+}
+function moveImp(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, K = IMP, u = e.mesh.userData;
+  const next = (s) => { e.state = s; e.stateT = 0; };
+  e.vel.set(0, 0, 0);
+  e.shield = e.state === 'gone' ? 0 : 1; // away between hops: nothing to hit
+  if (e.state === 'puff') {
+    if (e.stateT >= K.puff) { next('gone'); G.fx.emit(e.pos, 12, { colors: ['#d8c8ff', '#a85aff'], speed: 12, life: 0.4, size: 6 }); }
+    return;
+  }
+  if (e.state === 'gone') {
+    if (e.stateT >= K.gone) {
+      e.pos.copy(e.to);
+      next('pop'); e.hops = (e.hops || 0) + 1; e.sparksLeft = K.sparks; e.sparkT = 0.3;
+      G.audio.tone(700, 0.08, { type: 'square', vol: 0.05, slide: 600 }); // hic!
+      G.fx.popText(_a.copy(e.pos).setY(e.pos.y + 4), 'hic!');
+      G.fx.emit(e.pos, 16, { colors: ['#d8c8ff', '#ffd23a'], speed: 20, life: 0.5, size: 6 });
+    }
+    return;
+  }
+  if (e.state === 'pop') {
+    e.sparkT -= dt;
+    if (e.sparksLeft > 0 && e.sparkT <= 0 && !p.dead && dist < 300) {
+      e.sparkT = K.gap; e.sparksLeft--;
+      const t = dist / K.spark;
+      E.fireOrb(e.pos, _a.copy(p.pos).addScaledVector(p.forward, p.speed * t * E.leadK()).sub(e.pos), K.spark, K.sparkDmg, '#ffd23a', 0.8);
+      e.fired = (e.fired || 0) + 1;
+    }
+    if (e.sparksLeft <= 0 || e.stateT > 1 || p.dead || dist >= 300) { next('sit'); e.cd = rand(...K.sit); }
+    return;
+  }
+  // Sitting: bobbing about, keeping up with you (a hop always lands ahead), till the next hiccup.
+  e.state = 'sit';
+  e.cd -= dt;
+  const f = flat(p, _b);
+  e.pos.addScaledVector(f, p.speed * 0.6 * dt);
+  if (e.cd <= 0) {
+    const a = Math.random() * PI * 2, r = rand(K.near, K.far);
+    const base = _a.copy(p.pos).addScaledVector(f, K.ahead + p.speed * (K.puff + K.gone));
+    e.to = base.add(_c.set(Math.cos(a) * r, Math.sin(a) * r * 0.4, Math.sin(a) * r * 0.3)).clone();
+    const lo = ground(G, e.to.x, e.to.z, e.to.y) + 12, hi = G.terrain.ceilingHeight(e.to.x, e.to.z, e.to.y) - 10;
+    if (hi - lo < 10) { e.cd = 0.3; return; } // no room there (a low cave): it tries another spot in a moment
+    e.to.y = Math.min(Math.max(e.to.y, lo), hi);
+    next('puff');
+    news(E, 'imp', 'A Hiccup Imp! The little smoke puff shows where it pops up next. It sparks after each hiccup.', 'warn', 30);
+  }
+}
+function animImp(E, e, dt) {
+  const u = e.mesh.userData, pp = E.G.player.pos;
+  e.mesh.lookAt(pp.x, pp.y, pp.z);
+  const gone = e.state === 'gone';
+  u.body.visible = !gone;
+  const shrink = e.state === 'puff' ? 1 - 0.5 * (e.stateT / IMP.puff) : e.state === 'pop' ? 1 + Math.max(0, 0.4 - e.stateT) : 1;
+  u.body.scale.setScalar(shrink);
+  u.body.rotation.z = Math.sin(e.t * 6) * 0.15;
+  u.body.position.y = Math.sin(e.t * 4) * 0.4;
+  u.mouth.scale.set(1, e.state === 'pop' ? 1.4 : 0.6, 0.4);
+  u.puff.visible = e.state === 'puff' && !!e.to;
+  if (u.puff.visible) {
+    e.mesh.updateMatrixWorld(true);
+    u.puff.position.copy(e.mesh.worldToLocal(_a.copy(e.to)));
+    u.puff.rotation.y += dt * 3; u.puff.scale.setScalar(0.6 + Math.min(1, e.stateT / IMP.puff) * 0.6);
+  }
+}
+// =====================================================================================================================
+// Keeping them where you can shoot them (after every move). Your guns only fire forward, so a foe that sits on your
+// tail can't be beaten. A flyer that's been behind you (outside your nose's 90°) for tail s swings back out in front,
+// fast (fastK × your speed) and harmless (its attacks wait), till it's ahead again (or swing s): to a spot ahead m
+// out, side m off your path. A
+// ground foe left behind holds its fire, and once it's far behind (gone m) or has been behind for giveUp s, it
+// quietly goes (new ones come up ahead).
+// def.tail: its own tail s (the Peekaboo Ghost's creep from behind is the point of it, up to a limit); def.selfFront:
+// one that puts itself back in front on its own (Pong Paddles, Hiccup Imp, Moon Mole, Yo-Yo Spider).
+export const FRONT = { tail: 3, swing: 8, ahead: 130, side: 35, up: 8, fastK: 2.4, ahead2: 0.35, gone: 350, giveUp: 8 };
+export function foeFront(E, e, toP, dist, dt) {
+  const G = E.G, p = G.player, F = FRONT, d = e.def;
+  if (p.dead || e.dead || d.selfFront) return;
+  const front = -toP.dot(p.forward) / Math.max(dist, 1); // 1: dead ahead of your nose, -1: right behind you
+  if (d.vent || d.hop) {
+    if (front < 0.2) { e.cd = Math.max(e.cd || 0, 0.3); e.quietBehind = true; } else e.quietBehind = false;
+    e.behindT = front < 0 ? (e.behindT || 0) + dt : 0;
+    if (front < 0 && (dist > F.gone || e.behindT > F.giveUp)) e.vanish = true; // left behind: it gives up (new ones come up ahead)
+    return;
+  }
+  if (e.swingT > 0) {
+    e.swingT -= dt;
+    const f = flat(p, _b), sd = e.seed > PI ? 1 : -1;
+    _a.copy(p.pos).addScaledVector(f, F.ahead).addScaledVector(_c.set(-f.z, 0, f.x), sd * F.side).setY(p.pos.y + F.up);
+    _a.y = Math.max(_a.y, ground(G, _a.x, _a.z, _a.y) + 15);
+    e.vel.lerp(_c.copy(_a).sub(e.pos).normalize().multiplyScalar(Math.max(d.speed, p.speed / PACE) * F.fastK), 1 - Math.exp(-dt * 3));
+    e.cd = Math.max(e.cd || 0, 0.5);
+    e.contactCd = Math.max(e.contactCd || 0, 0.2); // it swoops past, it doesn't ram you from behind
+    if (front > F.ahead2 || e.swingT <= 0) { e.swingT = 0; e.behindT = 0; }
+    return;
+  }
+  e.behindT = front < 0 ? (e.behindT || 0) + dt : 0;
+  if (e.behindT > (d.tail ?? F.tail)) { e.swingT = F.swing; e.swings = (e.swings || 0) + 1; }
+}
+
+// =====================================================================================================================
 // The TYPES entries (enemies.js spreads them in). foe: one of these (own dice, own move, off in the smoke test); move /
 // anim: see above; ownFace: its anim turns it (Enemies.animate leaves it be).
 const F = (o) => ({ minScore: 0, foe: true, ownFace: true, kamikaze: false, ...o });
@@ -2135,9 +2587,9 @@ export const FOES = {
   dustBunny: F({ hp: 1, radius: 4, dmg: 8, speed: 46, make: own(buildBunny), move: moveBunny, anim: animBunny, score: 20, weight: 1.6, kamikaze: true, lands: ['Autumn Woods', 'Haunted Hollow'], name: 'Dust Bunnies', intro: 'Dust Bunnies! A puffed-up one is about to bump you. Leave a few alone and they roll up into something bigger.' }),
   dustBall: F({ hp: 6, radius: 6, dmg: 18, speed: 46, make: own(buildDustBall), move: moveDustBall, anim: animDustBall, score: 120, weight: 0, split: ['dustBunny', 3], lands: ['Autumn Woods', 'Haunted Hollow'], name: 'Dust Ball', quiet: true }),
   boomerangBeetle: F({ hp: 5, radius: 5, dmg: 14, speed: 46, make: own(buildBeetle), move: moveBeetle, anim: animBeetle, score: 150, weight: 1.6, max: 2, lands: ['Canyon Country', 'Lost Temple'], name: 'Boomerang Beetle', intro: 'A Boomerang Beetle! When it winds up, a boomerang is coming. It swings round behind you on the way back. Shoot it out of the air.' }),
-  pogoCactus: F({ hp: 6, radius: 7, dmg: 16, speed: 0, make: own(buildCactus), move: moveCactus, anim: animCactus, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 10, lands: ['Dune Sea', 'Salt Mirror'], name: 'Pogo Cactus', intro: 'A Pogo Cactus! It bounces up to your height and sprays needles at the top. Shoot it while it coils its spring.' }),
+  pogoCactus: F({ hp: 5, radius: 7, dmg: 16, speed: 0, make: own(buildCactus), move: moveCactus, anim: animCactus, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 10, lands: ['Dune Sea', 'Salt Mirror'], name: 'Pogo Cactus', intro: 'A Pogo Cactus! It bounces up to your height and sprays needles at the top. Shoot it while it coils its spring.' }),
   snowballRumbler: F({ hp: 4, radius: 5, dmg: 16, speed: 0, make: own(buildSnowball), move: moveSnowball, anim: animSnowball, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 9, lands: ['Frozen Peaks', 'Hollow Peaks'], name: 'Snowball Rumbler', intro: 'A Snowball Rumbler! It gets bigger the longer it rolls. When it crouches and crunches, it leaps at you.' }),
-  yoyoSpider: F({ hp: 5, radius: 5, dmg: 15, speed: 40, make: own(buildSpider), move: moveSpider, anim: animSpider, score: 140, weight: 1.6, max: 2, lands: ['Crystal Caverns', 'Lost Temple'], name: 'Yo-Yo Spider', intro: 'A Yo-Yo Spider! It spins, then drops across your path on its thread. Shoot the thread and down it goes.' }),
+  yoyoSpider: F({ hp: 5, radius: 5, dmg: 15, speed: 40, make: own(buildSpider), move: moveSpider, anim: animSpider, selfFront: true, score: 140, weight: 1.6, max: 2, lands: ['Crystal Caverns', 'Lost Temple'], name: 'Yo-Yo Spider', intro: 'A Yo-Yo Spider! It spins, then drops across your path on its thread. Shoot the thread and down it goes.' }),
   lavaBlob: F({ hp: 6, radius: 6, dmg: 14, speed: 38, make: own(buildLavaBlob), move: moveLavaBlob, anim: animLavaBlob, score: 110, weight: 1.6, max: 2, split: ['lavaBlobling', 3], lands: ['Volcano Land'], name: 'Lava Lamp Blob', intro: 'A Lava Lamp Blob! It lobs lava, and bursts into little blobs. Leave them alone and they flow back together.' }),
   lavaBlobling: F({ hp: 1, radius: 3, dmg: 8, speed: 44, make: own((h) => buildLavaBlob(h, true)), move: moveBlobling, anim: animLavaBlob, score: 15, weight: 0, kamikaze: true, quiet: true, lands: ['Volcano Land'], name: 'Lava Blobling' }),
   bubbleFrog: F({ hp: 4, radius: 5, dmg: 12, speed: 46, make: own(buildFrog), move: moveFrog, anim: animFrog, score: 130, weight: 1.5, max: 2, lands: ['Tropical Archipelago', 'Sunken Reef'], name: 'Bubble Frog', intro: 'A Bubble Frog! When its cheeks puff up, bubbles are coming. One that catches you holds you still. Roll to pop out.' }),
@@ -2147,10 +2599,14 @@ export const FOES = {
   ribbonSerpent: F({ hp: 999, radius: 4, dmg: 16, speed: 52, make: own(buildRibbon), move: moveRibbon, anim: animRibbon, score: 220, weight: 1.1, max: 1, reach: 90, scale: 1, lands: ['Princess Kingdom', 'Sky Islands'], name: 'Ribbon Serpent', intro: 'A Ribbon Serpent! Its head can\'t be hurt until you\'ve shot off all the ribbon behind it.' }),
   gumballGatling: F({ hp: 7, radius: 5, dmg: 14, speed: 0, make: own(buildGumball), move: moveGumball, anim: animGumball, score: 150, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 8, lands: ['Candy Kingdom'], name: 'Gumball Gatling', intro: 'A Gumball Gatling! When it cranks its handle, it sprays bouncy gumballs. Very sweet. Very rude.' }),
   marbleRoller: F({ hp: 6, radius: 5, dmg: 20, speed: 0, make: own(buildMarble), move: moveMarble, anim: animMarble, score: 150, weight: 1.6, max: 2, vent: true, hop: true, lands: ['Blockland'], name: 'Marble Roller', intro: 'A Marble Roller! It bounces off everything and kicks itself up at you. Pinball, but you are the ball. Wait, no, it is.' }),
-  pongPaddles: F({ hp: 999, radius: 4, dmg: 14, speed: 0, make: own(buildPong), move: movePong, anim: animPong, score: 160, weight: 1.5, max: 1, hop: true, reach: 50, scale: 1, lands: ['Neon Grid'], name: 'Pong Paddles', intro: 'Pong Paddles! They bat a glowing ball across your path, faster each hit. Time your pass, or shoot both paddles down.' }),
+  pongPaddles: F({ hp: 999, radius: 4, dmg: 14, speed: 0, make: own(buildPong), move: movePong, anim: animPong, selfFront: true, score: 160, weight: 1.5, max: 1, hop: true, reach: 50, scale: 1, lands: ['Neon Grid'], name: 'Pong Paddles', intro: 'Pong Paddles! They bat a glowing ball across your path, faster each hit. Time your pass, or shoot both paddles down.' }),
   magnetBot: F({ hp: 6, radius: 5, dmg: 16, speed: 46, make: own(buildMagnet), move: moveMagnet, anim: animMagnet, score: 150, weight: 1.5, max: 2, lands: ['Metropolis', 'Blockland'], name: 'Magnet Bot', intro: 'A Magnet Bot! When its magnet glows, it pulls you in towards its spikes. Turn away, or hit the glowing magnet for double damage.' }),
   alarmClock: F({ hp: 6, radius: 5, dmg: 12, speed: 50, make: own(buildClock), move: moveClock, anim: animClock, score: 150, weight: 1.5, max: 2, lands: ['Metropolis', 'Stratosphere'], name: 'Alarm Clock Bomber', intro: 'An Alarm Clock Bomber! When it rings, ticking bells are coming. Hit it twice while it rings to snooze it.' }),
-  peekabooGhost: F({ hp: 5, radius: 5, dmg: 12, speed: 44, make: own(buildGhost), move: moveGhost, anim: animGhost, score: 150, weight: 1.6, max: 2, lands: ['Haunted Hollow'], name: 'Peekaboo Ghost', intro: 'A Peekaboo Ghost! It hides when you look at it and sneaks up when you don\'t. Keep it in your sights.' }),
+  peekabooGhost: F({ hp: 5, radius: 5, dmg: 12, speed: 44, make: own(buildGhost), move: moveGhost, anim: animGhost, tail: 7, score: 150, weight: 1.6, max: 2, lands: ['Haunted Hollow'], name: 'Peekaboo Ghost', intro: 'A Peekaboo Ghost! It hides when you look at it and sneaks up when you don\'t. Keep it in your sights.' }),
+  moonMole: F({ hp: 6, radius: 5, dmg: 18, speed: 0, make: own(buildMole), move: moveMole, anim: animMole, selfFront: true, score: 150, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 8, lands: ['The Moon', 'Mars', 'Planet Pebble'], name: 'Moon Mole', intro: 'A Moon Mole! It digs after your shadow. When the dust rumbles, move: it bursts up throwing rocks.' }),
+  gravityHopper: F({ hp: 6, radius: 5, dmg: 14, speed: 44, make: own(buildHopper), move: moveHopper, anim: animHopper, score: 150, weight: 1.5, max: 2, reach: 110, scale: 1, lands: ['Low Orbit', 'Meteor Belt', 'Ringworld', 'Alien World'], name: 'Gravity Hopper', intro: 'A Gravity Hopper! When its throat glows, its tongue shoots out. Caught? Roll, or hit it twice, to break free.' }),
+  patchHummer: F({ hp: 3, radius: 3, dmg: 8, speed: 60, make: own(buildHummer), move: moveHummer, anim: animHummer, tail: 6, score: 130, weight: 0.5, max: 1, lands: ['Meadowlands', 'Autumn Woods', 'Canyon Country', 'Dune Sea', 'Frozen Peaks', 'Hollow Peaks', 'Crystal Caverns', 'Volcano Land', 'Tropical Archipelago', 'Metropolis', 'Sunken Reef', 'Giant\'s Garden', 'Mushroom Forest', 'Neon Grid', 'Princess Kingdom', 'Candy Kingdom', 'Blockland', 'Salt Mirror', 'Sky Islands', 'Cloud Kingdom', 'Stratosphere', 'Low Orbit', 'Meteor Belt', 'Gas Giant', 'The Moon', 'Mars', 'Planet Pebble', 'Ringworld', 'Alien World', 'Haunted Hollow', 'Lost Temple'], name: 'Patch-Up Hummingbird', intro: 'A Patch-Up Hummingbird! It patches up hurt enemies. Shoot it first.' }),
+  hiccupImp: F({ hp: 4, radius: 4, dmg: 10, speed: 0, make: own(buildImp), move: moveImp, anim: animImp, selfFront: true, score: 140, weight: 1.5, max: 2, hop: true, lands: ['Mushroom Forest', 'Alien World'], name: 'Hiccup Imp', intro: 'A Hiccup Imp! The little smoke puff shows where it pops up next. It sparks after each hiccup.' }),
   pumpkinHopper: F({ hp: 6, radius: 5, dmg: 14, speed: 0, make: own(buildPumpkin), move: movePumpkin, anim: animPumpkin, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 9, lands: ['Haunted Hollow', 'Autumn Woods'], name: 'Pumpkin Hopper', intro: 'A Pumpkin Hopper! It hops along the ground lobbing glowing seeds. Hurt it and its lid pops: it gets cross, and faster.' }),
 };
 // Packs (Enemies.placeGroup) and small fry (count a third toward Hold The Line's caps).
@@ -2179,5 +2635,9 @@ export const FOE_STICKERS = {
   magnetBot: ['🧲', 'Pulled itself to pieces.', 'Hums over tall towers and blocky streets.'],
   alarmClock: ['⏰️', 'Snoozed for good.', 'Rings over busy cities and high, thin air.'],
   peekabooGhost: ['👻', 'Peekaboo. Found you.', 'Hides when you look, where the trees are spooky.'],
+  moonMole: ['🌑', 'Popped up once too often.', 'Digs about under grey and red dust.'],
+  gravityHopper: ['🐸', 'Tongue-tied for good.', 'Hops about floating rocks far from home.'],
+  patchHummer: ['🩹', 'Ran out of plasters.', 'Rare. Buzzes about anywhere, fixing things up.'],
+  hiccupImp: ['😈', 'Hic! Hic! Gone.', 'Pops in and out where the mushrooms glow.'],
   pumpkinHopper: ['🎃', 'Lid off. Lights out.', 'Hops about where the leaves turn orange.'],
 };
