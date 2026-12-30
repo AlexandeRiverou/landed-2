@@ -7946,7 +7946,7 @@ try {
       const far = () => { p.pos.set(t.x + 350, t.y + 150, t.z); clear(); };
       step(1, far);
       const x0 = t.x, z0 = t.z, y5 = t.points.geometry.attributes.position.getY(5);
-      step(60, far);
+      step(120, far); // (4 s: a twister that meets the water's edge turns away first, so 2 s could catch it mid-turn)
       tw.roam = +Math.hypot(t.x - x0, t.z - z0).toFixed(1);
       tw.whirl = Math.abs(t.points.geometry.attributes.position.getY(5) - y5) > 0.01;
       // An enemy in the funnel: caught, then flung out falling, then down for your kill.
@@ -10285,7 +10285,7 @@ try {
       clear();
       // Snowball Rumbler: rolls along the ground growing (more hit points), crouches and leaps at you.
       {
-        const r = fly('snowballRumbler', () => ahead(320), 30 * 12); // far enough out that it rolls (and grows) before it's near enough to leap
+        const r = fly('snowballRumbler', () => ahead(600), 30 * 12); // far enough out that it rolls (and grows) before it's near enough to leap: from 320 m it closed to leaping range in about a second, still at 1.1x
         out.moves.snowballRumbler = { states: r.states, leaps: r.e.leaps || 0, size: +(r.e.size || 1).toFixed(2), hp: +r.e.hp.toFixed(1) };
       }
       clear();
