@@ -10189,6 +10189,9 @@ try {
       E.foesOff = true;
       const fly = (t, at, frames, each) => {
         into(FOES[t].lands[0]); lift();
+        // A ground foe is measured with you at the usual 90 m over the ground (lift() only ever raises you: an earlier
+        // check can leave you far higher, out of a ground foe's reach).
+        if (FOES[t].vent) { const g = Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z), G.world.seaLevel); p.pos.y = p.prevPos.y = g + 90; }
         hits.length = 0;
         const e = E.spawn(t, at()), seen = new Set();
         e.cd = 0;
