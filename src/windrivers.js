@@ -21,6 +21,7 @@ export const RIVER = {
   radius: 20,             // m: the part that carries you
   look: 15,               // m: the visible tube's radius (the carry reaches a little past it)
   clear: 55,              // m above the ground (and any hill along it)
+  minClear: 35,           // m: no point of its course comes lower than this over the ground under it
   push: 52,               // m/s along the flow at the core, heading straight down it
   pull: 7,                // m/s toward the core at the rim (less nearer the middle), while it carries you
   ends: 0.12,             // the push fades in over this share of the length at each end
@@ -120,8 +121,17 @@ export class WindRivers {
         y + ha * Math.sin(t * Math.PI * 1.5 + hp),
         start.z + dir.z * s + side.z * wa * Math.sin(t * wf * Math.PI + wp)));
     }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const n = Math.round(len / 10), P = curve.getSpacedPoints(n), T = [], N = [], B = [];
+    let curve = new THREE.CatmullRomCurve3(pts);
+    const n = Math.round(len / 10);
+    let P = curve.getSpacedPoints(n);
+    // The hills were only sampled every 50 m beside the course: a meander or a ridge between samples could still dip
+    // it into the ground. Lift the whole course until every point of it clears the ground by minClear.
+    if (!G.zones?.current?.noGround) {
+      let lack = 0;
+      for (const q of P) lack = Math.max(lack, G.terrain.surfaceHeight(q.x, q.z) + RIVER.minClear - q.y);
+      if (lack > 0) { for (const q of pts) q.y += lack; curve = new THREE.CatmullRomCurve3(pts); P = curve.getSpacedPoints(n); }
+    }
+    const T = [], N = [], B = [];
     for (let i = 0; i <= n; i++) {
       const t = P[Math.min(n, i + 1)].clone().sub(P[Math.max(0, i - 1)]).normalize();
       const nn = new THREE.Vector3().crossVectors(t, _Y).normalize();

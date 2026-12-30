@@ -280,10 +280,18 @@ try {
   await page.evaluate(() => window.G.secrets.reset()); // a clean slate, whatever today's date found at boot
   // Real click events, sent in-page: Playwright's own clicks can stall for seconds while the terrain builds, and the
   // clicks have to come within 1.5 s of each other.
-  const clickLogo = (n) => page.evaluate((n) => { for (let i = 0; i < n; i++) document.getElementById('logo').click(); }, n);
-  await clickLogo(6);
-  secretsReport.sixClicks = await page.evaluate(() => window.G.secrets.found.has('tinkerer'));
-  await clickLogo(1);
+  // All seven in one call: six, a look (not found yet), then the seventh. Two calls let a busy runner stretch the gap
+  // between the sixth and seventh click past the 1.5 s the title allows, and the streak started again.
+  secretsReport.sixClicks = await page.evaluate(() => {
+    const logo = document.getElementById('logo');
+    for (let i = 0; i < 6; i++) logo.click();
+    const six = window.G.secrets.found.has('tinkerer');
+    logo.click();
+    return six;
+  });
+  // (Two spare calls: the clicks were three calls before, and each call's seed comes from its number, see above.)
+  await page.evaluate(() => 0);
+  await page.evaluate(() => 0);
   secretsReport.title = await page.evaluate(() => ({
     found: window.G.secrets.found.has('tinkerer'), rolled: document.getElementById('logo').classList.contains('roll'),
     toast: document.getElementById('secret-toast').classList.contains('show') && document.getElementById('secret-toast').textContent,
@@ -7528,7 +7536,7 @@ try {
     into('Planet Pebble');
     step(30); out.carLater = { none: !SP.carouselInfo, wait: SP.carWait > 0 }; // not under you the moment you arrive
     SP.carWait = 0;
-    for (let k = 0; k < 60 && !SP.carouselInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    for (let k = 0; k < 90 && !SP.carouselInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
     const ca = SP.carouselInfo;
     out.carousel = !!ca;
     if (ca) {
@@ -7623,7 +7631,7 @@ try {
     into('Ringworld');
     step(2); out.spkLater = { none: !SP.spinkeeperInfo, wait: SP.spkWait > 0 }; // not under you the moment you arrive
     SP.spkWait = 0;
-    for (let k = 0; k < 60 && !SP.spinkeeperInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
+    for (let k = 0; k < 90 && !SP.spinkeeperInfo; k++) { step(15); p.pos.addScaledVector(p.forward, 40); }
     const sk = SP.spinkeeperInfo;
     out.spinkeeper = !!sk;
     if (sk) {
@@ -7885,9 +7893,15 @@ try {
       out.grownLift = +TH.liftAt(c, c.x, c.y + 60, c.z).toFixed(1);
       const y0 = c.y + 60;
       p.landed = null; p.maneuver = null;
-      const q0 = p.quat.clone(), v0 = p.speed;
-      p.pos.set(c.x + THERMAL.radius + 60, y0, c.z);
-      step(60, () => { p.pos.x = c.x + THERMAL.radius + 60; p.pos.z = c.z; clear(); });
+      // Level first (the plane comes in from the checks before with whatever attitude they left), and the reference
+      // spot is the first way round the column where the ground is well below: in Canyon Country a wall beside the
+      // column could carry the parked plane up on its own, and the rise below would come out short.
+      p.quat.setFromAxisAngle(new p.pos.constructor(0, 1, 0), Math.atan2(-p.forward.x, -p.forward.z)); p.updateAxes();
+      const q0 = p.quat.clone(), v0 = p.speed, off = THERMAL.radius + 60;
+      const side = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => k * Math.PI / 4).find((a) => G.terrain.surfaceHeight(c.x + off * Math.cos(a), c.z + off * Math.sin(a)) < y0 - 30) ?? 0;
+      const rx = c.x + off * Math.cos(side), rz = c.z + off * Math.sin(side);
+      p.pos.set(rx, y0, rz);
+      step(60, () => { p.pos.x = rx; p.pos.z = rz; clear(); });
       out.own = p.pos.y - y0;
       p.quat.copy(q0); p.updateAxes(); p.speed = v0;
       const s0 = G.score;
@@ -7932,7 +7946,7 @@ try {
       const far = () => { p.pos.set(t.x + 350, t.y + 150, t.z); clear(); };
       step(1, far);
       const x0 = t.x, z0 = t.z, y5 = t.points.geometry.attributes.position.getY(5);
-      step(60, far);
+      step(120, far); // (4 s: a twister that meets the water's edge turns away first, so 2 s could catch it mid-turn)
       tw.roam = +Math.hypot(t.x - x0, t.z - z0).toFixed(1);
       tw.whirl = Math.abs(t.points.geometry.attributes.position.getY(5) - y5) > 0.01;
       // An enemy in the funnel: caught, then flung out falling, then down for your kill.
@@ -9872,11 +9886,14 @@ try {
     const { ZONES } = await import('./src/zones.js');
     const G = window.G, p = G.player, E = G.enemies, O = G.objectives, RV = G.zones.rivers, out = {};
     const V = p.forward.constructor;
-    const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown };
+    const keep = { god: p.god, paused: G.paused, over: G.gameOver, relax: G.relax, dead: p.dead, timer: E.spawnTimer, cd: O.cooldown, isles: G.terrain.solidIslands };
     const zi = (n) => ZONES.findIndex((z) => z.name === n);
     const step = (n, f) => { for (let k = 0; k < n; k++) { f?.(); G.step(1 / 30); } };
     out.offInTests = RV.off;
     try {
+      // The sky-island check just before left islands solid: one by the river would stop its push short (as a hill
+      // does), and the pull below would read 0. Off again for this one, as for the other checks.
+      G.terrain.solidIslands = false;
       Object.assign(G, { paused: false, gameOver: false, relax: false });
       Object.assign(p, { god: true, dead: false, lives: 99, landed: null, maneuver: null });
       if (O.current) { O.current.dispose(G); O.current = null; }
@@ -9925,7 +9942,7 @@ try {
       out.gone = !RV.rivers.includes(r);
     } finally {
       RV.off = true; G.step(1 / 30);
-      E.spawnTimer = keep.timer; O.cooldown = keep.cd;
+      E.spawnTimer = keep.timer; O.cooldown = keep.cd; G.terrain.solidIslands = keep.isles;
       Object.assign(G, { paused: keep.paused, gameOver: keep.over, relax: keep.relax });
       Object.assign(p, { god: keep.god, dead: keep.dead });
     }
@@ -10268,7 +10285,7 @@ try {
       clear();
       // Snowball Rumbler: rolls along the ground growing (more hit points), crouches and leaps at you.
       {
-        const r = fly('snowballRumbler', () => ahead(320), 30 * 12); // far enough out that it rolls (and grows) before it's near enough to leap
+        const r = fly('snowballRumbler', () => ahead(600), 30 * 12); // far enough out that it rolls (and grows) before it's near enough to leap: from 320 m it closed to leaping range in about a second, still at 1.1x
         out.moves.snowballRumbler = { states: r.states, leaps: r.e.leaps || 0, size: +(r.e.size || 1).toFixed(2), hp: +r.e.hp.toFixed(1) };
       }
       clear();

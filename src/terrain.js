@@ -213,6 +213,16 @@ export class Terrain {
     return id;
   }
   unflatten(id) { const box = removePad(id); if (box) this.touch(box); }
+  // As flatten, but the chunks under it rebuild at once, so the ground there reads flat straight away (a set piece
+  // levelled into a hillside stands its lamps on the new ground). A few chunks at most: once, when it's placed.
+  flattenNow(x, z, yaw, hw, hl, y, blend) {
+    const id = this.flatten(x, z, yaw, hw, hl, y, blend), reach = Math.hypot(hw, hl) + blend;
+    for (const c of [...this.chunks.values()]) {
+      if ((c.cx + 1) * CHUNK < x - reach || c.cx * CHUNK > x + reach || (c.cz + 1) * CHUNK < z - reach || c.cz * CHUNK > z + reach) continue;
+      this.dirty.delete(key(c.cx, c.cz)); this.build(c.cx, c.cz); // only the pad's own chunks (craters keep their pace)
+    }
+    return id;
+  }
 
   // Mark the built chunks overlapping a box for a rebuild.
   touch(box) {

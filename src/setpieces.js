@@ -694,6 +694,7 @@ const BOWL_POPS = [['#ff7fb8', '#ffffff', '#ffd23a'], ['#7ad8ff', '#ffffff', '#b
 // ring post are solid. Trees and props under its footprint are cleared away while it stands.
 export const CAROUSEL = {
   near: 500, far: 800, side: 0.35, drop: 1400, wait: 15, // ahead of you once you've been flying 15 s (the runway's clear)
+  miss: 16, level: 60, blend: 50, // after 16 tries (8 s) with no flat meadow, a dry spot this rough at most is levelled, blending out over 50 m
   slope: 10, base: 12,        // the ground may rise and fall this much under it; its plinth reaches this far down
   plinth: [62, 2.5, 59, 4],   // the stone plinth: radius and top, then its upper step's radius and top
   deck: [56, 5.5],            // the turning deck: radius and top
@@ -731,6 +732,7 @@ const CAR_TOOT = [523, 659, 784, 1047, 784, 1047];
 // stand round it on the grass. Trees and props under it are cleared away while it stands.
 export const SPINKEEPER = {
   near: 500, far: 800, side: 0.35, drop: 1400, wait: 15, // ahead of you once you've been flying 15 s
+  miss: 16, level: 40, blend: 40, // after 16 tries (8 s) with no flat meadow, a dry spot this rough at most is levelled, blending out over 40 m
   slope: 8, base: 10,          // the ground may rise and fall this much under it; its pedestal reaches this far down
   pedestal: [22, 5, 14, 7],    // the stone drum: radius and top; its brass-banded step: radius and top
   hub: [6, 8.5],               // the turntable the yoke turns on: radius and top
@@ -856,8 +858,8 @@ export class SetPieces {
     this.cafeMats = null; // made with the first café
     this.bowl = null; this.bowlT = 0; this.bowlTip = false; this.bowlLandTip = false;
     this.bowlMats = null; // made with the first bowl
-    this.carousel = null; this.carT = 0; this.carWait = 0; this.carouselTip = false;
-    this.spinkeeper = null; this.spkT = 0; this.spkWait = 0; this.spinkeeperTip = false; this.spkMats = null; // Ringworld's gyroscope
+    this.carousel = null; this.carT = 0; this.carWait = 0; this.carouselTip = false; this.carMiss = 0;
+    this.spinkeeper = null; this.spkT = 0; this.spkWait = 0; this.spinkeeperTip = false; this.spkMiss = 0; this.spkMats = null; // Ringworld's gyroscope
     this.carMats = null; // made with the first carousel
     this.shrooms = [];
     this.shroomT = 0;
@@ -966,8 +968,8 @@ export class SetPieces {
     this.dropClock(); this.clockT = 0; this.clockMiss = 0;
     this.dropCafe(); this.cafeT = 0;
     this.dropBowl(); this.bowlT = 0;
-    this.dropCarousel(); this.carT = 0; this.carWait = CAROUSEL.wait;
-    this.dropSpinkeeper(); this.spkT = 0; this.spkWait = SPINKEEPER.wait;
+    this.dropCarousel(); this.carT = 0; this.carWait = CAROUSEL.wait; this.carMiss = 0;
+    this.dropSpinkeeper(); this.spkT = 0; this.spkWait = SPINKEEPER.wait; this.spkMiss = 0;
     while (this.shrooms.length) this.dropShroom(0);
     this.shroomT = 0;
     this.liftT = 0;
@@ -10509,6 +10511,7 @@ export class SetPieces {
     for (const geo of new Set(h.geos)) geo.dispose();
     for (const m of h.mats) m.dispose(); // its bulbs' and lamps' own
     for (const [im, i, m] of h.hidden) if (im.parent?.parent) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } // the props come back (those still about)
+    if (h.pad != null) this.G.terrain.unflatten(h.pad); // its terrace goes back to hillside
     this.carousel = null;
   }
 
@@ -10523,6 +10526,7 @@ export class SetPieces {
     const G = this.G, p = G.player, C = CAROUSEL, f = p.forward.clone().setY(0), sea = G.world.seaLevel;
     if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
     f.normalize();
+    let best = null;
     for (let tries = 0; tries < 30; tries++) {
       const d = rand(C.near, C.far), s = rand(-C.side, C.side) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
       if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
@@ -10532,15 +10536,38 @@ export class SetPieces {
         const a = k * Math.PI / 6, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
         hi = Math.max(hi, g); lo = Math.min(lo, g);
       }
-      if (!Number.isFinite(hi) || hi - lo > C.slope || lo < sea + 2) continue;
+      if (!Number.isFinite(hi) || lo < sea + 2) continue;
+      const cand = hi - lo < (best?.rough ?? C.level) ? this.levelSite(x, z, yaw, hi, lo, C.lamps[0] + 4, sea) : null;
+      if (cand && cand.rough < (best?.rough ?? C.level)) best = cand;
+      if (hi - lo > C.slope) continue;
       // The lamps and the ring post stand on the meadow round it: not under water, not up over the plinth, not down a dip.
       for (const R of [C.lamps[0], C.lamps[0] + 4]) for (let k = 0; k < 16 && ok; k++) {
         const a = k * Math.PI / 8, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
         if (g < sea + 1 || g > hi + 2 || g < hi - C.base + 2) ok = false;
       }
-      if (ok) return this.buildCarousel(x, hi, z, yaw);
+      if (ok) { this.carMiss = 0; return this.buildCarousel(x, hi, z, yaw); }
+    }
+    // Rolling hills nearly everywhere (in most worlds a meadow this flat and this wide is rare): after a while with
+    // none, the gentlest dry spot seen is levelled into a terrace for it, out to past its lamps.
+    if (++this.carMiss >= C.miss && best) {
+      this.carMiss = 0;
+      const pad = this.G.terrain.flattenNow(best.x, best.z, best.yaw, C.lamps[0] + 12, C.lamps[0] + 12, best.y, C.blend); // (first: its lamps stand on the new ground)
+      const h = this.buildCarousel(best.x, best.y, best.z, best.yaw);
+      if (h) h.pad = pad; else this.G.terrain.unflatten(pad);
+      return h;
     }
     return null;
+  }
+
+  // A candidate to level for a set piece at (x, z): dry out to `R` (its lamps) and gentle enough, else null.
+  levelSite(x, z, yaw, hi, lo, R, sea) {
+    // Out to the terrace's corners too: a steep hillside there would leave a tall cut wall.
+    for (const r of [R, R + 12, (R + 8) * Math.SQRT2]) for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8, g = this.carGround(x, z, yaw, Math.sin(a) * r, Math.cos(a) * r);
+      if (g < sea + 1) return null;
+      hi = Math.max(hi, g); lo = Math.min(lo, g);
+    }
+    return { x, z, yaw, y: (hi + lo) / 2, rough: hi - lo };
   }
 
   buildCarousel(x, y, z, yaw) {
@@ -10955,6 +10982,7 @@ export class SetPieces {
     for (const geo of new Set(h.geos)) geo.dispose();
     for (const m of h.mats) m.dispose(); // its bulbs' and lamps' own
     for (const [im, i, m] of h.hidden) if (im.parent?.parent) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } // the props come back (those still about)
+    if (h.pad != null) this.G.terrain.unflatten(h.pad); // its terrace goes back to hillside
     this.spinkeeper = null;
   }
 
@@ -10963,6 +10991,7 @@ export class SetPieces {
     const G = this.G, p = G.player, C = SPINKEEPER, f = p.forward.clone().setY(0), sea = G.world.seaLevel;
     if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
     f.normalize();
+    let best = null;
     for (let tries = 0; tries < 30; tries++) {
       const d = rand(C.near, C.far), s = rand(-C.side, C.side) * d, x = p.pos.x + f.x * d - f.z * s, z = p.pos.z + f.z * d + f.x * s;
       if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
@@ -10972,13 +11001,24 @@ export class SetPieces {
         const a = k * Math.PI / 6, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
         hi = Math.max(hi, g); lo = Math.min(lo, g);
       }
-      if (!Number.isFinite(hi) || hi - lo > C.slope || lo < sea + 2) continue;
+      if (!Number.isFinite(hi) || lo < sea + 2) continue;
+      const cand = hi - lo < (best?.rough ?? C.level) ? this.levelSite(x, z, yaw, hi, lo, C.lamps[0] + 3, sea) : null;
+      if (cand && cand.rough < (best?.rough ?? C.level)) best = cand;
+      if (hi - lo > C.slope) continue;
       // The lamps stand on the meadow round it: not under water, not up over the pedestal, not down a dip.
       for (const R of [C.lamps[0], C.lamps[0] + 3]) for (let k = 0; k < 16 && ok; k++) {
         const a = k * Math.PI / 8, g = this.carGround(x, z, yaw, Math.sin(a) * R, Math.cos(a) * R);
         if (g < sea + 1 || g > hi + 2 || g < hi - C.base + 2) ok = false;
       }
-      if (ok) return this.buildSpinkeeper(x, hi, z, yaw);
+      if (ok) { this.spkMiss = 0; return this.buildSpinkeeper(x, hi, z, yaw); }
+    }
+    // As for the carousel: no meadow flat enough for a while, and the gentlest dry spot seen is levelled for it.
+    if (++this.spkMiss >= C.miss && best) {
+      this.spkMiss = 0;
+      const pad = this.G.terrain.flattenNow(best.x, best.z, best.yaw, C.lamps[0] + 10, C.lamps[0] + 10, best.y, C.blend); // (first: its lamps stand on the new ground)
+      const h = this.buildSpinkeeper(best.x, best.y, best.z, best.yaw);
+      if (h) h.pad = pad; else this.G.terrain.unflatten(pad);
+      return h;
     }
     return null;
   }
