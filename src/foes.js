@@ -1619,8 +1619,9 @@ function animGumball(E, e, dt) {
 
 // Marble Roller. roll: its top speed over the ground (enemy units), rollK: how fast it gets there; g: gravity;
 // bounce: what's left of a bounce (× its speed into the ground); wall: m a rise in the ground in front counts as a
-// wall it bounces off; kick: every s (and when you're within near m ahead) it kicks itself up at you (air s).
-export const MARBLE = { roll: 62, rollK: 1.2, g: 45, bounce: 0.72, wall: 4, kick: [2.5, 4], near: 230, air: 1.5, lead: 0.9, ahead: 1.5 };
+// wall it bounces off; kick: every s (and when you're within near m ahead, up to up m above it) it kicks itself up at
+// you (air s).
+export const MARBLE = { roll: 62, rollK: 1.2, g: 45, bounce: 0.72, wall: 4, kick: [2.5, 4], near: 230, up: 170, air: 1.5, lead: 0.9, ahead: 1.5 };
 
 function buildMarble(hat) {
   const g = new THREE.Group();
@@ -1655,7 +1656,7 @@ function moveMarble(E, e, toP, dist, dt) {
   // A kick up at you, off the ground (rolling or mid-bounce).
   const kick = () => {
     const flatD = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-    if (e.cd > 0 || flatD > M.near || p.dead || p.pos.y < e.pos.y - 5 || p.pos.y > e.pos.y + 120) return false;
+    if (e.cd > 0 || flatD > M.near || p.dead || p.pos.y < e.pos.y - 5 || p.pos.y > e.pos.y + M.up) return false;
     if (_c.subVectors(e.pos, p.pos).dot(flat(p, _d)) < 0) return false; // never at your back
     e.cd = rand(...M.kick);
     const T = M.air, tgt = _a.copy(p.pos).addScaledVector(p.forward, p.speed * T * M.lead);
@@ -2416,7 +2417,8 @@ function moveHummer(E, e, toP, dist, dt) {
   }
   if (pt) {
     const by = _a.copy(pt.pos).add(_c.set(Math.sin(e.t * 3) * H.by, 3 + Math.sin(e.t * 5) * 1.5, Math.cos(e.t * 3) * H.by));
-    toward(e, by, Math.max(80, p.speed * 1.6), 3, dt);
+    // It matches its patient's own speed and closes in on top (a patient on the move can't leave it trailing).
+    e.vel.lerp(_c.copy(by).sub(e.pos).multiplyScalar(1.5).add(pt.vel).clampLength(0, Math.max(90, pt.vel.length() * 1.5, (p.speed / PACE) * 2)), 1 - Math.exp(-dt * 3));
     if (e.pos.distanceTo(pt.pos) < H.by * 1.8) {
       if (e.state !== 'patch') next('patch');
       e.patchT = (e.patchT || 0) + dt;

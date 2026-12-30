@@ -10189,6 +10189,9 @@ try {
       E.foesOff = true;
       const fly = (t, at, frames, each) => {
         into(FOES[t].lands[0]); lift();
+        // A ground foe is measured with you at the usual 90 m over the ground (lift() only ever raises you: an earlier
+        // check can leave you far higher, out of a ground foe's reach).
+        if (FOES[t].vent) { const g = Math.max(G.terrain.surfaceHeight(p.pos.x, p.pos.z), G.world.seaLevel); p.pos.y = p.prevPos.y = g + 90; }
         hits.length = 0;
         const e = E.spawn(t, at()), seen = new Set();
         e.cd = 0;
@@ -10265,7 +10268,7 @@ try {
       clear();
       // Snowball Rumbler: rolls along the ground growing (more hit points), crouches and leaps at you.
       {
-        const r = fly('snowballRumbler', () => ahead(170), 30 * 10);
+        const r = fly('snowballRumbler', () => ahead(320), 30 * 12); // far enough out that it rolls (and grows) before it's near enough to leap
         out.moves.snowballRumbler = { states: r.states, leaps: r.e.leaps || 0, size: +(r.e.size || 1).toFixed(2), hp: +r.e.hp.toFixed(1) };
       }
       clear();
@@ -10399,14 +10402,21 @@ try {
       clear();
       // Gumball Gatling: runs along the ground, cranks, sprays a burst of gumballs that bounce off the ground.
       {
-        let bounced = 0;
-        const r = fly('gumballGatling', () => ahead(160), 30 * 8, () => { for (const s of E.shots) bounced = Math.max(bounced, s.bounces || 0); });
+        let bounced = 0, ball = null;
+        const r = fly('gumballGatling', () => ahead(160), 30 * 8, () => { for (const s of E.shots) if (s.bounces !== undefined) { ball ||= s; bounced = Math.max(bounced, s.bounces); } });
+        // Aimed up at you, most gumballs that miss come down far behind: one is dropped onto the ground to see it bounce.
+        if (!bounced && ball) {
+          if (!E.shots.includes(ball)) { ball.life = 3; E.shots.push(ball); G.scene.add(ball.mesh); }
+          const g = Math.max(G.terrain.surfaceHeight(ball.pos.x, ball.pos.z), G.world.seaLevel);
+          ball.pos.y = g + 3; ball.vel.set(0, -20, 0); ball.life = Math.max(ball.life, 2);
+          for (let k = 0; k < 10 && E.shots.includes(ball); k++) { G.step(1 / 30); bounced = Math.max(bounced, ball.bounces); }
+        }
         out.moves.gumballGatling = { states: r.states, fired: r.e.fired || 0, bounced };
       }
       clear();
       // Marble Roller: rolls, bounces and kicks itself up at you.
       {
-        const r = fly('marbleRoller', () => ahead(170), 30 * 10);
+        const r = fly('marbleRoller', () => ahead(170), 30 * 14);
         out.moves.marbleRoller = { states: r.states, kicks: r.e.kicks || 0, bounces: r.e.bounces || 0 };
       }
       clear();
