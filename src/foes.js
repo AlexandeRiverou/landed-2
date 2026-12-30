@@ -1732,7 +1732,7 @@ export const FOE_STICKERS = {
   dustBall: ['🧶', 'All the dust bunnies at once. Then none of them.', 'What dust bunnies become when you leave them alone.'],
   boomerangBeetle: ['🪃', 'Threw it. It came back. You didn\'t miss.', 'Glints in the sun over red rock and old ruins.'],
   pogoCactus: ['🌵', 'Boing, boing, bonk.', 'Bounces about where it\'s dry and flat.'],
-  snowballRumbler: ['⛄', 'Rolled up big. Melted down small.', 'Rolls down cold mountainsides, getting bigger.'],
+  snowballRumbler: ['⛄️', 'Rolled up big. Melted down small.', 'Rolls down cold mountainsides, getting bigger.'],
   yoyoSpider: ['🕷️', 'Up, down, up, down, snip.', 'Hangs about in dark, glittery places and old ruins.'],
   lavaBlob: ['🫠', 'Groovy. Gooey. Gone.', 'Floats about where the ground glows.'],
   lavaBlobling: ['🟠', 'A little blob that never got its big blob back.', 'Comes out of something bigger and gooier.'],
