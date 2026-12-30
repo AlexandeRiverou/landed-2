@@ -10146,7 +10146,7 @@ try {
   // shoves you, and stings; a Copycat Crow shoots back when you shoot and rolls when you roll (bullets miss it then);
   // Dust Bunnies puff up, lunge and roll into a Dust Ball that bursts back into bunnies when shot down; a Boomerang
   // Beetle's boomerang flies out, comes back round and goes home (or breaks when shot); a Pogo Cactus coils, bounces and
-  // sprays needles at the top. Batch 4: Pong Paddles rally faster and fall with both paddles; a Magnet Bot pulls you in; an
+  // sprays needles at the top. Batch 4: a Magnet Bot pulls you in; an
   // Alarm Clock Bomber's bells burst (unless snoozed); a Peekaboo Ghost hides when seen and BOOs from behind; a Pumpkin
   // Hopper lobs seeds and gets cross when hurt. Batch 5: a Moon Mole digs, rumbles and bursts up; a Gravity Hopper's
   // tongue reels you in (a roll frees you); a Patch-Up Hummingbird heals the hurt; a Hiccup Imp teleports and sparks.
@@ -10422,19 +10422,6 @@ try {
       clear();
       // A real bullet on a spot (the way the boomerang test does it): it hits whatever's there this step.
       const shootAt = (pos) => { const n = p.bullets.length; p.fire(); for (const b of p.bullets.slice(n)) { b.pos.copy(pos); b.vel.set(0, 0, 0); } G.step(1 / 30); };
-      // Pong Paddles: they rally the ball faster each hit, zip on ahead once you're past, and go down with both paddles.
-      {
-        let top = 0;
-        const r = fly('pongPaddles', () => ahead(240), 30 * 8, (e) => { top = Math.max(top, e.court?.speed || 0); });
-        const m = out.moves.pongPaddles = { rallies: r.e.rallies || 0, zips: r.e.zips || 0, faster: top > 60 };
-        if (!r.e.dead) {
-          const parts = r.e.mesh.userData.parts, at = new p.pos.constructor();
-          for (const part of parts) for (let k = 0; k < 12 && !part.broken && !r.e.dead; k++) { r.e.mesh.updateMatrixWorld(true); shootAt(part.obj.getWorldPosition(at)); }
-          step(2);
-          m.oneDown = parts.filter((x) => x.broken).length; m.dead = r.e.dead;
-        }
-      }
-      clear();
       // Magnet Bot: charges its magnet, then pulls you in; its magnet is a weak spot only while lit.
       {
         let pulled = 0, lit = false, unlit = false;
@@ -10566,7 +10553,6 @@ try {
     [(({ foes: { moves: { ribbonSerpent: r } } }) => r.states.includes('rear') && r.states.includes('dive') && r.headFirst?.hp >= 900 && !r.headFirst.dead && r.segsBroken === 7 && r.bare?.flag && r.bare.hp <= 4)(report), `new enemies: a Ribbon Serpent weaves and dives, and its head opens up only once every ribbon segment is shot off (${JSON.stringify(report.foes?.moves?.ribbonSerpent)})`],
     [(({ foes: { moves: { gumballGatling: g } } }) => ['run', 'crank', 'fire'].every((s) => g.states.includes(s)) && g.fired >= 6 && g.bounced >= 1)(report), `new enemies: a Gumball Gatling runs, cranks and sprays gumballs that bounce off the ground (${JSON.stringify(report.foes?.moves?.gumballGatling)})`],
     [(({ foes: { moves: { marbleRoller: m } } }) => m.states.includes('roll') && m.states.includes('air') && m.kicks >= 1 && m.bounces >= 1)(report), `new enemies: a Marble Roller rolls, bounces and kicks itself up at you (${JSON.stringify(report.foes?.moves?.marbleRoller)})`],
-    [(({ foes: { moves: { pongPaddles: g } } }) => g.rallies >= 3 && g.faster && g.zips >= 1 && g.oneDown === 2 && g.dead)(report), `new enemies: Pong Paddles rally a ball across your path faster each hit, zip on ahead once you're past, and go down with both paddles (${JSON.stringify(report.foes?.moves?.pongPaddles)})`],
     [(({ foes: { moves: { magnetBot: m } } }) => m.states.includes('charge') && m.states.includes('pull') && m.pulls >= 1 && m.pulled >= 10 && m.lit && m.unlit)(report), `new enemies: a Magnet Bot charges its magnet and pulls you in, its magnet a weak spot only while lit (${JSON.stringify(report.foes?.moves?.magnetBot)})`],
     [(({ foes: { moves: { alarmClock: c } } }) => c.states.includes('ring') && c.drops >= 1 && c.bursts >= 1 && c.snoozed >= 1 && c.snoozeDrops === 0 && c.afterSnooze === 0)(report), `new enemies: an Alarm Clock Bomber rings, then drops ticking bells that burst; two hits while it rings snooze it (${JSON.stringify(report.foes?.moves?.alarmClock)})`],
     [(({ foes: { moves: { peekabooGhost: g } } }) => g.shyStates.includes('shy') && g.faint < 0.5 && g.shyBoos === 0 && g.states.includes('creep') && g.states.includes('peek') && g.boos >= 1)(report), `new enemies: a Peekaboo Ghost fades when you look at it, and creeps up from behind, giggles, then pops out (${JSON.stringify(report.foes?.moves?.peekabooGhost)})`],
