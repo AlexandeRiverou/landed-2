@@ -8926,7 +8926,9 @@ try {
     await fp.waitForFunction(() => window.G.photo.lastShot?.bytes > 0, null, { timeout: 20000 });
     photo.shot = await fp.evaluate(() => ({ ...window.G.photo.lastShot, shots: window.G.photo.shots, print: document.querySelector('#photo .pm-shot').classList.contains('show'), ratio: window.G.renderer.getPixelRatio(), canvasW: window.G.renderer.domElement.width }));
     // The album keeps it: 🖼️ (or the print) opens it on the new shot, Esc goes to the grid, Esc again back to photo mode.
-    await fp.waitForFunction(() => window.G.gallery.count > 0, null, { timeout: 10000 });
+    // (30 s, as for the page loads here: on a busy runner a reload in this stretch takes 10 to 20 s, and keeping the
+    // shot makes a thumbnail and writes the database first. 10 s timed out now and then with nothing wrong.)
+    await fp.waitForFunction(() => window.G.gallery.count > 0, null, { timeout: 30000 });
     photo.album = await fp.evaluate(async () => {
       const G = window.G, A = G.gallery, P = G.photo, el = document.getElementById('gallery');
       document.querySelector('#photo [data-act="album"]').click();
@@ -10285,7 +10287,11 @@ try {
       clear();
       // Snowball Rumbler: rolls along the ground growing (more hit points), crouches and leaps at you.
       {
-        const r = fly('snowballRumbler', () => ahead(600), 30 * 12); // far enough out that it rolls (and grows) before it's near enough to leap: from 320 m it closed to leaping range in about a second, still at 1.1x
+        // Far out (600 m), with you holding still, so it rolls (and grows) all the way in before it's near enough to leap.
+        // (Flying on, you closed on it too fast from 320 m, leaping range in a second at 1.1x; from 600 m you could pass
+        // over it out of reach.)
+        let hold = null;
+        const r = fly('snowballRumbler', () => ahead(600), 30 * 14, () => { hold ||= p.pos.clone(); p.pos.x = p.prevPos.x = hold.x; p.pos.z = p.prevPos.z = hold.z; });
         out.moves.snowballRumbler = { states: r.states, leaps: r.e.leaps || 0, size: +(r.e.size || 1).toFixed(2), hp: +r.e.hp.toFixed(1) };
       }
       clear();
