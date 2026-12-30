@@ -2174,6 +2174,9 @@ export class Enemies {
   }
 
   animate(e, dt) {
+    // foes.js: its own animation and facing, first and alone. Its model's userData names (segs, puff, wings, spider...)
+    // can match the bosses' and older enemies' below, which would pose it as one of them.
+    if (e.def.foe) { foeDice(() => e.def.anim?.(this, e, dt)); if (e.def.ownFace) return; }
     const u = e.mesh.userData;
     if (u.parts) for (const part of u.parts) if (part.mark) this.animateMark(part, e.t, dt);
     if (u.anim) u.anim(e, dt); // a model's own idle life (the early bosses' models, models.js)
@@ -2227,7 +2230,6 @@ export class Enemies {
       return;
     }
     // After the move (and the ground and roof clamps): strings, aiming lines and a moth stuck to your wing follow.
-    if (e.def.foe) { foeDice(() => e.def.anim?.(this, e, dt)); if (e.def.ownFace) return; } // foes.js: its own animation and facing
     if (e.pair?.kites[0] === e) this.drawString(e.pair);
     if (e.beam?.visible) this.drawBeam(e);
     if (e.latched && this.calmTimer > 0 && !e.quest) this.unlatch(e, false); // calmed down, it lets go
