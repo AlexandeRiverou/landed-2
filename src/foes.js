@@ -595,10 +595,11 @@ function animBeetle(E, e, dt) {
 }
 
 // =====================================================================================================================
-// Pogo Cactus. sit: s it coils its spring (it shakes: here it comes); hop: s in the air; reach: m it hops at most (to
+// Pogo Cactus (it hops only while it's in front of you, front: cosine off your nose, to land ahead m beyond where
+// you'll be; sitting on its coiled spring it takes coilK × damage). sit: s it coils its spring (it shakes: here it comes); hop: s in the air; reach: m it hops at most (to
 // where you'll be over the ground); high: its bounce's height range (m over the ground; it aims at your height);
 // needles: in the ring at the top, at speed (enemy units) and dmg, aimed: extra ones at you; range: m it bothers.
-export const POGO = { mid: 6, sit: 0.9, hop: 2, reach: 140, high: [30, 90], needles: 10, aimed: 2, speed: 60, dmg: 9, range: 380, lead: 1.2 };
+export const POGO = { mid: 6, sit: 0.9, hop: 2, reach: 190, ahead: 50, front: 0.3, coilK: 2, high: [30, 90], needles: 10, aimed: 2, speed: 60, dmg: 9, range: 380, lead: 1.2 };
 
 function buildCactus(hat) {
   const g = new THREE.Group(), green = lam('#3aa84a', { emissive: '#08240c' }), green2 = lam('#2a8a3a'), spine = lam('#fff6d8');
@@ -639,14 +640,18 @@ function moveCactus(E, e, toP, dist, dt) {
   if (e.state === 'idle') { next('sit'); e.from = e.pos.clone(); }
   if (e.state === 'sit') {
     e.pos.y = ground(G, e.pos.x, e.pos.z) - 0.3 + P.mid * (e.mesh.scale.x || 1);
-    if (e.stateT >= P.sit && dist < P.range && !p.dead && !e.quietBehind) {
-      // Hop at where you'll be (over the ground), as high as you fly (within its range).
-      const from = e.pos.clone(), lead = _a.copy(p.pos).addScaledVector(flat(p, _b), p.speed * P.hop * 0.6).sub(from).setY(0);
+    e.vulnerable = P.coilK; // coiling its spring, it's a soft target
+    const front = -toP.dot(p.forward) / Math.max(dist, 1);
+    if (e.stateT >= P.sit && dist < P.range && !p.dead && !e.quietBehind && front > P.front) {
+      // Hop out ahead of where you'll be when it lands (over the ground), as high as you fly (within its range): it
+      // stays in front of you, where your guns are, and never comes down on your tail.
+      const from = e.pos.clone(), lead = _a.copy(p.pos).addScaledVector(flat(p, _b), (p.speed / PACE) * P.hop + P.ahead).sub(from).setY(0);
       const to = from.clone().add(lead.clampLength(0, P.reach));
       const g0 = ground(G, from.x, from.z), g1 = ground(G, to.x, to.z);
       e.hopA = from; e.hopB = to.setY(g1 - 0.3 + P.mid * (e.mesh.scale.x || 1));
       e.hopH = THREE.MathUtils.clamp(p.pos.y - Math.max(g0, g1) - P.mid, P.high[0], P.high[1]);
       e.sprayed = false;
+      e.vulnerable = 1;
       next('hop');
       G.audio.tone(200, 0.35, { type: 'square', vol: 0.05, slide: 500 }); // boing
       G.fx.emit(from, 10, { colors: ['#e8c47a', '#c49a5a'], speed: 14, life: 0.7, size: 6, up: 10 });
@@ -2582,7 +2587,7 @@ export const FOES = {
   dustBunny: F({ hp: 1, radius: 4, dmg: 8, speed: 46, make: own(buildBunny), move: moveBunny, anim: animBunny, score: 20, weight: 1.6, kamikaze: true, lands: ['Autumn Woods', 'Haunted Hollow'], name: 'Dust Bunnies', intro: 'Dust Bunnies! A puffed-up one is about to bump you. Leave a few alone and they roll up into something bigger.' }),
   dustBall: F({ hp: 6, radius: 6, dmg: 18, speed: 46, make: own(buildDustBall), move: moveDustBall, anim: animDustBall, score: 120, weight: 0, split: ['dustBunny', 3], lands: ['Autumn Woods', 'Haunted Hollow'], name: 'Dust Ball', quiet: true }),
   boomerangBeetle: F({ hp: 5, radius: 5, dmg: 14, speed: 46, make: own(buildBeetle), move: moveBeetle, anim: animBeetle, score: 150, weight: 1.6, max: 2, lands: ['Canyon Country', 'Lost Temple'], name: 'Boomerang Beetle', intro: 'A Boomerang Beetle! When it winds up, a boomerang is coming. It swings round behind you on the way back. Shoot it out of the air.' }),
-  pogoCactus: F({ hp: 6, radius: 7, dmg: 16, speed: 0, make: own(buildCactus), move: moveCactus, anim: animCactus, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 10, lands: ['Dune Sea', 'Salt Mirror'], name: 'Pogo Cactus', intro: 'A Pogo Cactus! It bounces up to your height and sprays needles at the top. Shoot it while it coils its spring.' }),
+  pogoCactus: F({ hp: 5, radius: 7, dmg: 16, speed: 0, make: own(buildCactus), move: moveCactus, anim: animCactus, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 10, lands: ['Dune Sea', 'Salt Mirror'], name: 'Pogo Cactus', intro: 'A Pogo Cactus! It bounces up to your height and sprays needles at the top. Shoot it while it coils its spring.' }),
   snowballRumbler: F({ hp: 4, radius: 5, dmg: 16, speed: 0, make: own(buildSnowball), move: moveSnowball, anim: animSnowball, score: 140, weight: 1.6, max: 2, vent: true, hop: true, markerUp: 9, lands: ['Frozen Peaks', 'Hollow Peaks'], name: 'Snowball Rumbler', intro: 'A Snowball Rumbler! It gets bigger the longer it rolls. When it crouches and crunches, it leaps at you.' }),
   yoyoSpider: F({ hp: 5, radius: 5, dmg: 15, speed: 40, make: own(buildSpider), move: moveSpider, anim: animSpider, selfFront: true, score: 140, weight: 1.6, max: 2, lands: ['Crystal Caverns', 'Lost Temple'], name: 'Yo-Yo Spider', intro: 'A Yo-Yo Spider! It spins, then drops across your path on its thread. Shoot the thread and down it goes.' }),
   lavaBlob: F({ hp: 6, radius: 6, dmg: 14, speed: 38, make: own(buildLavaBlob), move: moveLavaBlob, anim: animLavaBlob, score: 110, weight: 1.6, max: 2, split: ['lavaBlobling', 3], lands: ['Volcano Land'], name: 'Lava Lamp Blob', intro: 'A Lava Lamp Blob! It lobs lava, and bursts into little blobs. Leave them alone and they flow back together.' }),
